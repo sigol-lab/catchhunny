@@ -1,6 +1,9 @@
 extends "res://net/session.gd"
 var cam := preload("res://camera_rig.gd").new()
 var ui := CanvasLayer.new()
+var planner := preload("res://home/planner.gd").new()
+var home_button: Button
+var closing := false
 var minimap := preload("res://map.gd").new()
 var timer_hint: Label
 var sound := preload("res://audio.gd").new()
@@ -93,6 +96,7 @@ func btn(base: Node, s: String, x: int,y: int,w: int, fn: Callable) -> Button:
 	return b
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	font.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	add_child(sound)
 	sound.setup()
@@ -151,6 +155,8 @@ func _ready() -> void:
 	label_at(ledger,"공동 상점    ·    구매 즉시 두 사람에게 적용",28,420,19)
 	for i in 3:
 		btn(ledger,Wallet.ITEMS[i]+"  "+str(Wallet.COST[i]),28+237*i,471,228,buy.bind(i))
+	home_button = btn(hud,"집 꾸미기  U",758,18,155,planner.open)
+	home_button.hide()
 	build_board()
 	minimap.setup(self)
 	timer_hint = label_at(room_ui,"",192,5,16,"24645e")
@@ -158,8 +164,10 @@ func _ready() -> void:
 	room_status.add_theme_font_size_override("font_size",13)
 	add_child(album)
 	album.setup(self)
+	planner.setup(self)
 	round_started.connect(show_work)
 	if "--capture" in args:
+		book.path = "res://.tests/demo_%d.json"%OS.get_process_id()
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://preview.png")
 		online = true
@@ -170,16 +178,57 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png("res://.tests/game.png")
 		album.folder = "res://.tests/album"
 		await album.capture("우리 둘의 하루")
-		for j in [1,2,3,4,5]:
+		for j in [1,2,3,4,5,6]:
 			configure_work(j,false)
 			cam.follow(self,1)
 			await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("res://.tests/job%d.png"%j)
+		book.record(1,-1,Job.BIG_MOVE)
+		refresh_book()
+		planner.open()
+		planner.choose(0)
+		planner.dye(5)
+		planner.pointer = Vector2(655,522)
+		planner.turn(1)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://.tests/layout.png")
+		planner.close()
+		players[0].position = Vector3(-7.13,0.03,-4.03)
+		players[1].position = Vector3(-8.68,0.03,-3.92)
+		cam.start_view()
+		cam.follow(self,1)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://.tests/living.png")
+		home.issue(0,"night")
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://.tests/night.png")
+		var folder := album.folder.path_join(Time.get_date_string_from_system())
+		var files := DirAccess.get_files_at(folder)
+		files.sort()
+		files.reverse()
+		for picture in files:
+			if picture.ends_with("_frame.png"):
+				home.space.photo(folder.path_join(picture))
+				break
+		for i in 2:
+			players[i].position = Vector3(-9.17+SIDES[i]*0.94,0.03,-5.37)
+			home.sit(i)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		cam.start_view()
+		cam.follow(self,1)
+		ui.hide()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://.tests/couple.png")
+		ui.show()
 		board.show()
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://.tests/board.png")
-		get_tree().quit()
+		close_game()
 	if test and "--host" in args:
 		connecting(true,"" if "--internet" in args else "127.0.0.1")
 	if test and "--guest" in args:
@@ -193,7 +242,7 @@ func build_board() -> void:
 	btn(board,"닫기",858,21,102,toggle_board)
 	var descriptions := ["한 번 싣고 함께 하역해요","거품과 물을 바꾸며 씻어요","같은 색 통에 던져 넣어요",
 		"살림 20개 · 두 채의 집 · 시골길","손님 차 6대 · 세척부터 출고까지","쓰레기 60개 · 얼룩 24곳 · 저택"]
-	for j in Wallet.JOBS.size():
+	for j in 6:
 		var x := 31+315*(j%3)
 		var y := 116 if j>=3 else 301
 		var tier := "본편" if j>=3 else "연습"
@@ -202,6 +251,7 @@ func build_board() -> void:
 		label_at(board,descriptions[j],x,y+68,15)
 		var b := btn(board,"고르기",x,y+105,285,select_job.bind(j))
 		job_buttons.append(b)
+	job_buttons.append(btn(board,"우리 집",669,21,175,select_job.bind(Job.HOME)))
 	board_note = label_at(board,"",32,476,17,"24645e")
 
 func toggle_board() -> void:
@@ -214,6 +264,7 @@ func select_job(index: int) -> void:
 	request("vote"+str(index))
 
 func show_work() -> void:
+	planner.close()
 	album.screen.hide()
 	board.hide()
 	ledger.hide()
@@ -230,11 +281,16 @@ func work_ui() -> void:
 		board_note.text = "둘 다 같은 일을 선택하면 시작합니다."
 	for i in job_buttons.size():
 		job_buttons[i].text = "선택 취소" if votes[my]==i else ("같이 시작" if votes[1-my]==i else ("다시 하기" if i==job else "고르기"))
+	job_buttons[Job.HOME].text = "취소 · 우리 집" if votes[my]==Job.HOME else ("같이 집에 가기" if votes[1-my]==Job.HOME else "우리 집으로")
+	job_buttons[Job.HOME].disabled = job==Job.HOME
 	if votes[1-my]>=0:
 		task_button.text = "의뢰 도착!  Tab"
 	else:
 		task_button.text = "의뢰 선택  Tab"
-	if job==Job.BIG_MOVE:
+	home_button.visible = job==Job.HOME
+	if job==Job.HOME:
+		keys_label.text = "WASD  이동     F  앉기·일어나기     E  승하차     Q  낮·저녁     G·H  장난     우클릭  시점"
+	elif job==Job.BIG_MOVE:
 		keys_label.text = "WASD  이동     F  잡기·놓기     E  탑승     Q  벨트     G·H  장난     우클릭  시점     V  전환     N  지도"
 	elif job==Job.BIG_WASH:
 		keys_label.text = "WASD  이동·운전     F 꾹  도구 사용     Q  도구 전환     E  탑승     G·H  장난     우클릭  시점     V  전환"
@@ -258,6 +314,8 @@ func move_hint() -> String:
 	return title
 
 func work_hint() -> String:
+	if job==Job.HOME:
+		return "우리 집   ·   "+("노을 지는 저녁" if home.layout.night else "햇살 좋은 낮")
 	if job==Job.BIG_MOVE:
 		return move_hint()
 	if job==Job.BIG_WASH:
@@ -321,7 +379,7 @@ func build_menu() -> void:
 	info.size.x = 440
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
-	label_at(menu,"온라인 2인   /   v0.5",302,521,15,"946849")
+	label_at(menu,"온라인 2인   /   v0.6",302,521,15,"946849")
 	manual = panel(50,130,498,446)
 	manual.hide()
 	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)
@@ -404,6 +462,7 @@ func copy_code() -> void:
 	copy_button.text = "복사했어요!  상대에게 보내 주세요"
 
 func show_again() -> void:
+	planner.close()
 	cam.release_cursor()
 	hud.hide()
 	ledger.hide()
@@ -425,6 +484,7 @@ func enter() -> void:
 	refresh_book()
 
 func show_menu(reason: String) -> void:
+	planner.close()
 	var messages := {
 		"code":"초대 코드가 맞지 않아요. 복사한 코드를 확인하세요.",
 		"version":"서로 같은 버전의 게임을 사용해 주세요.",
@@ -471,6 +531,7 @@ func toggle_book() -> void:
 	refresh_book()
 
 func refresh_book() -> void:
+	planner.refresh()
 	cash.text = "%d 꿀" % book.data.cash
 	rows.text = "아직 거래가 없어요. 첫 배송은 360꿀!" if book.data.rows.is_empty() else ""
 	for r in book.data.rows.slice(page*7,page*7+7):
@@ -485,10 +546,24 @@ func buy(id: int) -> void:
 	request("buy"+str(id))
 
 func _input(e: InputEvent) -> void:
+	if planner.active:
+		planner.input(e)
+		return
 	if hud and hud.visible and not ledger.visible and not board.visible and not album.screen.visible:
 		cam.control(e)
 
+func close_game() -> void:
+	if closing:
+		return
+	closing = true
+	sound.stop_all()
+	link.close()
+	await get_tree().create_timer(0.16).timeout
+	get_tree().quit()
+
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
+		close_game()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and cam:
 		cam.release_cursor()
 
@@ -515,6 +590,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode == KEY_B or (ledger.visible and e.keycode == KEY_ESCAPE):
 		toggle_book()
 	elif not ledger.visible and not board.visible:
+		if e.keycode==KEY_U and job==Job.HOME:
+			planner.open()
+			return
 		if e.keycode==KEY_N:
 			minimap.enlarged = not minimap.enlarged
 			return
@@ -533,9 +611,12 @@ func _physics_process(dt: float) -> void:
 	link.poll()
 	if test:
 		smoke(dt)
-	if not hud.visible:
+	if not hud.visible and not planner.active:
 		return
-	if not test:
+	if planner.active:
+		motion[my] = Vector2.ZERO
+		acting[my] = false
+	elif not test:
 		acting[my] = not ledger.visible and not board.visible and not album.screen.visible and Input.is_key_pressed(KEY_F)
 		var stick := Vector2.ZERO if ledger.visible or board.visible or album.screen.visible else Vector2(
 			int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
@@ -596,16 +677,21 @@ func _process(dt: float) -> void:
 	move_visuals(my)
 	minimap.update_map()
 	sound.hear(self)
+	planner.update(dt)
+	if job==Job.HOME:
+		home.space.sightline(players[my].position)
 	if not hud.visible:
 		for tag in tags:
 			tag.hide()
 		return
 	work_ui()
 	hint.text = prompt()
-	timer_hint.text = "%02d분 %02d초"%[int(elapsed)/60,int(elapsed)%60]
+	timer_hint.text = "우리 집" if job==Job.HOME else "%02d분 %02d초"%[int(elapsed)/60,int(elapsed)%60]
 	room_status.text = quality
 	leave.text = "정말 나가기?" if Time.get_ticks_msec()<leave_until else "방 나가기"
 	cam.follow(self,dt)
+	if job==Job.HOME:
+		home.space.see_inside(cam,players)
 	for i in 2:
 		tags[i].visible = not ledger.visible and not board.visible and not album.screen.visible and not cam.is_position_behind(players[i].position) and (i==my or online)
 		tags[i].text = str(i+1)+"P"+("  나" if i==my else "")
@@ -620,6 +706,13 @@ func smoke(dt: float) -> void:
 	if not online and test_phase != 10 and not (pilot and pilot.phase==16):
 		return
 	test_clock += dt
+	if "--scenario=home" in args:
+		if not pilot:
+			pilot = load("res://tests/live_home.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC building, guest payment, stale edit, lamp, leave and return")
+			get_tree().quit(0)
+		return
 	if trades_test:
 		if not pilot:
 			pilot = load("res://tests/live_jobs.gd").new()

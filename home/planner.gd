@@ -1,0 +1,399 @@
+extends RefCounted
+const L = preload("res://home/layout.gd")
+const Art = preload("res://home/decor.gd")
+const Space = preload("res://home/yard_space.gd")
+const STEPS := [0.25,0.5,0.05]
+var g
+const BENEFITS := {
+	29:"설치 효과   운전할 때 제동력 향상",
+	30:"설치 효과   세차 분사력과 반동 증가",
+	31:"설치 효과   운반 중 손을 더 오래 유지",
+	32:"J에서 고른 내 사진을 액자에 표시",
+	33:"설치 효과   방지턱 충격 완화",
+	34:"설치 효과   물탱크 용량 50% 증가"}
+var active := false
+var inventory: Panel
+var header: Panel
+var tools: Panel
+var buttons := []
+var tabs := []
+var swatches := []
+var status: Label
+var action: Label
+var total: Label
+var message: Label
+var group_id := 0
+var step := 0
+var snap: Button
+var store_button: Button
+var selection := []
+var pending := 0
+var flash_until := 0
+var preview: Node3D
+var lines: Node3D
+var edges := []
+var center := Vector2.ZERO
+var zoom := 26.0
+var pointer := Vector2.ZERO
+var available := false
+var last_point := Vector2.INF
+
+func small(parent: Control,text: String,x: int,y: int,w: int,h: int,fn: Callable,fonts := 15) -> Button:
+	var control: Button = g.btn(parent,text,x,y,w,fn)
+	control.add_theme_font_size_override("font_size",fonts)
+	control.size = Vector2(w,h)
+	return control
+
+func color_button(b: Button,tint: String,ink: String) -> void:
+	var style := StyleBoxFlat.new()
+	style.set_corner_radius_all(8)
+	style.bg_color = Color(tint)
+	b.add_theme_stylebox_override("normal",style)
+	b.add_theme_color_override("font_color",Color(ink))
+
+func setup(game) -> void:
+	g = game
+	inventory = g.panel(18,18,306,684)
+	g.label_at(inventory,"우리 집 설계",20,18,24)
+	total = g.label_at(inventory,"",20,59,17,"267465")
+	small(inventory,"돌아가기",184,17,103,38,close)
+	for i in L.GROUPS.size():
+		var b := small(inventory,L.GROUPS[i],13+56*i,104,54,36,category.bind(i),12)
+		tabs.append(b)
+	for j in 11:
+		var b := small(inventory,"",17,155+36*j,272,32,choose.bind(j))
+		buttons.append(b)
+	message = g.label_at(inventory,"",18,562,15,"9c4936")
+	message.size = Vector2(274,48)
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	small(inventory,"되돌리기",17,623,128,41,undo)
+	store_button = small(inventory,"보관",155,623,133,41,store_item)
+	header = g.panel(344,18,918,61)
+	status = g.label_at(header,"",21,15,20)
+	action = g.label_at(header,"",540,20,15,"79564b")
+	tools = g.panel(344,629,918,73)
+	g.label_at(tools,"마감",19,24,16)
+	for j in L.PIGMENT.size():
+		var b := small(tools,"",69+41*j,17,36,37,dye.bind(j),19)
+		b.tooltip_text = L.TINTS[j]
+		swatches.append(b)
+	snap = small(tools,"",375,15,124,42,change_snap)
+	small(tools,"회전  E",509,15,107,42,turn.bind(6))
+	small(tools,"15°",625,15,72,42,turn.bind(1))
+	small(tools,"선택 취소  Esc",706,15,194,42,clear_selection)
+	hide_controls()
+	g.home.replied.connect(replied)
+	g.home.changed.connect(refresh)
+
+func hide_controls():
+	for c in [inventory,header,tools]:
+		c.hide()
+
+func open():
+	if active or g.job!=g.Job.HOME or not g.online:
+		return
+	if g.seat[g.my] or g.home.seated[g.my]>0:
+		g.album.announce("먼저 자리에서 일어나 주세요")
+		return
+	active = true
+	g.hud.hide()
+	g.room_ui.hide()
+	g.ledger.hide()
+	g.board.hide()
+	g.album.screen.hide()
+	g.cam.release_cursor()
+	g.home.space.decorating = true
+	g.home.space.sightline(Vector3.ZERO)
+	g.home.space.see_inside(g.cam,g.players)
+	for c in [inventory,header,tools]:
+		c.show()
+	g.cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	center = Vector2.ZERO
+	zoom = 26
+	pointer = Vector2(807,360)
+	build_grid()
+	camera()
+	selection = []
+	pending = 0
+	message.text = "물건을 클릭하면 옮길 수 있어요."
+	refresh()
+
+func close():
+	if not active:
+		return
+	clear_selection()
+	active = false
+	g.home.space.decorating = false
+	hide_controls()
+	if lines:
+		lines.queue_free()
+		lines = null
+	g.cam.start_view()
+	g.hud.visible = g.online
+	g.room_ui.visible = g.online
+
+func build_grid():
+	if lines:
+		lines.queue_free()
+	lines = g.group(g.home.space)
+	for x in range(-12,13):
+		g.box(lines,Vector3(x,0.118,0),Vector3(0.016 if x%2 else 0.031,0.005,20),"f0e0b6",0)
+	for z in range(-10,11):
+		g.box(lines,Vector3(0,0.118,z),Vector3(24,0.005,0.016 if z%2 else 0.031),"f0e0b6",0)
+	for side in [-1,1]:
+		g.box(lines,Vector3(side*12,0.128,0),Vector3(0.075,0.014,20),"fff0af",0)
+		g.box(lines,Vector3(0,0.128,side*10),Vector3(24,0.014,0.075),"fff0af",0)
+	g.batch_props(lines)
+
+func camera():
+	var focus := Vector3(center.x-zoom*0.218,0,center.y)
+	g.cam.size = zoom
+	g.cam.position = focus+Vector3(0,30,12)
+	g.cam.look_at(focus)
+
+func refresh():
+	if not active:
+		return
+	total.text = "공용 %s꿀    ·    %d / %d"%[g.book.data.cash,g.home.layout.rows.size(),L.CAPACITY]
+	for i in tabs.size():
+		color_button(tabs[i],"226b64" if i==group_id else "f1e4cf","fffaf1" if i==group_id else "795649")
+	for j in 11:
+		var b: Button = buttons[j]
+		b.visible = j<L.KINDS[group_id].size()
+		if not b.visible:
+			continue
+		var k: int = L.KINDS[group_id][j]
+		var in_stock := L.stock(g.home.layout,k)
+		var fee := "보관 %d"%in_stock if in_stock else "%d꿀"%L.price(k)
+		b.text = L.title(k)+"       "+fee
+		var on: bool = not selection.is_empty() and selection[L.KIND]==k
+		color_button(b,"c95838" if on else ("eee4d4" if j%2 else "f5eddf"),"fffaf2" if on else "4a3639")
+	for j in swatches.size():
+		var b: Button = swatches[j]
+		color_button(b,L.PIGMENT[j],"382c35" if j in [0,3,6] else "ffffff")
+		b.text = "✓" if not selection.is_empty() and selection[L.DYE]==j else ("↺" if j==0 else "")
+	snap.text = ("간격  %.2fm"%STEPS[step])
+	store_button.disabled = selection.is_empty() or selection[L.ID]==0
+	last_point = Vector2.INF
+	if not selection.is_empty() and BENEFITS.has(selection[L.KIND]):
+		message.text = BENEFITS[selection[L.KIND]]
+		flash_until = 0
+	elif flash_until==0:
+		message.text = "물건을 클릭하면 옮길 수 있어요."
+	if selection.is_empty():
+		status.text = "집 · 작업장 · 차고"
+		action.text = "WASD  이동     휠  확대     V  눈금     C  가운데"
+
+func category(i: int):
+	group_id = i
+	refresh()
+
+func choose(j: int):
+	if pending or j>=L.KINDS[group_id].size():
+		return
+	select([0,L.KINDS[group_id][j],0,0,0,0,1,g.home.layout.rev])
+
+func select(row: Array):
+	clear_selection()
+	selection = row.duplicate()
+	var uid: int = selection[L.ID]
+	if uid and g.home.space.pieces.has(uid):
+		g.home.space.pieces[uid].hide()
+	make_model()
+	refresh()
+
+func clear_selection():
+	if preview:
+		preview.queue_free()
+		preview = null
+	edges.clear()
+	if not selection.is_empty() and g.home.space and g.home.space.pieces.has(selection[L.ID]):
+		g.home.space.pieces[selection[L.ID]].show()
+	selection = []
+	available = false
+	refresh()
+
+func make_model():
+	if preview:
+		preview.queue_free()
+	edges.clear()
+	preview = g.group(g.home.space)
+	var k: int = selection[L.KIND]
+	Art.decorate(g,preview,k,selection[L.DYE])
+	g.batch_props(preview)
+	var size := L.extent(k)
+	for side in [-1,1]:
+		edges.append(g.box(preview,Vector3(side*(size.x/2+0.049),0.094,0),Vector3(0.071,0.039,size.z+0.18),"51be79",0))
+		edges.append(g.box(preview,Vector3(0,0.094,side*(size.z/2+0.049)),Vector3(size.x+0.18,0.039,0.071),"51be79",0))
+	preview.rotation.y = L.spin(selection)
+	preview.visible = false
+	last_point = Vector2.INF
+
+func dye(index: int) -> void:
+	if selection.is_empty() or pending:
+		return
+	selection[L.DYE] = index
+	make_model()
+	refresh()
+
+func turn(amount: int):
+	if not pending and not selection.is_empty():
+		selection[L.ANGLE] = posmod(selection[L.ANGLE]+amount,24)
+		preview.rotation.y = L.spin(selection)
+		last_point = Vector2.INF
+
+func change_snap():
+	step = (step+1)%STEPS.size()
+	refresh()
+
+func focused() -> bool:
+	return pointer.x>327 and pointer.y>83 and pointer.y<625
+
+func floor_point() -> Vector2:
+	var start: Vector3 = g.cam.project_ray_origin(pointer)
+	var dir: Vector3 = g.cam.project_ray_normal(pointer)
+	var pos := start+dir*((0.083-start.y)/dir.y)
+	return Vector2(pos.x,pos.z)
+
+func pick():
+	var origin: Vector3 = g.cam.project_ray_origin(pointer)
+	var dir: Vector3 = g.cam.project_ray_normal(pointer)
+	var query := PhysicsRayQueryParameters3D.create(origin,origin+dir*120,1)
+	var hit: Dictionary = g.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit and hit.collider.has_meta("piece"):
+		var id: int = hit.collider.get_meta("piece")
+		select(g.home.space.rows[id])
+		return
+	var point := floor_point()
+	var best := -1
+	var row := []
+	for r in g.home.layout.rows:
+		if not r[L.OUT]:
+			continue
+		var off := (point-L.point(r)).rotated(L.spin(r))
+		var size := L.extent(r[L.KIND])
+		var rank := L.layer(r[L.KIND])
+		if absf(off.x)<=size.x/2 and absf(off.y)<=size.z/2 and rank>best:
+			row = r
+			best = rank
+	if row:
+		select(row)
+
+func ghost():
+	if not preview or selection.is_empty():
+		return
+	var k: int = selection[L.KIND]
+	preview.visible = focused()
+	var pointer_at := floor_point() if focused() else Vector2(0,0)
+	var now := pointer_at.snapped(Vector2.ONE*STEPS[step])
+	if now==last_point:
+		return
+	last_point = now
+	selection[L.X] = roundi(now.x*100)
+	selection[L.Z] = roundi(now.y*100)
+	preview.position = Space.world_position(selection)
+	var problem := L.valid_position(g.home.layout,selection,g.home.space.obstacles())
+	var cost := 0
+	var note := "이동"
+	if selection[L.ID]==0:
+		selection[L.REV] = g.home.layout.rev
+		var stock := L.stock(g.home.layout,k)
+		cost = 0 if stock else L.price(k)
+		note = "보관함에서 꺼내기" if stock else "새로 구매  %d꿀"%cost
+		if cost>g.book.data.cash:
+			problem = "공동 잔액 부족"
+	available = problem.is_empty()
+	for edge in edges:
+		edge.material_override = g.paint("34b56b" if available else "ff4436")
+	status.text = "%s     ·     %s     ·     %d°"%[L.title(k),note,selection[L.ANGLE]*15]
+	action.text = "클릭  배치     우클릭  회전     Shift + 우클릭  15°" if available or not focused() else problem
+
+func submit(command: String):
+	if pending:
+		return
+	pending = Time.get_ticks_msec()+4500
+	g.request(g.home.WIRE+command)
+
+func place():
+	if pending:
+		return
+	if selection.is_empty():
+		pick()
+		return
+	ghost()
+	if available:
+		submit("set,"+",".join(selection))
+
+func store_item():
+	if selection.is_empty() or not selection[L.ID]:
+		return
+	var row := selection.duplicate()
+	row[L.OUT] = 0
+	row[L.X] = 0
+	row[L.Z] = 0
+	submit("set,"+",".join(row))
+
+func undo():
+	if not pending:
+		clear_selection()
+		submit("undo")
+
+func replied(text: String,success: bool):
+	pending = 0
+	if not active:
+		return
+	if success or text=="상대가 먼저 옮겼어요":
+		clear_selection()
+	message.text = text
+	flash_until = Time.get_ticks_msec()+3200
+	g.sound.cue("order" if success else "bonk",-21.0)
+	refresh()
+
+func update(dt: float):
+	if not active:
+		return
+	if pending and Time.get_ticks_msec()>pending:
+		replied("연결 상태를 확인하세요",false)
+	if flash_until and Time.get_ticks_msec()>flash_until:
+		flash_until = 0
+		message.text = "새 물건은 확정할 때 결제돼요."
+	var direction := Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+	if direction.length_squared()>0:
+		center = (center+direction.normalized()*dt*zoom*0.62).clamp(Vector2(-12,-10),Vector2(12,10))
+		camera()
+	ghost()
+
+func input(event: InputEvent):
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_U: close()
+			KEY_ESCAPE:
+				if selection.is_empty():
+					close()
+				else:
+					clear_selection()
+			KEY_E: turn(1 if event.shift_pressed else 6)
+			KEY_V: lines.visible = not lines.visible
+			KEY_C:
+				center = Vector2.ZERO
+				zoom = 26
+				camera()
+			KEY_Z:
+				if event.ctrl_pressed:
+					undo()
+			_: return
+		g.get_viewport().set_input_as_handled()
+	if event is InputEventMouse:
+		pointer = event.position
+	if event is InputEventMouseButton and event.pressed and focused():
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			place()
+		elif event.button_index==MOUSE_BUTTON_RIGHT:
+			turn(1 if event.shift_pressed else 6)
+		elif event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
+			var before := floor_point()
+			zoom = clampf(zoom*(1.13 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else 0.884),6.5,31.0)
+			camera()
+			center = (center+before-floor_point()).clamp(Vector2(-12,-10),Vector2(12,10))
+			camera()
+		g.get_viewport().set_input_as_handled()

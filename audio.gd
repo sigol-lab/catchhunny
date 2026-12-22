@@ -77,3 +77,11 @@ func hear(g) -> void:
 	if g.work_done>last_clean:
 		cue("splash" if g.job in [1,4] else "grab",-23)
 	last_clean = g.work_done
+
+func stop_all() -> void:
+	state = 2
+	for channel in get_children():
+		if channel is AudioStreamPlayer:
+			channel.stop()
+			channel.stream = null
+	library.clear()

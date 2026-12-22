@@ -1,7 +1,7 @@
 extends "res://play.gd"
 
 # Jobs share the same village, two characters and cashbook.
-enum Job { MOVE, WASH, CLEAN, BIG_MOVE, BIG_WASH, BIG_CLEAN }
+enum Job { MOVE, WASH, CLEAN, BIG_MOVE, BIG_WASH, BIG_CLEAN, HOME }
 const BIN_POSITIONS := [Vector3(-3.8,0,1.1), Vector3(3.8,0,1.1)]
 const LITTER_POINTS := [Vector2(-1,4),Vector2(1,4),Vector2(3,2.9),Vector2(-3,2.9),
 	Vector2(-1,-1.9),Vector2(1,-1.9),Vector2(-5.3,4.7),Vector2(5.3,4.7),
@@ -29,6 +29,9 @@ var work_done := 0
 var bin_labels := []
 
 signal round_started
+
+func job_uses_tires() -> bool:
+	return job in [Job.BIG_MOVE,Job.BIG_WASH,Job.HOME]
 
 func setup_work() -> void:
 	wash_root = group(truck)
@@ -173,7 +176,7 @@ func act(i: int, key: String) -> void:
 	if key=="reset":
 		vote(i,job)
 		return
-	if job in [Job.MOVE,Job.BIG_MOVE,Job.BIG_WASH]:
+	if job in [Job.MOVE,Job.BIG_MOVE,Job.BIG_WASH,Job.HOME]:
 		super.act(i,key)
 		return
 	if hit[i]>0.22:

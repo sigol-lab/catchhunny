@@ -92,6 +92,16 @@ func follow(game, dt: float) -> void:
 		angle = vehicle_yaw+relative_yaw
 		arm += 3.7
 		tilt = maxf(tilt,0.38)
+	elif game.job==6:
+		var indoors := smoothstep(0.0,2.0,-aim.z)
+		tilt = maxf(tilt,lerpf(0.34,0.85,indoors))
+		if game.home.seated[me]>0:
+			tilt = maxf(pitch,0.42)
+			arm = minf(distance,5.28)
+			if game.home.seated[1-me]==game.home.seated[me]:
+				aim = aim.lerp(game.players[1-me].global_position+Vector3.UP*1.04,0.48)
+	elif game.job==5 and absf(aim.x)>3.4:
+		tilt = maxf(tilt,0.73)
 	elif game.job==3 and game.grabbing[me]>=0:
 		var load_pos: Vector3 = game.loads[game.grabbing[me]].global_position
 		aim = aim.lerp(load_pos,0.46)

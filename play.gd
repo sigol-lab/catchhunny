@@ -4,6 +4,7 @@ const Wallet = preload("res://wallet.gd")
 const START := Vector3(0,0,-3)
 const SIDES := [-1,1]
 var book := Wallet.new()
+var equipment := 0
 var players: Array[CharacterBody3D] = []
 var dolls := []
 var truck := CharacterBody3D.new()
@@ -290,10 +291,17 @@ func lift(dt: float) -> void:
 	else:
 		rest_time = 0
 
+func job_uses_tires() -> bool:
+	return false
+
+func fitted(k: int) -> bool:
+	return (equipment & (1<<(k-28)))!=0
+
 func steer_truck(dt: float) -> void:
 	horn = maxf(0,horn-dt)
 	var control: Vector2 = motion[driver] if driver>=0 and (not parked or finished) else Vector2.ZERO
-	speed = move_toward(speed,-control.y*8,dt*(12 if absf(control.y)<0.05 else 5))
+	var braking := 14.75 if fitted(29) and job_uses_tires() else 12.0
+	speed = move_toward(speed,-control.y*8,dt*(braking if absf(control.y)<0.05 else 5))
 	var angle := -control.x*clampf(speed*0.45,-1.45,1.45)*dt
 	truck.rotate_y(angle)
 	if truck.test_move(truck.transform,Vector3.ZERO,null,0.001,true):

@@ -415,7 +415,7 @@ func lift_piece(i: int, dt: float) -> void:
 		b.apply_force(force.limit_length(510),arm)
 		var horizontal := Vector2(goal.x-grip.x,goal.z-grip.z).length()
 		stalled[p] = stalled[p]+dt if horizontal>1.47 else 0.0
-		if stalled[p]>0.52:
+		if stalled[p]>(0.79 if fitted(31) else 0.52):
 			unhold(p)
 
 func load_motion(i: int, local_accel: Vector2, dt: float) -> void:
@@ -458,9 +458,9 @@ func move_tick(dt: float) -> void:
 	belt_timer = maxf(0,belt_timer-dt)
 	for z in [-21,-32,-41]:
 		if (last_truck_z-z)*(truck.position.z-z)<0:
-			truck_rock = absf(speed)*0.045
+			truck_rock = absf(speed)*(0.031 if fitted(33) else 0.045)
 			if absf(speed)>5.4:
-				truck_risk += 0.59
+				truck_risk += 0.46 if fitted(33) else 0.59
 	last_truck_z = truck.position.z
 	if straps_on or packed_count()==0:
 		truck_risk = 0

@@ -209,12 +209,12 @@ func wash_vans(dt: float) -> void:
 			continue
 		var target_index: int = aiming[p]
 		if nozzle[p]!=1:
-			water_level[p] = maxf(0,water_level[p]-dt/30.0)
+			water_level[p] = maxf(0,water_level[p]-dt/(45.0 if fitted(34) else 30.0))
 		if target_index>=0:
 			var spot: Dictionary = spots[target_index]
 			var dir := worker.position.direction_to(truck.to_global(spot.p))
 			worker.rotation.y = atan2(dir.x,dir.z)
-			var rate := dt*(0.87 if nozzle[p]==0 else 0.93)
+			var rate := dt*(0.87 if nozzle[p]==0 else 0.93)*(1.17 if fitted(30) else 1.0)
 			if nozzle[p]==1:
 				var tangent: Vector3 = truck.basis*spot.normal.cross(Vector3.UP)
 				var slip := change.dot(tangent)
@@ -226,7 +226,7 @@ func wash_vans(dt: float) -> void:
 				completed_by = p
 		if nozzle[p]!=1:
 			var line := worker.basis.z
-			impulses[p] -= line*dt*2.75
+			impulses[p] -= line*dt*(4.1 if fitted(30) else 2.75)
 			var gap := players[1-p].position-worker.position
 			if not seat[1-p] and gap.length()<3.55 and gap.normalized().dot(line)>0.90 and (target_index<0 or gap.length()<worker.position.distance_to(truck.to_global(spots[target_index].p))):
 				impulses[1-p] += line*dt*21

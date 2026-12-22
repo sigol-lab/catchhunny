@@ -1,9 +1,11 @@
 extends RefCounted
 
+const Layout = preload("res://home/layout.gd")
+
 const ITEMS := ["트럭 살구색 도장", "소파 민트색 커버", "커플 빨간 베레모"]
 const COST := [120, 90, 160]
-const JOBS := ["빵집 소파 배송","목장 트럭 세차","창고 앞 분리수거","스무 살림 이삿날","마을 세차 대작전","축제 뒤 대청소"]
-const PAY := [360,300,320,2100,1950,2000]
+const JOBS := ["빵집 소파 배송","목장 트럭 세차","창고 앞 분리수거","스무 살림 이삿날","마을 세차 대작전","축제 뒤 대청소","우리 집"]
+const PAY := [360,300,320,2100,1950,2000,0]
 var path := "user://farm_v1.json"
 var data := {"cash":0, "owned":[], "rows":[]}
 var writable := true
@@ -35,6 +37,11 @@ func load_book() -> void:
 		if not valid_book(value):
 			writable = false
 			continue
+		if value.has("plot"):
+			value.plot = Layout.clean(value.plot)
+			if value.plot.is_empty():
+				writable = false
+				continue
 		from_backup = file!=path
 		writable = true
 		data = value
@@ -46,7 +53,7 @@ func load_book() -> void:
 func record(who: int, item: int, job := 0) -> bool:
 	if not writable or item < -1 or item >= ITEMS.size():
 		return false
-	if job < 0 or job >= JOBS.size():
+	if job < 0 or job >= JOBS.size() or (item<0 and PAY[job]==0):
 		return false
 	var change: int = PAY[job] if item == -1 else -COST[item]
 	if item >= 0 and (item in data.owned or data.cash + change < 0):

@@ -2,11 +2,16 @@ extends "res://art.gd"
 
 var training_area: Node3D
 var training_ground: StaticBody3D
+var day_sun: DirectionalLight3D
+var day_env: Environment
+var daylight: ProceduralSkyMaterial
 
 func landscape() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var air := ProceduralSkyMaterial.new()
+	daylight = air
+	day_env = env
 	air.sky_top_color = Color("559bc6")
 	air.sky_horizon_color = Color("ffeecc")
 	air.sky_curve = 0.38
@@ -25,6 +30,7 @@ func landscape() -> void:
 	add_child(sky)
 	sky.environment = env
 	var sun := DirectionalLight3D.new()
+	day_sun = sun
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-52,-32,0)
 	sun.shadow_enabled = true

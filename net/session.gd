@@ -20,6 +20,23 @@ var last_direction := Vector2.ZERO
 var last_sent := 0
 var guest_rows := []
 var syncing := false
+var home := preload("res://home/controller.gd").new()
+var allowance := 8.0
+
+func configure_work(next: int, view_only: bool) -> void:
+	super.configure_work(next,view_only)
+	home.enter(self)
+
+func tick(dt: float) -> void:
+	if job==Job.HOME:
+		home.tick(dt)
+	else:
+		super.tick(dt)
+
+func animate(dt: float) -> void:
+	super.animate(dt)
+	if job==Job.HOME:
+		home.animate()
 
 func init_link() -> void:
 	link.problem.connect(leave_room)
@@ -33,14 +50,22 @@ func open_room(is_host: bool, text: String) -> void:
 	started = true
 	room_code = ""
 	book = Wallet.new()
+	home.reset()
 	if "--smoke" in OS.get_cmdline_user_args():
-		book.path = "user://test_"+str(OS.get_process_id())+".json"
+		var isolated := OS.get_environment("CH_TEST_INVITE").get_base_dir()
+		if isolated.is_empty() or not isolated.is_absolute_path():
+			isolated = "user://"
+		book.path = isolated.path_join("test_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()])
 	if is_host:
 		book.load_book()
 	round_id = 0
 	var args := OS.get_cmdline_user_args()
 	var practice := "--smoke" in args and not "--scenario=move20" in args
-	configure_work(Job.BIG_MOVE if is_host and not practice else Job.MOVE,true)
+	var start := Job.HOME
+	if "--scenario=move20" in args or "--scenario=home" in args:
+		start = Job.HOME if "--scenario=home" in args else Job.BIG_MOVE
+		practice = false
+	configure_work(start if is_host and not practice else Job.MOVE,true)
 	sofa.freeze = true
 	save_error = false
 	decorate()
@@ -84,6 +109,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 					for j in items.size():
 						items[j].freeze = disposed[j] or j in held
 				sync_book()
+				home.transmit()
 			joined.emit()
 		"-":
 			if my == 1:
@@ -113,9 +139,11 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 		"A":
 			if my == 0 and online:
 				var now := Time.get_ticks_msec()
-				if now-last_action >= 30:
+				allowance = minf(8,allowance+(now-last_action)*0.018)
+				last_action = now
+				if allowance>=1.0:
+					allowance -= 1.0
 					decide(1,body.get_string_from_ascii())
-					last_action = now
 		"F":
 			if my == 1 and online:
 				receive_state(body)
@@ -128,6 +156,8 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 
 func sync_book() -> void:
 	decorate()
+	if job==Job.HOME and home.space:
+		home.space.apply(home.layout)
 	book_changed.emit()
 	if online and my == 0:
 		# History is sent in bounded pages so a long-running save cannot
@@ -165,10 +195,12 @@ func receive_book(payload: PackedByteArray) -> void:
 		book.data = {"cash":int(d.cash),"owned":d.owned,"rows":guest_rows.duplicate()}
 		syncing = false
 		decorate()
+		if job==Job.HOME and home.space:
+			home.space.apply(home.layout)
 		book_changed.emit()
 
-func receive_world(_body: PackedByteArray) -> void:
-	pass
+func receive_world(body: PackedByteArray) -> void:
+	home.receive(body)
 
 func request(key: String) -> void:
 	if not online:
@@ -179,8 +211,10 @@ func request(key: String) -> void:
 		link.send("A",key.to_ascii_buffer())
 
 func decide(i: int,key: String) -> void:
-	if key in ["vote0","vote1","vote2","vote3","vote4","vote5"]:
+	if key in ["vote0","vote1","vote2","vote3","vote4","vote5","vote6"]:
 		vote(i,int(key.right(1)))
+	elif job==Job.HOME and home.consume(i,key):
+		return
 	elif key in ["buy0","buy1","buy2"]:
 		var id := int(key.right(1))
 		if book.record(i,id):
@@ -226,6 +260,8 @@ func encode_state() -> PackedByteArray:
 		var packed := fields.to_byte_array()
 		packed.append_array(pack_sweep())
 		return packed
+	elif job==Job.HOME:
+		fields.append_array([home.seated[0],home.seated[1],home.seat_side[0],home.seat_side[1]])
 	return fields.to_byte_array()
 
 func receive_state(payload: PackedByteArray) -> void:
@@ -237,7 +273,7 @@ func receive_state(payload: PackedByteArray) -> void:
 		if not is_finite(value) or absf(value)>1000000:
 			return
 	var new_job := int(f[46])
-	var expected := [55,59+spots.size(),57+8*items.size(),63+8*Catalog.DATA.size(),62+spots.size(),60 if sweep else -1]
+	var expected := [55,59+spots.size(),57+8*items.size(),63+8*Catalog.DATA.size(),62+spots.size(),60 if sweep else -1,59]
 	if new_job<0 or new_job>=expected.size() or f.size()!=expected[new_job]:
 		return
 	if new_job!=job or int(f[47])!=round_id:
@@ -298,6 +334,10 @@ func receive_state(payload: PackedByteArray) -> void:
 		if route.shattered!=int(f[59]):
 			route.set_glass(int(f[59]),not target.is_empty())
 		unpack_sweep(payload.slice(240))
+	elif new_job==Job.HOME:
+		for i in 2:
+			home.seated[i] = clampi(int(f[55+i]),-1,home.Layout.CAPACITY)
+			home.seat_side[i] = clampi(int(f[57+i]),-1,1)
 	var poses := []
 	for k in range(0,28,7):
 		var q := Quaternion(f[k+3],f[k+4],f[k+5],f[k+6])

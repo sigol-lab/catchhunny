@@ -46,6 +46,27 @@ func setup(g) -> void:
 	caption = g.label_at(screen,"",205,588,17)
 	g.btn(screen,"이전 사진",28,579,135,advance.bind(1))
 	g.btn(screen,"다음 사진",676,579,135,advance.bind(-1))
+	g.btn(screen,"집 액자에 걸기",482,579,176,set_picture)
+	if not g.test and not "--capture" in g.args and FileAccess.file_exists("user://picture.txt"):
+		var chosen := FileAccess.get_file_as_string("user://picture.txt")
+		if chosen.begins_with(folder+"/") and chosen.ends_with("_frame.png") and not chosen.contains(".."):
+			g.home.image_path = chosen
+
+func set_picture() -> void:
+	if file_list.is_empty() or not slide.texture:
+		return
+	var g = get_parent()
+	var chosen := file_list[moment_index]
+	var file := FileAccess.open("user://picture.txt",FileAccess.WRITE)
+	if not file:
+		caption.text = "설정 저장 실패"
+		return
+	file.store_string(chosen)
+	file.close()
+	g.home.image_path = chosen
+	if g.home.space:
+		g.home.space.photo(chosen)
+	caption.text = "내 PC의 액자에 걸었어요"
 
 func open_folder() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)

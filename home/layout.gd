@@ -1,0 +1,244 @@
+extends RefCounted
+# Packed rows use integers so comparisons and prices are identical on both PCs.
+enum { ID, KIND, X, Z, ANGLE, DYE, OUT, REV, WIDTH }
+const Catalog = preload("res://furniture.gd")
+const LAND := Rect2(-12,-10,24,20)
+const CAPACITY := 168
+const TINTS := ["기본","살구","바다","레몬","숲","라일락","크림"]
+const PIGMENT := ["e4bb88","dc7257","4d91b2","e5a735","52926c","99669e","f4dbb8"]
+const GROUPS := ["거실","살림","벽·바닥","작업장","마당"]
+const KINDS := [
+	[0,1,2,3,4,6,8,17,18,24,32],
+	[5,7,9,10,11,12,13,14,15,16,19],
+	[20,21,22,23,25,26,27],
+	[28,29,30,31,33,34],
+	[35,36,37,38,39,40]]
+const PRICE := [185,150,95,65,75,145,160,80,65,85,160,240,190,210,45,235,225,65,35,55]
+const EXTRAS := [
+	["널판 벽",35,Vector3(2.0,2.38,0.19)],
+	["창문 벽",50,Vector3(2.0,2.38,0.19)],
+	["문틀",40,Vector3(2.0,2.38,0.22)],
+	["반 칸 벽",20,Vector3(1.0,2.38,0.19)],
+	["체크 러그",50,Vector3(2.65,0.028,1.85)],
+	["참나무 마루",30,Vector3(2.0,0.04,2.0)],
+	["벽돌 길",25,Vector3(2.0,0.04,2.0)],
+	["차고 타일",40,Vector3(2.0,0.04,2.0)],
+	["목공 작업대",310,Vector3(2.48,1.91,0.9)],
+	["타이어 선반",215,Vector3(1.89,1.88,0.82)],
+	["공기 압축기",150,Vector3(1.4,1.13,0.79)],
+	["양문 공구함",175,Vector3(1.52,1.25,0.77)],
+	["추억 액자",95,Vector3(1.9,2.03,0.47)],
+	["정비 리프트",490,Vector3(4.38,3.15,0.94)],
+	["세차 호스",125,Vector3(1.13,1.6,0.85)],
+	["낮은 울타리",30,Vector3(2,0.95,0.17)],
+	["마을 가로등",105,Vector3(0.55,2.58,0.55)],
+	["꽃 상자",45,Vector3(1.4,0.73,0.56)],
+	["벤치",95,Vector3(2.12,1.08,0.86)],
+	["둥근 나무",75,Vector3(0.82,3.52,0.82)],
+	["우편함",55,Vector3(0.62,1.47,0.69)]
+]
+var history := [[],[]]
+
+static func kind_count() -> int:
+	return 20+EXTRAS.size()
+
+static func title(k: int) -> String:
+	return Catalog.DATA[k][0] if k<20 else EXTRAS[k-20][0]
+
+static func price(k: int) -> int:
+	return PRICE[k] if k<20 else EXTRAS[k-20][1]
+
+static func extent(k: int) -> Vector3:
+	return Catalog.DATA[k][2] if k<20 else EXTRAS[k-20][2]
+
+static func layer(k: int) -> int:
+	return 0 if k in [25,26,27] else (1 if k==24 else 2)
+
+static func point(row: Array) -> Vector2:
+	return Vector2(row[X],row[Z])*0.01
+
+static func spin(row: Array) -> float:
+	return row[ANGLE]*PI/12.0
+
+static func initial() -> Dictionary:
+	var rows := []
+	for j in 8:
+		rows.append([rows.size()+1,21 if j%3==1 else 20,-1050+200*j,-850,0,0,1,0])
+	for x in [-1150,-350,450]:
+		for j in 3:
+			rows.append([rows.size()+1,21 if j==1 else 20,x,-741+200*j,6,0,1,0])
+	for j in 4:
+		rows.append([rows.size()+1,22 if j==2 else (21 if j==0 else 20),-1050+200*j,-230,0,0,1,0])
+	for row in [[0,-917,-635,0],[4,-917,-473,0],[3,-1070,-626,0],[18,-431,-316,0],
+			[28,-75,-770,0],[19,300,-756,21],[2,-55,-499,4],[35,-982,388,0],
+			[37,-991,438,0],[40,231,675,3],[38,-509,331,0],[32,-473,-773,0]]:
+		rows.append([rows.size()+1,row[0],row[1],row[2],row[3],0,1,0])
+	return {"v":1,"rev":0,"rows":rows,"night":false}
+
+static func clean(raw: Variant) -> Dictionary:
+	if not raw is Dictionary or not raw.has_all(["v","rev","rows","night"]) or raw.v!=1 or not raw.night is bool:
+		return {}
+	if not raw.rows is Array or raw.rows.size()>CAPACITY or not number(raw.rev,0,2000000000):
+		return {}
+	var rows := []
+	for entry in raw.rows:
+		if not entry is Array or entry.size()!=WIDTH:
+			return {}
+		var limits := [CAPACITY,kind_count()-1,1200,1000,23,TINTS.size()-1,1,int(raw.rev)]
+		var row := []
+		for i in WIDTH:
+			if not number(entry[i],-limits[i] if i in [X,Z] else 0,limits[i]):
+				return {}
+			row.append(int(entry[i]))
+		if row[ID]!=rows.size()+1:
+			return {}
+		rows.append(row)
+	return {"v":1,"rev":int(raw.rev),"rows":rows,"night":raw.night}
+
+static func number(n: Variant,lo: int,hi: int) -> bool:
+	return (n is int or n is float) and n>=lo and n<=hi and n==int(n)
+
+static func stock(plot: Dictionary,k: int) -> int:
+	var count := 0
+	for r in plot.rows:
+		if r[KIND]==k and not r[OUT]:
+			count += 1
+	return count
+
+# Separating-axis tests for the rotated footprints. Thin trim may touch at corners.
+static func rectangle(center: Vector2, size: Vector3, angle: float) -> Array:
+	return [center,Vector2.RIGHT.rotated(-angle)*size.x/2,Vector2.DOWN.rotated(-angle)*size.z/2]
+
+static func footprint(row: Array) -> Array:
+	return rectangle(point(row),extent(row[KIND]),spin(row))
+
+static func overlap(a: Array,b: Array,epsilon := 0.008) -> bool:
+	var offset: Vector2 = a[0]-b[0]
+	for axis in [a[1],a[2],b[1],b[2]]:
+		var unit: Vector2 = axis.normalized()
+		var reach := absf(a[1].dot(unit))+absf(a[2].dot(unit))+absf(b[1].dot(unit))+absf(b[2].dot(unit))
+		if absf(offset.dot(unit))+epsilon>=reach:
+			return false
+	return true
+
+static func valid_position(plot: Dictionary,row: Array,obstacles: Array) -> String:
+	var k: int = row[KIND]
+	var shape := footprint(row)
+	for i in [1,-1]:
+		for j in [1,-1]:
+			var corner: Vector2 = shape[0]+i*shape[1]+j*shape[2]
+			if not LAND.grow(0.004).has_point(corner):
+				return "집터 밖이에요"
+	for r in plot.rows:
+		if r[ID]==row[ID] or not r[OUT] or layer(r[KIND])!=layer(k):
+			continue
+		var trim: bool = k in [20,21,22,23,35] and r[KIND] in [20,21,22,23,35]
+		if overlap(shape,footprint(r),0.107 if trim else 0.011):
+			return title(r[KIND])+"와 겹쳐요"
+	if layer(k)==2:
+		var entry := rectangle(Vector2(0,3.2),Vector3(3.68,1,1.7),0.0)
+		if overlap(shape,entry):
+			return "현관 앞 시작 지점을 비워 주세요"
+		for other in obstacles:
+			if overlap(shape,other):
+				return "사람이나 트럭이 서 있어요"
+	return ""
+
+# A player sends intent only. Prices, revisions and reusable stock belong to the host.
+func transact(book, p: int, cmd: String, obstacles: Array, occupied: Array) -> String:
+	if not book.writable or not book.data.has("plot"):
+		return "저장 폴더를 확인해 주세요"
+	var plot: Dictionary = book.data.plot
+	var next: Dictionary = book.data.duplicate(true)
+	if cmd=="night":
+		next.plot.night = not plot.night
+		next.plot.rev += 1
+		return "조명 전환" if book.save(next) else "저장 실패"
+	var row := []
+	var old := []
+	var price_now := 0
+	var undoing := cmd=="undo"
+	var undo_list: Array = history[p]
+	var status := "배치 완료"
+	if undoing:
+		while not undo_list.is_empty():
+			var entry: Array = undo_list.back()
+			if plot.rows[entry[0]-1][REV]==entry[1]:
+				row = entry[2].duplicate()
+				break
+			undo_list.pop_back()
+		if row.is_empty():
+			return "되돌릴 배치가 없어요"
+		status = "이동 취소" if row[OUT] else "보관함으로 이동"
+	else:
+		var bits := cmd.split(",")
+		if bits.size()!=9 or bits[0]!="set":
+			return "잘못된 요청"
+		var limit := [CAPACITY,kind_count()-1,1200,1000,23,TINTS.size()-1,1,plot.rev]
+		for i in WIDTH:
+			if not bits[i+1].is_valid_int():
+				return "잘못된 요청"
+			var v := int(bits[i+1])
+			if not number(v,-limit[i] if i in [X,Z] else 0,limit[i]):
+				return "잘못된 요청"
+			row.append(v)
+		if row[ID]==0:
+			if row[REV]!=plot.rev:
+				return "가구 목록이 바뀌었어요. 다시 놓아 주세요"
+			if not row[OUT]:
+				return "먼저 가구를 골라 주세요"
+			for stored in plot.rows:
+				if not stored[OUT] and stored[KIND]==row[KIND]:
+					row[ID] = stored[ID]
+					old = stored.duplicate()
+					break
+			if row[ID]==0:
+				if plot.rows.size()>=CAPACITY:
+					return "보관함의 물건을 사용해 주세요"
+				price_now = price(row[KIND])
+				if book.data.cash<price_now:
+					return "공동 잔액이 부족해요"
+				row[ID] = plot.rows.size()+1
+				old = row.duplicate()
+				old[OUT] = 0
+		else:
+			if row[ID]>plot.rows.size():
+				return "가구를 다시 골라 주세요"
+			old = plot.rows[row[ID]-1].duplicate()
+			if row[REV]!=old[REV] or row[KIND]!=old[KIND] or not old[OUT]:
+				return "상대가 먼저 옮겼어요"
+			if not row[OUT]:
+				status = "보관함으로 이동"
+	if row[ID] in occupied:
+		return "사용 중인 가구예요"
+	if row[OUT]:
+		var error := valid_position(plot,row,obstacles)
+		if error!="":
+			return error
+	var previous_rev: int = row[REV]
+	next.plot.rev += 1
+	row[REV] = next.plot.rev
+	if row[ID]>plot.rows.size():
+		next.plot.rows.append(row)
+	else:
+		next.plot.rows[row[ID]-1] = row
+	if price_now>0:
+		next.cash -= price_now
+		next.rows.push_front([Time.get_datetime_string_from_system(false,true),p,title(row[KIND]),-price_now,next.cash])
+		status = "%s 구매   −%d꿀"%[title(row[KIND]),price_now]
+	if not book.save(next):
+		return "저장 실패"
+	if undoing:
+		undo_list.pop_back()
+		# Consecutive edits on one object may be reverted in sequence.
+		for i in range(undo_list.size()-1,-1,-1):
+			var candidate: Array = undo_list[i]
+			if candidate[0]==row[ID]:
+				if candidate[1]==previous_rev:
+					candidate[1] = row[REV]
+				break
+	else:
+		undo_list.append([row[ID],row[REV],old])
+		if undo_list.size()>30:
+			undo_list.pop_front()
+	return status
