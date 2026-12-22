@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="Catch hunny"
-run/main_scene="res://board.tscn"
+run/main_scene="res://yard.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
 [display]

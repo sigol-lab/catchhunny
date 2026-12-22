@@ -1,0 +1,154 @@
+extends Node3D
+
+
+const MILK := "fff1d0"
+const DARK := "42303a"
+const TEAL := "238e88"
+const RED := "df5542"
+const WOOD := "b97949"
+var mats := {}
+var meshes := {}
+
+func group(parent: Node, pos := Vector3.ZERO) -> Node3D:
+	var n := Node3D.new()
+	parent.add_child(n)
+	n.position = pos
+	return n
+
+func paint(hex: String) -> StandardMaterial3D:
+	if not mats.has(hex):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(hex)
+		m.roughness = 0.79
+		mats[hex] = m
+	return mats[hex]
+
+func piece(parent: Node, mesh: Mesh, pos: Vector3, color: String) -> MeshInstance3D:
+	var a := MeshInstance3D.new()
+	a.mesh = mesh
+	a.material_override = paint(color)
+	parent.add_child(a)
+	a.position = pos
+	return a
+
+func ball(parent: Node, pos: Vector3, size: Vector3, color: String) -> MeshInstance3D:
+	if not meshes.has("orb"):
+		var orb := SphereMesh.new()
+		orb.radial_segments = 20
+		orb.rings = 12
+		meshes.orb = orb
+	var n := piece(parent, meshes.orb, pos, color)
+	n.scale = size
+	return n
+
+# Project a subdivided cube onto the rounded edges of an inner box.
+func rounded(size: Vector3, r: float) -> Mesh:
+	var key := str(size, r)
+	if meshes.has(key):
+		return meshes[key]
+	if r == 0:
+		var cube := BoxMesh.new()
+		cube.size = size
+		meshes[key] = cube
+		return cube
+	var half := size * 0.5
+	r = minf(r, half[half.min_axis_index()] * 0.98)
+	var inner := half - Vector3.ONE * r
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for axis in 3:
+		var u := (axis+1)%3
+		var v := (axis+2)%3
+		for signum in [-1,1]:
+			var pts: Array[Vector3] = []
+			for i in 6:
+				for j in 6:
+					var p := Vector3.ZERO
+					p[axis] = half[axis]*signum
+					p[u] = (inner[u]+absf(i-2.5)*r*0.5-r*0.25)*signf(i-2.5)*signum
+					p[v] = (inner[v]+absf(j-2.5)*r*0.5-r*0.25)*signf(j-2.5)
+					pts.append(p)
+			for i in 5:
+				for j in 5:
+					for offset in [0,1,6,6,1,7]:
+						var p := pts[6*i+j+offset]
+						var base := p.clamp(-inner, inner)
+						var normal := (p-base).normalized()
+						st.set_normal(normal)
+						st.add_vertex(base + normal*r)
+	st.index()
+	meshes[key] = st.commit()
+	return meshes[key]
+
+func box(parent: Node, pos: Vector3, size: Vector3, color: String, r := 0.04) -> MeshInstance3D:
+	return piece(parent, rounded(size,r), pos, color)
+
+func solid(parent: CollisionObject3D, pos: Vector3, size: Vector3) -> void:
+	var c := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = size
+	c.shape = b
+	parent.add_child(c)
+	c.position = pos
+
+func doll(body: Node3D, index: int) -> Dictionary:
+	var root := group(body)
+	var color := "ffad26" if index == 0 else "4395da"
+	var trim := "c66a22" if index == 0 else "255586"
+	var face := "ffdab0"
+	ball(root,Vector3(0,0.64,0),Vector3(0.85,0.87,0.72),color)
+	box(root,Vector3(0,0.62,0.32),Vector3(0.36,0.27,0.1),trim,0.05)
+	var head := group(root,Vector3(0,1.23,0))
+	ball(head,Vector3.ZERO,Vector3(1.06,0.95,0.93),color)
+	ball(head,Vector3(0,-0.06,0.21),Vector3(0.91,0.75,0.65),face)
+	var hands := []
+	var boots := []
+	for s in [-1,1]:
+		ball(head,Vector3(0.17*s,0.015,0.51),Vector3(0.075,0.113,0.057),DARK)
+		ball(head,Vector3(0.28*s,-0.065,0.46),Vector3(0.134,0.068,0.046),"ff8c75")
+		ball(head,Vector3(0.32*s,0.37,0),Vector3(0.24,0.25 if index == 0 else 0.48,0.23),color)
+		ball(head,Vector3(0.32*s,0.4,0.075),Vector3(0.13,0.13 if index == 0 else 0.29,0.12),trim)
+		var hand := group(root,Vector3(0.4*s,0.78,0))
+		ball(hand,Vector3(0,-0.13,0),Vector3(0.24,0.46,0.26),color)
+		ball(hand,Vector3(0,-0.31,0),Vector3(0.255,0.26,0.27),MILK)
+		hands.append(hand)
+		boots.append(box(root,Vector3(0.2*s,0.17,0.035),Vector3(0.32,0.34,0.46),trim,0.14))
+	ball(head,Vector3(0,-0.065,0.538),Vector3(0.09,0.045,0.03),DARK)
+	return {"root":root,"head":head,"hands":hands,"boots":boots}
+
+func couch_model(n: Node3D) -> void:
+	box(n,Vector3(0,-0.22,0),Vector3(2.34,0.34,1.05),"ac4838",0.12)
+	box(n,Vector3(0,0.2,-0.37),Vector3(2.28,0.8,0.39),"d55539",0.18)
+	for s in [-1,1]:
+		box(n,Vector3(0.456*s,-0.025,0.12),Vector3(0.91,0.26,0.8),"ff9462",0.12)
+		box(n,Vector3(0.456*s,0.31,-0.235),Vector3(0.9,0.61,0.33),"fa7953",0.15).rotation.x = -0.13
+		box(n,Vector3(1.045*s,0.07,0.04),Vector3(0.32,0.61,1.08),"ed6946",0.145)
+		box(n,Vector3(0.68*s,0.32,0.09),Vector3(0.41,0.42,0.24),MILK if s < 0 else "ffc448",0.1).rotation.z = -0.25*s
+		for z in [-0.36,0.36]:
+			box(n,Vector3(s*0.94,-0.44,z),Vector3(0.16,0.2,0.16),WOOD)
+
+func truck_model(n: Node3D) -> Array:
+	var wheels := []
+	box(n,Vector3(0,0.58,0),Vector3(2.82,0.45,5.18),TEAL,0.14)
+	box(n,Vector3(0,0.83,1.04),Vector3(2.76,0.14,2.99),"885639")
+	for i in 9:
+		box(n,Vector3((i-4)*0.3,0.916,1.04),Vector3(0.283,0.045,2.95), "dda66c" if i%2 else "d3975c",0.01)
+	box(n,Vector3(0,1.07,-1.48),Vector3(2.76,0.72,2.19),TEAL,0.16)
+	box(n,Vector3(0,1.76,-1.18),Vector3(2.51,1.05,1.56),"385569",0.22)
+	box(n,Vector3(0,2.29,-1.18),Vector3(2.73,0.24,1.8),MILK,0.11)
+	box(n,Vector3(0,0.53,2.61),Vector3(2.86,0.21,0.14),MILK)
+	for s in [-1,1]:
+		box(n,Vector3(s*1.36,1.035,1),Vector3(0.11,0.35,3.04),TEAL)
+		box(n,Vector3(s*1.36,1.22,1),Vector3(0.14,0.055,3.04),MILK)
+		box(n,Vector3(s*1.14,0.7,2.59),Vector3(0.36,0.15,0.09),RED)
+		box(n,Vector3(s*1.03,1.08,-2.59),Vector3(0.48,0.28,0.14),MILK,0.06)
+		box(n,Vector3(s*1.43,1.65,-1.72),Vector3(0.22,0.35,0.18),TEAL)
+		for z in [-1.86,-0.54]:
+			box(n,Vector3(s*1.19,1.77,z),Vector3(0.14,0.98,0.16),TEAL)
+		for z in [-1.68,1.73]:
+			var w := group(n,Vector3(s*1.32,0.46,z))
+			wheels.append(w)
+			ball(w,Vector3.ZERO,Vector3(0.54,0.96,0.96),DARK)
+			ball(w,Vector3(s*0.23,0,0),Vector3(0.15,0.54,0.54),MILK)
+			ball(w,Vector3(s*0.3,0.1,0),Vector3(0.06,0.11,0.11),TEAL)
+	return wheels

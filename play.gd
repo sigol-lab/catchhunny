@@ -1,0 +1,313 @@
+extends "res://town.gd"
+
+const Wallet = preload("res://wallet.gd")
+const START := Vector3(0,0,-3)
+const SIDES := [-1,1]
+var book := Wallet.new()
+var players: Array[CharacterBody3D] = []
+var dolls := []
+var truck := CharacterBody3D.new()
+var sofa := RigidBody3D.new()
+var tires := []
+var straps := []
+var handles := []
+var hats := []
+var carried := [0,0]
+var seat := [false,false]
+var driver := -1
+var motion := [Vector2.ZERO,Vector2.ZERO]
+var hit := [0.0,0.0]
+var punch := [0.0,0.0]
+var pulling := [false,false]
+var impulses := [Vector3.ZERO,Vector3.ZERO]
+var speed := 0.0
+var belted := false
+var finished := false
+var dock_time := 0.0
+var rest_time := 0.0
+var saved_pose := Transform3D.IDENTITY
+var truck_parts := []
+var sofa_parts := []
+var save_error := false
+
+func create_game(host: bool) -> void:
+	landscape()
+	add_child(truck)
+	truck.collision_layer = 2
+	truck.collision_mask = 1
+	truck.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	solid(truck,Vector3(0,0.47,0),Vector3(2.84,0.94,5.22))
+	solid(truck,Vector3(0,1.6,-1.48),Vector3(2.8,1.33,2.14))
+	tires = truck_model(truck)
+	for part in truck.get_children():
+		if part is MeshInstance3D and part.material_override == paint(TEAL):
+			truck_parts.append(part)
+	add_child(sofa)
+	sofa.mass = 42
+	sofa.freeze = not host
+	sofa.collision_layer = 4
+	sofa.collision_mask = 3
+	sofa.angular_damp = 4.5
+	sofa.continuous_cd = true
+	solid(sofa,Vector3.ZERO,Vector3(2.38,1.06,1.08))
+	couch_model(sofa)
+	for part in sofa.get_children():
+		if part is MeshInstance3D and part.material_override in [paint("fa7953"),paint("ff9462")]:
+			sofa_parts.append(part)
+	for s in SIDES:
+		solid(truck,Vector3(1.37*s,1.08,1.05),Vector3(0.1,0.3,3))
+		var strap := group(sofa,Vector3(s*0.49,0,0))
+		straps.append(strap)
+		box(strap,Vector3(0,0.65,0.01),Vector3(0.11,0.04,1.22),DARK)
+		for z in [-0.58,0.61]:
+			box(strap,Vector3(0,0.05,z),Vector3(0.11,1.2,0.04),DARK)
+		handles.append(ball(sofa,Vector3(1.2*s,0.2,0),Vector3.ONE*0.21,"fff099"))
+		var p := CharacterBody3D.new()
+		add_child(p)
+		p.collision_layer = 8
+		p.collision_mask = 15
+		solid(p,Vector3(0,0.78,0),Vector3(0.64,1.52,0.64))
+		players.append(p)
+		var doll := doll(p,players.size()-1)
+		dolls.append(doll)
+		var hat := group(doll.head,Vector3(0,0.445,0))
+		ball(hat,Vector3.ZERO,Vector3(0.94,0.31,0.88),RED)
+		ball(hat,Vector3(0,0.17,0),Vector3(0.14,0.13,0.14),RED)
+		hats.append(hat)
+	reset_yard()
+	decorate()
+
+func decorate() -> void:
+	for m in truck_parts:
+		m.material_override = paint("f78c61" if 0 in book.data.owned else TEAL)
+	for m in sofa_parts:
+		m.material_override = paint("58cbae" if 1 in book.data.owned else ("ff9462" if m.position.y < 0 else "fa7953"))
+	for h in hats:
+		h.visible = 2 in book.data.owned
+
+func reset_yard() -> void:
+	truck.transform = Transform3D(Basis.IDENTITY,START)
+	driver = -1
+	belted = false
+	finished = false
+	speed = 0
+	rest_time = 0
+	dock_time = 0
+	sofa.freeze = not multiplayer.is_server()
+	sofa.transform = Transform3D(Basis.IDENTITY,Vector3(0,0.56,3))
+	sofa.linear_velocity = Vector3.ZERO
+	sofa.angular_velocity = Vector3.ZERO
+	sofa.sleeping = false
+	for i in 2:
+		players[i].position = Vector3(1.95*SIDES[i],0.03,3)
+		players[i].rotation.y = 0
+		players[i].velocity = Vector3.ZERO
+		players[i].collision_layer = 8
+		seat[i] = false
+		carried[i] = 0
+		pulling[i] = false
+		impulses[i] = Vector3.ZERO
+		hit[i] = 0
+		punch[i] = 0
+
+func handle_at(s: int) -> Vector3:
+	return sofa.to_global(Vector3(1.16*s,0,0))
+
+func near_truck(i: int) -> bool:
+	var pos := truck.to_local(players[i].position)
+	return absf(pos.x) < 3.8 and absf(pos.z) < 4.4
+
+func act(i: int, key: String) -> void:
+	var j := 1-i
+	var p := players[i]
+	if key == "reset":
+		reset_yard()
+		return
+	if hit[i] > 0.22:
+		return
+	if key == "ride" and not carried[i]:
+		if seat[i] and absf(speed) < 0.45:
+			seat[i] = false
+			p.collision_layer = 8
+			var side: int = SIDES[i]
+			var exit := truck.to_global(Vector3(2.1*side,0.02,0))
+			if absf(exit.x)>7.45 or absf(exit.z+10)>19:
+				exit = truck.to_global(Vector3(-2.1*side,0.02,0))
+			p.position = exit
+			if driver == i:
+				driver = j if seat[j] else -1
+				speed = 0
+		elif not seat[i] and near_truck(i) and absf(speed)<0.45:
+			seat[i] = true
+			p.collision_layer = 0
+			pulling = [false,false]
+			if driver < 0:
+				driver = i
+		return
+	if seat[i]:
+		return
+	var delta := players[j].position - p.position
+	if key == "grab":
+		if carried[i]:
+			carried[i] = 0
+			return
+		if belted:
+			return
+		var best := 1.65
+		for s in SIDES:
+			var dist := (p.position+Vector3.UP*1.07).distance_to(handle_at(s))
+			if s != carried[j] and dist < best:
+				carried[i] = s
+				best = dist
+				pulling[i] = false
+	elif key == "punch" and punch[i] <= 0 and not carried[i]:
+		punch[i] = 0.55
+		if not seat[j] and delta.length()<2.1:
+			carried[j] = 0
+			pulling = [false,false]
+			hit[j] = 0.72
+			impulses[j] = delta.normalized()*6 + Vector3.UP*3.3
+	elif key == "pull" and not carried[i]:
+		if pulling[j]:
+			pulling[j] = false
+		elif not seat[j] and delta.length()<2.2:
+			pulling[i] = not pulling[i]
+			carried[j] = 0
+	elif key == "jump" and p.position.y < 0.08:
+		impulses[i].y = 4.8
+		pulling[j] = false
+
+func walk(i: int, dt: float) -> void:
+	var p := players[i]
+	var j := 1-i
+	hit[i] = maxf(0,hit[i]-dt)
+	punch[i] = maxf(0,punch[i]-dt)
+	if seat[i]:
+		p.position = truck.to_global(Vector3(0.62*SIDES[i],1.1,-1.16))
+		return
+	var dir := Vector3(motion[i].x,0,motion[i].y)
+	var pace := 2.45 if carried[i] or pulling[i] else 4.7
+	var desired := dir*pace
+	if hit[i] > 0.25:
+		desired = Vector3.ZERO
+	if pulling[j]:
+		var gap := players[j].position-p.position
+		if gap.length()>3.3:
+			pulling[j] = false
+		else:
+			desired = desired*0.2 + gap.normalized()*maxf(0,gap.length()-1)*6
+	if carried[i]:
+		var gap := handle_at(carried[i])-p.position
+		gap.y = 0
+		if gap.length() > 1.85:
+			carried[i] = 0
+		elif gap.length() > 0.94:
+			desired += gap.normalized()*(gap.length()-0.94)*8
+		elif gap.length()<0.64:
+			desired -= gap.normalized()*(0.64-gap.length())*9
+		dir = gap
+	if pulling[i] or punch[i]>0.35:
+		dir = players[j].position-p.position
+	if dir.length()>0.01:
+		p.rotation.y = lerp_angle(p.rotation.y,atan2(dir.x,dir.z),minf(1,dt*15))
+	impulses[i].y -= 13*dt
+	p.velocity = desired + impulses[i]
+	p.collision_mask = 11 if carried[i] else 15
+	p.move_and_slide()
+	impulses[i] = Vector3(impulses[i].x*0.88,p.velocity.y,impulses[i].z*0.88)
+	if p.is_on_floor():
+		impulses[i].y = 0
+	p.position.x = clampf(p.position.x,-7.56,7.56)
+	p.position.z = clampf(p.position.z,-29.3,9.3)
+
+func lift(dt: float) -> void:
+	if belted:
+		sofa.transform = truck.transform*saved_pose
+		return
+	var pair: bool = carried[0] != 0 and carried[1] != 0
+	sofa.axis_lock_angular_x = pair
+	sofa.axis_lock_angular_z = pair
+	if pair:
+		sofa.rotation = Vector3(0,sofa.rotation.y,0)
+	for i in 2:
+		if not carried[i]:
+			continue
+		var anchor := handle_at(carried[i])
+		var arm := anchor-sofa.position
+		var target: Vector3 = players[i].position - sofa.basis.x*carried[i]*0.77 + Vector3.UP*1.73
+		var vel := sofa.linear_velocity + sofa.angular_velocity.cross(arm)
+		var force := (target-anchor)*740 - vel*146
+		force.y = clampf(force.y+206,-180,292)
+		sofa.apply_force(force.limit_length(490),arm)
+	if pair or carried[0] or carried[1]:
+		rest_time = 0
+		return
+	var at := truck.to_local(sofa.position)
+	if absf(at.x)<0.26 and absf(at.z-1.05)<0.95 and absf(at.y-1.47)<0.12 and sofa.linear_velocity.length()<0.65 and absf(sofa.basis.x.dot(truck.basis.x))>0.97:
+		rest_time += dt
+		if rest_time>0.28:
+			belted = true
+			sofa.freeze = true
+			saved_pose = truck.transform.affine_inverse()*sofa.transform
+	else:
+		rest_time = 0
+
+func drive(dt: float) -> void:
+	var control: Vector2 = motion[driver] if driver>=0 else Vector2.ZERO
+	speed = move_toward(speed,-control.y*8,dt*(12 if absf(control.y)<0.05 else 5))
+	var angle := -control.x*clampf(speed*0.45,-1.45,1.45)*dt
+	truck.rotate_y(angle)
+	if truck.test_move(truck.transform,Vector3.ZERO,null,0.001,true):
+		truck.rotate_y(-angle)
+	var collision := truck.move_and_collide(-truck.basis.z*speed*dt)
+	if collision:
+		speed = 0
+	if belted and not finished and driver>=0 and absf(truck.position.x)<2.1 and absf(truck.position.z+21)<2.15 and absf(speed)<0.3:
+		dock_time += dt
+		if dock_time > 0.6:
+			finished = book.record(driver,-1)
+			save_error = not finished
+			dock_time = -2
+			if finished:
+				sync_book()
+	else:
+		dock_time = 0
+
+func sync_book() -> void:
+	decorate()
+
+func tick(dt: float) -> void:
+	drive(dt)
+	for i in 2:
+		walk(i,dt)
+	lift(dt)
+
+func animate(dt: float) -> void:
+	for t in tires:
+		t.rotate_x(-speed*dt*2.1)
+	for i in 2:
+		var d: Dictionary = dolls[i]
+		d.root.visible = not seat[i]
+		straps[i].visible = belted
+		handles[i].visible = not belted and SIDES[i] not in carried
+		var cycle := Time.get_ticks_msec()*0.012
+		var stride: float = motion[i].length()
+		d.root.position.y = absf(sin(cycle))*stride*0.08
+		d.root.rotation.z = sin(cycle)*stride*0.12 + hit[i]*1.65
+		d.head.rotation.z = sin(cycle-0.55)*stride*0.12
+		d.head.scale.y = 1.24 if pulling[1-i] else 1.0
+		for k in 2:
+			d.boots[k].position.z = cos(cycle)*stride*SIDES[k]*0.21
+			var hand: Node3D = d.hands[k]
+			var point := hand.global_position
+			if carried[i]:
+				point = handle_at(carried[i])+sofa.basis.z*SIDES[k]*0.22
+			elif pulling[i]:
+				point = players[1-i].position + Vector3.UP*1.7
+			elif punch[i]>0.31 and k == 0:
+				point += players[i].basis.z*1.25 + Vector3.UP*0.24
+			else:
+				point += Vector3.DOWN*0.35 + players[i].basis.z*sin(cycle)*stride*SIDES[k]*0.13
+			var diff := hand.global_position.direction_to(point)
+			hand.global_basis = Basis(Quaternion(Vector3.DOWN,diff)) if diff.length()>0.01 else Basis.IDENTITY
+			hand.scale.y = clampf(hand.global_position.distance_to(point)/0.34,1,5)
