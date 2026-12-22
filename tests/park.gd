@@ -1,0 +1,108 @@
+extends "res://tests/field_replay.gd"
+
+const ORDER := [0,1,2,3,4,5,7,8,6,11,9,10]
+
+func crank(k: int):
+	action(0,"grab")
+	check(s.driver==0,"control")
+	action(0,"strap")
+	check(not s.locked,"disengage")
+	for i in 360:
+		var delta := wrapf(-k*s.DELTA-s.phase,-PI,PI)
+		if absf(delta)<0.054 and absf(s.angular)<0.217:
+			break
+		g.motion[0] = Vector2(clampf(delta*2.74-s.angular*0.24,-0.89,0.89),0)
+		await advance()
+	stop(0)
+	action(0,"strap")
+	check(s.locked and s.engaged()==k,"lock "+str(k))
+	action(0,"grab")
+	await advance(10)
+
+func run():
+	await begin(32)
+	for k in s.COUNT:
+		await walk(s.CONTROL,at(2.38,4.63))
+		if k>0:
+			await crank(k)
+		await walk(s.support(0),s.support(1))
+		action(0,"punch")
+		action(1,"punch")
+		check(s.state[k+12]==s.RACK,"release old")
+		await advance(19)
+		await one(1,at(1.22,0.65))
+		action(1,"grab")
+		check(s.hand[1]==k+12,"take old")
+		var j: int = ORDER[k]
+		var rack: Vector3 = s.shelf(j)
+		await walk(at(-2.21,10.48),s.SALVAGE+at(-0.72,0))
+		await advance(19)
+		action(1,"grab")
+		check(s.state[k+12]==s.FIXED,"return old")
+		var x := at(1.91,0)
+		var mid := at(rack.x,rack.z-2.21)
+		await walk(mid-x,mid+x)
+		await walk(rack-x,rack+x)
+		action(0,"grab")
+		action(1,"grab")
+		check(s.hand==[j,j],"pick")
+		await advance(19)
+		await walk(mid-x,mid+x,0.27)
+		await walk(at(-1.91,10.51),at(1.91,10.51),0.28)
+		await walk(s.support(0),s.support(1),0.22)
+		await advance(24)
+		action(0,"grab")
+		check(s.paired[k]==j,"mount")
+		await advance(13)
+		for turn in s.notch(k):
+			action(0,"strap")
+			await advance(6)
+		action(0,"punch")
+		check(int(s.amount[j])%4==0,"loose")
+		for p in 2:
+			g.acting[1-p] = true
+			action(1-p,"grab")
+			await advance(13)
+			action(p,"punch")
+			await advance(12)
+			stop(1-p)
+		check(s.fixed_at(k),"pin")
+		if k==5:
+			save_resume()
+			check(s.fixed_at(k),"resume pins")
+		if k%3==0:
+			print("Bay ",k," at ",floori(g.elapsed))
+	await walk(s.CONTROL,at(2.34,4.76))
+	check(not s.ready_for_test(),"missing supports")
+	for k in 3:
+		var a: Vector3 = s.dial_stock(k)
+		var b: Vector3 = s.dial_stock(k+3)
+		await walk(at(-11.26,7.67),at(11.26,7.67))
+		await walk(at(-11.46,-33.44),at(11.46,-33.44))
+		await walk(a+at(0,1.29),b+at(0,1.29))
+		action(0,"grab")
+		action(1,"grab")
+		check(s.hand==[24+k,27+k],"balance parts")
+		await advance(21)
+		await walk(at(-12.46,-31.8),at(12.46,-31.8))
+		await walk(at(-12.12,-8.4),at(12.12,-8.4))
+		await walk(s.base(k)+at(0,-0.95),s.base(k+3)+at(0,-0.95))
+		await advance(21)
+		action(0,"grab")
+		action(1,"grab")
+		check(s.loaded(k) and s.loaded(k+3),"balance")
+		await advance(12)
+	await walk(s.CONTROL,at(2.34,4.76))
+	check(s.ready_for_test(),"pairs")
+	action(0,"grab")
+	action(0,"punch")
+	await advance(125)
+	check(s.trial and s.lap>0.0,"start")
+	await one(1,s.support(1))
+	var lap: float = s.lap
+	await advance(23)
+	check(is_equal_approx(s.lap,lap),"safety stop")
+	await one(1,at(2.34,4.76))
+	await advance(1160)
+	check(s.lap>=TAU,"complete revolution")
+	await end()

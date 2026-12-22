@@ -1,10 +1,11 @@
 extends RefCounted
 # One in-progress visit per main contract. Only the host writes the farm.
 # A shift uses the same primitive numeric representation as a guest snapshot.
-const JOBS := [3,4,5,7,8,9,10,11]
+const JOBS := preload("res://jobs/manifest.gd").SITES
 const RESUME := 100
 const VERSION := 1
 const PERIOD := 20.0
+const MAX_UNITS := 16384 # coverage grids can exceed a thousand cells
 var cards := {}
 var clock := 0.0
 var problem := false
@@ -35,7 +36,7 @@ func refresh(g) -> void:
 			continue
 		var completed := packet.decode_float(52*4)
 		var elapsed := packet.decode_float(54*4)
-		if is_finite(completed) and completed>=0 and completed<=1000 and is_finite(elapsed) and elapsed>=0 and elapsed<1000000:
+		if is_finite(completed) and completed>=0 and completed<=MAX_UNITS and is_finite(elapsed) and elapsed>=0 and elapsed<1000000:
 			cards[id] = [int(completed),int(elapsed)]
 	if g.started and g.online and g.my==0:
 		g.link.send("W",JSON.stringify({"type":"shifts","cards":cards}).to_utf8_buffer())
@@ -47,7 +48,7 @@ func receive(data: Dictionary) -> void:
 	for id in JOBS:
 		var stats = data.cards.get(str(id))
 		if stats is Array and stats.size()==2 and stats[0] is float and stats[1] is float:
-			if stats[0]>=0 and stats[0]<=1000 and stats[1]>=0 and stats[1]<1000000:
+			if stats[0]>=0 and stats[0]<=MAX_UNITS and stats[1]>=0 and stats[1]<1000000:
 				incoming[id] = [int(stats[0]),int(stats[1])]
 	cards = incoming
 

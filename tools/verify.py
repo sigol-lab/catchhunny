@@ -25,6 +25,35 @@ SUITE = {
     "lag_ivy": ("--ivy", "--guest-driver", "--frames=12"),
     "lag_hill": ("--hill", "--guest-driver", "--frames=7"),
     "site_rules": (),
+    "repair": (),
+    "repair_b": ("--alt",),
+    "polish": (),
+    "polish_b": ("--alt",),
+    "boat": (),
+    "boat_b": ("--alt",),
+    "park": (),
+    "park_b": ("--alt",),
+    "garden": (),
+    "garden_b": ("--alt",),
+    "ranch": (),
+    "ranch_b": ("--alt",),
+    "snow": (),
+    "snow_b": ("--alt",),
+    "salvage": (),
+    "salvage_b": ("--alt",),
+    "camp": (),
+    "camp_b": ("--alt",),
+    "window": (),
+    "window_b": ("--alt",),
+    "assemble": (),
+    "assemble_b": ("--alt",),
+    "delivery": (),
+    "delivery_b": ("--alt",),
+    "demo": (),
+    "demo_b": ("--alt",),
+    "fleet": (),
+    "tow": (),
+    "tow_b": ("--alt",),
     "removal": ("--overnight",),
     "ivy": ("--ivy", "--overnight"),
     "hill": ("--hill", "--overnight"),
@@ -40,8 +69,9 @@ def run(godot: Path, names):
     (BASE / ".tests").mkdir(exist_ok=True)
     failed = []
     for name in names or SUITE:
-        program = {"restore": "garage", "ivy": "removal", "hill": "removal",
-                   "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name)
+        program = {"polish": "restore", "polish_b": "restore",
+                   "restore": "garage", "ivy": "removal", "hill": "removal",
+                   "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name.removesuffix("_b"))
         log = BASE / ".tests" / ("verify_" + name + ".log")
         start = time.monotonic()
         command = [str(godot), "--headless", "--path", str(BASE),

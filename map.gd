@@ -5,6 +5,7 @@ var g
 var enlarged := false
 var paper := StyleBoxFlat.new()
 var offset := Vector2.ZERO
+var focus := Vector2(0,-27.5)
 var zoom := 3.0
 const INK := Color("523d36")
 
@@ -19,15 +20,20 @@ func setup(game) -> void:
 	hide()
 
 func at(v: Vector3) -> Vector2:
-	return offset+Vector2(v.x,v.z+27.5)*zoom
+	return offset+(Vector2(v.x,v.z)-focus)*zoom
 
 func update_map() -> void:
-	visible = enlarged and g.hud.visible and g.moving_job() and not g.ledger.visible and not g.board.visible and not g.album.screen.visible
+	visible = enlarged and g.hud.visible and (g.moving_job() or (g.field_job() and g.site)) and not g.ledger.visible and not g.board.visible and not g.album.screen.visible
 	if not visible:
 		return
 	size = Vector2(440,516)
 	position = Vector2(1260-size.x,113)
-	zoom = (size.y-78)/95
+	if g.field_job():
+		focus = Vector2.ZERO
+		zoom = minf((size.y-98)/(g.site.area.y*2),(size.x-52)/(g.site.area.x*2))
+	else:
+		focus = Vector2(0,-27.5)
+		zoom = (size.y-78)/95
 	offset = Vector2(size.x*0.5,size.y*0.5+2)
 	queue_redraw()
 
@@ -41,6 +47,9 @@ func arrow(v: Vector3, direction: Vector3, col: Color) -> void:
 	draw_polyline(points,INK,1,true)
 
 func _draw() -> void:
+	if g and g.field_job() and g.site:
+		draw_field()
+		return
 	if not g or not g.route:
 		return
 	draw_style_box(paper,Rect2(Vector2.ZERO,size))
@@ -68,3 +77,47 @@ func _draw() -> void:
 		draw_circle(spot,6 if i==g.my else 5,INK)
 		draw_circle(spot,4.5 if i==g.my else 3.5,Color("ffc120" if i==0 else "40b7ff"))
 	draw_string(g.font,Vector2(14,size.y-14),"적재 %d/4    %s"%[g.packed_count(),"고정" if g.straps_on else "풀림"],HORIZONTAL_ALIGNMENT_LEFT,-1,15,INK)
+
+func draw_field():
+	var site = g.site
+	var corner: Vector2 = offset-site.area*zoom
+	draw_style_box(paper,Rect2(Vector2.ZERO,size))
+	draw_string(g.font,Vector2(18,28),site.main_title,HORIZONTAL_ALIGNMENT_LEFT,-1,18,INK)
+	draw_string(g.font,Vector2(size.x-38,28),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,15,INK)
+	draw_rect(Rect2(corner,site.area*2*zoom),Color(site.shade))
+	for block in site.ground.get_children():
+		if not block is CollisionShape3D or block.disabled or not block.shape is BoxShape3D:
+			continue
+		if block.position.y<=0 or block.position.y>1.99:
+			continue
+		var dims := Vector2(block.shape.size.x,block.shape.size.z)*zoom
+		draw_set_transform(at(block.position),-block.rotation.y)
+		draw_rect(Rect2(-dims*0.5,dims),Color("91674880"))
+		draw_set_transform(Vector2.ZERO)
+	var pin_index := -1
+	for pin in site.pins:
+		pin_index += 1
+		var pos := at(pin[0])
+		var text: String = pin[1]
+		var fs := 13 if site.code=="yard" else 14
+		var w: float = g.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
+		var anchor := pos
+		if site.code=="yard" and pin_index<12:
+			pos.y -= 9+24*(pin_index%2)
+			draw_line(anchor,pos+Vector2.UP*2,INK,1.1,true)
+		var left := clampf(pos.x-w*0.5,5,size.x-w-5)
+		draw_rect(Rect2(Vector2(left-3,pos.y-19),Vector2(w+6,19)),Color("fff9ecdc"))
+		draw_string(g.font,Vector2(left,pos.y-5),text,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,INK)
+		draw_circle(anchor,3,Color(pin[2]))
+	for r in site.rigs:
+		arrow(r.position,-r.basis.z,Color(r.tone))
+	for k in 2:
+		var tone := Color("ffbc17" if k==0 else "38a7ee")
+		var pos := at(g.players[k].position)
+		draw_circle(pos,6,INK)
+		draw_circle(pos,4.5,tone)
+		if site.flags[k].is_finite():
+			var pt := at(site.flags[k])
+			draw_line(pt,pt+Vector2.UP*16,INK,1.8,true)
+			draw_rect(Rect2(pt+Vector2.UP*17,Vector2(12,8)),tone)
+	draw_string(g.font,Vector2(18,size.y-15),site.tally(g.my),HORIZONTAL_ALIGNMENT_LEFT,size.x-36,15,INK)

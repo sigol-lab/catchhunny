@@ -6,6 +6,23 @@ const Inn = preload("res://jobs/renovate.gd")
 var garage: Garage
 var inn: Inn
 var site
+const Field = preload("res://jobs/field.gd")
+const FIELDS := {
+	"tow":preload("res://jobs/tow.gd"),
+	"demo":preload("res://jobs/demo.gd"),
+	"delivery":preload("res://jobs/delivery.gd"),
+	"assemble":preload("res://jobs/assemble.gd"),
+	"window":preload("res://jobs/window.gd"),
+	"camp":preload("res://jobs/camp.gd"),
+	"salvage":preload("res://jobs/salvage.gd"),
+	"snow":preload("res://jobs/snow.gd"),
+	"ranch":preload("res://jobs/ranch.gd"),
+	"garden":preload("res://jobs/garden.gd"),
+	"park":preload("res://jobs/park.gd"),
+	"boat":preload("res://jobs/boat.gd"),
+	"restore":preload("res://jobs/restore.gd"),
+	"repair":preload("res://jobs/repair.gd"),
+	"yard":preload("res://jobs/test_track.gd")}
 
 func configure_work(next: int, view_only: bool) -> void:
 	if site:
@@ -26,6 +43,34 @@ func configure_work(next: int, view_only: bool) -> void:
 			inn.init(self)
 		site = inn
 		site.enter(false)
+	elif field_job():
+		var key := Atlas.trade(next)
+		var scene = FIELDS.get(key)
+		if not scene:
+			push_error("Missing work site: "+key)
+			return
+		site = scene.new()
+		add_child(site)
+		site.enter(self,next)
+
+func field_job() -> bool:
+	return job>=Atlas.FIRST
+
+func mounted_body(pn: int) -> Node3D:
+	if field_job() and site:
+		var rig = site.vehicle(pn)
+		if rig:
+			return rig
+	return truck
+
+func mounted_driver(pn: int) -> bool:
+	return site.driving(pn) if field_job() and site else driver==pn
+
+func seated_pose(i: int,d: Dictionary) -> void:
+	if field_job():
+		site.seat_pose(i,d)
+		return
+	super.seated_pose(i,d)
 
 func physics_pause(paused: bool) -> void:
 	if site:
@@ -73,6 +118,8 @@ func walk_speed(p: int) -> float:
 	return super.walk_speed(p)
 
 func carrying_heavy(p: int) -> bool:
+	if field_job():
+		return site.hand[p]>=0 or site.pushing[p]>=0
 	if job==Job.REMODEL:
 		return inn.hand[p]>=0
 	return garage.hand[p]==Garage.POWER if site else super.carrying_heavy(p)

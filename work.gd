@@ -1,7 +1,23 @@
 extends "res://play.gd"
 
 # Jobs share the same village, two characters and cashbook.
-enum Job { MOVE, WASH, CLEAN, BIG_MOVE, BIG_WASH, BIG_CLEAN, HOME, SCRAP, RESTORE, REMODEL, IVY_MOVE, HILL_MOVE }
+enum Job { MOVE, WASH, CLEAN, BIG_MOVE, BIG_WASH, BIG_CLEAN, HOME, SCRAP, RESTORE, REMODEL, IVY_MOVE, HILL_MOVE,
+	TOW, TOW_B,
+	DEMO, DEMO_B,
+	PARCEL, PARCEL_B,
+	BUILD, BUILD_B,
+	WINDOW, WINDOW_B,
+	CAMP, CAMP_B,
+	SALVAGE, SALVAGE_B,
+	SNOW, SNOW_B,
+	RANCH, RANCH_B,
+	GARDEN, GARDEN_B,
+	PARK, PARK_B,
+	BOAT, BOAT_B,
+	POLISH, POLISH_B,
+	REPAIR, REPAIR_B,
+	TEST_YARD }
+const Atlas = preload("res://jobs/manifest.gd")
 const MOVES := [Job.BIG_MOVE,Job.IVY_MOVE,Job.HILL_MOVE]
 const BIN_POSITIONS := [Vector3(-3.8,0,1.1), Vector3(3.8,0,1.1)]
 const LITTER_POINTS := [Vector2(-1,4),Vector2(1,4),Vector2(3,2.9),Vector2(-3,2.9),

@@ -2,10 +2,11 @@ extends RefCounted
 
 const Layout = preload("res://home/layout.gd")
 
+const Atlas = preload("res://jobs/manifest.gd")
 const ITEMS := ["트럭 살구색 도장", "소파 민트색 커버", "커플 빨간 베레모"]
 const COST := [120, 90, 160]
-const JOBS := ["빵집 소파 배송","목장 트럭 세차","창고 앞 분리수거","스무 살림 이삿날","마을 세차 대작전","축제 뒤 대청소","우리 집","바닷바람 폐차장","다시 달리는 꼬마차","별빛 여관 리모델링","담쟁이집 이삿날","물레방아 언덕집"]
-const PAY := [360,300,320,2100,1950,2000,0,2150,2450,2500,2750,2900]
+const JOBS := Atlas.TITLE
+const PAY := Atlas.REWARD
 var path := "user://farm_v1.json"
 var data := {"cash":0, "owned":[], "rows":[]}
 var writable := true

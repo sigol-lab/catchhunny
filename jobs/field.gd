@@ -1,0 +1,403 @@
+extends "res://jobs/cargo.gd"
+## Public interface shared with dispatch.gd. A compact, numerical snapshot
+## holds one complete visit including any equipment and hand grips.
+const Atlas = preload("res://jobs/manifest.gd")
+const WIRE_SIZE := 213
+const HEADER := 11
+const FIRST := 55
+var stage := 0
+var tool := [0,0]
+var spray := [-1,-1]
+var machine := 0
+var flags := [Vector3.INF,Vector3.INF]
+var poles := []
+var pilot_id := [-1,-1]
+var pushing := [-1,-1]
+var main_title := ""
+var controls := "F 물건    Q 도구·회전    E 승하차·높이    G 작업    R 복구    N 지도"
+var total := 0
+var completed := 0
+var snap := true
+var recent := 0.0
+
+func enter(g,id: int):
+	game = g
+	alt = (id-Atlas.FIRST)%2==1
+	code = Atlas.trade(id)
+	main_title = Atlas.TITLE[id]
+	game.training_area.hide()
+	game.training_ground.collision_layer = 0
+	game.truck.hide()
+	game.truck.collision_layer = 0
+	game.truck.transform = Transform3D(Basis.IDENTITY,Vector3.DOWN*12)
+	game.truck.force_update_transform()
+	setup()
+	game.batch_props(land)
+	for k in 2:
+		var flag := group()
+		poles.append(flag)
+		box(flag,Vector3.UP*0.9,Vector3(0.061,1.8,0.061),OAT)
+		box(flag,at(0.32,0,1.61),Vector3(0.65,0.43,0.074),GOLD if k==0 else SKY)
+		flag.hide()
+		actor(k).force_update_transform()
+	for r in rigs:
+		r.force_update_transform()
+	if not game.guest_view:
+		refresh()
+
+func setup():
+	build_land(20,23,"d7be8b")
+
+func pair_start(pos: Vector3,sep:=1.21,angle:=PI):
+	for k in 2:
+		actor(k).position = pos+at(game.SIDES[k]*sep,0,0.04)
+		actor(k).rotation.y = angle
+		game.impulses[k] = Vector3.ZERO
+
+func leave():
+	for k in 2:
+		unhold(k)
+	game.truck.show()
+	game.truck.collision_layer = 2
+	game.truck.collision_mask = 1
+	get_parent().remove_child(self)
+	queue_free()
+
+func pause(on: bool):
+	pause_bodies = on
+	for j in goods.size():
+		physical(j)
+	for r in rigs:
+		r.speed = 0
+		r.pendulum = Vector2.ZERO
+
+func resume():
+	pause(false)
+	for k in 2:
+		if hand[k]>=0:
+			actor(k).add_collision_exception_with(goods[hand[k]])
+		actor(k).force_update_transform()
+	for j in goods.size():
+		goods[j].force_update_transform()
+	for r in rigs:
+		r.force_update_transform()
+	reseat()
+	refresh()
+
+func vehicle(pn: int) -> Rig:
+	return rigs[pilot_id[pn]] if pilot_id[pn]>=0 else null
+
+func driving(pn: int) -> bool:
+	var r := vehicle(pn)
+	return r!=null and r.pilot==pn
+
+func nearest_rig(pn: int,radius:=1.65) -> Rig:
+	var best := radius
+	var found: Rig
+	for r in rigs:
+		var relative := r.to_local(here(pn))
+		var delta := Vector2(absf(relative.x)-r.spec[0]*0.5,absf(relative.z)-r.spec[1]*0.5).maxf(0.0)
+		if delta.length()<best and clear_path(here(pn),r.position):
+			best = delta.length()
+			found = r
+	return found
+
+func link_crew():
+	pilot_id = [-1,-1]
+	pushing = [-1,-1]
+	for r in rigs:
+		for k in 2:
+			if r.mounted(k):
+				pilot_id[k] = r.machine_id
+			if r.pusher==k:
+				pushing[k] = r.machine_id
+
+func reseat():
+	link_crew()
+	game.driver = -1
+	game.speed = 0.0
+	for pn in 2:
+		var r := vehicle(pn)
+		game.seat[pn] = r!=null
+		if r:
+			actor(pn).collision_layer = 0
+			actor(pn).position = r.seat_frame(pn).origin
+			if r.pilot==pn:
+				game.driver = pn
+				game.speed = r.speed
+		else:
+			actor(pn).collision_layer = 8
+
+func ride(pn: int):
+	var r := vehicle(pn)
+	if r:
+		if absf(r.speed)>0.66 or not can_exit(pn,r):
+			return
+		var exit := r.exit_place(pn)
+		if not exit.is_finite():
+			return
+		r.leave(pn)
+		actor(pn).position = exit
+		actor(pn).velocity = Vector3.ZERO
+		actor(pn).force_update_transform()
+		game.impulses[pn] = Vector3.ZERO
+	else:
+		if hand[pn]>=0:
+			high[pn] = not high[pn]
+			return
+		r = nearest_rig(pn)
+		if not r or not can_enter(pn,r) or not r.board(pn):
+			return
+		stop_push(pn)
+		game.pulling = [false,false]
+	reseat()
+	latch(pn)
+
+func can_exit(_pn: int,_r: Rig) -> bool:
+	return true
+
+func can_enter(_pn: int,_r: Rig) -> bool:
+	return true
+
+func vehicle_action(_r: Rig,_pn: int,_key: String) -> bool:
+	return false
+
+func vehicle_tick(_r: Rig,_dt: float):
+	pass
+
+func custom(_pn: int,_key: String) -> bool:
+	return false
+
+func stop_push(pn: int):
+	if pushing[pn]>=0:
+		rigs[pushing[pn]].pusher = -1
+		pushing[pn] = -1
+
+func try_push(pn: int) -> bool:
+	for r in rigs:
+		if r.kind==Rig.TROLLEY and r.pusher<0 and distance(here(pn),r.to_global(at(0,1.27)))<1.21:
+			pushing[pn] = r.machine_id
+			r.pusher = pn
+			game.pulling = [false,false]
+			latch(pn)
+			return true
+	return false
+
+func recover(pn: int):
+	var i: int = hand[pn] if hand[pn]>=0 else nearest(pn)
+	if i<0:
+		var r := nearest_rig(pn)
+		if r:
+			r.recover()
+		return
+	if state[i]!=LOOSE or hand[1-pn]==i:
+		return
+	var b := goods[i]
+	var pos := b.position
+	pos.y = dims[i].y*0.5+0.23
+	pin(i,LOOSE,Transform3D(Basis.IDENTITY,pos))
+
+func drop(pn: int,j: int) -> bool:
+	return try_cargo(pn,j)
+
+func release(pn: int,throwing: bool):
+	var j: int = hand[pn]
+	if j<0:
+		return
+	last_drop[pn] = j
+	if not throwing and drop(pn,j):
+		return
+	unhold(pn)
+	if hand[1-pn]!=j and throwing:
+		var b := goods[j]
+		b.linear_velocity += actor(pn).basis.z*(3 if heavy(j) else 6)+Vector3.UP*2.6
+		b.angular_velocity = Vector3(1.6,2.8,1.2)
+	last_actor = pn
+
+func consume(pn: int,key: String) -> bool:
+	if game.hit[pn]>0.23:
+		return true
+	if key=="reset":
+		return true
+	var r := vehicle(pn)
+	if r:
+		if key=="ride":
+			ride(pn)
+		else:
+			r.action(pn,key)
+			reseat()
+		return true
+	if pushing[pn]>=0 and key in ["grab","pull","ride","recover"]:
+		stop_push(pn)
+		return true
+	if key=="recover":
+		recover(pn)
+		return true
+	if custom(pn,key):
+		return true
+	if key=="ride":
+		ride(pn)
+		return true
+	if key=="grab":
+		if hand[pn]>=0:
+			release(pn,false)
+		elif cooldown[pn]<=0:
+			var j := nearest(pn)
+			if j>=0:
+				take(pn,j)
+			else:
+				try_push(pn)
+		return true
+	if key=="strap" and hand[pn]>=0:
+		turned[pn] = (turned[pn]+1)%4
+		latch(pn)
+		return true
+	if key=="punch" and hand[pn]>=0:
+		release(pn,true)
+		return true
+	if hand[pn]>=0 and key!="jump":
+		return true
+	return false
+
+func fixed_view(_pn: int) -> bool:
+	return false
+
+func walk_override(_pn: int,_dt: float) -> bool:
+	return false
+
+func walk_crew(dt: float):
+	for pn in 2:
+		cooldown[pn] = maxf(0,cooldown[pn]-dt)
+		bump[pn] = maxf(0,bump[pn]-dt)
+		if game.seat[pn]:
+			game.punch[pn] = maxf(0,game.punch[pn]-dt)
+			game.hit[pn] = maxf(0,game.hit[pn]-dt)
+			continue
+		if pushing[pn]>=0:
+			var r := rigs[pushing[pn]]
+			var gap := r.to_global(at(0,1.43,0.04))-here(pn)
+			if gap.length()>2.1 or game.hit[pn]>0.1 or game.pulling.has(true):
+				stop_push(pn)
+			else:
+				actor(pn).rotation.y = r.rotation.y+PI
+				actor(pn).velocity = gap.limit_length(0.5)*18.0
+				actor(pn).move_and_slide()
+				continue
+		if not walk_override(pn,dt):
+			game.walk(pn,dt)
+
+func step(_dt: float):
+	pass
+
+func refresh():
+	pass
+
+func tick(dt: float):
+	game.horn = maxf(0,game.horn-dt)
+	recent = maxf(0,recent-dt)
+	for r in rigs:
+		r.tick(dt)
+	reseat()
+	walk_crew(dt)
+	cargo_tick(dt)
+	if not game.finished:
+		step(dt)
+		if total>0 and completed>=total:
+			game.pay_work(last_actor)
+
+func progress(count: int,overall: int):
+	completed = count
+	total = overall
+	game.work_done = count
+
+func animate(dt: float):
+	for r in rigs:
+		r.animate(dt)
+	if game.guest_view:
+		follow_cargo()
+	for k in 2:
+		poles[k].visible = flags[k].is_finite()
+		if flags[k].is_finite():
+			poles[k].position = flags[k]
+	refresh()
+
+func seat_pose(pn: int,d: Dictionary):
+	var r := vehicle(pn)
+	if not r:
+		return
+	var standing := r.kind==Rig.SKATE
+	d.root.global_transform = r.seat_frame(pn).scaled_local(Vector3.ONE*(0.91 if standing else 0.757))
+	d.head.rotation = Vector3(0.056*sin(game.clock_time*7),0.16*r.wheel_input,0.0)
+	for k in 2:
+		var arm: Node3D = d.hands[k]
+		arm.rotation = Vector3(-1.19 if r.pilot==pn else -0.62,0,0)
+		arm.scale = Vector3.ONE*(1.64 if standing else 1.19)
+		arm.get_child(1).scale.y = 0.26
+		d.boots[k].position = Vector3(game.SIDES[k]*0.21,0.17 if standing else 0.34,0.1*k if standing else 0.36)
+
+func keys(pn: int) -> String:
+	var r := vehicle(pn)
+	if r:
+		return "WASD  조작     Q  장치    F  작동    G  보조    E  하차    H  교대·정차    Space  경적    R  복구    N  지도"
+	return "WASD 이동    "+controls+"    우클릭 시점"
+
+func tally(_pn: int) -> String:
+	return "%d / %d"%[game.work_done,total]
+
+func info(pn: int) -> String:
+	var r := vehicle(pn)
+	var suffix := ""
+	if r:
+		suffix = "     %s · %s"%[r.NAMES[r.kind],r.tag()]
+	elif hand[pn]>=0:
+		suffix = "     %d kg"%goods[hand[pn]].mass
+	return main_title+"     "+tally(pn)+suffix
+
+func toggle_flag(spot: Vector3,pn: int):
+	flags[pn] = Vector3.INF if flags[pn].is_finite() and distance(spot,flags[pn])<1.6 else spot
+	latch(pn)
+
+func pack_extra(_f: PackedFloat32Array):
+	pass
+
+func restore_extra(_f: PackedFloat32Array,_k: int):
+	pass
+
+func pack(f: PackedFloat32Array):
+	var start := f.size()
+	var grip: int = int(high[0])+int(high[1])*2+int(grip_side[0]>0)*4+int(grip_side[1]>0)*8+turned[0]*16+turned[1]*64
+	f.append_array([stage,hand[0],hand[1],grip,tool[0],tool[1],last_latch])
+	for k in 2:
+		var pos: Vector3 = flags[k]
+		f.append_array([pos.x,pos.z] if pos.is_finite() else [999.0,999.0])
+	for r in rigs:
+		r.pack(f)
+	pack_goods(f)
+	pack_extra(f)
+	if f.size()>start+WIRE_SIZE:
+		push_error("Work site exceeds the snapshot budget: %s (%s)"%[code,f.size()-start])
+		return
+	f.resize(start+WIRE_SIZE)
+
+func unpack(f: PackedFloat32Array):
+	var k := FIRST
+	stage = clampi(int(f[k]),0,255)
+	var grip := int(f[k+3])
+	for pn in 2:
+		hand[pn] = clampi(int(f[k+1+pn]),-1,goods.size()-1)
+		high[pn] = bool(grip&(1<<pn))
+		grip_side[pn] = 1 if grip&(4<<pn) else -1
+		turned[pn] = (grip>>(4+2*pn))&3
+		tool[pn] = clampi(int(f[k+4+pn]),0,15)
+		flags[pn] = at(f[k+7+pn*2],f[k+8+pn*2]) if f[k+7+pn*2]<998 else Vector3.INF
+	last_latch = int(f[k+6])
+	k += HEADER
+	for r in rigs:
+		r.unpack(f,k,snap)
+		k += Rig.SIZE
+	unpack_goods(f,k)
+	k += GOODS_SIZE*goods.size()
+	link_crew()
+	restore_extra(f,k)
+	snap = false
+	refresh()

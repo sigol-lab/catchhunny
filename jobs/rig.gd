@@ -1,0 +1,515 @@
+extends "res://jobs/vehicle_art.gd"
+## One independent vehicle per body. Pilot, rider and trolley pusher are crew
+## roles, never peer IDs. All collisions and tool contacts run on the host.
+const SIZE := 14
+var pilot := -1
+var rider := -1
+var pusher := -1
+var starting := Transform3D.IDENTITY
+var speed := 0.0
+var wheel_input := 0.0
+var brake := false
+var operating := false
+var open := false
+var light := true
+var magnetic := false
+var attached := false
+var pinned := false
+var blade_down := false
+var broken := 0
+var height := 0.0
+var yaw_arm := 0.0
+var reach := 0.0
+var tilt := 0.0
+var sway := Vector2.ZERO
+var pendulum := Vector2.ZERO
+var lateral := 0.0
+var surge := 0.0
+var sway_clock := 0.0
+var tow_pos := Vector3.ZERO
+var target_pose: Transform3D
+var body_roll := 0.0
+var bounce := 0.0
+var busy := 0.0
+var helper := -1
+var snare := -1
+var trailer_yaw := 0.0
+var selector := 0
+var initial := true
+var machine_id := -1
+var controls := Vector2.ZERO
+
+func start(where,id: int,index: int,pos: Vector3,angle: float):
+	machine_id = index
+	build(where,id,pos,angle)
+	starting = transform
+	target_pose = transform
+	trailer_yaw = rotation.y
+	match kind:
+		DIGGER:
+			reach = 3.92
+			height = 1.54
+		CRANE:
+			reach = 4.13
+			height = 1.21
+			yaw_arm = PI
+		FORK:
+			height = 0.24
+		TOW:
+			reach = 1.3
+		TRACTOR:
+			attached = true
+			trail.rotation.y = trailer_yaw
+			trail.position = trailer_center()
+		_:
+			height = 0.0
+	update_gear()
+
+func tag() -> String:
+	if pinned:
+		return "기울어짐   R"
+	if brake:
+		return "정차"
+	match kind:
+		FORK:
+			return ("포크  %.1fm"%height) if operating else "후륜 조향"
+		VAN:
+			return "리프트 ↓" if open else "리프트 ↑"
+		MINI:
+			return "뒷자리 접힘" if open else "뒷자리"
+		CRANE:
+			return ("전자석" if magnetic else "후크")+"  %.1fm"%reach if operating else "주행"
+		DIGGER:
+			return "버킷  %.1fm"%reach if operating else "무한궤도"
+		TOW:
+			return "윈치  %.1fm"%reach if operating else "주행"
+		TRACTOR:
+			return ("제설날 ↓" if blade_down else "제설날 ↑") if site.code=="snow" else ("견인 중" if attached else "분리")
+		SKATE:
+			return "정찰"
+		TROLLEY:
+			return "밀기" if pusher>=0 else "카트"
+		MOWER:
+			return "회전 중" if blade_down else "정지"
+		BOAT:
+			return "항해"
+	return "열림" if open else "닫힘"
+
+func mounted(pn: int) -> bool:
+	return pn==pilot or pn==rider
+
+func seat_frame(pn: int) -> Transform3D:
+	var pos := p(offset(pn==pilot),spec[6],spec[5])
+	var space := shell.global_transform
+	if kind==DIGGER:
+		space = head.global_transform
+		pos = p(-0.5,0.06,-0.08)
+	return space*Transform3D(Basis(Vector3.UP,PI),pos)
+
+func board(pn: int) -> bool:
+	if pinned or absf(speed)>0.63:
+		return false
+	if pilot<0 and kind!=TROLLEY:
+		pilot = pn
+	elif rider<0 and (two_seats() or kind==TROLLEY):
+		rider = pn
+	else:
+		return false
+	if pusher==pn:
+		pusher = -1
+	return true
+
+func exit_place(pn: int) -> Vector3:
+	var g = site.game
+	var side := -1.0 if pn==pilot else 1.0
+	var v: float = spec[1]*0.5
+	for offset_z in [float(spec[5]),0.0,v*0.72,-v*0.72,v+0.76,-v-0.76]:
+		for k in [side,-side]:
+			var spot: Vector3 = to_global(p(k*(spec[0]*0.5+0.82 if absf(offset_z)<=v else 0.29),0.04,offset_z))
+			if not g.bounds.grow(-0.54).has_point(site.flat(spot)):
+				continue
+			if not g.seat[1-pn] and site.distance(spot,g.players[1-pn].position)<0.93:
+				continue
+			if g.clear_pose(g.players[pn],Transform3D(Basis.IDENTITY,spot)) and site.clear_path(position,spot):
+				return spot
+	return Vector3.INF
+
+func leave(pn: int):
+	if pn==pilot:
+		pilot = rider
+		rider = -1
+		speed = 0
+	elif rider==pn:
+		rider = -1
+
+func recover() -> void:
+	if absf(speed)>0.9 and not pinned:
+		return
+	speed = 0
+	steer_clear()
+	pendulum = Vector2.ZERO
+	sway = Vector2.ZERO
+	body_roll = 0
+	pinned = false
+	brake = false
+	operating = false
+	wheel_input = 0
+	if kind==FORK:
+		height = 0.24
+		tilt = 0.0
+	if kind==TRACTOR and attached:
+		trailer_yaw = rotation.y
+	update_gear()
+
+func steer_clear():
+	# Righting a jammed body never skips a street. Test short displacements,
+	# starting with a square heading and keeping the road collision mask.
+	var angle := snappedf(rotation.y,PI/2)
+	for dr in [0.0,0.45,0.88,1.39,1.94,2.66]:
+		for j in 8:
+			var d: Vector3 = Vector3.BACK.rotated(Vector3.UP,j*TAU/8)*dr
+			var desired := Transform3D(Basis(Vector3.UP,angle),position+d)
+			if not site.game.bounds.grow(-0.6).has_point(site.flat(desired.origin)):
+				continue
+			if not test_move(desired,Vector3.ZERO,null,0.002,true) and site.clear_path(position,desired.origin):
+				transform = desired
+				return
+
+func action(pn: int,key: String) -> bool:
+	if key=="recover":
+		recover()
+		return true
+	if key=="jump":
+		site.game.horn = 0.48
+		if pn==pilot:
+			speed *= 0.45
+		return true
+	if pinned:
+		return true
+	if site.vehicle_action(self,pn,key):
+		return true
+	if key=="strap":
+		match kind:
+			FORK,DIGGER,CRANE,TOW:
+				if absf(speed)<0.52:
+					operating = not operating
+					speed = 0
+					open = operating
+			TRACTOR:
+				if site.code=="snow" or (site.code=="yard" and not attached):
+					blade_down = not blade_down
+				elif absf(speed)<0.41:
+					hitch()
+			MOWER:
+				blade_down = not blade_down
+			TROLLEY:
+				speed = minf(6.5,speed+2.15)
+			_:
+				if absf(speed)<0.52 or kind in [CART,SKATE]:
+					open = not open
+		site.latch()
+	elif key=="punch":
+		if kind==CRANE and operating and snare<0:
+			magnetic = not magnetic
+		elif kind==TRACTOR and site.code=="yard" and absf(speed)<0.41:
+			hitch()
+		elif kind==TOW and operating:
+			reach = minf(reach+1.5,11.5)
+		elif not glass.is_empty():
+			broken |= 1<<(0 if pn==pilot else 1)
+			site.game.punch[pn] = 0.51
+		else:
+			light = not light
+	elif key=="pull" and pn==pilot and absf(speed)<0.52:
+		if rider>=0:
+			var old := pilot
+			pilot = rider
+			rider = old
+		else:
+			brake = not brake
+	elif key=="grab":
+		return site.tool_action(self,pn)
+	return true
+
+func hitch():
+	if attached:
+		attached = false
+		blade_down = false
+	elif site.distance(trail.position,trailer_center())<1.46:
+		attached = true
+		trailer_yaw = rotation.y
+		blade_down = false
+
+func trailer_center() -> Vector3:
+	return position+basis.z*1.76+Vector3.BACK.rotated(Vector3.UP,trailer_yaw)*2.13
+
+func cycle_tool(dt: float,ctrl: Vector2):
+	match kind:
+		FORK:
+			height = clampf(height-ctrl.y*dt*1.14,0.116,2.69)
+			tilt = clampf(tilt+ctrl.x*dt*0.39,-0.095,0.21)
+		DIGGER,CRANE:
+			yaw_arm = wrapf(yaw_arm-ctrl.x*dt*0.98,-PI,PI)
+			var lift: bool = pilot>=0 and site.game.acting[pilot]
+			if kind==CRANE:
+				if lift:
+					height = clampf(height-ctrl.y*dt*1.52,-0.21,3.68)
+				else:
+					reach = clampf(reach-ctrl.y*dt*1.71,2.98,6.92)
+				if rider>=0:
+					height = clampf(height-site.game.motion[rider].y*dt*1.52,-0.21,3.68)
+			else:
+				reach = clampf(reach-ctrl.y*dt*1.81,2.25,5.39)
+				height = move_toward(height,0.43 if lift else 2.03,dt*3.8)
+		TOW:
+			if pilot>=0 and site.game.acting[pilot]:
+				reach = maxf(0.12,reach-dt*1.42)
+			else:
+				reach = clampf(reach+ctrl.y*dt*2.0,0.12,11.5)
+			tilt = clampf(tilt+ctrl.x*dt*0.53,-0.53,0.53)
+
+func turn_rate() -> float:
+	if kind==DIGGER:
+		return -wheel_input*1.28
+	var cap := 2.24 if kind in [SKATE,TROLLEY,MOWER] else 1.35 if kind!=BOAT else 0.96
+	var rate := -wheel_input*clampf(speed*spec[4],-cap,cap)
+	if kind==FORK:
+		# Move the rear, pivot the front axle near the load.
+		rate *= 1.27
+	return rate
+
+func steer(dt: float,stick: Vector2):
+	var previous := speed
+	var inertia: float = site.inertia(self)
+	var factor: float = site.traction(self)
+	var limit: float = spec[2]*factor
+	var skid := kind==BOAT
+	var desired: float = clampf(-stick.y,-0.68,1.0)*limit
+	var stopping := absf(stick.y)<0.04
+	var acceleration: float = spec[3] if not stopping else 1.46 if skid else 8.9
+	if kind==TROLLEY:
+		if pusher>=0:
+			desired = stick.length()*3.8
+			var heading := atan2(-stick.x,-stick.y)
+			if not stopping or absf(stick.x)>0.01:
+				wheel_input = clampf(-wrapf(heading-rotation.y,-PI,PI)*3,-1,1)
+			if speed>desired:
+				acceleration = 0.68
+		else:
+			acceleration = 0.74
+			desired = 0
+		if rider>=0 and pusher<0:
+			wheel_input = site.game.motion[rider].x
+	else:
+		wheel_input = move_toward(wheel_input,stick.x,dt*4.74)
+	if brake or pinned:
+		acceleration = 18.0
+		desired = 0.0
+	speed = move_toward(speed,desired,dt*acceleration/inertia)
+	var rate := turn_rate()
+	if kind==TROLLEY:
+		rate += sin(site.game.elapsed*17.0)*speed*0.045
+	var roll := rate*speed
+	body_roll = lerpf(body_roll,clampf(roll*0.022,-0.265,0.265),dt*6)
+	if kind==FORK and height>1.84 and snare>=0 and absf(roll)>4.27:
+		pinned = true
+		speed = 0
+		site.spill(self)
+	if not is_zero_approx(rate) and not pinned:
+		var old := transform
+		var axle := position-basis.z*0.8
+		rotate_y(rate*dt)
+		if kind==FORK:
+			position = axle+basis.z*0.8
+		if test_move(transform,Vector3.ZERO,null,0.001,true):
+			transform = old
+	var slide := -rate*speed*0.13 if skid or site.code=="snow" else 0.0
+	lateral = lerpf(lateral,slide,dt*2.8)
+	var vector := (-basis.z*speed+basis.x*lateral)*dt
+	if not vector.is_zero_approx():
+		var bump := move_and_collide(vector)
+		if bump:
+			if absf(speed)>5.2 and glass.size()>=4:
+				broken |= 4 if speed>0 else 8
+			bounce = minf(0.29,absf(speed)*0.051)
+			speed = -speed*0.11
+			lateral = 0
+		else:
+			bumper()
+	surge = clampf((speed-previous)/dt,-24,24)
+	if kind==TRACTOR and attached:
+		var hitch_dir: Vector3 = trail.position-(position+basis.z*1.76)
+		var desired_angle := atan2(hitch_dir.x,hitch_dir.z)
+		trailer_yaw = rotation.y+clampf(wrapf(desired_angle-rotation.y,-PI,PI),-1.14,1.14)
+		trail.position = trailer_center()
+		trail.rotation.y = trailer_yaw
+
+func bumper():
+	if absf(speed)<1.42:
+		return
+	var g = site.game
+	for k in 2:
+		if g.seat[k] or g.hit[k]>0 or pusher==k:
+			continue
+		var off := to_local(g.players[k].position)
+		var d: float = -off.z*signf(speed)-spec[1]*0.5
+		if absf(off.x)<spec[0]*0.5+0.28 and d> -0.24 and d<0.39:
+			g.stumble(k)
+			g.impulses[k] = basis*p(4.51*(1 if off.x>0 else -1),3.4,-speed)
+			speed *= 0.51
+
+func tick(dt: float):
+	if pinned:
+		speed = 0
+	busy = maxf(0,busy-dt)
+	bounce = maxf(0,bounce-dt*0.81)
+	controls = Vector2.ZERO
+	if pusher>=0:
+		controls = site.game.motion[pusher]
+	elif pilot>=0:
+		controls = site.game.motion[pilot]
+	if operating:
+		cycle_tool(dt,controls)
+		steer(dt,Vector2.ZERO)
+	else:
+		steer(dt,controls)
+	if kind==CRANE:
+		var old_hook := hoist.global_position
+		update_gear()
+		var delta: Vector2 = site.flat(hoist.global_position-old_hook)
+		var damping: float = 3.1 if helper>=0 else 0.81
+		pendulum += (-sway*5.7-pendulum*damping)*dt
+		sway = (sway+pendulum*dt-delta).limit_length(1.47)
+	if kind==SKATE and absf(speed)>4.5 and int(absf(position.z)/6.0)!=int(absf(position.z+speed*basis.z.z*dt)/6.0):
+		bounce = 0.26
+	update_gear()
+	site.vehicle_tick(self,dt)
+
+func update_gear():
+	match kind:
+		FORK:
+			column.rotation.x = -tilt
+			plate.position.y = height-0.19
+		DIGGER:
+			head.rotation.y = yaw_arm
+			# Two rigid links with fixed lengths meet at the bucket pivot.
+			var dy := height-1.77
+			var hyp := clampf(Vector2(reach,dy).length(),0.91,5.78)
+			var elbow := acos(clampf((3.3*3.3+hyp*hyp-2.49*2.49)/(6.6*hyp),-1,1))
+			column.rotation.x = atan2(dy,reach)+elbow
+			beam.rotation.x = -acos(clampf((hyp*hyp-3.3*3.3-2.49*2.49)/(2*3.3*2.49),-1,1))
+			bucket.rotation.x = -column.rotation.x-beam.rotation.x-0.23
+		CRANE:
+			head.rotation.y = yaw_arm
+			column.rotation.x = 0.68
+			beam.position.z = -reach/cos(column.rotation.x)+0.24
+			var here := hoist.global_position
+			bucket.position = Vector3(here.x+sway.x,height,here.z+sway.y)
+			site.stretch(wire,here,bucket.position+Vector3.UP*0.22)
+			plate.visible = magnetic
+			for leg in stands:
+				leg[0].position.x = (1.14 if operating else -0.05)*leg[1]
+				leg[0].position.y = 0.57 if operating else 0.89
+		TOW:
+			plate.rotation.x = 0.241 if operating else 0.
+			plate.position.y = 0.743 if operating else 0.86
+			tail.rotation.x = -0.085 if operating else -1.37
+			var anchor := plate.to_global(Vector3(0,0.43,-1.78))
+			if snare<0:
+				tow_pos = to_global(p(sin(tilt)*reach,0.41 if operating else 1.0,2.05+cos(tilt)*reach if operating else -0.44))
+			bucket.position = tow_pos
+			site.stretch(wire,anchor,bucket.position)
+		VAN:
+			tail.position.y = -0.86 if open else 0.0
+		MINI,PICKUP,CART:
+			tail.rotation.x = PI*0.49 if open else 0.0
+			if kind==MINI:
+				head.rotation.x = PI*0.49 if open else 0.0
+		TRACTOR:
+			blade.visible = not attached and site.code!="ranch"
+			blade.position.y = 0.49 if blade_down else 1.26
+			blade.rotation.y = tilt
+		MOWER:
+			blade.position.y = 0.13 if blade_down else 0.29
+			bucket.rotation.y = site.game.elapsed*21 if blade_down else 0.0
+			plate.scale.x = clampf(height,0.01,1.0)
+
+func animate(dt: float):
+	if site.game.guest_view and not initial:
+		var ratio := 1.0-exp(-dt*28)
+		transform = transform.interpolate_with(target_pose,ratio)
+		update_gear()
+	if kind==TRACTOR and attached:
+		trail.position = trailer_center()
+		trail.rotation.y = trailer_yaw
+	for w in wheels:
+		w[0].rotation.y = -wheel_input*0.45*(-1 if kind==FORK else 1) if w[3] else 0.0
+		w[1].rotate_x(-speed*dt/w[2])
+	for index in glass.size():
+		glass[index].visible = (broken&(1<<index))==0
+	for lamp in lights:
+		lamp.material_override = site.game.paint("fffbe0" if light and pilot>=0 else CREAM)
+	for lamp in blinkers:
+		lamp.material_override = site.game.paint("ffeebf" if speed< -0.01 else "ff2626" if surge< -0.3 or brake else RED)
+	if steering:
+		steering.rotation.z = -wheel_input*0.82
+	var roll := -body_roll*(1.45 if kind==SKATE else 0.59)
+	var rise := bounce
+	if kind==BOAT:
+		roll += tilt+sin(site.game.elapsed*2.32)*0.046
+		rise += sin(site.game.elapsed*2.61)*0.071-height*0.187
+	if pinned:
+		roll = 0.86
+	shell.rotation.z = lerpf(shell.rotation.z,roll,1.0-exp(-dt*7))
+	shell.position.y = rise
+	shell.rotation.x = lerpf(shell.rotation.x,clampf(surge*0.0029,-0.043,0.043),1.0-exp(-dt*8))
+	chip.text = tag() if pilot>=0 or rider>=0 or pusher>=0 else NAMES[kind]
+	chip.outline_modulate = Color(RED if operating or pinned else INK)
+	mode_light.visible = site.distance(position,site.game.players[site.game.my].position)<(18 if site.code=="yard" else 9)
+
+func pack(f: PackedFloat32Array):
+	var flags := int(operating)+int(open)*2+int(light)*4+int(magnetic)*8+int(attached)*16+int(pinned)*32+int(blade_down)*64+int(brake)*128+broken*256
+	var crew := pilot+1+3*(rider+1)+9*(pusher+1)+27*(helper+1)+81*(snare+1)
+	var a: Vector2 = site.flat(trail.position) if kind==TRACTOR else site.flat(tow_pos) if kind==TOW else sway
+	f.append_array([position.x,position.z,rotation.y,speed,wheel_input,flags,crew,height,yaw_arm,reach,tilt,a.x,a.y,trailer_yaw])
+
+func unpack(f: PackedFloat32Array,k: int,snap: bool):
+	var pos := Vector3(f[k],0,f[k+1])
+	var next := Transform3D(Basis(Vector3.UP,f[k+2]),pos)
+	initial = snap or position.distance_to(pos)>4.0
+	if initial:
+		transform = next
+	target_pose = next
+	var last := speed
+	speed = f[k+3]
+	surge = (speed-last)*30
+	wheel_input = f[k+4]
+	var flags := int(f[k+5])
+	operating = flags&1!=0
+	open = flags&2!=0
+	light = flags&4!=0
+	magnetic = flags&8!=0
+	attached = flags&16!=0
+	pinned = flags&32!=0
+	blade_down = flags&64!=0
+	brake = flags&128!=0
+	broken = (flags>>8)&15
+	var crew := maxi(0,int(f[k+6]))
+	pilot = crew%3-1
+	rider = (crew/3)%3-1
+	pusher = (crew/9)%3-1
+	helper = (crew/27)%3-1
+	snare = clampi(crew/81-1,-1,site.goods.size()-1)
+	height = f[k+7]
+	yaw_arm = f[k+8]
+	reach = f[k+9]
+	tilt = f[k+10]
+	trailer_yaw = f[k+13]
+	if kind==TRACTOR:
+		trail.position = p(f[k+11],0,f[k+12])
+		trail.rotation.y = trailer_yaw
+	elif kind==TOW:
+		tow_pos = p(f[k+11],0.42,f[k+12])
+	else:
+		sway = Vector2(f[k+11],f[k+12])
+	update_gear()

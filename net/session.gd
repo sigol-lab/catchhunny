@@ -313,7 +313,10 @@ func receive_state(payload: PackedByteArray) -> void:
 			return
 	var new_job := int(f[46])
 	var expected := [55,59+spots.size(),57+8*items.size(),63+8*Catalog.DATA.size(),62+spots.size(),60 if sweep else -1,59,55+Garage.WIRE_SIZE,55+Garage.WIRE_SIZE,55+Inn.WIRE_SIZE,63+8*Catalog.DATA.size()+Route.Screens.COUNT,63+8*Catalog.DATA.size()]
-	if new_job<0 or new_job>=expected.size() or f.size()!=expected[new_job]:
+	if new_job<0 or new_job>=Wallet.JOBS.size():
+		return
+	var size_needed: int = 55+Field.WIRE_SIZE if new_job>=Atlas.FIRST else expected[new_job]
+	if f.size()!=size_needed:
 		return
 	if new_job!=job or int(f[47])!=round_id:
 		round_id = int(f[47])

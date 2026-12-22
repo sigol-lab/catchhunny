@@ -1,0 +1,471 @@
+extends "res://jobs/land.gd"
+## Hand grips pull on rigid bodies. A fixture/strap replaces the grip only
+## after a local contact test. Never create a second copy of a workpiece.
+const Rig = preload("res://jobs/rig.gd")
+const LOOSE := 0
+const RACK := 1
+const CARGO := 2
+const FIXED := 3
+const STOWED := 4
+const HOOK := 5
+const RESTING := 6
+const GOODS_SIZE := 6
+var rigs: Array[Rig] = []
+var goods: Array[RigidBody3D] = []
+var dims: Array[Vector3] = []
+var start_pose: Array[Transform3D] = []
+var state := PackedInt32Array()
+var amount := PackedFloat32Array()
+var owner_id := PackedInt32Array()
+var slot := PackedInt32Array()
+var skin := []
+var lines := []
+var hand := [-1,-1]
+var grip_side := [-1,1]
+var turned := [0,0]
+var high := [false,false]
+var strained := [0.0,0.0]
+var cooldown := [0.0,0.0]
+var last_latch := 0
+var last_actor := 0
+var pause_bodies := false
+var last_drop := [-1,-1]
+var free_lag := []
+var bump := [0.0,0.0]
+
+func actor(pn: int) -> CharacterBody3D:
+	return game.players[pn]
+
+func here(pn: int) -> Vector3:
+	return actor(pn).position
+
+func latch(pn := -1):
+	last_latch = (last_latch+1)%99999
+	if pn>=0:
+		last_actor = pn
+
+func spawn(model: int,where: Vector3,angle:=0.0) -> Rig:
+	var machine := Rig.new()
+	add_child(machine)
+	machine.start(self,model,rigs.size(),where,angle)
+	rigs.append(machine)
+	return machine
+
+func item(where: Vector3,sz: Vector3,kg: float,color: String,label:="",mode:=LOOSE) -> int:
+	var body := RigidBody3D.new()
+	var j := goods.size()
+	add_child(body)
+	goods.append(body)
+	dims.append(sz)
+	state.append(mode)
+	amount.append(0.0)
+	owner_id.append(-1)
+	slot.append(-1)
+	free_lag.append(0.0)
+	body.freeze = true
+	body.mass = kg
+	body.position = where+Vector3.UP*(sz.y*0.5+0.033)
+	body.collision_mask = 1|2|32
+	body.continuous_cd = true
+	body.angular_damp = 3.61
+	body.linear_damp = 0.74
+	body.physics_material_override = PhysicsMaterial.new()
+	body.physics_material_override.friction = 0.62
+	body.physics_material_override.bounce = 0.105
+	game.solid(body,Vector3.ZERO,sz)
+	var model := group(Vector3.ZERO,body)
+	skin.append(model)
+	if not color.is_empty():
+		box(model,Vector3.ZERO,sz,color,minf(sz.y*0.28,0.11))
+		box(model,Vector3.ZERO,sz*Vector3(0.18,1.027,1.019),OAT)
+		box(model,at(sz.x*0.19,sz.z*0.51,0),Vector3(0.24,0.17,0.034),OAT)
+	if not label.is_empty():
+		sign_at(model,Vector3.UP*(sz.y*0.5+0.23),label,INK,0.0057)
+	var strap := group(Vector3.ZERO,body)
+	lines.append(strap)
+	for s in [-1,1]:
+		box(strap,at(sz.x*s*0.29,0,0),Vector3(0.062,sz.y+0.045,sz.z+0.045),INK,0.02)
+	strap.hide()
+	start_pose.append(body.transform)
+	physical(j)
+	return j
+
+func physical(j: int):
+	var b := goods[j]
+	var loose := state[j]==LOOSE
+	b.visible = state[j]!=STOWED
+	b.freeze = not loose or game.guest_view or pause_bodies
+	b.collision_layer = 32 if loose or state[j]==RACK else 0
+	if not b.freeze:
+		b.sleeping = false
+	lines[j].visible = state[j]==CARGO
+
+func pin(j: int,mode: int,t: Transform3D):
+	for pn in 2:
+		if hand[pn]==j:
+			unhold(pn)
+	var b := goods[j]
+	b.freeze = true
+	b.transform = t
+	b.linear_velocity = Vector3.ZERO
+	b.angular_velocity = Vector3.ZERO
+	b.axis_lock_angular_x = false
+	b.axis_lock_angular_z = false
+	state[j] = mode
+	owner_id[j] = -1
+	slot[j] = -1
+	physical(j)
+	b.force_update_transform()
+
+func return_item(j: int):
+	pin(j,RACK,start_pose[j])
+
+func loose(j: int,vel:=Vector3.ZERO):
+	var t := goods[j].transform
+	pin(j,LOOSE,t)
+	goods[j].linear_velocity = vel
+	free_lag[j] = 0.21
+
+func store(j: int):
+	pin(j,STOWED,start_pose[j])
+
+func clear_path(a: Vector3,b: Vector3,mask:=1) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(a+Vector3.UP*0.99,b+Vector3.UP*0.99,mask)
+	return game.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+func heavy(j: int) -> bool:
+	return goods[j].mass>=25
+
+func can_carry(_pn: int,j: int) -> bool:
+	return state[j] in [LOOSE,RACK,RESTING,CARGO]
+
+func grab_point(j: int,side: int) -> Vector3:
+	return goods[j].position+goods[j].basis.x*(side*dims[j].x*0.455 if heavy(j) else 0.0)
+
+func nearest(pn: int) -> int:
+	var best := 1.71
+	var found := -1
+	for j in goods.size():
+		if not can_carry(pn,j) or (hand[1-pn]==j and not heavy(j)):
+			continue
+		if state[j]==CARGO and absf(rigs[owner_id[j]].speed)>0.44:
+			continue
+		for side in [-1,1] if heavy(j) else [1]:
+			if hand[1-pn]==j and grip_side[1-pn]==side:
+				continue
+			var grip := grab_point(j,side)
+			var dist := distance(here(pn),grip)
+			if not heavy(j) and state[j]==LOOSE:
+				var eye := here(pn)+Vector3.UP*0.76
+				var half := dims[j]*0.5
+				var edge := goods[j].to_global(goods[j].to_local(eye).clamp(-half,half))
+				dist = minf(dist,0.53+edge.distance_to(eye)*0.79)
+			if state[j]==CARGO:
+				dist *= 0.66
+			if absf(grip.y-1.02-here(pn).y)>1.48:
+				continue
+			if dist<best and clear_path(here(pn),grip):
+				grip_side[pn] = side
+				best = dist
+				found = j
+	return found
+
+func take(pn: int,j: int):
+	var b := goods[j]
+	if state[j]==CARGO:
+		var r := rigs[owner_id[j]]
+		if r.snare==j:
+			r.snare = -1
+		b.position.y += 0.46
+	if state[j]!=LOOSE:
+		loose(j)
+	hand[pn] = j
+	game.pulling = [false,false]
+	high[pn] = false
+	turned[pn] = 0
+	actor(pn).add_collision_exception_with(b)
+	b.sleeping = false
+	strained[pn] = 0.0
+	latch(pn)
+
+func unhold(pn: int):
+	var j: int = hand[pn]
+	if j<0:
+		return
+	hand[pn] = -1
+	actor(pn).remove_collision_exception_with(goods[j])
+	cooldown[pn] = 0.14
+	strained[pn] = 0.0
+	high[pn] = false
+	if hand[1-pn]!=j:
+		goods[j].axis_lock_angular_x = false
+		goods[j].axis_lock_angular_z = false
+
+func hand_point(pn: int,k: int) -> Vector3:
+	var j: int = hand[pn]
+	var side := 2*k-1
+	if j>=0:
+		var b := goods[j]
+		if heavy(j):
+			return grab_point(j,grip_side[pn])+b.basis.z*side*grip_side[pn]*minf(dims[j].z*0.34,0.29)
+		return b.position+actor(pn).basis.x*side*minf(0.36,dims[j].x*0.41)
+	for r in rigs:
+		if r.pusher==pn:
+			return r.to_global(at(side*0.33,0.98,1.26))
+	return Vector3.INF
+
+func speed(pn: int) -> float:
+	var j: int = hand[pn]
+	if j<0:
+		return 4.68
+	var factor := 0.82 if high[pn] else 1.0
+	if heavy(j):
+		return factor*(2.39 if hand[1-pn]==j else 0.89)
+	return factor*clampf(3.43-goods[j].mass*0.066,1.97,3.32)
+
+func adjust(pn: int,step: Vector3) -> Vector3:
+	var j: int = hand[pn]
+	if j<0:
+		return step
+	var body := actor(pn)
+	var gap := grab_point(j,grip_side[pn])-body.position
+	gap.y = 0
+	if heavy(j):
+		body.rotation.y = lerp_angle(body.rotation.y,atan2(gap.x,gap.z),0.63)
+		if gap.length()>0.92:
+			step += gap.normalized()*minf(3.52,(gap.length()-0.92)*7.73)
+	elif gap.length()>1.61 and gap.dot(step)<0.0:
+		step *= 0.55
+	return step
+
+func carry(pn: int,dt: float):
+	var j: int = hand[pn]
+	if j<0:
+		return
+	var b := goods[j]
+	var pair: bool = hand[1-pn]==j
+	var strong := not heavy(j) or pair
+	var end := grab_point(j,grip_side[pn])
+	var arm := end-b.position
+	var reach := here(pn)
+	if heavy(j):
+		reach -= b.basis.x*grip_side[pn]*0.73
+	else:
+		var angle: float = turned[pn]*PI*0.5
+		var turn := wrapf(angle-b.rotation.y,-PI,PI)
+		b.angular_velocity.y = clampf(turn*7.9,-6,6)
+		reach += actor(pn).basis.z*1.09
+	reach.y += maxf(1.12,dims[j].y*0.5+0.64) if strong else 0.89
+	if high[pn]:
+		reach.y += 0.68
+	var straight: bool = strong and (not pair or high[0]==high[1] and absf(here(0).y-here(1).y)<0.13)
+	b.axis_lock_angular_x = straight
+	b.axis_lock_angular_z = straight
+	if straight:
+		b.rotation = Vector3(0,b.rotation.y,0)
+	var vel := b.linear_velocity+b.angular_velocity.cross(arm)
+	var force := ((reach-end)*63.0-vel*12.4+Vector3.UP*9.8)*b.mass/(2 if pair else 1)
+	force.y = clampf(force.y,-b.mass*14.0,b.mass*(26.0 if strong else 6.68))
+	b.apply_force(force.limit_length(895),arm)
+	strained[pn] = strained[pn]+dt if distance(reach,end)>1.92 else 0.0
+	if strained[pn]>0.57:
+		unhold(pn)
+
+func cargo_count(r: Rig) -> int:
+	var result := 0
+	for j in goods.size():
+		result += int(owner_id[j]==r.machine_id and state[j]==CARGO)
+	return result
+
+func inertia(r: Rig) -> float:
+	var load_kg := 0.0
+	for j in goods.size():
+		if owner_id[j]==r.machine_id:
+			load_kg += goods[j].mass
+	return 1.0+load_kg/(110 if r.kind==Rig.TROLLEY else 490)
+
+func traction(_r: Rig) -> float:
+	return 1.0
+
+func slot_pose(r: Rig,idx: int,j: int) -> Transform3D:
+	var base := r.global_transform
+	var y := dims[j].y*0.5
+	var off := Vector3.ZERO
+	match r.kind:
+		Rig.FORK:
+			return r.bucket.global_transform.translated_local(Vector3.UP*(y-0.072))
+		Rig.CRANE:
+			return Transform3D(Basis(Vector3.UP,r.rotation.y+r.yaw_arm),r.bucket.position-Vector3.UP*(y+0.26))
+		Rig.TOW:
+			return r.plate.global_transform.translated_local(Vector3.UP*(y+0.18))
+		Rig.TRACTOR:
+			base = r.trail.global_transform
+			off = at((idx%2-0.5)*0.91,(idx/2-0.5)*0.91,0.846+y)
+		Rig.TROLLEY:
+			off = at(0,(idx-0.5)*0.69,0.52+y)
+		Rig.BOAT:
+			off = at((idx%2-0.5)*1.05,-1.21 if idx<2 else 1.44,0.58+y)
+		_:
+			base = r.plate.global_transform
+			var depth := 0.97 if r.kind in [Rig.PICKUP,Rig.VAN] else 0.0
+			off = at((idx%2-0.5)*0.92,depth*(idx/2-0.5) if r.kind!=Rig.VAN else depth*(idx/2-1.0),0.116+y)
+			if r.kind==Rig.MINI:
+				off = at((idx-1)*0.62,0.14,0.11+y)
+			if dims[j].x>1.38:
+				off.x = 0
+	return base.translated_local(off)
+
+func fit_slot(r: Rig,j: int) -> int:
+	var capacity: int = r.spec[7]
+	match r.kind:
+		Rig.MINI:
+			if not r.open:
+				capacity = 1
+				if dims[j].x>0.86:
+					return -1
+		Rig.VAN:
+			if not r.open and not high.has(true):
+				return -1
+		Rig.TOW,Rig.FORK,Rig.CRANE,Rig.BOAT:
+			return -1
+		Rig.TRACTOR:
+			if not r.attached:
+				return -1
+		Rig.TROLLEY,Rig.CART:
+			if dims[j].x>1.22:
+				return -1
+	if capacity==0:
+		return -1
+	var occupied := 0
+	for n in goods.size():
+		if owner_id[n]!=r.machine_id or state[n]!=CARGO:
+			continue
+		occupied |= (3 if dims[n].x>1.38 else 1)<<slot[n]
+	for index in capacity:
+		var large := dims[j].x>1.38
+		if large and (index%2==1 or index+1>=capacity):
+			continue
+		if not (occupied&((3 if large else 1)<<index)):
+			return index
+	return -1
+
+func mount_item(r: Rig,j: int,index: int,hook:=false):
+	pin(j,HOOK if hook else CARGO,slot_pose(r,index,j))
+	slot[j] = index
+	owner_id[j] = r.machine_id
+	if hook or r.kind in [Rig.FORK,Rig.CRANE,Rig.TOW]:
+		r.snare = j
+	latch()
+
+func try_cargo(pn: int,j: int) -> bool:
+	if heavy(j) and hand[1-pn]!=j and goods[j].position.y<0.94:
+		return false
+	for r in rigs:
+		if absf(r.speed)>0.45:
+			continue
+		var id := fit_slot(r,j)
+		if id<0:
+			continue
+		var ref := r.trail if r.kind==Rig.TRACTOR else r.plate if r.plate else r
+		var local: Vector3 = ref.to_local(goods[j].position)
+		var length := 2.79 if r.kind==Rig.VAN else 1.81 if r.kind in [Rig.PICKUP,Rig.TRACTOR] else 1.22
+		if absf(local.x)>r.spec[0]*0.5+0.45 or absf(local.z)>length or goods[j].position.y<0.59:
+			continue
+		if r.kind==Rig.VAN and not (r.open and local.z>1.36) and not high[pn]:
+			continue
+		mount_item(r,j,id)
+		return true
+	return false
+
+func spill(r: Rig):
+	if r.snare<0:
+		return
+	var id := r.snare
+	r.snare = -1
+	r.helper = -1
+	loose(id,-r.basis.z*r.speed)
+	latch()
+
+func tool_action(r: Rig,pn: int) -> bool:
+	if r.kind==Rig.SKATE:
+		var here_now := r.position-r.basis.z*1.75
+		toggle_flag(here_now,pn)
+		return true
+	if r.kind in [Rig.TOW,Rig.CRANE,Rig.FORK]:
+		if r.snare>=0:
+			spill(r)
+			return true
+		if not r.operating and r.kind!=Rig.FORK:
+			return true
+		var best := 1.45
+		var found := -1
+		for i in goods.size():
+			if state[i] not in [LOOSE,RACK,RESTING] or hand.has(i):
+				continue
+			var diff := r.bucket.to_local(goods[i].position)
+			if r.kind==Rig.FORK:
+				if absf(diff.x)>0.5 or absf(diff.z)>0.79 or absf(diff.y)>0.48 or absf(goods[i].basis.x.dot(r.basis.x))<0.82:
+					continue
+			elif r.kind==Rig.CRANE:
+				diff.y += dims[i].y*0.5
+				if r.magnetic and goods[i].mass<14:
+					continue
+			if diff.length()<best:
+				best = diff.length()
+				found = i
+		if found>=0:
+			mount_item(r,found,0,r.kind!=Rig.FORK)
+		return true
+	r.light = not r.light
+	return true
+
+func toggle_flag(_spot: Vector3,_pn: int):
+	pass
+
+func follow_cargo():
+	for j in goods.size():
+		if state[j]==CARGO or state[j]==HOOK:
+			var index := owner_id[j]
+			if index<0 or index>=rigs.size():
+				continue
+			var r := rigs[index]
+			if state[j]!=HOOK or r.kind!=Rig.TOW:
+				goods[j].transform = slot_pose(r,slot[j],j)
+
+func cargo_tick(dt: float):
+	for i in goods.size():
+		free_lag[i] = maxf(0.0,free_lag[i]-dt)
+		if state[i]==LOOSE:
+			var b := goods[i]
+			if b.position.y< -4 or not game.bounds.grow(1.3).has_point(flat(b.position)):
+				return_item(i)
+				continue
+			if not hand.has(i) and b.linear_velocity.length()>16.0:
+				b.linear_velocity = b.linear_velocity.limit_length(16)
+	for pn in 2:
+		carry(pn,dt)
+	follow_cargo()
+
+func pack_goods(f: PackedFloat32Array):
+	for i in goods.size():
+		var b := goods[i]
+		var angles := b.rotation
+		var bits := (roundi(angles.x*64/TAU)&63)|((roundi(angles.z*64/TAU)&63)<<6)|((roundi(angles.y*128/TAU)&127)<<12)
+		var status := state[i]+8*(owner_id[i]+1)+128*(slot[i]+1)
+		f.append_array([b.position.x,b.position.y,b.position.z,bits,status,amount[i]])
+
+func unpack_goods(f: PackedFloat32Array,k: int):
+	for i in goods.size():
+		var bits := int(f[k+3])
+		var status := int(f[k+4])
+		var b := goods[i]
+		b.position = Vector3(f[k],f[k+1],f[k+2])
+		b.rotation = Vector3(bits&63,(bits>>12)*0.5,(bits>>6)&63)*TAU/64
+		state[i] = status&7
+		owner_id[i] = clampi((status/8)%16-1,-1,rigs.size()-1)
+		slot[i] = clampi(status/128-1,-1,7)
+		if state[i] in [CARGO,HOOK] and (owner_id[i]<0 or slot[i]<0):
+			state[i] = STOWED
+		amount[i] = f[k+5]
+		physical(i)
+		k += GOODS_SIZE

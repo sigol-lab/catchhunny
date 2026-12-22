@@ -16,6 +16,7 @@ func landscape() -> void:
 	air.sky_horizon_color = Color("ffeecc")
 	air.sky_curve = 0.38
 	air.ground_horizon_color = air.sky_horizon_color
+	air.ground_bottom_color = Color("9ec5bf")
 	air.sun_angle_max = 8
 	env.sky = Sky.new()
 	env.sky.sky_material = air

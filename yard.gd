@@ -258,27 +258,34 @@ func _ready() -> void:
 		connecting(false,FileAccess.get_file_as_string(test_path))
 
 var house_index := 0
+var district := 0
+var sections := []
+var choices := {}
+var partner_vote := -1
 
 func build_board() -> void:
-	board = panel(144,108,992,530)
+	board = panel(144,102,992,572)
 	board.hide()
-	label_at(board,"오늘은 어떤 일을 할까요?",30,20,29)
-	label_at(board,"본편은 의뢰마다 자동 저장돼요. 둘이 ‘새로’를 고르면 그 의뢰의 이전 진행을 지워요.",30,74,16,"785548")
-	btn(board,"닫기",858,21,102,toggle_board)
-	tier_button = btn(board,"연습 의뢰",506,21,152,swap_tier)
+	label_at(board,"오늘은 어디로 갈까요?",30,17,28)
+	btn(board,"닫기",858,16,102,toggle_board)
+	tier_button = btn(board,"연습 의뢰",506,16,152,swap_tier)
+	for page in Atlas.PAGES.size():
+		var b := btn(board,Atlas.DISTRICTS[page],31+page*145,77,136,pick_district.bind(page))
+		b.size.y = 38
+		sections.append(b)
+	label_at(board,"의뢰마다 자동 저장돼요.\n둘이 ‘새로’를 고르면 이전 진행이 지워져요.",638,74,15,"785548")
 	var descriptions := ["한 번 싣고 함께 하역해요","거품과 물을 바꾸며 씻어요","같은 색 통에 던져 넣어요",
 		"살림 20개 · 두 채의 집 · 시골길","손님 차 6대 · 세척부터 출고까지","쓰레기 60개 · 얼룩 24곳 · 저택","",
 		"차 6대 · 해체 · 분류 · 압축기","부품 72개 · 조립 · 도장 · 시운전","네 방 · 벽과 창틀 28곳 · 누수 4곳",
-		"살림 20개 · 꺾인 골목과 낯선 현관","살림 20개 · 높은 마루와 비탈길"]
+		"살림 20개 · 꺾인 골목과 낯선 현관","살림 20개 · 높은 마루와 비탈길"]+Atlas.NOTE
 	for j in Wallet.JOBS.size():
 		if j==Job.HOME:
-			job_buttons.append(btn(board,"우리 집",669,21,175,select_job.bind(Job.HOME)))
+			job_buttons.append(btn(board,"우리 집",669,16,175,select_job.bind(Job.HOME)))
 			continue
-		var slot := j if j<3 else j-3 if j<6 else j-4
-		if j in MOVES:
-			slot = 0
-		var x := 31+315*(slot%3)
-		var y := 116 if slot<3 else 301
+		var at := Atlas.card(j)
+		var cell: Array = Atlas.PAGES[at.x][at.y] if at.x>=0 else [j]
+		var x := 31+315*(at.y%3)
+		var y := 145 if at.y<3 else 335
 		var card := Control.new()
 		card.position = Vector2(x,y)
 		card.size = Vector2(285,161)
@@ -286,11 +293,12 @@ func build_board() -> void:
 		board.add_child(card)
 		job_cards[j] = card
 		var tier := "본편" if j>=3 else "연습"
-		label_at(card,"%s   /   %d꿀"%[tier,Wallet.PAY[j]],0,0,16,"b35a32")
+		label_at(card,"%s   /   %d꿀"%[tier,Wallet.PAY[j]] if j!=Atlas.YARD else "자유 주행",0,0,16,"b35a32")
 		label_at(card,Wallet.JOBS[j],0,28,22)
 		label_at(card,descriptions[j],0,68,15)
-		if j in MOVES:
-			var switch := btn(card,"다른 집   %d / %d"%[MOVES.find(j)+1,MOVES.size()],160,-6,125,toggle_house)
+		if cell.size()>1:
+			var text := ("다른 집" if j in MOVES else "다른 곳")+"   %d / %d"%[at.z+1,cell.size()]
+			var switch := btn(card,text,160,-6,125,next_place.bind(j))
 			switch.size.y = 32
 			switch.add_theme_font_size_override("font_size",14)
 		var b := btn(card,"고르기",0,105,285,select_job.bind(j))
@@ -298,11 +306,24 @@ func build_board() -> void:
 		if j in Shifts.JOBS:
 			resume_buttons[j] = btn(card,"이어서",104,105,181,select_job.bind(Shifts.RESUME+j))
 			resume_buttons[j].hide()
-	board_note = label_at(board,"",32,476,17,"24645e")
+	board_note = label_at(board,"",32,517,17,"24645e")
 	update_tier()
 
 func toggle_house() -> void:
-	house_index = (house_index+1)%MOVES.size()
+	next_place(MOVES[house_index])
+
+func next_place(id: int) -> void:
+	var at := Atlas.card(id)
+	var options: Array = Atlas.PAGES[at.x][at.y]
+	var next := (at.z+1)%options.size()
+	choices[options[0]] = next
+	if id in MOVES:
+		house_index = next
+	update_tier()
+
+func pick_district(page: int):
+	practice = false
+	district = page
 	update_tier()
 
 func swap_tier():
@@ -311,10 +332,27 @@ func swap_tier():
 
 func update_tier():
 	tier_button.text = "본편 의뢰" if practice else "연습 의뢰"
+	for i in sections.size():
+		var active: bool = i==district and not practice
+		sections[i].text = ("●  " if active else "")+Atlas.DISTRICTS[i]
+		sections[i].get_theme_stylebox("normal").bg_color = Color("bc572e" if active else "226b64")
 	for id in job_cards:
-		job_cards[id].visible = (id<3)==practice
-	for i in MOVES.size():
-		job_cards[MOVES[i]].visible = not practice and i==house_index
+		job_cards[id].visible = id<3 and practice
+	if not practice:
+		for cell in Atlas.PAGES[district]:
+			job_cards[cell[choices.get(cell[0],0)]].visible = true
+
+func follow_ballot(id: int):
+	var at := Atlas.card(id)
+	if at.x>=0:
+		practice = false
+		district = at.x
+		choices[Atlas.PAGES[at.x][at.y][0]] = at.z
+		if id in MOVES:
+			house_index = at.z
+	elif id>=0 and id<3:
+		practice = true
+	update_tier()
 
 func toggle_board() -> void:
 	album.screen.hide()
@@ -322,13 +360,9 @@ func toggle_board() -> void:
 	ledger.hide()
 	board.visible = not board.visible
 	if board.visible:
-		var selected: int = votes[1-my] if votes[1-my]>=0 else votes[my]
-		var intent: int = selected%Shifts.RESUME if selected>=0 else job
-		if selected>=0:
-			practice = intent<3
-		if intent in MOVES:
-			house_index = MOVES.find(intent)
-		update_tier()
+		partner_vote = votes[1-my]
+		var selected: int = partner_vote if partner_vote>=0 else votes[my]
+		follow_ballot(selected%Shifts.RESUME if selected>=0 else job)
 
 func select_job(index: int) -> void:
 	request("vote"+str(index))
@@ -346,6 +380,10 @@ func show_work() -> void:
 func work_ui() -> void:
 	var other_choice: int = votes[1-my]
 	var id := other_choice % Shifts.RESUME
+	if board.visible and partner_vote!=other_choice:
+		partner_vote = other_choice
+		if other_choice>=0:
+			follow_ballot(id)
 	if shifts.problem:
 		board_note.text = "진행을 저장하지 못했어요. 호스트 저장 공간을 확인한 뒤 다시 골라 주세요."
 	elif other_choice>=0 and id<Wallet.JOBS.size():
@@ -372,7 +410,9 @@ func work_ui() -> void:
 	else:
 		task_button.text = "의뢰 선택  Tab"
 	home_button.visible = job==Job.HOME
-	if job==Job.REMODEL:
+	if field_job():
+		keys_label.text = site.keys(my)
+	elif job==Job.REMODEL:
 		keys_label.text = "WASD  이동    F  잡기·놓기·칠하기    G  철거·수리    Q  롤러    E  던지기·도구 넣기    우클릭  시점    V  전환"
 	elif site:
 		var action := "Q  분사기" if job==Job.RESTORE else "Q  압축기"
@@ -470,7 +510,7 @@ func build_menu() -> void:
 	info.size.x = 440
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
-	label_at(menu,"온라인 2인   /   v0.10",302,521,15,"946849")
+	label_at(menu,"온라인 2인   /   v0.11",302,521,15,"946849")
 	manual = panel(50,130,498,446)
 	manual.hide()
 	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)
@@ -718,7 +758,7 @@ func _physics_process(dt: float) -> void:
 		var stick := Vector2.ZERO if ledger.visible or board.visible or album.screen.visible else Vector2(
 			int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
 			int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).limit_length()
-		motion[my] = cam.movement(stick,seat[my])
+		motion[my] = cam.movement(stick,seat[my] or (field_job() and site.fixed_view(my)))
 	if online:
 		simulate(dt)
 

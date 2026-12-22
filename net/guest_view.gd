@@ -31,11 +31,11 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 	var packet := PackedFloat32Array([stick.x,stick.y,int(g.acting[1])]).to_byte_array()
 	packet.resize(16)
 	packet.encode_u32(12,sequence)
-	var steer: bool = g.seat[1] and g.driver==1 and (not g.parked or g.finished)
+	var steer: bool = not g.field_job() and g.seat[1] and g.driver==1 and (not g.parked or g.finished)
 	if driving!=steer:
 		reset()
 	driving = steer
-	if g.target.is_empty() or (g.seat[1] and not steer) or g.hit[1]>0.1 or g.pulling.has(true) or (g.job==g.Job.HOME and g.home.seated[1]>=0):
+	if g.target.is_empty() or (g.field_job() and g.site.fixed_view(1)) or (g.seat[1] and not steer) or g.hit[1]>0.1 or g.pulling.has(true) or (g.job==g.Job.HOME and g.home.seated[1]>=0):
 		reset()
 		return packet
 	history.append([sequence,stick,dt])
