@@ -31,6 +31,7 @@ SUITE = {
     "site_rules": (),
     "recycle": (),
     "depot": (),
+    "lights": (),
     "repair": (),
     "repair_b": ("--alt",),
     "polish": (),

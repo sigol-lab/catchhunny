@@ -94,6 +94,40 @@ func start():
 			await shot("farm_rigs")
 			aim(Vector3(-10.5,0.98,-12.4),Vector3(-4,5.2,14))
 			await shot("trucks")
+		if id==45:
+			g.hud.show()
+			for lane in 2:
+				var r = g.site.rigs[lane]
+				var base: int = lane*48+(3 if lane==0 else 4)
+				for j in range(base):
+					g.site.fixes[j] = 1.0
+				g.site.recount()
+				r.pilot = 0
+				r.rider = 1
+				r.operating = true
+				var delta: Vector3 = g.site.lanterns[base].position-r.position
+				if lane==0:
+					delta -= Vector3(0,1.893+1.106+0.125,1.523-0.39)
+					r.height = atan2(delta.y,g.site.flat(delta).length())
+					r.yaw_arm = atan2(delta.x,delta.z)
+					r.reach = delta.length()
+				else:
+					r.position = g.site.curb(1,0)
+					delta = g.site.lanterns[base].position-r.position
+					r.height = delta.y-0.761-0.117-1.106
+					r.reach = delta.z-0.86
+				r.update_gear()
+				g.site.reseat()
+				g.site.focus[lane] = g.site.nearest_lantern(r)
+				g.site.tool[1] = g.site.lens(base)
+				g.site.fixes[base] = 0.64
+				g.panel_hold = 4.0
+				g.cam.follow(g,1.0)
+				g._process(0.0167)
+				await shot("lights%d"%lane)
+				r.pilot = -1
+				r.rider = -1
+			g.hud.hide()
 		if id==42:
 			for r in g.site.rigs:
 				var n: int = r.kind-13

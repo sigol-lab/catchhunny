@@ -121,6 +121,14 @@ func follow(game, dt: float) -> void:
 						else:
 							aim = mount.global_position.lerp(platform,0.57)
 							work_distance = maxf(0,platform.distance_to(mount.global_position)*0.6-2.4)
+						if game.job==game.Job.LIGHTS:
+							var bridge: bool = mount.kind==mount.LADDER
+							work_angle = 2.311 if bridge else -0.914
+							tilt = maxf(0.241,pitch-0.031)
+							work_distance = 0.0
+							arm = clampf(distance+1.586,6.808,10.147)
+							aim = mount.global_position.lerp(platform,0.83 if bridge else 0.86)
+							aim.y = maxf(aim.y+0.933,5.63)
 					elif mount.tool.aim_mark:
 						work_angle = 0.34 if mount.kind==mount.MIXER else 0.0
 						aim = mount.global_position.lerp(target,0.564)+Vector3.UP*0.64
@@ -144,6 +152,10 @@ func follow(game, dt: float) -> void:
 	elif game.site:
 		tilt = maxf(tilt,0.66)
 		arm = maxf(arm,8.4)
+		if game.job==game.Job.LIGHTS:
+			tilt = 0.267 if not looking else pitch
+			arm += 3.425
+			aim.y += 1.45
 		if game.job==game.Job.MACHINES:
 			tilt = maxf(pitch,0.47)
 			arm = maxf(arm,9.81)

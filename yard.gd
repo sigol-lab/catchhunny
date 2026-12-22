@@ -747,6 +747,19 @@ func prompt() -> String:
 		return "함께 %s로 트럭 양옆을 따라 걸어요    •    적재함 중심까지 %.1f m"%[key,Vector2(toward.x,toward.z).length()]
 	return "소파 양끝의 노란 점 옆에서 각자 F를 눌러요    •    첫 배송  360 코인"
 
+func fit_toolbar(label: Label,available: int,base: int):
+	# Long equipment names, a selected lens and a ledger balance can all
+	# change during play. Measure only when text or available space changes.
+	if label.get_meta("measured","")==label.text and label.get_meta("limit",0)==available:
+		return
+	label.set_meta("measured",label.text)
+	label.set_meta("limit",available)
+	var font := label.get_theme_font("font")
+	var size := base
+	while size>12 and font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>available:
+		size -= 1
+	label.add_theme_font_size_override("font_size",size)
+
 func field_ui(dt: float) -> void:
 	# Work sites keep their name, physical state and tally in view. A pointer
 	# at either edge brings back the buttons without stealing the movement keys.
@@ -762,6 +775,7 @@ func field_ui(dt: float) -> void:
 		book_button.visible = not quiet
 		home_button.visible = not quiet and job in [Job.HOME,Job.VILLAGE]
 		hint.add_theme_font_size_override("font_size",17 if quiet else 20)
+		hint.set_meta("limit",0)
 		hint.position = Vector2(16,10) if quiet else Vector2(22,11)
 		if not quiet:
 			hud.size = Vector2(1240,82)
@@ -769,6 +783,11 @@ func field_ui(dt: float) -> void:
 	if arcade.menu.visible or gestures.menu.visible:
 		room_ui.hide()
 		album.panel_buttons.hide()
+	if not quiet:
+		var space := 719 if home_button.visible else 901
+		fit_toolbar(hint,space,20)
+		fit_toolbar(keys_label,space,15)
+		fit_toolbar(cash,148,20)
 	if quiet:
 		album.panel_buttons.hide()
 		hud.size = Vector2(ceilf(hint.get_minimum_size().x)+34,45)
