@@ -57,7 +57,7 @@ func setup(game):
 	g.fair.result.connect(reveal)
 
 func open() -> bool:
-	if g.job!=g.Job.VILLAGE or not g.site.near_arcade(g.my):
+	if not g.street() or not g.street().near_arcade(g.my):
 		return false
 	g.cam.release_cursor()
 	g.mouse_hand = false
@@ -188,7 +188,7 @@ func _process(dt: float):
 				g.album.announce(other)
 	if not menu or not menu.visible:
 		return
-	if g.job!=g.Job.VILLAGE or not g.online or not g.site.near_arcade(g.my) or g.votes[1-g.my]>=0:
+	if not g.street() or not g.online or not g.street().near_arcade(g.my) or g.votes[1-g.my]>=0:
 		close()
 		return
 	if pending and Time.get_ticks_msec()>pending:

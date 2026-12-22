@@ -7,7 +7,7 @@ var drivers := [Driver.new(),Driver.new()]
 func step():
 	if stop:
 		return
-	if not arrival and g.job==41:
+	if not arrival and (g.job==41 or (g.street_plot and not g.street().supplied())):
 		controls()
 	else:
 		if not arrival:
@@ -23,7 +23,7 @@ func step():
 			var saved := g.Wallet.new()
 			saved.path = g.book.path
 			saved.load_book()
-			if saved.data.cash!=g.Wallet.PAY[0] or saved.data.rows.size()!=1 or saved.data.has("outbound"):
+			if saved.data.cash!=g.Wallet.PAY[0] or saved.data.rows.size()!=1 or saved.data.has("outbound") or saved.data.has("visit"):
 				fail("ledger or ticket")
 				return
 			print("PASS uninterrupted route from proposal through shared delivery to the same street and saved payment in ",total," ticks")

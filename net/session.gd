@@ -49,11 +49,21 @@ func configure_work(next: int, view_only: bool) -> void:
 	super.configure_work(next,view_only)
 	home.enter(self)
 	visit.after(self)
-	fair.ready_at = [0.0,0.0]
+	if not street():
+		fair.ready_at = [0.0,0.0]
 
 func tick(dt: float) -> void:
 	playtime.before(self,dt)
-	if job==Job.HOME:
+	if parked_town:
+		parked_town.tick_roads(dt)
+		var held_buttons := acting.duplicate()
+		for pn in 2:
+			if on_road(pn) and not (seat[pn] and not parked_town.vehicle(pn)):
+				acting[pn] = false
+		super.tick(dt)
+		acting = held_buttons
+		parked_town.finish_roads(dt)
+	elif job==Job.HOME:
 		home.tick(dt)
 	else:
 		super.tick(dt)
@@ -61,7 +71,23 @@ func tick(dt: float) -> void:
 	if my==0 and online and not legacy_test:
 		visit.advance(self,dt)
 
+func pay_work(i: int) -> void:
+	if parked_town and not parked_town.supplied():
+		if visit.waiting_for<0:
+			visit.waiting_for = clampi(i,0,1)
+			for pn in 2:
+				village.offer(pn,"작업 완료  ·  남은 장비를 인계하면 정산돼요")
+		return
+	super.pay_work(i)
+
 func walk(i: int,dt: float) -> void:
+	if parked_town:
+		if parked_town.vehicle(i):
+			hit[i] = maxf(0,hit[i]-dt)
+			punch[i] = maxf(0,punch[i]-dt)
+			return
+		if parked_town.walk_cart(i) or parked_town.walk_override(i,dt):
+			return
 	if not playtime.passenger(i):
 		super.walk(i,dt)
 
@@ -105,11 +131,11 @@ func open_room(is_host: bool, text: String) -> void:
 	var args := OS.get_cmdline_user_args()
 	var practice := "--smoke" in args and not "--scenario=move20" in args
 	var start := Job.VILLAGE
-	legacy_test = "--smoke" in args and not ("--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args)
+	legacy_test = "--smoke" in args and not ("--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args or "--scenario=split" in args)
 	if "--scenario=machines" in args and "--smoke" in args:
 		start = Job.MACHINES
 		practice = false
-	if "--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args:
+	if "--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args or "--scenario=split" in args:
 		practice = false
 	if "--scenario=move20" in args or "--scenario=home" in args:
 		start = Job.HOME if "--scenario=home" in args else Job.BIG_MOVE
@@ -216,6 +242,9 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			if my == 1 and online and body.size()>=224:
 				receive_state(body.slice(4))
 				view.confirm(body.decode_u32(0))
+		"T":
+			if my==1 and online:
+				visit.receive_packet(self,body)
 		"L":
 			if my == 1 and online:
 				receive_book(body)
@@ -381,6 +410,9 @@ func vote(i: int, choice: int) -> void:
 func cockpit(i: int):
 	if hit[i]>0.22 or (not seat[i] and (not playtime.free_hands(self,i) or playtime.kind[i])):
 		return null
+	var street_car = street_vehicle(i)
+	if street_car:
+		return street_car.controls_cab if street_car.controls_cab.motorized else null
 	if field_job():
 		if not site:
 			return null
@@ -425,8 +457,8 @@ func decide(i: int,key: String) -> void:
 	elif key.begins_with("play/"):
 		fair.command(self,i,key)
 	elif key.begins_with("garage/"):
-		if job==Job.VILLAGE and site:
-			site.order(i,key)
+		if street() and on_road(i):
+			street().order(i,key)
 	elif key.begins_with("town/"):
 		village.command(i,key)
 	elif key.begins_with("vote"):
@@ -506,7 +538,7 @@ func receive_state(payload: PackedByteArray) -> void:
 	var size_needed: int = 55+Field.WIRE_SIZE if new_job>=Atlas.FIRST else expected[new_job]
 	if f.size()!=size_needed:
 		return
-	if new_job!=job or int(f[47])!=round_id:
+	if new_job!=job or int(f[47])!=round_id or (my==1 and bool(int(f[44])&Visit.STREET_BIT)!=street_plot):
 		round_id = int(f[47])
 		visit.incoming = bool(int(f[44])&Visit.STREET_BIT)
 		configure_work(new_job,true)
@@ -624,6 +656,8 @@ func simulate(dt: float) -> void:
 		shifts.advance(self,dt)
 		if online and Engine.get_physics_frames()%2==0:
 			link.send("F",live_frame())
+			if parked_town and online:
+				link.send("T",visit.live_packet(self))
 	else:
 		var packet := view.motion_frame(self,dt)
 		if motion[1]!=Vector2.ZERO or motion[1]!=last_direction or now-last_sent>=33:

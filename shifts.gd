@@ -64,11 +64,69 @@ func remove_outbound(g) -> bool:
 	problem = not g.book.save(next)
 	return not problem
 
+func restore_visit(g,row: Dictionary) -> bool:
+	# The job and the live street must be from the same commit. Do not
+	# restore cash, purchases or layout from a simulation snapshot.
+	var work = row.get("work")
+	var town = row.get("town")
+	if row.get("format")!=TRAVEL_VERSION or not work is String or not town is String:
+		return false
+	if work.length()<440 or work.length()>2160 or work.length()%8 or town.length()!=g.Field.WIRE_SIZE*8:
+		return false
+	if not work.is_valid_hex_number() or not town.is_valid_hex_number() or (work+town).sha256_text()!=row.get("check"):
+		return false
+	var packet: PackedByteArray = work.hex_decode()
+	var fields: PackedFloat32Array = town.hex_decode().to_float32_array()
+	for value in fields:
+		if not is_finite(value) or absf(value)>1000000:
+			return false
+	var s = g.site
+	var id := int(packet.decode_float(46*4))
+	var ticket := int(fields[s.manifest_offset-s.FIRST])
+	if not s.Roads.LOTS.has(id) or row.get("job")!=id or ticket not in [id,RESUME+id]:
+		return false
+	if packet.decode_float(34*4)!=0 or not (int(packet.decode_float(44*4))&g.Visit.STREET_BIT):
+		return false
+	var start: int = s.TRADE_OFFSET-s.FIRST
+	var model := int(fields[start])
+	var garage: Array = g.book.data.get("garage",s.Fleet.INITIAL)
+	if row.get("layout")!=g.village.layout.rev or garage!=[int(fields[start+3])+65536*int(fields[start+4]),model&31,(model>>5)&31]:
+		return false
+	s.new_ticket(ticket)
+	s.ready_for_work = true
+	packet.encode_float(47*4,g.round_id)
+	g.target.clear()
+	g.receive_state(packet)
+	if g.job!=id or not g.street_plot or g.target.is_empty():
+		if g.job!=g.Job.VILLAGE:
+			g.configure_work(g.Job.VILLAGE,true)
+		g.site.new_ticket(-1)
+		return false
+	g.visit.outside_round = g.round_id
+	g.visit.outside = fields
+	g.visit.restore_outside(g)
+	g.visit.couple(g,false)
+	activate(g)
+	var who = row.get("collector")
+	if who is float or who is int:
+		g.collector = clampi(int(who),-1,1)
+	s.resume()
+	for pn in 2:
+		if s.seated[pn]>=0:
+			s.stand(pn)
+	s.follow_cargo()
+	if not g.online:
+		g.physics_pause(true)
+		g.sofa.freeze = true
+	return true
+
 func restore_outbound(g) -> bool:
 	# This state is separate from any previously suspended job. It must
 	# never rewind a shared purchase or replace a completed contract.
 	if g.my!=0 or g.job!=g.Job.VILLAGE or not g.site:
 		return false
+	if g.book.data.get("visit") is Dictionary and restore_visit(g,g.book.data.visit):
+		return true
 	var row = g.book.data.get("outbound")
 	if not row is Dictionary or row.get("format")!=TRAVEL_VERSION:
 		return false
@@ -112,24 +170,33 @@ func restore_outbound(g) -> bool:
 	return true
 
 func advance(g,dt: float) -> void:
-	if not g.started or g.my!=0 or g.finished or (g.job not in JOBS and not outbound(g)):
+	if not g.started or g.my!=0 or g.finished or (g.job not in JOBS and not outbound(g) and not g.street_plot):
 		return
 	clock += dt
 	if clock>=PERIOD:
 		save_current(g)
 
-func save_current(g) -> bool:
+func store_visit(g,next: Dictionary,raw: String,revision: int):
+	var town: String = g.visit.street_frame(g).to_byte_array().hex_encode()
+	next.visit = {"format":TRAVEL_VERSION,"job":g.job,"collector":g.collector,"work":raw,"town":town,"check":(raw+town).sha256_text(),"layout":revision}
+
+func save_current(g,closing:=false) -> bool:
 	clock = 0
 	if not g.started or g.my!=0 or g.finished:
 		return true
 	var trip := outbound(g)
-	if not trip and (g.job not in JOBS or g.elapsed<0.02):
+	var live: bool = g.street_plot and g.parked_town!=null
+	if not trip and not live and (g.job not in JOBS or g.elapsed<0.02):
 		return true
 	var raw: String = g.encode_state().hex_encode()
 	var next: Dictionary = g.book.data.duplicate(true)
 	if trip:
 		next.outbound = {"format":TRAVEL_VERSION,"frame":raw,"check":raw.sha256_text(),"layout":g.village.layout.rev}
+	if live and not closing:
+		store_visit(g,next,raw,g.village.layout.rev)
 	else:
+		next.erase("visit")
+	if not trip and g.job in JOBS:
 		if not next.get("shifts") is Dictionary:
 			next.shifts = {}
 		next.shifts[str(g.job)] = {"format":VERSION,"frame":raw,"check":raw.sha256_text()}
@@ -145,7 +212,7 @@ func agree(g, choice: int) -> void:
 		refresh(g)
 		return
 	var departure := outbound(g)
-	if id!=g.job and not departure and not save_current(g):
+	if id!=g.job and not departure and not save_current(g,true):
 		g.votes = [-1,-1]
 		return
 	# Remove a replaced shift only after both players explicitly choose fresh.
@@ -174,6 +241,8 @@ func agree(g, choice: int) -> void:
 			g.visit.resume_at_gate(g)
 	else:
 		g.configure_work(id,false)
+	if g.street_plot:
+		save_current(g)
 	refresh(g)
 
 func activate(g) -> void:
@@ -199,7 +268,18 @@ func activate(g) -> void:
 	if g.site:
 		g.site.resume()
 		return
-	if g.moving_job():
+	if g.job==g.Job.MOVE:
+		if g.belted:
+			g.saved_pose = g.truck.transform.affine_inverse()*g.sofa.transform
+		g.collector = maxi(g.driver,0)
+		g.sofa.freeze = g.belted
+		g.sofa.force_update_transform()
+	elif g.job==g.Job.CLEAN:
+		for j in g.items.size():
+			g.items[j].collision_layer = 0 if g.disposed[j] or g.held.has(j) else 16
+			g.items[j].freeze = g.disposed[j] or g.held.has(j)
+			g.items[j].force_update_transform()
+	elif g.moving_job():
 		g.last_truck_z = g.truck.position.z
 		g.work_done = g.bay.count(g.DONE)
 		g.truck_rock = 0

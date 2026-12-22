@@ -100,18 +100,18 @@ func visit(id: int) -> bool:
 		check(false,err+" at "+title)
 		return false
 	check(g.parked_town==old,"town was replaced "+title)
-	check(g.parked_town.position.is_equal_approx(-R.origin(id)),"anchored "+title)
+	check(g.parked_town.scenery.position.is_equal_approx(-R.origin(id)),"anchored "+title)
 	check(g.visit.gate_ready(g),"arrival position "+title)
 	for j in 2:
 		var p: Vector3 = old.check_in()+Vector3((j*2-1)*0.675,0.055,0.282)
-		check((g.players[j].position+R.origin(id)).distance_to(p)<0.004,"changed location "+title)
+		check(g.players[j].position.distance_to(p)<0.004,"changed location "+title)
 	if g.field_job():
 		check(absf(g.site.area.y-R.LOTS[id][2])<0.001 and absf(g.site.area.x-R.LOTS[id][0])<0.001,"size "+title)
 	for pair in g.visit.incoming_cars:
 		var car = old.rigs[pair[0]]
 		check(not car.visible,"duplicate "+title)
 		check(pair[1].is_visible_in_tree() and pair[1].collision_layer!=0,"invisible working vehicle "+title)
-		check((pair[1].position+R.origin(id)).distance_to(car.position)<0.01,"vehicle snapped "+title)
+		check(pair[1].position.distance_to(car.position)<0.01,"vehicle snapped "+title)
 	var msg := {"round":float(g.round_id),"state":g.visit.outside.to_byte_array().hex_encode()}
 	if id%2==0:
 		guest.visit.receive(guest,msg)
@@ -125,6 +125,7 @@ func visit(id: int) -> bool:
 		g.animate(1.0/60)
 		guest.animate(1.0/60)
 		mirror()
+		guest.on_packet("T",g.visit.live_packet(g))
 		await physics_frame
 	check(g.visit.gate_ready(g),"safe apron "+title)
 	await cross_gate(id)

@@ -86,7 +86,7 @@ func trace(a: Vector2,b: Vector2,front:=Vector2.INF) -> PackedVector2Array:
 	return points
 
 func update(s,pn: int):
-	var p: Vector2 = s.flat(s.here(pn))
+	var p: Vector2 = s.map_point(s.here(pn))
 	var pickup: bool = s.needs_pickup(pn)
 	var manual: bool = s.goal.is_finite()
 	var target: Vector2
@@ -115,15 +115,27 @@ func update(s,pn: int):
 			if s.travelled(k) and s.parked_at_gate(k) and s.distance(s.goods[j].position,s.check_in())<22:
 				continue
 			if s.state[j]==s.LOOSE and not s.hand.has(j) and s.distance(s.goods[j].position,s.counter())>16:
-				target = s.flat(s.goods[j].position)
+				target = s.map_point(s.goods[j].position)
 				caption = s.kits()[k]
 				break
 		if target==s.art.belt.depot_at:
 			front = Vector2(target.x,-12 if target==R.OFFICE else 168)
-	elif not s.vehicle(pn) and p.distance_to(s.flat(s.check_in()))<26:
+			var held: int = s.hand[pn]-s.FIRST_KIT
+			# Point a courier carrying a case to the nearest matching vehicle.
+			if held>=0:
+				var best := 16.0
+				for r in s.rigs:
+					var body: Node3D = s.road_body(r)
+					var gap: float = s.distance(s.here(pn),body.position)
+					if gap<best and s.fits(held,r) and s.distance(body.position,s.depot_point())<14:
+						best = gap
+						target = s.map_point(body.position)
+						front = Vector2.INF
+						caption = r.NAMES[r.kind]
+	elif not s.game.seat[pn] and p.distance_to(s.map_point(s.check_in()))<26:
 		# After parking each player has their own last stretch on foot.
-		target = s.flat(s.check_in())
-		caption = "입구 발판" if s.has_manifest() else "장비 인계"
+		target = s.map_point(s.check_in())
+		caption = "현장 입구" if s.supplied() else "장비 인계"
 	else:
 		target = R.gate(s.job_id())+Vector2.DOWN*R.BAY
 		front = R.road(s.job_id())
@@ -131,7 +143,7 @@ func update(s,pn: int):
 	if destination!=target or p.distance_to(last_start)>1.8 or route.is_empty():
 		destination = target
 		last_start = p
-		route = PackedVector2Array([p,target]) if not s.vehicle(pn) and p.distance_to(target)<52 and (maxf(p.x,target.x)<54 or minf(p.x,target.x)>70) else trace(p,target,front)
+		route = PackedVector2Array([p,target]) if not s.game.seat[pn] and p.distance_to(target)<52 and (maxf(p.x,target.x)<54 or minf(p.x,target.x)>70) else trace(p,target,front)
 	remaining = 0
 	step = target
 	var seen := false

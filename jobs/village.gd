@@ -16,6 +16,64 @@ var seat_index := [0,0]
 var supports := [[],[]]
 var stall := D.point(Art.STALL)
 var compass: Label3D
+# Streets, NPC routes and player-built scenery use permanent map coordinates.
+# Mobile bodies share the crew's physics space, including while a lot is open.
+var scenery := Node3D.new()
+
+func rebase(next: Vector3):
+	var delta := datum-next
+	if delta.is_zero_approx():
+		return
+	datum = next
+	scenery.position = -datum
+	intake.position += delta
+	compass.position += delta
+	for i in 2:
+		if flags[i].is_finite():
+			flags[i] += delta
+	for r in rigs:
+		r.position += delta
+		r.starting = r.starting.translated(delta)
+		r.target_pose = r.target_pose.translated(delta)
+		r.tow_pos += delta
+		if r.trail:
+			r.trail.position += delta
+			r.trail.force_update_transform()
+		r.force_update_transform()
+		r.update_gear()
+	for j in goods.size():
+		var b := goods[j]
+		var v := b.linear_velocity
+		var spin := b.angular_velocity
+		b.freeze = true
+		b.position += delta
+		start_pose[j] = start_pose[j].translated(delta)
+		b.force_update_transform()
+		physical(j)
+		b.linear_velocity = v
+		b.angular_velocity = spin
+	path.last_start = Vector2.INF
+
+func town_time() -> float:
+	return game.visit.saved_time if self==game.parked_town else game.elapsed
+
+func tick_roads(dt: float):
+	game.visit.saved_time += dt
+	# The active job owns the shared walking and gesture pass. Only update
+	# the independent traffic here, so a player never moves twice per step.
+	for pn in 2:
+		cooldown[pn] = maxf(0,cooldown[pn]-dt)
+		bump[pn] = maxf(0,bump[pn]-dt)
+	for r in rigs:
+		if r.available:
+			r.tick(dt)
+	reseat()
+
+func finish_roads(dt: float):
+	cargo_tick(dt)
+	travel_tick(dt)
+	for r in residents:
+		r.live(town_time(),dt)
 
 func setup():
 	alt = false
@@ -30,6 +88,10 @@ func setup():
 		friend.create(self,j)
 		residents.append(friend)
 		pins.append([friend.origin,friend.friend_name,D.HUES[D.FOLK[j][3]]])
+	var streets := get_children()
+	add_child(scenery)
+	for child in streets:
+		child.reparent(scenery,false)
 	var memo: Dictionary = game.village.parking
 	for p in Art.PARK:
 		var car := spawn(p[0],at(p[1],p[2]),p[3])
@@ -87,7 +149,7 @@ func redraw_area(before: Array,after: Array):
 	avenue.rebuild(before,after)
 	# Only the host chooses the lot. Guests receive the exact location
 	# with the vehicles, independently of the layout packet ordering.
-	if game.my==0 and not before and not after:
+	if game.my==0 and ticket<0 and not before and not after:
 		art.belt.choose_depot()
 
 func occupied(id: int) -> bool:
@@ -97,16 +159,16 @@ func nearby_resident(pn: int) -> int:
 	if vehicle(pn) or seated[pn]>=0 or hand[pn]>=0 or game.hit[pn]>0.1 or pushing[pn]>=0:
 		return -1
 	for j in residents.size():
-		var anchor := residents[j].position
+		var anchor := residents[j].global_position
 		if here(pn).distance_to(anchor)<D.TALK and clear_path(here(pn),anchor):
 			return j
 	return -1
 
 func near_arcade(pn: int) -> bool:
-	return not vehicle(pn) and seated[pn]<0 and hand[pn]<0 and distance(here(pn),stall)<3.51
+	return not vehicle(pn) and seated[pn]<0 and hand[pn]<0 and distance(here(pn),stall-datum)<3.51
 
 func find_seat(pn: int) -> Array:
-	var nearby: Array = game.village.index.nearby(flat(here(pn)))
+	var nearby: Array = game.village.index.nearby(map_point(here(pn)))
 	var closest := 2.06
 	var pick := []
 	for row in nearby:
@@ -137,7 +199,7 @@ func bench_pose(row: Array,s: int) -> Transform3D:
 			pose = pose.rotated_local(Vector3.UP,-s*PI/2)
 		39: p = at(s*0.51,1.897,0.044)
 		43:
-			var a := sin(game.elapsed*2.062)*0.299
+			var a := sin(town_time()*2.062)*0.299
 			p = at(s*0.686,-2.16*sin(a),2.58-2.16*cos(a))
 		45:
 			p = at(0,-1.662,0.591)
@@ -145,7 +207,7 @@ func bench_pose(row: Array,s: int) -> Transform3D:
 		62: p.z = 0.296
 		75: p = at(s*0.532,0.16,0.403)
 		76: p = at(0,0.289,0.261)
-	return pose.translated_local(p)
+	return pose.translated_local(p).translated(-datum)
 
 func stand(pn: int):
 	if seated[pn]<0:
@@ -162,7 +224,7 @@ func stand(pn: int):
 			if game.bounds.grow(-0.48).has_point(flat(p)) and game.clear_pose(body,Transform3D(body.basis,p)):
 				body.position = p
 				return
-	body.position = D.PLAZA+at(game.SIDES[pn],0,0.11)
+	body.position = D.PLAZA-datum+at(game.SIDES[pn],0,0.11)
 
 func custom(pn: int,key: String) -> bool:
 	if seated[pn]>=0:
@@ -196,7 +258,7 @@ func walk_override(pn: int,_dt: float) -> bool:
 func step(dt: float):
 	travel_tick(dt)
 	for r in residents:
-		r.live(game.elapsed,dt)
+		r.live(town_time(),dt)
 	for pn in 2:
 		if game.votes[pn]>=0 and game.votes[pn]!=game.Job.VILLAGE and nearby_resident(pn)!=D.resident(game.votes[pn]%100):
 			game.votes[pn] = -1
@@ -207,11 +269,11 @@ func animate(dt: float):
 	var me: int = game.my
 	if game.guest_view and game.my==1:
 		for r in residents:
-			r.live(game.elapsed,dt)
+			r.live(town_time(),dt)
 	update_street()
-	var dest := D.point(path.step)
+	var dest := D.point(path.step)-datum
 	var gap := distance(here(me),dest)
-	compass.visible = not path.route.is_empty() and gap>10.0
+	compass.visible = game.on_road(me) and not path.route.is_empty() and gap>10.0
 	if compass.visible:
 		compass.position = dest+Vector3.UP*4.26
 		compass.text = ("◆ " if path.step==path.destination else "◇ ")+"%d m"%roundi(gap)
@@ -219,7 +281,7 @@ func animate(dt: float):
 
 func tally(pn: int) -> String:
 	if vehicle(pn):
-		return "%s · %d km/h"%[D.district(here(pn)),roundi(absf(vehicle(pn).speed)*3.6)]
+		return "%s · %d km/h"%[D.district(here(pn)+datum),roundi(absf(vehicle(pn).speed)*3.6)]
 	if seated[pn]>=0:
 		return "잠깐 쉬어 가기"
 	var freight := dispatch_hint(pn)
@@ -236,7 +298,7 @@ func tally(pn: int) -> String:
 		return "E  타기"
 	if not find_seat(pn).is_empty():
 		return "좌클릭  앉기"
-	return D.district(here(pn))
+	return D.district(here(pn)+datum)
 
 func bring_out(bay: int,kind: int):
 	# Some cranes and tractors have free-standing parts outside the chassis.
@@ -251,8 +313,9 @@ func bring_out(bay: int,kind: int):
 	bay_nodes[bay].clear()
 	var first := get_child_count()
 	var r := Rig.new()
+	r.transform = Transform3D(Basis(Vector3.UP,PI),D.point(Fleet.PADS[bay])-datum)
 	add_child(r)
-	r.start(self,kind,id,D.point(Fleet.PADS[bay]),PI)
+	r.start(self,kind,id,D.point(Fleet.PADS[bay])-datum,PI)
 	if rigs.size()==id:
 		rigs.append(r)
 	else:
@@ -265,8 +328,8 @@ func bring_out(bay: int,kind: int):
 func near_desk(pn: int) -> bool:
 	if vehicle(pn) or hand[pn]>=0 or seated[pn]>=0 or pushing[pn]>=0 or game.hit[pn]>0.1 or game.playtime.passenger(pn):
 		return false
-	var gap := here(pn)-D.point(Fleet.DESK)
-	return gap.z>0.52 and gap.length()<3.48 and clear_path(here(pn),D.point(Fleet.DESK)+Vector3.BACK*0.94)
+	var gap := here(pn)+datum-D.point(Fleet.DESK)
+	return gap.z>0.52 and gap.length()<3.48 and clear_path(here(pn),D.point(Fleet.DESK)-datum+Vector3.BACK*0.94)
 
 func quote(kind: int) -> int:
 	return 0 if purchases&(1<<kind) else Fleet.PRICES[kind]
@@ -278,9 +341,9 @@ func obstruction(bay: int) -> String:
 		return "차를 세우고 둘 다 내려야 해요"
 	if r.operating or r.snare>=0 or r.pinned or absf(r.speed)>0.1 or (r.tool and r.tool.raised()) or r.controls_cab.raised:
 		return "장치를 접고 정차해 주세요"
-	if owner_id.has(index) or drivers.has(index):
+	if not r.available or owner_id.has(index) or drivers.has(index):
 		return "실린 짐을 먼저 내려 주세요"
-	var pad: Vector2 = Fleet.PADS[bay]
+	var pad: Vector2 = Fleet.PADS[bay]-flat(datum)
 	var lot := Rect2(pad-Vector2(2.55,6.64),Vector2(5.1,11.23))
 	for p in 2:
 		if lot.has_point(flat(here(p))):
@@ -288,9 +351,10 @@ func obstruction(bay: int) -> String:
 	for other in rigs:
 		if other.machine_id==index:
 			continue
-		if lot.grow(other.spec[1]*0.53).has_point(flat(other.position)):
+		var body := road_body(other)
+		if lot.grow(other.spec[1]*0.53).has_point(flat(body.position)):
 			return "다른 차가 출차 칸을 막고 있어요"
-		if other.trail and lot.grow(1.67).has_point(flat(other.trail.position)):
+		if body!=game.truck and body.trail and lot.grow(1.67).has_point(flat(body.trail.position)):
 			return "트레일러가 출차 칸을 막고 있어요"
 	for j in goods.size():
 		if state[j]!=STOWED and lot.grow(dims[j].length()*0.5).has_point(flat(goods[j].position)):
@@ -318,7 +382,7 @@ func order(pn: int,key: String):
 		game.village.offer(pn,"차고가 바뀌었어요. 새 차량과 가격을 확인해 주세요")
 		return
 	var why := obstruction(bay)
-	if not why.is_empty() or game.elapsed<cooldown_until[bay]:
+	if not why.is_empty() or town_time()<cooldown_until[bay]:
 		game.village.offer(pn,why if why else "차고를 정리하는 중이에요")
 		return
 	var book = game.book
@@ -340,8 +404,10 @@ func order(pn: int,key: String):
 			return
 	purchases = kinds[0]
 	revisions[bay] = (revisions[bay]+1)%1000000
-	cooldown_until[bay] = game.elapsed+0.78
+	cooldown_until[bay] = town_time()+0.78
 	bring_out(bay,k)
+	if ticket>=0:
+		game.shifts.save_current(game)
 	if price:
 		game.sync_book(1)
 	latch(pn)

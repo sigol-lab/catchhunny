@@ -282,15 +282,16 @@ func open_design():
 		return
 	if job==Job.HOME:
 		planner.open()
-	elif job==Job.VILLAGE:
+	elif on_road(my):
 		town_editor.open()
 
-func toggle_map():
+func toggle_map(village_map:=false):
 	if board.visible or ledger.visible or album.screen.visible:
 		return
 	if moving_job() or field_job() or street_plot:
 		cam.release_cursor()
-		if job==Job.VILLAGE and not minimap.enlarged:
+		minimap.wide = village_map
+		if minimap.town_map() and not minimap.enlarged:
 			minimap.atlas.open_for(self)
 		minimap.enlarged = not minimap.enlarged
 		mouse_hand = false
@@ -299,6 +300,9 @@ func talk_here() -> bool:
 	return motor_desk.open() or dialogue.talk() or arcade.open()
 
 func show_work() -> void:
+	if visit.arriving or visit.homeward:
+		dialogue.reset()
+		return
 	mouse_hand = false
 	panel_hold = 5.5
 	planner.close()
@@ -317,10 +321,12 @@ func show_work() -> void:
 
 func work_ui() -> void:
 	dialogue.update()
-	task_button.text = "초대 도착" if votes[1-my]>=0 else (("출동 취소  Esc" if site.ticket>=0 else "마을 지도  N") if job==Job.VILLAGE else "출구  Esc" if street_plot else "마을로  Esc")
-	home_button.visible = not compact and job in [Job.HOME,Job.VILLAGE]
-	home_button.text = "마을 꾸미기  U" if job==Job.VILLAGE else "집 꾸미기  U"
-	if field_job():
+	task_button.text = "초대 도착" if votes[1-my]>=0 else (("출동 취소  Esc" if site.ticket>=0 else "마을 지도  N") if job==Job.VILLAGE else "의뢰 닫기  Esc" if street_plot else "마을로  Esc")
+	home_button.visible = not compact and (job==Job.HOME or on_road(my))
+	home_button.text = "마을 꾸미기  U" if on_road(my) else "집 꾸미기  U"
+	if parked_town and on_road(my) and (not seat[my] or parked_town.vehicle(my)):
+		keys_label.text = parked_town.keys(my).replace("대화·","")
+	elif field_job():
 		keys_label.text = site.keys(my)
 	elif job==Job.REMODEL:
 		keys_label.text = "WASD  이동    F  잡기·놓기·칠하기    G  철거·수리    Q  롤러    E  던지기·도구 넣기    우클릭  시점    V  전환"
@@ -599,7 +605,7 @@ func buy(id: int) -> void:
 	request("buy"+str(id))
 
 func hand_available() -> bool:
-	return hud and hud.visible and not (planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or (arcade.menu.visible or motor_desk.menu.visible) or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (job==Job.VILLAGE and minimap.enlarged))
+	return hud and hud.visible and not (planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or (arcade.menu.visible or motor_desk.menu.visible) or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (minimap.enlarged and minimap.town_map()))
 
 func _unhandled_input(e: InputEvent) -> void:
 	# Only the 3D view receives a press. Releases are handled globally, even
@@ -623,7 +629,7 @@ func _input(e: InputEvent) -> void:
 	if planner.active:
 		planner.input(e)
 		return
-	if hud and hud.visible and not ledger.visible and not board.visible and not gestures.menu.visible and not dashboard.menu.visible and not (arcade.menu.visible or motor_desk.menu.visible) and not album.screen.visible and not (job==Job.VILLAGE and minimap.enlarged):
+	if hud and hud.visible and not ledger.visible and not board.visible and not gestures.menu.visible and not dashboard.menu.visible and not (arcade.menu.visible or motor_desk.menu.visible) and not album.screen.visible and not (minimap.enlarged and minimap.town_map()):
 		cam.control(e)
 		if e is InputEventMouseMotion and not cam.looking and (e.position.y<113 or e.position.y>618):
 			panel_hold = maxf(panel_hold,3.2)
@@ -699,15 +705,15 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			open_design()
 			return
 		if e.keycode in [KEY_N,KEY_TAB]:
-			toggle_map()
+			toggle_map(e.keycode==KEY_TAB)
 			return
-		if minimap.enlarged and job==Job.VILLAGE:
+		if minimap.enlarged and minimap.town_map():
 			return
 		if e.keycode==KEY_ESCAPE and (job!=Job.VILLAGE or site.ticket>=0):
 			dialogue.task()
 			return
 		if e.keycode==KEY_R:
-			if moving_job() or site:
+			if moving_job() or site or parked_town:
 				request("recover")
 			return
 		if e.keycode in [KEY_F,KEY_E] and talk_here():
@@ -749,10 +755,19 @@ func prompt() -> String:
 		return "저장 오류  ·  호스트의 저장 폴더를 확인하세요"
 	if my==1 and Time.get_ticks_msec()-last_frame > 950:
 		return "상대의 신호를 기다리고 있어요…"
+	if parked_town and on_road(my):
+		if parked_town.vehicle(my):
+			return parked_town.info(my)
+		if not seat[my]:
+			var local: String = parked_town.tally(my)
+			if not finished or parked_town.close_to_counter(my) or parked_town.hand[my]>=0:
+				return local
 	if finished:
 		if street_plot:
-			return "%s 완료!   +%d 코인    •    함께 출구를 지나 마을길로"%[Wallet.JOBS[job],Wallet.PAY[job]]
+			return "%s 완료!   +%d 코인    •    각자 마을길로 나가세요"%[Wallet.JOBS[job],Wallet.PAY[job]]
 		return "%s 완료!   +%d 코인    •    Esc로 함께 마을로 돌아가요"%[Wallet.JOBS[job],Wallet.PAY[job]]
+	if visit.waiting_for>=0:
+		return "작업 완료    ·    남은 장비를 인계하면 공용 코인이 들어와요"
 	if job!=Job.MOVE:
 		return work_hint()
 	if parked:
@@ -776,6 +791,8 @@ func prompt() -> String:
 		return "W 가속   S 후진   A/D 조향   Space 경적   •   초록 깃발 사이에 정차하세요" if belted else "정차 후 E로 내려서 먼저 소파를 실어 주세요"
 	if belted:
 		return "고정 완료!    •    트럭 옆에서 E로 탑승하세요. 먼저 탄 사람이 운전해요"
+	if not truck.visible:
+		return "소파 양끝의 노란 점을 잡고 물건을 옮겨요    ·    트럭 도착 전"
 	if carried[my]:
 		if not carried[1-my]:
 			return "반대쪽 사람이 F로 잡을 때까지 기다려요"
@@ -816,7 +833,7 @@ func field_ui(dt: float) -> void:
 		keys_label.visible = not quiet
 		cash.visible = not quiet
 		book_button.visible = not quiet
-		home_button.visible = not quiet and job in [Job.HOME,Job.VILLAGE]
+		home_button.visible = not quiet and (job==Job.HOME or on_road(my))
 		hint.add_theme_font_size_override("font_size",17 if quiet else 20)
 		hint.set_meta("limit",0)
 		hint.position = Vector2(16,10) if quiet else Vector2(22,11)
@@ -876,24 +893,33 @@ func _process(dt: float) -> void:
 	cam.follow(self,dt)
 	if job==Job.HOME:
 		home.space.see_inside(cam,players)
+	elif parked_town and on_road(my):
+		parked_town.sightline(cam,dt)
 	elif site:
 		site.sightline(cam,dt)
 	elif (moving_job() or job==Job.BIG_CLEAN) and route:
 		route.sightline(cam)
 	for i in 2:
-		tags[i].visible = job!=Job.VILLAGE and not compact and not ledger.visible and not board.visible and not album.screen.visible and not cam.is_position_behind(players[i].position) and (i==my or online)
+		tags[i].visible = not on_road(my) and players[i].position.distance_squared_to(players[my].position)<1600 and not compact and not ledger.visible and not board.visible and not album.screen.visible and not cam.is_position_behind(players[i].position) and (i==my or online)
 		tags[i].text = str(i+1)+"P"+("  나" if i==my else "")
 		tags[i].position = cam.unproject_position(players[i].position+Vector3.UP*2.17)-Vector2(16,12)
 
 func smoke(dt: float) -> void:
 	test_age += dt
-	if test_age>(174 if "--deliver" in args else 100):
+	if test_age>(252 if "--scenario=split" in args else 174 if "--deliver" in args else 100):
 		print("FAIL phase ",pilot.phase if pilot else test_phase," ",sofa.position, " truck ",truck.position," cash ",book.data.cash," revision ",home.layout.rev)
 		get_tree().quit(1)
 		return
 	if not online and test_phase != 10 and not (pilot and pilot.phase==16):
 		return
 	test_clock += dt
+	if "--scenario=split" in args:
+		if not pilot:
+			pilot = load("res://tests/live_split.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC separate travel and equipment runs")
+			get_tree().quit(0)
+		return
 	if "--scenario=drive" in args:
 		if not pilot:
 			pilot = load("res://tests/live_delivery.gd" if "--deliver" in args else "res://tests/live_drive.gd").new()

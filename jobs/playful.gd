@@ -37,12 +37,14 @@ func unpack(p: int,value: int):
 	gentle[p] = bool(value&(1<<17))
 
 func seated(g,p: int) -> bool:
-	return (g.job==g.Job.HOME and g.home.seated[p]>=0) or (g.job==g.Job.VILLAGE and g.site and g.site.seated[p]>=0)
+	return (g.job==g.Job.HOME and g.home.seated[p]>=0) or (g.street() and g.street().seated[p]>=0)
 
 func free_hands(g,p: int) -> bool:
 	if g.hit[p]>0.16 or g.seat[p] or g.carried[p] or g.pulling.has(true) or g.held[p]>=0 or g.acting[p] or seated(g,p):
 		return false
 	if g.moving_job() and g.grabbing[p]>=0:
+		return false
+	if g.parked_town and (g.parked_town.hand[p]>=0 or g.parked_town.pushing[p]>=0):
 		return false
 	if g.site and g.site.hand[p]>=0:
 		return false

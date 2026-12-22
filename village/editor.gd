@@ -100,9 +100,9 @@ func show_editor(flag: bool):
 		n.visible = flag
 
 func open():
-	if active or g.job!=g.Job.VILLAGE or not g.online:
+	if active or not g.street() or not g.on_road(g.my) or not g.online:
 		return
-	if g.seat[g.my] or g.site.seated[g.my]>=0 or g.site.hand[g.my]>=0 or g.site.pushing[g.my]>=0:
+	if g.seat[g.my] or g.street().seated[g.my]>=0 or g.street().hand[g.my]>=0 or g.street().pushing[g.my]>=0:
 		g.album.announce("차에서 내리고 손을 비운 뒤에 꾸밀 수 있어요")
 		return
 	active = true
@@ -117,7 +117,7 @@ func open():
 	g.cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	zoom = 18
 	bearing = 0
-	focus = g.players[g.my].position
+	focus = g.players[g.my].position+g.street().datum
 	focus.y = 0
 	stamp = 0
 	deadline = 0
@@ -181,8 +181,8 @@ func model():
 	if is_instance_valid(sample):
 		sample.free()
 	edges.clear()
-	sample = g.group(g.site)
-	var art = g.site.art
+	sample = g.group(g.street().scenery)
+	var art = g.street().art
 	var kind: int = selection[L.KIND]
 	var color := C.color(kind,selection[L.DYE])
 	art.add(art.model(kind,selection[L.DYE]))
@@ -221,7 +221,7 @@ func grid():
 	lines.visible = grid_on
 
 func make_grid():
-	lines = g.group(g.site)
+	lines = g.group(g.street().scenery)
 	var builder := ImmediateMesh.new()
 	builder.surface_begin(Mesh.PRIMITIVE_LINES)
 	for j in range(-32,33):
@@ -289,7 +289,7 @@ func move_camera():
 	focus.z = clampf(focus.z,-T.LIMIT.y,T.LIMIT.y)
 	g.cam.size = zoom
 	var axis := Basis(Vector3.UP,bearing)
-	var pivot := focus-axis.x*(zoom*0.221)
+	var pivot: Vector3 = focus-axis.x*(zoom*0.221)-g.street().datum
 	g.cam.position = pivot+axis*Vector3(0,35+zoom*0.68,22+zoom*0.427)
 	g.cam.look_at(pivot)
 	var unit := maxf(1.0,roundf(zoom/31.0))
@@ -306,7 +306,7 @@ func floor_point() -> Vector2:
 	var p: Vector3 = g.cam.project_ray_origin(cursor)
 	var d: Vector3 = g.cam.project_ray_normal(cursor)
 	var target := p+d*(0.05-p.y)/d.y
-	return Vector2(target.x,target.z)
+	return g.street().map_point(target)
 
 func ghost():
 	if not selection:
@@ -320,7 +320,7 @@ func ghost():
 	selection[L.X] = roundi(pos.x*4)
 	selection[L.Z] = roundi(pos.y*4)
 	sample.transform = L.pose(selection).translated(Vector3.UP*0.016)
-	reason = g.village.index.problem(selection,g.site)
+	reason = g.village.index.problem(selection,g.street())
 	if g.book.data.cash<price:
 		reason = "공용 잔액이 부족해요"
 	can_place = reason.is_empty()
@@ -427,7 +427,7 @@ func input(e: InputEvent):
 			KEY_Z:
 				if e.ctrl_pressed: send("town/undo","undo")
 			KEY_C:
-				focus = g.players[g.my].position
+				focus = g.players[g.my].position+g.street().datum
 				focus.y = 0
 				move_camera()
 			_: return

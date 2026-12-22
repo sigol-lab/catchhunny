@@ -57,6 +57,9 @@ func start():
 	await physics_frame
 	resume()
 	await physics_frame
+	while_working()
+	await physics_frame
+	await cart_after_shift()
 	for peer in [g,guest]:
 		peer.started = false
 		peer.online = false
@@ -225,4 +228,86 @@ func resume():
 	check(problem.is_empty(),"deliver to saved site "+problem)
 	check(g.job==3 and absf(g.elapsed-72.814)<0.15,"resume through resident")
 	check(g.visit.incoming_cars.size()==1 and g.truck.visible and not g.parked_town.rigs[10].visible,"no duplicate on repeat delivery")
-	check((g.truck.position+g.visit.centre).distance_to(g.parked_town.rigs[10].position)<0.015,"returned to arriving vehicle")
+	check(g.truck.position.distance_to(g.parked_town.rigs[10].position)<0.015,"returned to arriving vehicle")
+
+func while_working():
+	if not g.street_plot:
+		return
+	Drive.stand(g,1,Vector3(0,0,7))
+	Drive.stand(g,0,T.point(Vector2(-109.5,105.77))-site.datum)
+	g.hud.show()
+	check(g.talk_here() and g.motor_desk.menu.visible,"garage while partner works")
+	g.motor_desk.select(4)
+	g.motor_desk.submit()
+	g.motor_desk.close()
+	check(site.rigs[8].kind==4 and g.book.data.cash==595,"one transaction in mid-visit")
+	g.open_design()
+	var ui = g.town_editor
+	if check_active(ui):
+		check(ui.focus.distance_to(T.point(Vector2(-109.5,105.77)))<0.05,"map coordinates in editor")
+		ui.choose(0)
+		ui.update(0.016)
+		check(ui.sample.get_parent()==site.scenery,"preview uses parent map")
+		ui.close()
+	var rev: int = data.layout.rev
+	g.decide(1,"town/night")
+	check(data.layout.rev==rev,"inside player cannot edit from work")
+	g.decide(0,"town/night")
+	check(data.layout.rev==rev+1 and g.book.data.visit.layout==rev+1,"save live world and garden together")
+	var bench: Vector3 = T.point(Vector2(16,19))-site.datum
+	Drive.stand(g,0,bench+Vector3(0,0,1.104))
+	g.decide(0,"grab")
+	check(site.seated[0]>=0,"sit on a village bench while partner works")
+	g.decide(0,"grab")
+	g.toggle_map()
+	g.minimap.update_map()
+	check(g.minimap.town_map() and g.minimap.atlas.regional,"road map available during shift")
+	g.toggle_map()
+	guest.on_packet("F",g.live_frame())
+	guest.on_packet("T",g.visit.live_packet(g))
+	guest.receive_world(JSON.stringify({"type":"town","town":data.layout}).to_utf8_buffer())
+	guest.view.render(guest,0.4)
+	check(guest.parked_town and guest.parked_town.rigs[8].kind==4 and guest.village.layout==data.layout,"guest sees garage + landscaping")
+	guest.toggle_map()
+	guest.minimap.update_map()
+	check(not guest.minimap.town_map(),"worker gets local floor plan")
+	guest.toggle_map()
+	guest.toggle_map(true)
+	guest.minimap.update_map()
+	check(guest.minimap.town_map(),"worker can see partner on full map")
+	check(g.job==3 and g.parked_town==site,"town activities keep the job open")
+
+func cart_after_shift():
+	if not g.street_plot:
+		return
+	# Settlement stops the job stopwatch. The road, shop cooldown and
+	# steering should all continue until the last person leaves.
+	g.finished = true
+	var old: float = g.elapsed
+	var clock: float = site.town_time()
+	Drive.stand(g,0,T.point(Vector2(-109.5,105.77))-site.datum)
+	for k in 55:
+		g.tick(1.0/60)
+		await physics_frame
+	check(g.elapsed==old and site.town_time()>clock+0.85,"separate work and village clocks")
+	g.decide(0,"garage/%d/0/10/100/%d"%[g.round_id,site.revisions[0]])
+	var cart = site.rigs[8]
+	if cart.kind!=10:
+		check(false,"garage cooldown continues after job")
+		return
+	Drive.stand(g,0,cart.to_global(Vector3(0,0,1.41)))
+	g.decide(0,"grab")
+	var origin: Vector3 = cart.position
+	g.motion[0] = Vector2.DOWN
+	for k in 88:
+		g.tick(1.0/60)
+		await physics_frame
+	g.motion[0] = Vector2.ZERO
+	check(cart.pusher==0 and cart.position.distance_to(origin)>2,"push a street cart during a visit")
+	check(g.players[0].position.distance_to(cart.to_global(Vector3(0,0,1.43)))<0.53,"street pusher follows trolley")
+	g.decide(0,"grab")
+	check(site.pushing[0]==-1 and g.street_plot,"release cart without interrupting companion")
+
+func check_active(ui) -> bool:
+	check(ui.active,"village editor opened")
+	return ui.active

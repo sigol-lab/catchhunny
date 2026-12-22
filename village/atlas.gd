@@ -34,8 +34,8 @@ func slug(p: Vector2,s: String,tint: Color):
 	caption(p+Vector2(-x*0.5,4.5),s,13,Color.WHITE)
 
 func open_for(game):
-	var p: Vector2 = game.site.flat(game.players[game.my].position)
-	regional = game.site.ticket>=0 or not Rect2(-R.CORE,R.CORE*2).has_point(p)
+	var p: Vector2 = game.street().map_point(game.players[game.my].position)
+	regional = game.street().ticket>=0 or not Rect2(-R.CORE,R.CORE*2).has_point(p)
 
 func render(view,game):
 	map = view
@@ -148,7 +148,7 @@ func draw_world():
 			var box := R.plot(id)
 			var rect := Rect2(at(box.position),box.size*0.465)
 			var pt := at(R.gate(id))+Vector2.UP*6
-			var active: bool = id==g.site.job_id()
+			var active: bool = id==g.street().job_id()
 			var hover := rect.has_point(pointer) or pointer.distance_to(pt)<12
 			if hover:
 				attention = id
@@ -171,7 +171,7 @@ func draw_world():
 		map.draw_circle(p,2.76,Color("885f43"),true,-1,true)
 	if core.has_point(pointer):
 		map.draw_rect(core,TEAL,false,1.5)
-	var id: int = attention if attention>=0 else g.site.job_id()
+	var id: int = attention if attention>=0 else g.street().job_id()
 	if id>=0:
 		caption(Vector2(28,549),R.address(id)+"    ·    "+R.M.TITLE[id],18,INK)
 		caption(Vector2(28,577),R.list_text(id),15,TEAL)
@@ -181,11 +181,11 @@ func draw_world():
 
 func overlays():
 	var area := WIDE if regional else VIEW
-	var office: Vector2 = g.site.art.belt.depot_at
+	var office: Vector2 = g.street().art.belt.depot_at
 	var centre := at(office)
-	var path = g.site.path
-	if regional and g.site.ticket>=0 and g.site.needs_pickup(g.my):
-		var id: int = g.site.job_id()
+	var path = g.street().path
+	if regional and g.street().ticket>=0 and g.street().needs_pickup(g.my):
+		var id: int = g.street().job_id()
 		if preview_id!=id or preview_base!=office:
 			preview_id = id
 			preview_base = office
@@ -202,7 +202,7 @@ func overlays():
 		map.draw_rect(tag_box,TEAL)
 		caption(tag,"출동 창고",13,PAPER)
 		marks.append([tag_box,centre,office])
-	var route: PackedVector2Array = g.site.path.route
+	var route: PackedVector2Array = g.street().path.route
 	if route.size()>1:
 		for j in range(1,route.size()):
 			var a := at(route[j-1]).clamp(area.position,area.end)
@@ -211,28 +211,28 @@ func overlays():
 				continue
 			map.draw_line(a,b,Color("fff7df"),5.42,true)
 			map.draw_line(a,b,Color("d65832"),3.017,true)
-	var dest: Vector2 = g.site.path.destination
+	var dest: Vector2 = g.street().path.destination
 	if dest.is_finite() and area.has_point(at(dest)):
 		map.draw_circle(at(dest),15,Color("bd3c2c"),false,2.82,true)
-	for rig in g.site.rigs:
-		var car := at(g.site.flat(rig.position))
+	for rig in g.street().rigs:
+		var car := at(g.street().map_point(g.street().road_body(rig).position))
 		if area.has_point(car):
 			var ext: Vector2 = Vector2.ONE*(2.84 if regional else 4)
-			map.draw_rect(Rect2(car-ext,ext*2),Color("475465") if rig.machine_id not in g.site.drivers else Color("9a5214"))
+			map.draw_rect(Rect2(car-ext,ext*2),Color("475465") if rig.machine_id not in g.street().drivers else Color("9a5214"))
 	for i in 2:
 		var actor: Node3D = g.players[i]
-		var pt := at(g.site.flat(actor.position))
+		var pt := at(g.street().map_point(actor.position))
 		if not area.has_point(pt):
 			continue
 		map.draw_circle(pt,7.9,INK,true,-1,true)
 		map.draw_circle(pt,6.0,Color("ffbd34" if not i else "53abfb"),true,-1,true)
-		map.draw_line(pt,pt+g.site.flat(actor.basis.z)*12,INK,2)
+		map.draw_line(pt,pt+g.street().flat(actor.basis.z)*12,INK,2)
 
 func legend():
 	caption(Vector2(694,40),"마을 사람들",22)
 	for i in D.FOLK.size()+1:
 		var casino := i==D.FOLK.size()
-		var folk: Array = D.FOLK[i] if not casino else ["별밤","오락실",g.site.flat(g.site.stall),4]
+		var folk: Array = D.FOLK[i] if not casino else ["별밤","오락실",g.street().flat(g.street().stall),4]
 		var pt := at(folk[2])
 		# Keep the three markers around the fountain clear of each other.
 		if not regional and i in [0,1,8]:
@@ -266,7 +266,7 @@ func click(p: Vector2,button: int):
 	if not g:
 		return
 	if button==MOUSE_BUTTON_RIGHT:
-		g.site.goal = Vector3.INF
+		g.street().goal = Vector3.INF
 		return
 	if button!=MOUSE_BUTTON_LEFT:
 		return
@@ -279,13 +279,13 @@ func click(p: Vector2,button: int):
 		return
 	for mark in marks:
 		if mark[0].has_point(p) or p.distance_to(mark[1])<14:
-			g.site.goal = D.point(mark[2])
+			g.street().goal = D.point(mark[2])
 			map.enlarged = false
 			return
 	if regional:
 		for marker in addresses:
 			if marker[0].has_point(p) or p.distance_to(marker[1])<11:
-				g.site.goal = D.point(marker[2])
+				g.street().goal = D.point(marker[2])
 				map.enlarged = false
 				return
 		if Rect2(at(-R.CORE),R.CORE*0.93).has_point(p):
@@ -293,7 +293,7 @@ func click(p: Vector2,button: int):
 			map.queue_redraw()
 			return
 		if WIDE.has_point(p):
-			g.site.goal = D.point((p-WIDE.get_center())/0.465)
+			g.street().goal = D.point((p-WIDE.get_center())/0.465)
 	elif VIEW.has_point(p):
-		g.site.goal = D.point((p-VIEW.get_center())/1.75)
+		g.street().goal = D.point((p-VIEW.get_center())/1.75)
 	map.enlarged = false

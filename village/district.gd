@@ -165,7 +165,7 @@ func daylight(fraction: float,leaving:=false):
 func spin_now(dt: float):
 	if night_factor!=float(evening):
 		daylight(move_toward(night_factor,float(evening),dt*0.683))
-	var t: float = game.elapsed
+	var t: float = scene.town_time()
 	for group in spinning.values():
 		for row in group:
 			var n: Node3D = row[0]
@@ -182,7 +182,7 @@ func spin_now(dt: float):
 	next_check = 0.24
 	var near := []
 	if night_factor>0.02:
-		var focus: Vector3 = game.players[game.my].position-scene.position
+		var focus: Vector3 = game.players[game.my].position+scene.datum
 		if game.get("town_editor") and game.town_editor.active:
 			focus = game.town_editor.focus
 		for list in light_points.values():

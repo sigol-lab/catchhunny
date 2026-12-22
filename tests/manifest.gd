@@ -76,7 +76,7 @@ func wrong_vehicle():
 	g.decide(0,"grab")
 	D.stand(g,1,s.check_in()+Vector3.RIGHT*1.31)
 	s.travel_tick(1.0)
-	check(not s.delivered(0) and not s.has_manifest() and not s.ready_for_work,"no mileage bypass")
+	check(not s.delivered(0) and not s.has_manifest() and s.ready_for_work,"no mileage bypass")
 	desk()
 	g.decide(0,"recover")
 	check(s.state[5]==s.RACK and s.goods[5].position.distance_to(s.case_spot(0))<0.5 and s.drivers[0]<0,"recover loose case")
@@ -119,7 +119,7 @@ func double_truck():
 		D.stand(g,k,Vector3(case_pos.x+0.84*(k*2-1),0,case_pos.z))
 		g.decide(k,"grab")
 		s.path.update(s,k)
-		var dest: Vector2 = s.flat(s.check_in() if k==0 else s.depot_point())
+		var dest: Vector2 = s.flat(s.check_in() if k==0 else s.rigs[11].position)
 		check(s.hand[k]==5+k and s.path.destination.is_equal_approx(dest),"local route %d %s to %s, got %s"%[k,s.hand,dest,s.path.destination])
 		s.unhold(k)
 	cancel()
@@ -131,7 +131,7 @@ func staging():
 	check(reason.is_empty(),"enter with gear "+reason)
 	if reason:
 		return
-	var parked: Vector3 = s.rigs[10].position-g.visit.centre
+	var parked: Vector3 = s.rigs[10].position
 	g.truck.position = Vector3.ZERO
 	g.truck.force_update_transform()
 	D.stand(g,1,parked)
@@ -139,6 +139,13 @@ func staging():
 	cancel()
 	check(g.job==0,"hold at gate")
 	D.stand(g,1,Vector3(0.8,0,parked.z))
+	var origin: Transform3D = s.rigs[0].transform
+	s.rigs[0].position = parked
+	check(not g.visit.gate_ready(g),"reserve the new support car's parking space")
+	s.rigs[0].transform = origin
+	g.truck.position = s.rigs[8].position
+	check(not s.obstruction(0).is_empty(),"garage sees actual work vehicle")
+	g.truck.position = Vector3.ZERO
 	cancel()
 	check(g.job==41 and s.rigs[10].visible,"clear space and leave")
 

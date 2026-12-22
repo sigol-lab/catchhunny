@@ -87,6 +87,8 @@ func spawn_car(index: int) -> void:
 	for p in 2:
 		unhold(p)
 		grip_delay[p] = 0
+		if game.parked_town and game.parked_town.vehicle(p):
+			continue
 		game.seat[p] = false
 		game.players[p].collision_layer = 8
 		var body: Node3D = game.players[p]
@@ -465,7 +467,7 @@ func tick(dt: float) -> void:
 					last_actor = game.driver
 					if stage+1<FLEET.size():
 						for p in 2:
-							if game.seat[p]:
+							if game.in_cab(p):
 								game.players[p].position = Vector3(2.43*game.SIDES[p],0.07,-19.4)
 					advance()
 			else:
@@ -546,7 +548,7 @@ func animate(dt: float) -> void:
 	for p in 2:
 		var gun: Node3D = repair_tools[p]
 		var idx: int = spray[p]
-		gun.visible = tool[p] and not game.seat[p]
+		gun.visible = tool[p] and not game.seat[p] and not game.on_road(p)
 		if gun.visible:
 			gun.transform = game.players[p].transform
 			gun.position += gun.basis.z*0.59+Vector3.UP*0.85

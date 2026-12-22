@@ -80,6 +80,9 @@ func travel(id: int):
 				g.tick(DT)
 				await physics_frame
 		else:
+			check(g.job==id,"an unfinished visit must stay open on the road")
+			g.decide(1,"vote41")
+			g.decide(0,"vote41")
 			if not check(g.job==41,"exit %d at "%id+str(g.players[0].position)+" / "+str(g.players[1].position)):
 				return
 			for pn in cars.size():

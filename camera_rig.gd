@@ -102,8 +102,8 @@ func follow(game, dt: float) -> void:
 		angle = vehicle_yaw+relative_yaw
 		arm += 3.7
 		tilt = maxf(tilt,0.38)
-		if game.field_job():
-			tilt = maxf(tilt,0.42 if game.job==game.Job.VILLAGE else 0.63)
+		if game.field_job() or mount!=game.truck:
+			tilt = maxf(tilt,0.42 if game.on_road(me) else 0.63)
 			if mount!=game.truck and mount.operating:
 				arm += 2.42
 				tilt = maxf(tilt,0.91)
@@ -150,7 +150,7 @@ func follow(game, dt: float) -> void:
 			arm = minf(distance,5.28)
 			if game.home.seated[1-me]==game.home.seated[me]:
 				aim = aim.lerp(game.players[1-me].global_position+Vector3.UP*1.04,0.48)
-	elif game.job==game.Job.VILLAGE:
+	elif game.on_road(me):
 		arm += 0.8
 		tilt = maxf(tilt,0.13)
 	elif game.site:
@@ -209,7 +209,7 @@ func follow(game, dt: float) -> void:
 	if hit:
 		var clearance := maxf(0.4,focus.distance_to(hit.position)-0.4)
 		want = maxf(tilt,atan2(2.3,clearance))
-		if game.job==game.Job.VILLAGE:
+		if game.on_road(me):
 			# Houses have different roof lines. Test the raised arm itself
 			# until both the roof and the near edge of the building clear.
 			var space := get_world_3d().direct_space_state
@@ -228,5 +228,5 @@ func follow(game, dt: float) -> void:
 	tilt = minf(1.43,tilt+obstruction)
 	position = focus + (back*cos(tilt)+Vector3.UP*sin(tilt))*arm
 	look_at(focus)
-	if game.job==game.Job.VILLAGE and game.site:
-		game.site.art.belt.sightline(global_position,focus)
+	if game.street():
+		game.street().art.belt.sightline(global_position,focus)

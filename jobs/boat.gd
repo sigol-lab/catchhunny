@@ -368,7 +368,7 @@ func vehicle_tick(r: Rig,dt: float):
 
 func step(dt: float):
 	for pn in 2:
-		if not game.seat[pn] and not safe(here(pn)):
+		if not game.seat[pn] and not game.on_road(pn) and not safe(here(pn)):
 			var i := dock(here(pn))
 			var x := port(i).x
 			var side := 1.0 if here(pn).x>=x else -1.0

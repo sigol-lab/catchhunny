@@ -443,7 +443,7 @@ func animate(dt: float):
 		for k in racks[p].size():
 			racks[p][k].visible = k<available()
 		var brush: Node3D = rollers[p]
-		brush.visible = roller[p]>=0
+		brush.visible = roller[p]>=0 and not game.on_road(p)
 		if brush.visible:
 			buckets[p].material_override = game.paint(PALETTE[roller[p]])
 			brush.transform = game.players[p].transform

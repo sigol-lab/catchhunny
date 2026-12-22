@@ -357,8 +357,11 @@ func clean_tick() -> void:
 			obj.linear_velocity = Vector3.ZERO
 			obj.angular_velocity = Vector3.ZERO
 
-func water_gun_visible(_i: int) -> bool:
-	return job==Job.WASH
+func on_road(_p: int) -> bool:
+	return job==Job.VILLAGE
+
+func water_gun_visible(i: int) -> bool:
+	return job==Job.WASH and not on_road(i)
 
 func animate(dt: float) -> void:
 	super.animate(dt)

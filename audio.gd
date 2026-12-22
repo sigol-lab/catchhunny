@@ -74,17 +74,22 @@ func hear(g) -> void:
 		var volume := db_to_linear(loudness if i==theme else -80.0)
 		channel.volume_linear = lerpf(channel.volume_linear,volume,1-exp(-dt*2.8))
 	var audible: bool = g.online and state!=2
-	motor.volume_db = -30 if audible and (car.running() if car else g.driver>=0) else -80
+	var me: int = g.my
+	var close: bool = g.players[me].position.distance_squared_to(g.players[1-me].position)<24*24
+	var street: bool = g.parked_town!=null and g.on_road(me)
+	var nearby_work: bool = not street or close
+	motor.volume_db = -30 if audible and (car.running() if car else g.driver>=0 and close) else -80
 	motor.pitch_scale = 0.81+minf(absf(car.speed_now(g) if car else g.speed),9)*0.11
-	water.volume_db = -26 if audible and g.job in [1,4] and g.acting.has(true) else -80
-	if audible and g.site:
-		if g.site.spray[0]>=0 or g.site.spray[1]>=0:
+	water.volume_db = -26 if audible and not street and g.job in [1,4] and (g.acting[me] or (close and g.acting[1-me])) else -80
+	var scene = g.parked_town if street else g.site
+	if audible and scene:
+		if scene.spray[me]>=0 or (close and scene.spray[1-me]>=0):
 			water.volume_db = -28
-		if g.site.last_latch!=last_latch:
+		if scene.last_latch!=last_latch:
 			cue("buckle",-19)
-		last_latch = g.site.last_latch
-		rising("grip_part",g.site.hand.max()>=0,"grab")
-		rising("press",g.site.machine>0,"bonk")
+		last_latch = scene.last_latch
+		rising("grip_part",scene.hand[me]>=0 or (close and scene.hand[1-me]>=0),"grab")
+		rising("press",scene.machine>0,"bonk")
 	if not audible:
 		previous.clear()
 		return
@@ -104,22 +109,22 @@ func hear(g) -> void:
 	var grip: int = g.grabbing[g.my]
 	rising("shoulder",g.moving_job() and g.raised[g.my],"tug",-22)
 	rising("floor",g.moving_job() and grip>=0 and g.Catalog.heavy(grip) and g.grabbing[1-g.my]!=grip and g.motion[g.my].length()>0.42,"drag",-26)
-	rising("belt",g.belted,"buckle")
+	rising("belt",nearby_work and g.belted,"buckle")
 	rising("pay",g.finished,"delivery",-14)
-	rising("horn",g.horn>0.02,"horn",-21)
+	rising("horn",(car!=null or close) and g.horn>0.02,"horn",-21)
 	for i in 4:
-		rising("pane"+str(i),bool(g.cab_damage&(1<<i)),"glass",-17)
-	rising("park",g.parked,"order")
-	rising("grab",g.carried.has(1) or g.carried.has(-1) or g.held[0]>=0 or g.held[1]>=0 or g.grabbing[0]>=0 or g.grabbing[1]>=0,"grab")
+		rising("pane"+str(i),nearby_work and bool(g.cab_damage&(1<<i)),"glass",-17)
+	rising("park",nearby_work and g.parked,"order")
+	rising("grab",nearby_work and (g.carried.has(1) or g.carried.has(-1) or g.held[0]>=0 or g.held[1]>=0 or g.grabbing[0]>=0 or g.grabbing[1]>=0),"grab")
 	rising("grab_peer",g.pulling.has(true),"tug")
 	for i in 2:
-		rising("bump"+str(i),g.hit[i]>0.24,"bonk")
-		rising("jump"+str(i),g.players[i].position.y>0.2 and not g.seat[i] and g.hit[i]<=0,"hop",-23)
+		rising("bump"+str(i),(i==me or close) and g.hit[i]>0.24,"bonk")
+		rising("jump"+str(i),(i==me or close) and g.players[i].position.y>0.2 and not g.seat[i] and g.hit[i]<=0,"hop",-23)
 	if g.route and last_glass!=g.route.shattered:
 		if g.route.shattered>last_glass:
 			cue("glass",-14)
 		last_glass = g.route.shattered
-	if g.work_done>last_clean:
+	if nearby_work and g.work_done>last_clean:
 		cue("splash" if g.job in [1,4] else "grab",-23)
 	last_clean = g.work_done
 

@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from net.room import Invite, RoomError, Room, frame, read_frame, RELAYS, valid_game
+from net.room import Invite, RoomError, Room, frame, read_frame, RELAYS, U32, valid_game
 
 
 class Invitations(unittest.TestCase):
@@ -27,6 +27,10 @@ class Invitations(unittest.TestCase):
         self.assertTrue(valid_game(b"F" + bytes(1079), True))
         self.assertFalse(valid_game(b"F" + bytes(1080), True))
         self.assertFalse(valid_game(b"F" + bytes(248), False))
+        self.assertTrue(valid_game(b"T" + bytes(860), True))
+        self.assertFalse(valid_game(b"T" + bytes(860), False))
+        self.assertFalse(valid_game(b"T" + bytes(861), True))
+        self.assertFalse(valid_game(b"T" + bytes(859), True))
 
     def test_invalid_address(self):
         for ip in ("224.0.0.1", "0.0.0.0", "255.255.255.255", "bad address"):
@@ -35,6 +39,31 @@ class Invitations(unittest.TestCase):
 
 
 class InputRace(unittest.IsolatedAsyncioTestCase):
+    async def test_town_and_work_arrive_independently(self):
+        """Accept a fresh work update even if faster street traffic passed it."""
+        town = b"T" + bytes(860)
+        job = b"F" + bytes(224)
+        frames = [(4, town), (3, job), (2, town), (3, job), (7, job), (6, town)]
+        received = []
+
+        class Link:
+            async def read_datagram(self):
+                if not frames:
+                    raise EOFError
+                number, data = frames.pop(0)
+                return U32.pack(number) + data
+
+        class Writer:
+            def write(self, data):
+                received.append(data)
+
+            async def drain(self):
+                pass
+
+        with self.assertRaises(EOFError):
+            await Room(None, Writer()).recv_game(Link())
+        self.assertEqual(received, [frame(town), frame(job), frame(job), frame(town)])
+
     async def test_last_frame_does_not_end_room(self):
         """A disconnected guest can disappear between a game tick and send."""
         class Lost(Exception):

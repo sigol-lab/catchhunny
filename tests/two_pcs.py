@@ -43,7 +43,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             original = ticket.read_bytes()
             issued = ticket.stat().st_mtime_ns
             start("guest")
-            limit = time.monotonic() + (195 if deliver else 112)
+            limit = time.monotonic() + (270 if scenario == "split" else 195 if deliver else 112)
             while any(p.poll() is None for p in procs):
                 if any(p.poll() not in (None, 0) for p in procs):
                     raise RuntimeError("Child failed")
@@ -57,10 +57,10 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 time.sleep(.2)
             if rejoin and len(procs) != 3:
                 raise RuntimeError("The guest never returned")
-            if deliver:
+            if deliver or scenario == "split":
                 [save_file] = Path(temp).glob("test_*.json")
                 saved = json.loads(save_file.read_text(encoding="utf-8"))
-                if ("outbound" in saved or saved["cash"] != 360 or len(saved["rows"]) != 1
+                if ("outbound" in saved or "visit" in saved or saved["cash"] != 360 or len(saved["rows"]) != 1
                         or saved["rows"][0][3] != 360):
                     raise RuntimeError("Delivery payment or street state mismatch")
                 print("PASS 2PC single payment of 360 coins in shared host save")
@@ -122,8 +122,8 @@ if __name__ == "__main__":
     p.add_argument("--render", action="store_true")
     p.add_argument("--rejoin", action="store_true", help="restart a village or active work-site guest on the same invitation")
     a = p.parse_args()
-    if a.rejoin and a.scenario not in ("village", "drive"):
-        p.error("--rejoin needs --scenario village or drive")
-    if a.deliver and a.scenario != "drive":
+    if a.rejoin and a.scenario not in ("village", "drive", "split"):
+        p.error("--rejoin needs --scenario village, drive or split")
+    if a.deliver and a.scenario not in ("drive", "split"):
         p.error("--deliver needs --scenario drive")
     run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver)

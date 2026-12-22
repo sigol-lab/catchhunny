@@ -141,7 +141,7 @@ func test():
 	check(s.parked_at_gate(0) and s.has_manifest(),"remote hire cannot strand a delivered case")
 	for i in 48:
 		await advance()
-	check(g.job==41 and not s.ready_for_work,"both must arrive")
+	check(g.job==0 and g.parked_town==s and g.on_road(0) and s.close_to_counter(0),"1P at the depot while 2P enters")
 	D.stand(g,0,s.check_in()-Vector3.RIGHT*0.796)
 	for i in 50:
 		await advance()

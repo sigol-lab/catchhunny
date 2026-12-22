@@ -97,6 +97,8 @@ func nearest_rig(pn: int,radius:=1.65) -> Rig:
 	var best := radius
 	var found: Rig
 	for r in rigs:
+		if not r.available:
+			continue
 		var relative := r.to_local(here(pn))
 		var delta := Vector2(absf(relative.x)-r.spec[0]*0.5,absf(relative.z)-r.spec[1]*0.5).maxf(0.0)
 		if delta.length()<best and clear_path(here(pn),r.position):
@@ -108,6 +110,8 @@ func link_crew():
 	pilot_id = [-1,-1]
 	pushing = [-1,-1]
 	for r in rigs:
+		if not r.available:
+			continue
 		for k in 2:
 			if r.mounted(k):
 				pilot_id[k] = r.machine_id
@@ -115,16 +119,23 @@ func link_crew():
 				pushing[k] = r.machine_id
 
 func reseat():
+	var previous := pilot_id
+	var street: bool = self==game.parked_town
 	link_crew()
-	game.driver = -1
-	game.speed = 0.0
+	if not street:
+		game.driver = -1
+		game.speed = 0.0
 	for pn in 2:
 		var r := vehicle(pn)
+		if street and not r and previous[pn]<0:
+			continue
+		if not street and game.parked_town and game.parked_town.vehicle(pn):
+			continue
 		game.seat[pn] = r!=null
 		if r:
 			actor(pn).collision_layer = 0
 			actor(pn).position = r.seat_frame(pn).origin
-			if r.pilot==pn:
+			if r.pilot==pn and not street:
 				game.driver = pn
 				game.speed = r.speed
 		else:
@@ -279,6 +290,19 @@ func fixed_view(_pn: int) -> bool:
 func walk_override(_pn: int,_dt: float) -> bool:
 	return false
 
+func walk_cart(pn: int) -> bool:
+	if pushing[pn]<0:
+		return false
+	var r := rigs[pushing[pn]]
+	var gap := r.to_global(at(0,1.43,0.04))-here(pn)
+	if gap.length()>2.1 or game.hit[pn]>0.1 or game.pulling.has(true):
+		stop_push(pn)
+		return false
+	actor(pn).rotation.y = r.rotation.y+PI
+	actor(pn).velocity = gap.limit_length(0.5)*18.0
+	actor(pn).move_and_slide()
+	return true
+
 func walk_crew(dt: float):
 	for pn in 2:
 		cooldown[pn] = maxf(0,cooldown[pn]-dt)
@@ -287,17 +311,9 @@ func walk_crew(dt: float):
 			game.punch[pn] = maxf(0,game.punch[pn]-dt)
 			game.hit[pn] = maxf(0,game.hit[pn]-dt)
 			continue
-		if pushing[pn]>=0:
-			var r := rigs[pushing[pn]]
-			var gap := r.to_global(at(0,1.43,0.04))-here(pn)
-			if gap.length()>2.1 or game.hit[pn]>0.1 or game.pulling.has(true):
-				stop_push(pn)
-			else:
-				actor(pn).rotation.y = r.rotation.y+PI
-				actor(pn).velocity = gap.limit_length(0.5)*18.0
-				actor(pn).move_and_slide()
-				continue
-		if not walk_override(pn,dt):
+		if walk_cart(pn):
+			continue
+		if (game.parked_town and game.on_road(pn)) or not walk_override(pn,dt):
 			game.walk(pn,dt)
 
 func step(_dt: float):
@@ -310,7 +326,8 @@ func tick(dt: float):
 	game.horn = maxf(0,game.horn-dt)
 	recent = maxf(0,recent-dt)
 	for r in rigs:
-		r.tick(dt)
+		if r.available:
+			r.tick(dt)
 	reseat()
 	walk_crew(dt)
 	cargo_tick(dt)
@@ -326,7 +343,8 @@ func progress(count: int,overall: int):
 
 func animate(dt: float):
 	for r in rigs:
-		r.animate(dt)
+		if r.available:
+			r.animate(dt)
 	if game.guest_view:
 		follow_cargo()
 	for k in 2:

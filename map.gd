@@ -4,6 +4,10 @@ extends Control
 var g
 var atlas := preload("res://village/atlas.gd").new()
 var enlarged := false
+var wide := false
+
+func town_map() -> bool:
+	return g.street()!=null and (g.job==g.Job.VILLAGE or wide or g.on_road(g.my))
 var paper := StyleBoxFlat.new()
 var offset := Vector2.ZERO
 var focus := Vector2(0,-27.5)
@@ -27,7 +31,7 @@ func update_map() -> void:
 	visible = enlarged and g.hud.visible and (g.street_plot or g.moving_job() or (g.field_job() and g.site)) and not g.ledger.visible and not g.board.visible and not g.album.screen.visible
 	if not visible:
 		return
-	if g.job==g.Job.VILLAGE:
+	if town_map():
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		size = Vector2(1140,608)
 		position = Vector2(70,56)
@@ -51,6 +55,8 @@ func update_map() -> void:
 
 func arrow(v: Vector3, direction: Vector3, col: Color) -> void:
 	var pos := at(v)
+	if not Rect2(Vector2.ZERO,size).has_point(pos):
+		return
 	var d := Vector2(direction.x,direction.z).normalized()
 	var left := Vector2(-d.y,d.x)
 	var points := PackedVector2Array([pos+d*9,pos-d*6+left*4,pos-d*4,pos-d*6-left*4])
@@ -59,7 +65,7 @@ func arrow(v: Vector3, direction: Vector3, col: Color) -> void:
 	draw_polyline(points,INK,1,true)
 
 func _gui_input(event: InputEvent):
-	if visible and g.job==g.Job.VILLAGE and event is InputEventMouseButton and event.pressed:
+	if visible and town_map() and event is InputEventMouseButton and event.pressed:
 		atlas.click(event.position,event.button_index)
 		accept_event()
 
@@ -77,7 +83,7 @@ func forecourt():
 	draw_string(g.font,tip+Vector2(zoom*10+6,5),"마을길",HORIZONTAL_ALIGNMENT_LEFT,-1,14,INK)
 	if g.parked_town:
 		for r in g.parked_town.rigs:
-			var v: Vector3 = r.position-g.visit.centre
+			var v: Vector3 = r.position
 			if r.visible and g.visit.apron(g,v):
 				arrow(v,-r.basis.z,Color("5c6d82"))
 
@@ -94,14 +100,14 @@ func simple_yard():
 		draw_circle(at(g.sofa.position),7,Color("d9603d"))
 		draw_circle(at(g.RUG),13,Color("b25557"),false,2.7)
 	for k in 2:
-		if not g.seat[k]:
+		if not g.seat[k] and (not g.on_road(k) or g.visit.apron(g,g.players[k].position)):
 			var p := at(g.players[k].position)
 			draw_circle(p,7,INK)
 			draw_circle(p,5.7,Color("ffbc17" if k==0 else "38a7ee"))
 	draw_string(g.font,Vector2(18,size.y-16),atlas.R.address(g.job),HORIZONTAL_ALIGNMENT_LEFT,-1,16,INK)
 
 func _draw() -> void:
-	if g and g.job==g.Job.VILLAGE and g.site:
+	if g and town_map():
 		atlas.render(self,g)
 		return
 	if g and g.field_job() and g.site:
@@ -132,7 +138,7 @@ func _draw() -> void:
 			draw_string(g.font,start+Vector2(58 if pos.x>0 else -103,28),("새집 " if i>=4 else "")+room,HORIZONTAL_ALIGNMENT_LEFT,-1,16,INK)
 	arrow(g.truck.position,-g.truck.basis.z,Color("288d82"))
 	for i in 2:
-		if g.seat[i]:
+		if g.seat[i] or (g.street_plot and g.on_road(i) and not g.visit.apron(g,g.players[i].position)):
 			continue
 		var spot := at(g.players[i].position)
 		draw_circle(spot,6 if i==g.my else 5,INK)
@@ -172,8 +178,12 @@ func draw_field():
 		draw_string(g.font,Vector2(left,pos.y-5),text,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,INK)
 		draw_circle(anchor,3,Color(pin[2]))
 	for r in site.rigs:
+		if not r.available:
+			continue
 		arrow(r.position,-r.basis.z,Color(r.tone))
 	for k in 2:
+		if g.street_plot and g.on_road(k) and not g.visit.apron(g,g.players[k].position):
+			continue
 		var tone := Color("ffbc17" if k==0 else "38a7ee")
 		var pos := at(g.players[k].position)
 		draw_circle(pos,6,INK)

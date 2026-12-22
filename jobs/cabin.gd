@@ -145,7 +145,9 @@ func allow(g,i: int,op: String) -> bool:
 			var k := int(op.right(1))
 			return inside and not windows.is_empty() and (driver or k==at_side) and not (damage(g)&(1<<k))
 		"switch":
-			return driver and still and g.seat[1-i] and (not rig or (rig.rider==1-i and not rig.operating and (not rig.tool or not rig.tool.raised())))
+			if not rig:
+				return driver and still and g.in_cab(1-i)
+			return driver and still and rig.rider==1-i and not rig.operating and (not rig.tool or not rig.tool.raised())
 		"tail":
 			return has_tail() and still and (driver or free)
 		"hood":
@@ -185,7 +187,7 @@ func command(g,i: int,op: String) -> bool:
 			if rig:
 				rig.pilot = 1-i
 				rig.rider = i
-				g.site.reseat()
+				rig.site.reseat()
 			else:
 				g.driver = 1-i
 		"door0","door1": hinge ^= 1<<int(op.right(1))

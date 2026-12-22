@@ -4,7 +4,6 @@ extends RefCounted
 ## money if the partner claims the last complimentary item in flight.
 const L = preload("res://village/layout.gd")
 const C = L.C
-const TOWN := 41
 signal reply(note: String,success: bool)
 signal changed
 var game
@@ -27,7 +26,7 @@ func prepare(g):
 	index.index(layout.rows)
 
 func active() -> bool:
-	return game and game.job==TOWN and game.site!=null
+	return game and game.street()!=null
 
 func offer(p: int,note: String,ok:=false):
 	if p==game.my:
@@ -42,9 +41,7 @@ func transmit():
 func publish(before: Array,after: Array):
 	index.index(layout.rows)
 	if active():
-		game.site.redraw_area(before,after)
-	elif game and game.parked_town:
-		game.parked_town.redraw_area(before,after)
+		game.street().redraw_area(before,after)
 	changed.emit()
 
 func receive(g,d: Dictionary):
@@ -108,6 +105,8 @@ func commit(p: int,old: Array,row: Array,cost: int,note: String,undo:=false):
 		next.cash -= cost
 		next.rows.push_front([Time.get_datetime_string_from_system(false,true),p,"마을 · "+C.DATA[row[L.KIND]][0],-cost,next.cash])
 	next.village = town
+	if game.parked_town and not game.finished:
+		game.shifts.store_visit(game,next,game.encode_state().hex_encode(),town.rev)
 	if not b.save(next):
 		game.save_error = true
 		offer(p,"저장에 실패해 변경과 결제를 취소했어요")
@@ -146,12 +145,12 @@ func undo_one(p: int):
 		history[p].pop_back()
 		offer(p,"상대가 손댄 시설이라 이 변경은 건너뛰었어요")
 		return
-	if game.site.occupied(prev[L.ID]):
+	if game.street().occupied(prev[L.ID]):
 		offer(p,"잠깐 앉아 있는 사람이 있어요")
 		return
 	var row: Array = h[2].duplicate()
 	if row[L.OUT]:
-		var problem := index.problem(row,game.site)
+		var problem := index.problem(row,game.street())
 		if problem!="":
 			offer(p,problem)
 			return
@@ -161,7 +160,7 @@ func command(p: int,key: String):
 	if key=="town/sync":
 		transmit()
 		return
-	if not active() or key.length()>108 or game.seat[p]:
+	if not active() or not game.on_road(p) or key.length()>108 or game.seat[p]:
 		offer(p,"마을에서 차를 내린 뒤 꾸밀 수 있어요")
 		return
 	if key=="town/night":
@@ -190,7 +189,7 @@ func command(p: int,key: String):
 		if not prev or prev[L.KIND]!=kind or prev[L.REV]!=n[6] or not prev[L.OUT]:
 			offer(p,"먼저 바뀐 시설이에요. 다시 골라 주세요")
 			return
-		if game.site.occupied(id):
+		if game.street().occupied(id):
 			offer(p,"앉아 있는 사람이 있어요")
 			return
 		if fields[1]=="store":
@@ -221,7 +220,7 @@ func command(p: int,key: String):
 	if prev and row.slice(0,7)==prev.slice(0,7):
 		offer(p,"같은 자리에 있어요")
 		return
-	var msg := index.problem(row,game.site)
+	var msg := index.problem(row,game.street())
 	if msg!="":
 		offer(p,msg)
 		return

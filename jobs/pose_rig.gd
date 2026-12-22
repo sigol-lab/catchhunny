@@ -500,7 +500,7 @@ func animate(g,d: Dictionary,dt: float):
 		else:
 			motion[k] = Vector3.ZERO
 		if g.seat[p]:
-			var vehicle = g.site.vehicle(p) if g.field_job() else null
+			var vehicle = g.mounted_body(p) if g.mounted_body(p)!=g.truck else null
 			if g.mounted_driver(p):
 				var rim: Node3D = vehicle.steering if vehicle else g.helm
 				if rim and (vehicle or not g.wave_out(p)):

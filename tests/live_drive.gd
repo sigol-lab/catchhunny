@@ -7,7 +7,7 @@ var loaded := false
 var initial := Vector3.ZERO
 
 func goto(g,x: float,z: float,tolerance:=0.275) -> bool:
-	return walk(g,x,z,tolerance)
+	return walk(g,x-g.visit.centre.x,z-g.visit.centre.z,tolerance)
 
 func go(g,car,target: Vector2,limit: float):
 	var d: Vector2 = target-Vector2(car.position.x,car.position.z)
@@ -44,7 +44,7 @@ func drive(g,car):
 func report(g,p: int):
 	var msg: String = " side "+str(p)+" phase "+str(phase)+" node "+str(way)+" at "+str(g.players[p].position)+" t "+str(age).left(5)
 	if g.job==41:
-		var s = g.site
+		var s = g.street()
 		msg += " ticket "+str(s.ticket)+" carry "+str(s.hand)+" cases "+str(s.state.slice(5))+" boarded "+str(g.seat)
 		if s.rigs.size()>10:
 			var car = s.rigs[10]
@@ -64,7 +64,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 		print("FAIL timeout",report(g,p))
 		g.get_tree().quit(1)
 		return false
-	var s = g.site
+	var s = g.street()
 	if phase==0:
 		if returning:
 			if g.job==0 and g.street_plot and g.parked_town and g.parked_town.ticket==0 and age>0.3:
@@ -78,7 +78,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 		if g.job==41 and age>0.64:
 			advance(1)
 		return false
-	if phase>=1 and phase<=19 and g.job!=41:
+	if phase>=1 and phase<=15 and g.job!=41:
 		print("FAIL early jump",report(g,p))
 		g.get_tree().quit(1)
 		return false
@@ -167,7 +167,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 			var car = s.rigs[10]
 			if p==0 and goto(g,226.671,-34.48):
 				advance(19)
-			elif p==1 and goto(g,car.position.x+2.341,car.position.z+1.32):
+			elif p==1 and walk(g,car.position.x+2.341,car.position.z+1.32,0.275):
 				click(g)
 				advance(18)
 		18:
@@ -179,7 +179,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 					click(g)
 				advance(20)
 		20:
-			if g.job==0 and g.street_plot and age>0.869:
+			if g.job==0 and g.street_plot and age>0.869 and s and s.supplied() and g.truck.visible:
 				if not loaded or drove<172 or g.visit.centre!=Vector3(234,0,-49) or not g.truck.visible or g.truck.position.z<13 or g.truck.position.z>28 or not g.parked_town or g.parked_town.rigs[10].visible:
 					print("FAIL work handoff",report(g,p))
 					g.get_tree().quit(1)

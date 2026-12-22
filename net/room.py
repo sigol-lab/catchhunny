@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 import iroh
 
-ALPN = b"sigol-lab/catch-hunny/13"
+ALPN = b"sigol-lab/catch-hunny/14"
 DIRECT_PORT = 27561
 MAX_FRAME = 262144
 MAX_GAME = 1080
@@ -125,7 +125,7 @@ async def until_one(*coroutines):
 
 def valid_game(data, from_host):
     if from_host:
-        return data.startswith(b"F") and 2 <= len(data) <= MAX_GAME
+        return (data.startswith(b"F") and 2 <= len(data) <= MAX_GAME) or (data.startswith(b"T") and len(data) == 861)
     return data.startswith(b"M") and len(data) == 17
 
 
@@ -190,14 +190,16 @@ class Room:
             await self.tell(msg)
 
     async def recv_game(self, conn):
-        last = 0
+        last = {}
         while True:
             packet = await asyncio.wait_for(conn.read_datagram(), 12)
             if len(packet) < 5 or not valid_game(packet[4:], not self.host):
                 raise RoomError("packet")
             seq, = U32.unpack_from(packet)
-            if seq > last:
-                last = seq
+            # Village traffic and work frames are independently replaceable.
+            channel = packet[4:5]
+            if seq > last.get(channel, 0):
+                last[channel] = seq
                 await self.tell(packet[4:])
 
     async def latency(self, conn):

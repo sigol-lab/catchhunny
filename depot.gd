@@ -117,7 +117,7 @@ func decorate() -> void:
 func next_van(i: int) -> void:
 	fleet_index = i
 	for p in 2:
-		if seat[p]:
+		if in_cab(p):
 			act(p,"ride")
 		if players[p].position.distance_to(PICKUP)<3.3:
 			players[p].position = PICKUP+Vector3(SIDES[p]*2.12,0.03,1.14)
@@ -162,7 +162,7 @@ func adjust_step(p: int, step: Vector3) -> Vector3:
 
 func water_gun_visible(i: int) -> bool:
 	if job==Job.BIG_WASH:
-		return not seat[i] and nozzle[i]!=1 and water_level[i]>0
+		return not seat[i] and not on_road(i) and nozzle[i]!=1 and water_level[i]>0
 	return super.water_gun_visible(i)
 
 func pad_target(p: int) -> int:
@@ -247,7 +247,7 @@ func animate(dt: float) -> void:
 		return
 	for p in 2:
 		var brush: Node3D = brushes[p]
-		brush.visible = nozzle[p]==1 and not seat[p]
+		brush.visible = nozzle[p]==1 and not seat[p] and not on_road(p)
 		if not brush.visible:
 			continue
 		var body := players[p]

@@ -5,6 +5,9 @@ const Roads = preload("res://village/addresses.gd")
 const Art = preload("res://village/landscape.gd")
 const FIRST_KIT := 5
 const HIRES := 10
+# Value 15 in a four-bit car slot means a previous shift left this rig on
+# the job with a load. A new delivery is then an independent support car.
+const STAGED := 14
 const RESUME := 100
 const RIG_WORDS := 120
 const TRADE_OFFSET := FIRST+HEADER+RIG_WORDS+7*GOODS_SIZE
@@ -24,10 +27,30 @@ var goal := Vector3.INF
 var ready_for_work := false
 var path := preload("res://village/itinerary.gd").new()
 var braking := 0.0
+var datum := Vector3.ZERO
+# Per required model, remember the first vehicle handed over. Its job
+# chassis drives the same load until this ticket is closed.
+var transfers := [-1,-1]
+var working := {}
+
+func map_point(where: Vector3) -> Vector2:
+	return flat(where+datum)
+
+func road_body(r: Rig) -> Node3D:
+	return working.get(r.machine_id,r)
+
+func road_speed(r: Rig) -> float:
+	var body := road_body(r)
+	return game.speed if body==game.truck else body.speed
+
+func road_pilot(r: Rig) -> int:
+	var body := road_body(r)
+	return game.driver if body==game.truck else body.pilot
 
 func mute_vehicle(index: int):
-	if not vehicle_parts.has(index):
+	if not vehicle_parts.has(index) or not rigs[index].available:
 		return
+	rigs[index].available = false
 	for node in vehicle_parts[index]:
 		if not is_instance_valid(node):
 			continue
@@ -37,6 +60,9 @@ func mute_vehicle(index: int):
 			node.collision_layer = 0
 
 func restore_vehicles():
+	working.clear()
+	for r in rigs:
+		r.available = true
 	for row in muted:
 		if not is_instance_valid(row[0]):
 			continue
@@ -58,13 +84,13 @@ func bay_for(k: int) -> Vector3:
 	return depot_point()+at((2*k-1)*4.891,-1.607)
 
 func depot_point() -> Vector3:
-	return Art.T.point(art.belt.depot_at)
+	return Art.T.point(art.belt.depot_at)-datum
 
 func counter() -> Vector3:
 	return depot_point()+at(0,6.64)
 
 func gate() -> Vector3:
-	return Art.T.point(Roads.gate(job_id()))
+	return Art.T.point(Roads.gate(job_id()))-datum
 
 func check_in() -> Vector3:
 	return gate()+at(0,3.204)
@@ -97,6 +123,7 @@ func new_ticket(next: int):
 	goal = Vector3.INF
 	braking = 0.0
 	ready_for_work = false
+	transfers = [-1,-1]
 	drivers = [-1,-1]
 	issued = [false,false]
 	art.belt.activate(job_id())
@@ -117,7 +144,11 @@ func update_placards():
 	for k in 2:
 		var tag: Label3D = art.belt.labels[k]
 		var need := k<models().size()
-		tag.visible = need and loan_models!=models()
+		if k==1 and can_add_spare():
+			tag.visible = true
+			tag.text = Rig.NAMES[models()[0]]+"  ·  추가 대여"
+			continue
+		tag.visible = need and (loan_models.size()<models().size() or loan_models[k]!=models()[k])
 		if need:
 			tag.text = Rig.NAMES[models()[k]]+"  ·  대여"
 
@@ -128,7 +159,7 @@ func assign(next: int):
 	new_ticket(next)
 	game.shifts.save_current(game)
 	for p in 2:
-		game.village.offer(p,"약속했어요  ·  "+Roads.address(job_id())+"    "+("출동 창고에서 준비해요" if kits() else "두 사람이 직접 방문해요"),true)
+		game.village.offer(p,"약속했어요  ·  "+Roads.address(job_id())+"    "+("출동 창고에서 준비해요" if kits() else "먼저 도착하면 바로 시작해요"),true)
 	latch()
 
 func cancel_reason() -> String:
@@ -149,29 +180,44 @@ func close_to_counter(pn: int) -> bool:
 	var delta := here(pn)-counter()
 	return absf(delta.x)<2.464 and delta.z<0.25 and delta.z> -1.773 and not vehicle(pn) and hand[pn]<0 and game.hit[pn]<0.1
 
+func can_add_spare() -> bool:
+	# Keep the first vehicle, its pilot and any hydraulic load in place.
+	# The unused second bay can supply a matching relief vehicle.
+	return game.street_plot and models().size()==1 and rigs.size()==HIRES+1 and loan_models==models() and drivers.has(HIRES)
+
+func bay_obstruction(k: int,keep_hires: bool) -> String:
+	var spot := bay_for(k)
+	var box_area := Rect2(flat(spot)-Vector2(2.513,4.561),Vector2(5.026,10.994))
+	for pn in 2:
+		if box_area.has_point(flat(here(pn))):
+			return "대여 칸에 사람이 있어요"
+	for r in rigs:
+		if r.machine_id>=HIRES and not keep_hires:
+			continue
+		var body := road_body(r)
+		var trailer = r.trail if body==game.truck else body.trail
+		if box_area.grow(r.spec[1]*0.5).has_point(flat(body.position)) or (trailer and box_area.grow(2).has_point(flat(trailer.position))):
+			return "대여 칸의 차를 먼저 옮겨 주세요"
+	for j in goods.size():
+		if state[j]!=STOWED and box_area.grow(0.41).has_point(flat(goods[j].position)):
+			return "대여 칸에 놓인 짐을 치워 주세요"
+	return ""
+
 func clear_for_rental() -> String:
+	if can_add_spare():
+		return bay_obstruction(1,true)
 	for n in range(HIRES,rigs.size()):
 		var r := rigs[n]
 		if r.pilot>=0 or r.rider>=0 or absf(r.speed)>0.09 or r.operating or r.pinned or r.snare>=0 or (r.tool and r.tool.raised()):
 			return "이전 대여 차를 세우고 장치를 접어 주세요"
-		if drivers.has(n):
+		if not r.available or drivers.has(n):
 			return "출동 중인 대여 차예요  ·  창고에서 R로 장비를 회수할 수 있어요"
 		if owner_id.has(n):
 			return "이전 대여 차의 짐부터 내려 주세요"
 	for k in models().size():
-		var spot := bay_for(k)
-		var box_area := Rect2(flat(spot)-Vector2(2.513,4.561),Vector2(5.026,10.994))
-		for pn in 2:
-			if box_area.has_point(flat(here(pn))):
-				return "대여 칸에 사람이 있어요"
-		for r in rigs:
-			if r.machine_id>=HIRES:
-				continue
-			if box_area.grow(r.spec[1]*0.5).has_point(flat(r.position)) or (r.trail and box_area.grow(2).has_point(flat(r.trail.position))):
-				return "대여 칸의 차를 먼저 옮겨 주세요"
-		for j in goods.size():
-			if state[j]!=STOWED and box_area.grow(0.41).has_point(flat(goods[j].position)):
-				return "대여 칸에 놓인 짐을 치워 주세요"
+		var reason := bay_obstruction(k,false)
+		if reason:
+			return reason
 	return ""
 
 func rent(pn: int):
@@ -183,10 +229,25 @@ func rent(pn: int):
 		game.village.offer(pn,reason)
 		return
 	loan_rev = (loan_rev+1)%900000
+	if can_add_spare():
+		add_spare()
+		latch(pn)
+		game.village.offer(pn,"오른쪽 칸에 지원 차량을 준비했어요",true)
+		return
 	build_loans(models())
 	latch(pn)
 	for p in 2:
 		game.village.offer(p,"업무 차량 대여 완료  ·  "+Roads.list_text(job_id()),true)
+
+func add_spare():
+	var first := get_child_count()
+	loan_models.append(loan_models[0])
+	var r := spawn(loan_models[1],bay_for(1))
+	game.detail_ranges(r)
+	r.force_update_transform()
+	for i in range(first,get_child_count()):
+		loan_nodes.append(get_child(i))
+	update_placards()
 
 func build_loans(specs: Array):
 	# Hooks, tractor trailers and lamps can be siblings of the chassis.
@@ -206,6 +267,11 @@ func build_loans(specs: Array):
 	update_placards()
 	snap = true
 
+func can_carry(pn: int,j: int) -> bool:
+	if state[j]==CARGO and absf(road_speed(rigs[owner_id[j]]))>0.44:
+		return false
+	return super.can_carry(pn,j)
+
 func can_grip(r: Rig,j: int) -> bool:
 	return j<FIRST_KIT and super.can_grip(r,j)
 
@@ -221,7 +287,7 @@ func slot_pose(r: Rig,idx: int,j: int) -> Transform3D:
 	var x: float = side*(r.spec[0]*0.5+0.128)
 	var z: float = r.spec[1]*0.29
 	var y := 0.917+0.063*sin(r.sway_clock*2.0)*minf(1.0,absf(r.speed)*0.128)
-	return r.transform.translated_local(at(x,z,y))
+	return road_body(r).transform.translated_local(at(x,z,y))
 
 func invalidate(k: int):
 	drivers[k] = -1
@@ -245,7 +311,7 @@ func fits(k: int,r: Rig) -> bool:
 		return false
 	if kits().size()<2 or drivers[1-k]<0:
 		return true
-	return (drivers[1-k]!=r.machine_id)==(models().size()==2)
+	return models().size()==1 or drivers[1-k]!=r.machine_id
 
 func load_case(pn: int,j: int) -> bool:
 	var k := j-FIRST_KIT
@@ -253,16 +319,17 @@ func load_case(pn: int,j: int) -> bool:
 	var best := 3.171
 	var found_wrong := false
 	for r in rigs:
-		if absf(r.speed)>0.29:
+		if absf(road_speed(r))>0.29:
 			continue
-		var rel := r.to_local(here(pn))
+		var body := road_body(r)
+		var rel := body.to_local(here(pn))
 		var gap := Vector2(maxf(0,absf(rel.x)-r.spec[0]*0.5),maxf(0,absf(rel.z)-r.spec[1]*0.5))
-		if gap.length()>1.8 or rel.z< -0.95 or not clear_path(here(pn),r.position):
+		if gap.length()>1.8 or rel.z< -0.95 or not clear_path(here(pn),body.position):
 			continue
 		if not fits(k,r):
 			found_wrong = true
 			continue
-		var d := distance(here(pn),r.position+r.basis.z*r.spec[1]*0.253)
+		var d := distance(here(pn),body.position+body.basis.z*r.spec[1]*0.253)
 		if d<best:
 			best = d
 			pick = r
@@ -270,7 +337,7 @@ func load_case(pn: int,j: int) -> bool:
 		if found_wrong:
 			game.village.offer(pn,kits()[k]+"  ·  "+Rig.NAMES[required_kind(k)]+"에 실어 주세요"+("  (한 대에 하나씩)" if models().size()==2 else ""))
 		return false
-	var apron := flat(pick.position-depot_point()).abs()-Roads.HUB*0.5
+	var apron := flat(road_body(pick).position-depot_point()).abs()-Roads.HUB*0.5
 	if drivers[k]!=pick.machine_id:
 		if apron.x>=3 or apron.y>=3:
 			game.village.offer(pn,"창고에서 출발한 차에 다시 실어 주세요")
@@ -282,7 +349,8 @@ func load_case(pn: int,j: int) -> bool:
 		game.village.offer(pn,"출동 창고에서 장비를 실어 주세요")
 		return false
 	drivers[k] = pick.machine_id
-	var left := pick.to_local(here(pn)).x<0
+	update_placards()
+	var left := road_body(pick).to_local(here(pn)).x<0
 	var other := FIRST_KIT+1-k
 	if owner_id[other]==pick.machine_id:
 		left = slot[other]!=6
@@ -312,7 +380,10 @@ func parked_at_gate(k: int) -> bool:
 	if id<0 or id>=rigs.size():
 		return false
 	var r := rigs[id]
-	return r.kind==required_kind(k) and at_lot(r.position) and not other_load(id) and absf(r.speed)<0.24 and not r.operating and not r.pinned and r.snare<0 and not (r.tool and r.tool.raised())
+	var body := road_body(r)
+	if r.kind!=required_kind(k) or not at_lot(body.position) or other_load(id) or absf(road_speed(r))>=0.24:
+		return false
+	return body==game.truck or (not body.operating and not body.pinned and body.snare<0 and not (body.tool and body.tool.raised()))
 
 func travelled(k: int) -> bool:
 	return issued[k] and amount[FIRST_KIT+k]>=minf(32.0,distance(depot_point(),check_in())*0.48)
@@ -328,6 +399,9 @@ func drop(pn: int,j: int) -> bool:
 			game.village.offer(pn,"장비를 실어 온 차를 입구 주차 칸에 세워 주세요" if travelled(k) else "창고에서 차에 장비를 싣고 직접 운전해 와야 해요")
 		else:
 			pin(j,FIXED,Transform3D(Basis.IDENTITY,check_in()+at((k*2-1)*0.989,-0.992,0.365)))
+			var which := mini(k,models().size()-1)
+			if transfers[which]<0:
+				transfers[which] = drivers[k]
 			latch(pn)
 			game.village.offer(pn,kits()[k]+"  ·  인계 완료",true)
 			return true
@@ -339,8 +413,19 @@ func has_manifest() -> bool:
 			return false
 	return ticket>=0
 
+func supplied() -> bool:
+	for k in kits().size():
+		if not delivered(k) or not travelled(k):
+			return false
+	return ticket>=0
+
 func met(pn: int) -> bool:
-	return not vehicle(pn) and hand[pn]<0 and pushing[pn]<0 and game.hit[pn]<0.15 and not game.playtime.passenger(pn) and distance(here(pn),check_in())<3.296 and here(pn).y<0.54
+	var where := here(pn)-gate()
+	if game.hit[pn]>=0.15 or game.playtime.passenger(pn):
+		return false
+	if vehicle(pn):
+		return absf(where.x)<8.74 and where.z>=0 and where.z<4.43
+	return here(pn).y<0.54 and ((hand[pn]<0 and distance(here(pn),check_in())<3.296) or (absf(where.x)<7.1 and where.z>=0 and where.z<1.55))
 
 func travel_tick(dt: float):
 	if ticket<0:
@@ -356,10 +441,18 @@ func travel_tick(dt: float):
 				return_item(j)
 			continue
 		var car := rigs[id]
-		if state[j]==CARGO and owner_id[j]==id and car.pilot>=0 and issued[k]:
-			amount[j] = minf(5000,amount[j]+minf(24,absf(car.speed))*dt)
-	if has_manifest() and met(0) and met(1):
+		if delivered(k):
+			var which := mini(k,models().size()-1)
+			if transfers[which]<0:
+				transfers[which] = id
+		if state[j]==CARGO and owner_id[j]==id and road_pilot(car)>=0 and issued[k]:
+			amount[j] = minf(5000,amount[j]+minf(24,absf(road_speed(car)))*dt)
+	if game.street_plot:
+		return
+	if met(0) or met(1):
 		braking += dt
+		if (vehicle(0) and met(0)) or (vehicle(1) and met(1)):
+			braking = 0.5
 	else:
 		braking = 0
 	ready_for_work = braking>=0.44
@@ -388,7 +481,7 @@ func traction(r: Rig) -> float:
 	# vehicle keeps its lower work gear and the original steering model.
 	if r.kind in [Rig.TROLLEY,Rig.SKATE] or r.operating or r.blade_down or r.pinned:
 		return 1.0
-	var p := flat(r.position)
+	var p := map_point(r.position)
 	var road := false
 	for x in Roads.MERIDIANS+Roads.CENTRAL:
 		if absf(p.x-x)<5.31 and Roads.connects(x,roundi(p.y)):
@@ -436,7 +529,10 @@ func pack_freight(f: PackedFloat32Array):
 	for k in loan_models.size():
 		n |= (loan_models[k]+1)<<(5*k)
 	var paired: int = drivers[0]+1+16*(drivers[1]+1)
-	f.append_array([ticket,version,n,loan_rev,paired,int(issued[0])+int(issued[1])*2])
+	var progress: int = int(issued[0])+int(issued[1])*2+4*(transfers[0]+1)+64*(transfers[1]+1)
+	if game.street_plot and game.parked_town==self:
+		progress |= (game.visit.waiting_for+1)<<10
+	f.append_array([ticket,version,n,loan_rev,paired,progress])
 
 func unpack_freight(f: PackedFloat32Array):
 	var k := manifest_offset
@@ -460,24 +556,32 @@ func unpack_freight(f: PackedFloat32Array):
 		hired.append(model)
 	if loan_rev!=int(f[k+3]) or loan_models!=hired:
 		loan_rev = int(f[k+3])
-		build_loans(hired)
+		if game.street_plot and hired.size()==2 and hired[0]==hired[1] and loan_models==[hired[0]]:
+			add_spare()
+		else:
+			build_loans(hired)
 	for i in 2:
 		drivers[i] = clampi(((int(f[k+4])>>(4*i))&15)-1,-1,rigs.size()-1)
 		issued[i] = bool(int(f[k+5])&(1<<i))
+		var index := ((int(f[k+5])>>(2+4*i))&15)-1
+		transfers[i] = index if index==STAGED or index<rigs.size() else -1
+	if game.parked_town==self:
+		update_placards()
+		game.visit.waiting_for = clampi((int(f[k+5])>>10)-1,-1,1)
 
 func needs_pickup(pn: int) -> bool:
 	if ticket<0 or kits().is_empty():
 		return false
-	var car := vehicle(pn)
+	var car = game.mounted_body(pn) if game.seat[pn] else null
 	var held: int = hand[pn]-FIRST_KIT
 	if held>=0 and travelled(held) and parked_at_gate(held):
 		return false
-	if models().size()==2:
-		for k in kits().size():
-			if car and owner_id[FIRST_KIT+k]==car.machine_id:
-				return false
-			if not car and held<0 and travelled(k) and parked_at_gate(k) and distance(here(pn),check_in())<22:
-				return false
+	for k in kits().size():
+		var id := owner_id[FIRST_KIT+k]
+		if car and id>=0 and road_body(rigs[id])==car:
+			return false
+		if not car and held<0 and not delivered(k) and travelled(k) and parked_at_gate(k) and distance(here(pn),check_in())<22:
+			return false
 	for k in kits().size():
 		if not delivered(k) and state[FIRST_KIT+k]!=CARGO:
 			if travelled(k) and parked_at_gate(k):
@@ -499,17 +603,21 @@ func dispatch_hint(pn: int) -> String:
 	var j := nearest(pn)
 	if j>=FIRST_KIT:
 		return "좌클릭   "+kits()[j-FIRST_KIT]+(" 내리기" if state[j]==CARGO else " 챙기기")
+	if at_counter and can_add_spare():
+		return "출동 창고   ·   좌클릭  지원 차량 추가 대여    R  장비 회수"
+	if at_counter and models() and (drivers.has(HIRES) or drivers.has(HIRES+1)):
+		return "업무 차량 대여 중   ·   R  흩어진 장비 회수"
 	if at_counter and models():
 		return "출동 창고   ·   좌클릭  업무 차량 "+("다시 대여" if loan_models==models() else "무료 대여")+"    R  장비 회수"
 	if distance(here(pn),check_in())<6.1:
-		if has_manifest():
-			return "입구의 색깔 발판에 두 사람이 모이면 문이 열려요"
-		return "현장 입구   ·   주차하고 장비를 내려 주세요"
+		if supplied():
+			return "마을길   ·   자유롭게 출입" if game.street_plot else "입구 발판을 지나 현장으로"
+		return "현장 입구   ·   먼저 작업하거나 장비를 내려 주세요"
 	return ""
 
 func arrival_caption() -> String:
-	if has_manifest():
-		return "함께 입장   %d / 2"%[int(met(0))+int(met(1))]
+	if supplied():
+		return "현장 입구" if game.street_plot else "먼저 들어가세요"
 	var count := 0
 	for k in kits().size():
 		count += int(delivered(k))
@@ -519,6 +627,6 @@ func update_street():
 	var pn: int = game.my
 	if ticket>=0:
 		intake.text = arrival_caption()
-	if goal.is_finite() and distance(here(pn),goal)<(7.54 if goal==depot_point() or vehicle(pn) else 2.14):
+	if goal.is_finite() and distance(here(pn)+datum,goal)<(7.54 if goal==depot_point()+datum or game.seat[pn] else 2.14):
 		goal = Vector3.INF
 	path.update(self,pn)

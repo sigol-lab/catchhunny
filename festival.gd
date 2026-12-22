@@ -308,7 +308,7 @@ func animate(dt: float) -> void:
 		return
 	for p in 2:
 		var mop: Node3D = mops[p]
-		mop.visible = mopping[p]
+		mop.visible = mopping[p] and not on_road(p)
 		if mop.visible:
 			mop.transform = players[p].transform
 			mop.position += mop.basis.z*0.62+mop.basis.x*sin(particle_time*13)*0.29

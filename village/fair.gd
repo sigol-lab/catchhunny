@@ -58,7 +58,7 @@ func fail(g,pn: int,note: String):
 	send(g,{"type":"fair","by":pn,"error":note})
 
 func command(g,pn: int,key: String):
-	if g.my!=0 or g.job!=VILLAGE or key.length()>81:
+	if g.my!=0 or not g.street() or key.length()>81:
 		return
 	var parts := key.split("/")
 	if parts.size()!=6:
@@ -74,10 +74,10 @@ func command(g,pn: int,key: String):
 	if room!=g.round_id or ticket<0 or ticket<=last_ticket[pn] or mode<0 or mode>=3 or stake not in STAKES or choice<0 or choice>=(4 if mode==0 else 2):
 		return
 	last_ticket[pn] = ticket
-	if not g.site.near_arcade(pn):
+	if not g.street().near_arcade(pn):
 		fail(g,pn,"오락실 매대 가까이 와 주세요")
 		return
-	if g.elapsed<ready_at[pn]:
+	if g.street().town_time()<ready_at[pn]:
 		fail(g,pn,"한 판이 끝나면 다시 누를 수 있어요")
 		return
 	var book = g.book
@@ -97,7 +97,7 @@ func command(g,pn: int,key: String):
 		g.save_error = true
 		fail(g,pn,"저장할 수 없어 이번 판은 취소됐어요")
 		return
-	ready_at[pn] = g.elapsed+DURATION
+	ready_at[pn] = g.street().town_time()+DURATION
 	g.sync_book(2 if payout else 1)
 	send(g,{"type":"fair","by":pn,"mode":mode,"choice":choice,"stake":stake,"roll":roll,"room":room})
 

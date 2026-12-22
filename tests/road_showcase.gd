@@ -94,7 +94,7 @@ func controls():
 			actor.advance(4)
 	if total<440:
 		return
-	if g.job==41:
+	if g.job==41 or (g.street_plot and not g.street().supplied()):
 		for pn in 2:
 			var actor = crew[pn]
 			if actor.phase<20:
@@ -105,7 +105,7 @@ func controls():
 				g.motion[pn] = Vector2.ZERO
 		if not departure and crew[0].phase==14 and g.seat==[true,true]:
 			departure = total
-		if not trip_begin and g.site.rigs.size()>10 and g.site.rigs[10].position.x>44:
+		if not trip_begin and g.street().rigs.size()>10 and g.street().rigs[10].position.x>44:
 			trip_begin = total
 		var message := str(crew[0].phase)+"/"+str(crew[1].phase)
 		if trace!=message:

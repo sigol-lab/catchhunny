@@ -31,7 +31,7 @@ func _draw():
 	for a in D.FOLK:
 		draw_circle(at(D.point(a[2])),1.0,Color("966342"))
 	for j in 2:
-		draw_circle(at(g.players[j].position),4.0,Color("ffbb36" if j==0 else "3070b6"))
+		draw_circle(at(g.players[j].position+g.street().datum),4.0,Color("ffbb36" if j==0 else "3070b6"))
 	var p := at(editor.focus)
 	var span := Vector2(editor.zoom*0.174,editor.zoom*0.14)
 	draw_rect(Rect2(p-span*0.5,span).intersection(BOX),Color("9d4635"),false,2)

@@ -47,6 +47,9 @@ func latch(pn := -1):
 
 func spawn(model: int,where: Vector3,angle:=0.0) -> Rig:
 	var machine := Rig.new()
+	# Register the chassis at its actual pad. Moving a new kinematic body
+	# from the origin in one frame can launch cargo at a distant job.
+	machine.transform = Transform3D(Basis(Vector3.UP,angle),where)
 	add_child(machine)
 	var first := get_child_count()-1
 	machine.start(self,model,rigs.size(),where,angle)
@@ -230,6 +233,8 @@ func hand_point(pn: int,k: int) -> Vector3:
 			return grab_point(j,grip_side[pn])+b.basis.z*side*grip_side[pn]*minf(dims[j].z*0.34,0.29)
 		return b.position+actor(pn).basis.x*side*minf(0.36,dims[j].x*0.41)
 	for r in rigs:
+		if not r.available:
+			continue
 		if r.pusher==pn:
 			return r.to_global(at(side*0.33,0.98,1.26))
 	return Vector3.INF
@@ -385,6 +390,8 @@ func try_cargo(pn: int,j: int) -> bool:
 	if heavy(j) and hand[1-pn]!=j and goods[j].position.y<0.94:
 		return false
 	for r in rigs:
+		if not r.available:
+			continue
 		if absf(r.speed)>0.45:
 			continue
 		var id := fit_slot(r,j)

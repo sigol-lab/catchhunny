@@ -177,6 +177,8 @@ func handle_at(s: int) -> Vector3:
 	return sofa.to_global(Vector3(1.16*s,0,0))
 
 func near_truck(i: int) -> bool:
+	if not truck.visible:
+		return false
 	var pos := truck.to_local(players[i].position)
 	return absf(pos.x) < 3.8 and absf(pos.z) < 4.4
 
@@ -215,7 +217,13 @@ func in_reach(a: Vector3,b: Vector3) -> bool:
 	var sight := PhysicsRayQueryParameters3D.create(a+Vector3.UP*1.18,b+Vector3.UP*1.18,1|2)
 	return get_world_3d().direct_space_state.intersect_ray(sight).is_empty()
 
+func in_cab(i: int) -> bool:
+	return seat[i]
+
 func act(i: int, key: String) -> void:
+	basic_action(i,key)
+
+func basic_action(i: int,key: String) -> void:
 	var j := 1-i
 	var p := players[i]
 	if key == "reset":
@@ -232,7 +240,7 @@ func act(i: int, key: String) -> void:
 			p.collision_layer = 8
 			p.position = exit
 			if driver == i:
-				driver = j if seat[j] else -1
+				driver = j if in_cab(j) else -1
 				speed = 0
 		elif not seat[i] and (not parked or finished) and near_truck(i) and absf(speed)<0.45:
 			var line := PhysicsRayQueryParameters3D.create(p.position+Vector3.UP,truck.position+Vector3.UP,1)
@@ -452,7 +460,7 @@ func drive(dt: float) -> void:
 	else:
 		dock_time = 0
 	if parked and not finished:
-		if not seat[0] and not seat[1] and belted:
+		if not in_cab(0) and not in_cab(1) and belted:
 			belted = false
 			sofa.freeze = false
 			sofa.linear_velocity = Vector3.ZERO

@@ -308,7 +308,7 @@ func refresh():
 	for j in sacks.size():
 		sacks[j].visible = bool(full&(1<<j))
 	for pn in 2:
-		var holding: bool = hand[pn]<0 and not game.seat[pn]
+		var holding: bool = hand[pn]<0 and not game.seat[pn] and not game.on_road(pn)
 		var base := actor(pn).transform.translated_local(at(0.21,0.44,0.79))
 		wand[pn].visible = holding
 		wand[pn].transform = base.rotated_local(Vector3.RIGHT,0.34 if game.acting[pn] else 0.49)

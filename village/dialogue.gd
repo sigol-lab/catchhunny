@@ -162,13 +162,14 @@ func paint():
 		primary.text = "취소에 동의" if from_partner else "취소 제안"
 		back.text = "계속 준비하기"
 	elif home and g.street_plot:
-		title.text = "마을길로 나갈까요?"
-		fee.text = "현장 입구에서 합류"
-		line.text = "짐을 내려놓고 둘이 입구 주차장에 모여요. 출구를 함께 지나가도 돼요."
+		title.text = "의뢰를 닫을까요?"
+		fee.text = "마을과 현장은 언제든 오갈 수 있어요"
+		line.text = "작업을 멈추려면 작업물을 내려놓고 현장 밖에서 동의해 주세요. 서로 멀리 있어도 돼요."
 		foot.text = "작업 도중 나가면 진행 상황이 저장돼요." if g.job in g.Shifts.JOBS and not g.finished else "주차장에서 차를 타고 다음 곳으로 떠나요."
 		if g.job in [0,1,2] and not g.finished:
 			foot.text = "짧은 의뢰는 다음에 다시 시작해요."
-		primary.text = "함께 나가기"
+		primary.text = "의뢰 닫기 동의" if from_partner else "의뢰 닫기 제안"
+		back.text = "계속 일하기"
 		g.visit.mark_exit(g)
 	elif home:
 		foot.text = "진행 상황을 저장하고 돌아가요." if g.job in g.Shifts.JOBS and not g.finished else "마을로 함께 돌아가요."

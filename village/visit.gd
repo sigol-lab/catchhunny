@@ -8,7 +8,12 @@ const Atlas = R.M
 const Layout = preload("res://village/layout.gd")
 const StreetView = preload("res://village/street_view.gd")
 const STREET_BIT := 1<<16
-const APART := 19.0
+var serial := 0
+var fleet := []
+var waiting_for := -1
+var moving := []
+var pressing := []
+var kicks := []
 var incoming := false
 var preview: StreetView
 var drawing := -1
@@ -22,7 +27,6 @@ var outside := PackedFloat32Array()
 var outside_round := -1
 var saved_time := 0.0
 var beacon: Label3D
-var guard: StaticBody3D
 var flow := false
 var stage_time := 0.0
 var message_time := 0.0
@@ -58,10 +62,14 @@ func clear(g):
 	close_preview()
 	if is_instance_valid(beacon):
 		beacon.free()
-	if is_instance_valid(guard):
-		guard.free()
 	beacon = null
-	guard = null
+	serial = 0
+	g.truck.collision_mask = 1
+	waiting_for = -1
+	fleet.clear()
+	moving.clear()
+	pressing.clear()
+	kicks.clear()
 	incoming_cars.clear()
 	seats.clear()
 	actors.clear()
@@ -83,6 +91,9 @@ func clear(g):
 
 func remember(g,delta: Vector3):
 	actors.clear()
+	moving = g.motion.duplicate()
+	pressing = g.acting.duplicate()
+	kicks = g.impulses.duplicate()
 	for p in g.players:
 		actors.append(p.transform.translated(delta))
 	var camera = g.get("cam")
@@ -97,55 +108,82 @@ func place_crew(g):
 		p.velocity = Vector3.ZERO
 		p.force_update_transform()
 		g.last_pose[pn] = Vector3.INF
-		g.impulses[pn] = Vector3.ZERO
+		g.impulses[pn] = kicks[pn]
 		g.seat[pn] = false
 		p.collision_layer = 8
 	g.driver = -1
 	g.speed = 0.0
 	g.pulling = [false,false]
-	g.acting = [false,false]
+	g.acting = pressing.duplicate()
+	g.motion = moving.duplicate()
 
-func pack_outside(g):
-	outside_round = g.round_id
-	outside = PackedFloat32Array()
-	g.site.pack(outside)
-	transmit(g)
+func street_frame(g) -> PackedFloat32Array:
+	var frame := PackedFloat32Array()
+	g.parked_town.pack(frame)
+	# Town has no job stage. Keep its own clock in this field so cooldowns
+	# and animations continue while job time is paused or restored.
+	frame[0] = saved_time
+	return frame
 
 func transmit(g):
-	if outside_round>=0 and g.my==0 and g.online:
-		g.link.send("W",JSON.stringify({"type":"street","round":outside_round,"state":outside.to_byte_array().hex_encode()}).to_utf8_buffer())
+	if not g.street_plot or not g.parked_town or g.my!=0:
+		return
+	outside_round = g.round_id
+	outside = street_frame(g)
+	if g.online:
+		g.link.send("W",JSON.stringify({"type":"street","round":outside_round,"state":outside.to_byte_array().hex_encode(),"seq":serial}).to_utf8_buffer())
+
+func live_packet(g) -> PackedByteArray:
+	var packet := PackedByteArray()
+	serial += 1
+	packet.resize(8)
+	packet.encode_u32(0,g.round_id)
+	packet.encode_u32(4,serial)
+	packet.append_array(street_frame(g).to_byte_array())
+	return packet
+
+func receive_packet(g,packet: PackedByteArray):
+	if packet.size()!=8+g.Field.WIRE_SIZE*4:
+		return
+	accept(g,packet.decode_u32(0),packet.decode_u32(4),packet.slice(8).to_float32_array())
 
 func receive(g,data: Dictionary):
 	var n = data.get("round")
 	var state = data.get("state")
-	if not n is float or not is_finite(n) or n!=int(n) or n<g.round_id or n>999999:
+	var seq = data.get("seq",0.0)
+	if not n is float or not is_finite(n) or n!=int(n) or not seq is float or not is_finite(seq) or seq<0 or seq>4294967295:
 		return
 	if not state is String or state.length()!=8*g.Field.WIRE_SIZE or not state.is_valid_hex_number():
 		return
-	var frame: PackedFloat32Array = state.hex_decode().to_float32_array()
+	accept(g,int(n),int(seq),state.hex_decode().to_float32_array())
+
+func accept(g,n: int,seq: int,frame: PackedFloat32Array):
+	# Reliable join data and lossy traffic can overtake one another. Both
+	# refer to a single contract generation, never roll back a newer street.
+	if n<g.round_id or n>999999 or n<outside_round or (n==outside_round and seq<=serial):
+		return
 	for v in frame:
 		if not is_finite(v) or absf(v)>1000000:
 			return
+	var first := outside_round!=n
 	outside = frame
-	outside_round = int(n)
-	if g.parked_town and g.street_plot and g.round_id==outside_round:
-		restore_outside(g)
+	outside_round = n
+	serial = seq
+	if g.parked_town and g.street_plot and g.round_id==n:
+		restore_outside(g,first)
 		couple(g,false)
 
-func restore_outside(g):
+func restore_outside(g,snap:=true):
 	var town = g.parked_town
 	if not town or outside_round!=g.round_id or outside.is_empty():
 		return
 	var frame := PackedFloat32Array()
 	frame.resize(g.Field.FIRST)
 	frame.append_array(outside)
-	town.restore_vehicles()
-	town.position = Vector3.ZERO
-	town.snap = true
+	saved_time = maxf(0,outside[0])
+	town.snap = snap
 	town.unpack(frame)
 	town.follow_cargo()
-	town.position = -centre
-	town.pause(true)
 
 func before(g,next: int):
 	close_preview()
@@ -163,47 +201,33 @@ func before(g,next: int):
 			clear(g)
 		return
 	if g.job!=Atlas.VILLAGE:
-		# A new guest can join an already occupied site. A reliable, tiny
-		# snapshot rebuilds the parked fleet separately from the live work.
 		g.configure_work(Atlas.VILLAGE,true)
 		arriving = true
 	saved_time = g.elapsed
 	centre = R.origin(next)
 	remember(g,-centre)
-	if g.my==0:
-		pack_outside(g)
 	g.parked_town = g.site
 	g.site = null
-	# Retaining the town skips Field.leave, including its cab reset.
 	g.truck.show()
 	g.truck.collision_layer = 2
 	g.truck.collision_mask = 1
 	var town = g.parked_town
-	town.pause(true)
-	town.position = -centre
+	town.rebase(centre)
 	if g.my==1:
 		restore_outside(g)
 	g.street_plot = true
 	town.art.belt.activate(next,true)
 	town.compass.hide()
-	town.intake.hide()
-	for j in town.goods.size():
-		town.goods[j].force_update_transform()
 
 func after(g):
 	if homeward:
 		var town = g.site
-		town.position = Vector3.ZERO
 		town.restore_vehicles()
+		town.rebase(Vector3.ZERO)
 		town.art.belt.activate(-1)
 		town.new_ticket(-1)
 		g.elapsed = saved_time
 		place_crew(g)
-		town.pause(g.my==1)
-		for n in town.rigs:
-			n.force_update_transform()
-		for b in town.goods:
-			b.force_update_transform()
 		if g.my==0:
 			for item in seats:
 				var car = town.rigs[item[0]]
@@ -215,61 +239,125 @@ func after(g):
 		return
 	if not arriving:
 		return
-	# The field rectangle includes its own turning apron. Fence the two
-	# sides of the exit, leaving the entire road-facing end open.
 	var town = g.parked_town
 	var south: float = R.LOTS[g.job][2]
-	g.bounds = g.bounds.merge(Rect2(-10,south,20,APART+1.7))
-	guard = StaticBody3D.new()
-	g.add_child(guard)
-	for s in [-1,1]:
-		g.solid(guard,Vector3(s*10.02,1.78,south+11),Vector3(0.26,4.25,22))
-	# The crew changes back to street driving before reaching this rail.
-	g.solid(guard,Vector3(0,1.5,south+21.9),Vector3(20,3.3,0.26))
+	# All exits lead into the same village. Only the physical fences of
+	# the property constrain movement, never the other player's position.
+	g.bounds = Rect2(-R.LIMIT-town.flat(centre),2*R.LIMIT)
 	town.art.belt.posts[g.job].hide()
-	beacon = town.sign_at(g,Vector3(0,3.181,south+14.148),"마을길  ·  함께 나가기",town.SEA,0.0073)
+	town.update_placards()
+	beacon = town.sign_at(g,Vector3(0,3.181,south+14.148),"마을길  ·  자유 출입",town.SEA,0.0073)
+	beacon.visibility_range_begin = 5.2
 	beacon.visibility_range_end = 28
 	place_crew(g)
-	couple(g,g.my==0)
+	g.truck.collision_mask = 1|2
+	prepare_fleet(g)
+	# A saved job's machine poses arrive just after configure_work. Bind
+	# the current drivers only after the previous crew has been cleared.
+	var resuming: bool = g.my==0 and town.ticket>=town.RESUME
+	if not resuming:
+		couple(g,g.my==0)
+	town.reseat()
 	arriving = false
 	flow = false
 	stage_time = 0.0
+	if g.my==0 and not resuming:
+		transmit(g)
 
-func couple(g,move_in: bool):
-	var town = g.parked_town
-	if not town:
-		return
-	town.art.belt.activate(g.job,true)
-	town.intake.hide()
-	town.compass.hide()
-	town.art.belt.posts[g.job].hide()
-	incoming_cars.clear()
-	if town.job_id()!=g.job:
-		return
+func prepare_fleet(g):
+	# Reserve a distinct work rig for each driving role. Customer cars,
+	# boats and fixed plant remain available without waiting for a courier.
 	var used := []
-	for k in town.models().size():
-		var src: int = town.drivers[k]
-		if src<0 or src>=town.rigs.size():
-			continue
-		var car = town.rigs[src]
+	for model in R.vehicles(g.job):
 		var dest
 		if g.moving_job() or g.job==g.Job.MOVE:
 			dest = g.truck
 		elif g.field_job():
 			for r in g.site.rigs:
-				if r.kind==car.kind and r not in used:
+				if r.kind==model and r not in used:
 					dest = r
 					break
-		if not dest:
-			continue
 		used.append(dest)
+		if not dest:
+			fleet.append([])
+			continue
+		var parts := []
+		var nodes: Array = [dest] if dest==g.truck else g.site.vehicle_parts[dest.machine_id]
+		for node in nodes:
+			parts.append([node,node.visible,node.collision_layer if node is CollisionObject3D else 0])
+			node.hide()
+			if node is CollisionObject3D:
+				node.collision_layer = 0
+		fleet.append([dest,parts])
+		if dest!=g.truck:
+			dest.available = false
+		dest.position = Vector3(2400+fleet.size()*20,0,2400)
+		if dest!=g.truck:
+			dest.target_pose = dest.transform
+			if dest.trail:
+				dest.trail.position = dest.trailer_center()
+			dest.update_gear()
+		dest.force_update_transform()
+
+func couple(g,move_in: bool):
+	var town = g.parked_town
+	if not town or town.job_id()!=g.job:
+		return
+	if not town.art.belt.closures[g.job].disabled:
+		town.art.belt.activate(g.job,true)
+	for k in fleet.size():
+		var src: int = town.transfers[k]
+		if not fleet[k] or src<0 or town.working.has(src):
+			continue
+		var dest = fleet[k][0]
+		var staged: bool = src==town.STAGED
+		if staged and dest.visible:
+			continue
+		if not staged and (src>=town.rigs.size() or town.rigs[src].kind!=town.models()[k]):
+			continue
+		for part in fleet[k][1]:
+			part[0].visible = part[1]
+			if part[0] is CollisionObject3D:
+				part[0].collision_layer = part[2]
+		if dest!=g.truck:
+			dest.available = true
+		if staged:
+			if dest!=g.truck:
+				g.site.link_crew()
+			continue
+		var car = town.rigs[src]
 		incoming_cars.append([src,dest])
 		town.mute_vehicle(src)
-		if move_in and town.ticket<100:
+		town.working[src] = dest
+		if move_in:
 			handoff(g,car,dest)
+		# Transfer an occupied cab too. A partner unloading a case must
+		# never eject the driver or leave two live copies of the same car.
+		if dest==g.truck:
+			if move_in:
+				g.driver = car.pilot
+				g.speed = car.speed
+				for pn in 2:
+					if car.mounted(pn):
+						g.seat[pn] = true
+						g.players[pn].collision_layer = 0
+		elif move_in:
+			dest.pilot = car.pilot
+			dest.rider = car.rider
+			dest.speed = car.speed
+		car.pilot = -1
+		car.rider = -1
+		car.speed = 0
+		town.link_crew()
+		if dest!=g.truck:
+			if move_in:
+				g.site.reseat()
+			else:
+				# F may already have arrived while this chassis was hidden.
+				g.site.link_crew()
 
 func handoff(g,car,dest):
-	dest.transform = car.transform.translated(-centre)
+	dest.transform = car.transform
 	if dest==g.truck:
 		g.controls_cab.unpack(car.controls_cab.bits(),car.controls_cab.reserve())
 		g.cab_damage = car.broken
@@ -288,20 +376,32 @@ func handoff(g,car,dest):
 	dest.force_update_transform()
 
 func resumed_cars(g):
-	# Reuse the arrival vehicle on an empty job. Keep an existing loaded or
-	# deployed machine with its load. The street copy is hidden in both cases.
-	for pair in incoming_cars:
-		var work = pair[1]
-		if work==g.truck:
-			if g.packed_count()>0:
-				continue
-		elif work.snare>=0 or work.operating or work.pinned or work.blade_down or g.site.owner_id.has(work.machine_id) or (work.tool and work.tool.raised()):
+	var town = g.parked_town
+	for k in fleet.size():
+		if not fleet[k]:
 			continue
-		elif not apron(g,work.position):
-			# Stationary machinery can be supporting the current work, e.g.
-			# a livestock trailer or a crane. Keep it on the property.
-			continue
-		handoff(g,g.parked_town.rigs[pair[0]],work)
+		var work = fleet[k][0]
+		var loaded: bool = g.packed_count()>0 if work==g.truck else work.snare>=0 or work.operating or work.pinned or work.blade_down or g.site.owner_id.has(work.machine_id) or (work.tool and work.tool.raised())
+		# A working machine left inside a property may be supporting
+		# freight or a platform. Never move it to a new arrival bay.
+		var placed: bool = work!=g.truck and not off_property(g,work.position)
+		if loaded or placed:
+			town.transfers[k] = town.STAGED
+			# A loaded truck parked out on the road can still be here.
+			# Use that chassis instead of putting another on top of it.
+			for car in town.rigs:
+				if car.available and car.kind==town.models()[k] and car.position.distance_to(work.position)<0.35 and not town.transfers.has(car.machine_id):
+					town.transfers[k] = car.machine_id
+					break
+		elif town.transfers[k]<0:
+			work.position = Vector3(2420+20*k,0,2400)
+			if work!=g.truck:
+				work.target_pose = work.transform
+				if work.trail:
+					work.trail.position = work.trailer_center()
+				work.update_gear()
+			work.force_update_transform()
+	couple(g,true)
 
 func copy_cab(a,b):
 	b.controls_cab.unpack(a.controls_cab.bits(),a.controls_cab.reserve())
@@ -322,15 +422,15 @@ func collect(g):
 		var ride = town.rigs[index]
 		var main: bool = work==g.truck
 		var pilot: int = g.driver if main else work.pilot
-		var rider: int = (1-pilot if pilot>=0 and g.seat[1-pilot] else -1) if main else work.rider
+		var rider: int = (1-pilot if pilot>=0 and g.in_cab(1-pilot) else -1) if main else work.rider
 		var speed: float = g.speed if main else work.speed
 		if main:
 			ride.controls_cab.unpack(g.controls_cab.bits(),g.controls_cab.reserve())
 			ride.broken = g.cab_damage
 		else:
 			copy_cab(work,ride)
-		if apron(g,work.position):
-			ride.transform = work.transform.translated(centre)
+		if off_property(g,work.position):
+			ride.transform = work.transform
 			ride.target_pose = ride.transform
 			if ride.kind==ride.TRACTOR:
 				ride.trailer_yaw = ride.rotation.y
@@ -351,14 +451,21 @@ func returning_space(g) -> bool:
 	for pair in incoming_cars:
 		var ride = g.parked_town.rigs[pair[0]]
 		var work = pair[1]
-		var rolling := apron(g,work.position)
-		var pose: Transform3D = work.transform if rolling else ride.transform.translated(-centre)
+		var rolling := off_property(g,work.position)
+		var pose: Transform3D = work.transform if rolling else ride.transform
 		var yaw := pose.basis.get_euler().y
 		var boxes := passing if rolling else parked
 		boxes.append([Vector2(pose.origin.x,pose.origin.z),Vector2(ride.spec[0],ride.spec[1])*0.5,yaw])
 		if ride.kind==ride.TRACTOR and ride.attached:
-			var trail: Vector3 = pose.origin+pose.basis.z*3.89 if rolling else ride.trail.position-centre
+			var trail: Vector3 = pose.origin+pose.basis.z*3.89 if rolling else ride.trail.position
 			boxes.append([Vector2(trail.x,trail.z),Vector2(1.26,1.223),yaw if rolling else ride.trailer_yaw])
+	# A supply runner may have driven an unrelated car into the old bay.
+	for ride in g.parked_town.rigs:
+		if not ride.available:
+			continue
+		passing.append([g.parked_town.flat(ride.position),Vector2(ride.spec[0],ride.spec[1])*0.5,ride.rotation.y])
+		if ride.trail and ride.attached:
+			passing.append([g.parked_town.flat(ride.trail.position),Vector2(1.26,1.223),ride.trailer_yaw])
 	for box in parked:
 		for pn in 2:
 			if g.seat[pn]:
@@ -371,26 +478,32 @@ func returning_space(g) -> bool:
 				return false
 	return true
 
+func off_property(g,p: Vector3,margin:=0.0) -> bool:
+	var lot: Array = R.LOTS[g.job]
+	return absf(p.x)>lot[0]+margin or p.z< -lot[1]-margin or p.z>lot[2]+margin
+
 func exit_hint(g) -> String:
 	if not returning_space(g):
-		return "차가 돌아올 주차 칸을 비우고 가운데 길로 나와 주세요"
-	return "두 사람 모두 짐을 내려놓고 현장 입구로 나와 주세요"
+		return "주차 칸을 비워야 작업 차량을 돌려놓을 수 있어요"
+	if waiting_for>=0:
+		return "일은 끝났어요. 남은 장비를 인계하면 정산돼요"
+	return "의뢰를 닫으려면 작업물을 내려놓고 각자 현장 밖으로 나와 주세요"
 
 func gate_ready(g) -> bool:
-	if not g.street_plot:
+	# Closing the shared contract is separate from entering or leaving it.
+	# A courier anywhere on the road is already outside.
+	if not g.street_plot or waiting_for>=0:
 		return false
+	var town = g.parked_town
 	for pn in 2:
-		if not apron(g,g.players[pn].position) or g.playtime.passenger(pn):
+		if not off_property(g,g.players[pn].position,0.28) or g.playtime.passenger(pn):
 			return false
-		if g.seat[pn]:
-			var aboard := false
-			for pair in incoming_cars:
-				var v = pair[1]
-				if (v==g.truck or v.mounted(pn)) and apron(g,v.position):
-					aboard = true
-			if not aboard:
+		if town.hand[pn]>=town.FIRST_KIT:
+			return false
+		if g.seat[pn] and not town.vehicle(pn):
+			if not town.working.values().has(g.mounted_body(pn)):
 				return false
-		elif not g.playtime.free_hands(g,pn):
+		elif not g.seat[pn] and g.holding_work(pn):
 			return false
 	return returning_space(g)
 
@@ -398,10 +511,7 @@ func mark_exit(g):
 	if not beacon:
 		return
 	flow = true
-	beacon.no_depth_test = true
-	beacon.visibility_range_end = 0
-	beacon.pixel_size = clampf(0.00068*beacon.position.distance_to(g.players[g.my].position),0.0073,0.19)
-	beacon.text = "마을길  ·  둘이 출구로"
+	beacon.text = "마을길  ·  의뢰 닫기 Esc" if not g.finished else "마을길  ·  작업 완료"
 
 func update(g,dt: float):
 	if not g.street_plot:
@@ -410,7 +520,7 @@ func update(g,dt: float):
 		return
 	if g.finished or flow:
 		mark_exit(g)
-	g.parked_town.avenue.spin_now(dt)
+	g.parked_town.animate(dt)
 
 func advance(g,dt: float):
 	message_time = maxf(0.0,message_time-dt)
@@ -422,9 +532,14 @@ func advance(g,dt: float):
 		return
 	if not g.street_plot:
 		return
-	var leaving := true
+	couple(g,true)
+	if waiting_for>=0 and g.parked_town.supplied():
+		var who := waiting_for
+		waiting_for = -1
+		g.pay_work(who)
+	var leaving: bool = g.finished
 	for pn in 2:
-		if g.players[pn].position.z<R.LOTS[g.job][2]+14.93:
+		if not off_property(g,g.players[pn].position,14.93):
 			leaving = false
 	stage_time = stage_time+dt if leaving and gate_ready(g) else 0.0
 	if stage_time>=0.135 and message_time<=0:
@@ -432,9 +547,8 @@ func advance(g,dt: float):
 		message_time = 1.04
 
 func resume_at_gate(g):
-	resumed_cars(g)
-	# The team came back in person. Stored work pieces, damage and machine
-	# loads stay where they were, but hands and seats cannot still be taken.
+	# A previous crew's hands and seats cannot still be taken. Keep the
+	# present crew on their own walk or drive, wherever they actually are.
 	for pn in 2:
 		if g.site:
 			g.site.unhold(pn)
@@ -453,3 +567,6 @@ func resume_at_gate(g):
 			g.site.aboard = [false,false]
 		g.site.reseat()
 	place_crew(g)
+	resumed_cars(g)
+	g.parked_town.reseat()
+	transmit(g)

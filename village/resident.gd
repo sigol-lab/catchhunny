@@ -121,9 +121,9 @@ func live(t: float,dt: float):
 	var dest := stroll(t)
 	var guest := field.actor(0) as Node3D
 	var other := field.actor(1) as Node3D
-	if position.distance_squared_to(other.position)<position.distance_squared_to(guest.position):
+	if global_position.distance_squared_to(other.position)<global_position.distance_squared_to(guest.position):
 		guest = other
-	var dist := position.distance_to(guest.position)
+	var dist := global_position.distance_to(guest.position)
 	visible = dist<66
 	if not visible:
 		position = dest
@@ -134,7 +134,7 @@ func live(t: float,dt: float):
 		position = position.move_toward(dest,dt*0.894)
 	var shift := position-before
 	walk = lerpf(walk,clampf(shift.length()/maxf(dt,0.002)*1.59,0,1),minf(dt*7,1))
-	var turn := (guest.position-position) if dist<7.0 else shift
+	var turn := (guest.position-global_position) if dist<7.0 else shift
 	if turn.length_squared()>0.0000002:
 		heading = lerp_angle(heading,atan2(turn.x,turn.z),minf(1,dt*5))
 	rotation.y = heading
@@ -152,6 +152,6 @@ func live(t: float,dt: float):
 		feet[i].position.y = 0.199+maxf(0,s*walk*cos(time*2.981))*0.131
 		hands[i].rotation.x = -0.219+walk*jaunty*s*0.547
 		hands[i].rotation.z = s*(0.303+0.073*sin(time)+wave*(1.83+0.331*cos(time*5.11)))
-	var d := position.distance_to(field.actor(field.game.my).position)
+	var d := global_position.distance_to(field.actor(field.game.my).position)
 	tag.text = ("●  " if d<Directory.TALK else "")+friend_name
 	tag.visible = d<20.6

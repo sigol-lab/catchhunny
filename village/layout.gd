@@ -140,14 +140,15 @@ func problem(a: Array,site) -> String:
 	if layer<C.SOLID or site==null:
 		return ""
 	for person in site.game.players:
-		if intersects(p,e,r,Vector2(person.position.x,person.position.z),Vector2(0.52,0.52),0):
+		if intersects(p,e,r,site.map_point(person.position),Vector2(0.52,0.52),0):
 			return "사람이 서 있어요"
 	for v in site.rigs:
 		var margin := Vector2(v.spec[0],v.spec[1])*0.5+Vector2.ONE*0.22
-		if intersects(p,e,r,Vector2(v.position.x,v.position.z),margin,v.rotation.y):
+		var body: Node3D = site.road_body(v)
+		if intersects(p,e,r,site.map_point(body.position),margin,body.rotation.y):
 			return "차가 서 있어요"
 	for b in site.goods:
-		if intersects(p,e,r,Vector2(b.position.x,b.position.z),Vector2.ONE*0.75,0):
+		if b.visible and intersects(p,e,r,site.map_point(b.position),Vector2.ONE*0.75,0):
 			return "짐을 먼저 옮겨 주세요"
 	return ""
 

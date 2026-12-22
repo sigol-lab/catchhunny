@@ -4,6 +4,7 @@ extends "res://jobs/vehicle_art.gd"
 const SIZE := 14
 const Attachment = preload("res://jobs/attachment.gd")
 var tool: Attachment
+var available := true
 var pilot := -1
 var rider := -1
 var pusher := -1

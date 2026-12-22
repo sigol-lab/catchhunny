@@ -164,7 +164,7 @@ func show_angle():
 	r.update_gear()
 
 func open() -> bool:
-	if g.job!=g.Job.VILLAGE or not g.site.near_desk(g.my):
+	if not g.street() or not g.street().near_desk(g.my):
 		return false
 	g.cam.release_cursor()
 	g.mouse_hand = false
@@ -173,7 +173,7 @@ func open() -> bool:
 	g.acting[g.my] = false
 	bay = g.my
 	menu.show()
-	select(g.site.rigs[Fleet.FIRST+bay].kind)
+	select(g.street().rigs[Fleet.FIRST+bay].kind)
 	return true
 
 func close():
@@ -208,18 +208,18 @@ func paint(b: Button,chosen: bool,owned: bool):
 func refresh():
 	balance.text = "공용   %s 코인"%g.book.data.cash
 	for id in catalog:
-		var cost: int = g.site.quote(id)
+		var cost: int = g.street().quote(id)
 		var b: Button = catalog[id]
 		b.text = Rig.NAMES[id]+"\n"+("%d 코인"%cost if cost else "보유")
 		paint(b,id==pick,not cost)
 	for i in 2:
-		var id: int = g.site.rigs[Fleet.FIRST+i].kind
+		var id: int = g.street().rigs[Fleet.FIRST+i].kind
 		var text: String = ("A칸" if i==0 else "B칸")+"  ·  "+Rig.NAMES[id]
 		bays[i].text = text
 		paint(bays[i],i==bay,true)
 	model_name.text = Rig.NAMES[pick]
 	feature.text = Fleet.TITLE[pick]
-	var bill: int = g.site.quote(pick)
+	var bill: int = g.street().quote(pick)
 	var pad := "A칸" if bay==0 else "B칸"
 	var enough: bool = g.book.data.cash>=bill
 	price.text = pad+"에 꺼내기    ·    무료" if not bill else "%d 코인으로 구입하고 "%bill+pad+"에 꺼내기"
@@ -230,22 +230,22 @@ func refresh():
 		status.text = "선택한 칸의 차가 차고로 돌아와요." if enough else "공용 코인이 부족해요"
 		status.add_theme_color_override("font_color",Color("835c41"))
 	shown_bill = bill
-	shown_version = g.site.revisions[bay]
+	shown_version = g.street().revisions[bay]
 	stamp = signature()
 
 func signature() -> String:
-	return str([g.book.data.cash,g.site.purchases,g.site.revisions,pending,note_until])
+	return str([g.book.data.cash,g.street().purchases,g.street().revisions,pending,note_until])
 
 func submit():
 	if pending or price.disabled or not menu.visible:
 		return
-	if shown_version!=g.site.revisions[bay] or shown_bill!=g.site.quote(pick):
+	if shown_version!=g.street().revisions[bay] or shown_bill!=g.street().quote(pick):
 		refresh()
 		status.text = "차량이나 가격이 바뀌었어요. 한 번 더 확인해 주세요."
 		return
 	pending = Time.get_ticks_msec()+3500
 	refresh()
-	g.request("garage/%d/%d/%d/%d/%d"%[g.round_id,bay,pick,g.site.quote(pick),g.site.revisions[bay]])
+	g.request("garage/%d/%d/%d/%d/%d"%[g.round_id,bay,pick,g.street().quote(pick),g.street().revisions[bay]])
 
 func answer(note: String,ok: bool):
 	if not menu.visible or not pending:
@@ -259,7 +259,7 @@ func answer(note: String,ok: bool):
 func update(dt: float):
 	if not menu.visible:
 		return
-	if not g.online or g.job!=g.Job.VILLAGE or not g.site.near_desk(g.my) or g.votes[1-g.my]>=0:
+	if not g.online or not g.street() or not g.street().near_desk(g.my) or g.votes[1-g.my]>=0:
 		close()
 		return
 	if showroom:

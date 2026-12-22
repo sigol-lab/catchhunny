@@ -343,7 +343,7 @@ func refresh():
 		labels[j].text = ("%02d   "%(j+1))+("✓" if done==8 else str(done)+"/8")
 	for pn in 2:
 		var node: Node3D = shovels[pn]
-		node.visible = not game.seat[pn]
+		node.visible = not game.seat[pn] and not game.on_road(pn)
 		node.transform = actor(pn).transform.translated_local(at(0.24,0.7,0.147))
 		node.rotate_object_local(Vector3.RIGHT,-0.34-0.61*sin(shovel_time[pn]*5.86))
 		fills[pn].visible = tool[pn]>0
