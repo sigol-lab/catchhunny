@@ -42,6 +42,19 @@ def run(godot, project, internet=False, scenario="move", render=False):
                 if time.monotonic() > limit:
                     raise RuntimeError("Playthrough timed out")
                 time.sleep(.2)
+            if scenario == "village":
+                [save_file] = Path(temp).glob("test_*.json")
+                saved = json.loads(save_file.read_text(encoding="utf-8"))
+                rows, village = saved["rows"], saved["village"]
+                if (village["rev"] != 6 or not village["night"] or len(village["rows"]) != 5
+                        or not all(r[1] == 1 for r in rows[:-1])
+                        or saved["cash"] != sum(r[3] for r in rows)):
+                    raise RuntimeError("Village or wallet diverged")
+                for title in ("사다리", "룰렛", "홀짝"):
+                    debits = [r[3] for r in rows if r[2] == title + " 참가"]
+                    prizes = [r[3] for r in rows if r[2] == title + " 당첨"]
+                    if debits != [-10] or prizes not in ([], [20]):
+                        raise RuntimeError("Wrong stake or double payout")
             if scenario == "home":
                 [save_file] = Path(temp).glob("test_*.json")
                 saved = json.loads(save_file.read_text(encoding="utf-8"))

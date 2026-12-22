@@ -842,6 +842,13 @@ func smoke(dt: float) -> void:
 	if not online and test_phase != 10 and not (pilot and pilot.phase==16):
 		return
 	test_clock += dt
+	if "--scenario=village" in args:
+		if not pilot:
+			pilot = load("res://tests/live_village.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC resident, guest town purchases and 3 games, high five, mouse carry, return")
+			get_tree().quit(0)
+		return
 	if "--scenario=home" in args:
 		if not pilot:
 			pilot = load("res://tests/live_home.gd").new()
