@@ -104,6 +104,90 @@ def effects():
     write("spray",spray)
 
 
+def country_lane():
+    """Five verses. An acoustic answer arrives every other four bars."""
+    beat = .64
+    song = blank(40*beat*4)
+    harmony = [(40, 55, 59, 62, 67), (45, 55, 59, 61, 64),
+               (38, 54, 57, 61, 64), (43, 54, 57, 59, 62),
+               (42, 52, 57, 61, 64), (35, 54, 57, 59, 62),
+               (40, 55, 57, 59, 62), (33, 52, 55, 59, 61)]
+    melody_a = [[71, 74, 78, 76], [73, 71, 69, 0], [69, 71, 73, 74], [71, 0, 66, 67],
+                [69, 0, 73, 76], [74, 71, 66, 0], [67, 69, 71, 74], [73, 71, 69, 0]]
+    melody_b = [[67, 71, 76, 0], [76, 73, 71, 0], [78, 0, 76, 73], [71, 69, 67, 66],
+                [64, 0, 69, 73], [74, 0, 69, 66], [67, 69, 67, 64], [64, 67, 69, 0]]
+    for bar in range(40):
+        section = bar//8
+        start = 4*beat*bar
+        bass, *notes = harmony[bar%8]
+        pluck(song, start, bass, .30, 1.52, True)
+        if section != 2:
+            pluck(song, start+2*beat, bass+7, .18, 1.0, True)
+        order = [0, 1, 2, 3, 1, 2] if bar%2 == 0 else [0, 2, 1, 3, 2, 0]
+        for j, index in enumerate(order):
+            at = [0.00, .56, 1, 1.55, 2.56, 3.08][j]
+            pluck(song, start+beat*at, notes[index], .13, 1.32)
+        voice = melody_b if section in [1, 3] else melody_a
+        if section != 2 or bar%4 == 3:
+            for j, pitch in enumerate(voice[bar%8]):
+                if pitch:
+                    at = start+beat*[.08, .60, 1.63, 2.54][j]
+                    pluck(song, at, pitch, .18, .98, section in (0, 3))
+                    if j in [0, 3] and section in [1, 4]:
+                        pluck(song, at+.023, pitch-12, .09, .72)
+        if section in [1, 3, 4]:
+            for j in range(4):
+                mix(song, start+j*beat, .143, lambda t,u:.088*sin(T*t*(101-46*u))*math.exp(-5*u))
+                mix(song, start+(j+.55)*beat, .097, lambda t,u:.017*rng.uniform(-1,1)*sin(math.pi*u)**3)
+        if bar%4 == 2:
+            for k, note in enumerate(notes):
+                pluck(song, start+(2.85+.28*k)*beat, note+12, .073, .56)
+    write("lane", song)
+
+
+def evening():
+    """Gentle three-beat music and small bell harmonics for the house."""
+    beat = .825
+    song = blank(24*3*beat)
+    chords = [(36, 55, 59, 62, 64), (35, 55, 59, 62, 67),
+              (33, 55, 57, 60, 64), (31, 52, 55, 59, 62),
+              (29, 53, 57, 60, 64), (28, 52, 55, 60, 64),
+              (26, 50, 53, 57, 60), (31, 53, 57, 59, 62)]
+    for bar in range(24):
+        start = 3*beat*bar
+        chord = chords[bar%8]
+        pluck(song, start, chord[0], .25, 2, True)
+        for j, note in enumerate(chord[1:]):
+            pluck(song, start+(.19+.44*j)*beat, note, .11, 2.23)
+        pluck(song, start+1.98*beat, chord[1], .09, 1.55)
+        if bar//8 != 1:
+            for j, index in enumerate([4, 3, 2] if bar%3 else [2, 3, 4]):
+                note = chord[index]+12
+                at = start+[0.1, .98, 1.51][j]*beat
+                pluck(song, at, note, .093, 1.41, True)
+                pluck(song, at+.26, note+12, .018, 1.75)
+    write("fireflies", song)
+
+
+def workshop():
+    for name, duration, tone in [("slide",.83,144),("drag",.59,87)]:
+        pcm = blank(duration)
+        filtered = 0
+        for i in range(len(pcm)):
+            t, u = i/HZ, i/len(pcm)
+            filtered = .83*filtered+rng.uniform(-.08,.08)
+            wheel = (1+sin((12-5*u)*T*t)*.52)
+            rumble = .071*sin(T*t*(tone-22*u)+.14*sin(16*T*t))
+            pcm[i] = (filtered+rumble)*wheel*sin(math.pi*u)**.74*(1.21-u)
+        if name == "slide":
+            for i in [0.0,.068,.153,.281,.462]:
+                mix(pcm,i,.13,lambda t,u:.21*math.exp(-6*u)*(sin(T*t*194)+.45*sin(T*t*426)))
+        write(name, pcm)
+
+
 if __name__ == "__main__":
     melody()
     effects()
+    workshop()
+    country_lane()
+    evening()

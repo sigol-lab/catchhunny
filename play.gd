@@ -43,6 +43,10 @@ var lean_rate := [Vector2.ZERO,Vector2.ZERO]
 var land := [0.0,0.0]
 var air := [false,false]
 var clock_time := 0.0
+var last_pose := [Vector3.INF,Vector3.INF]
+var stride_gain := [0.0,0.0]
+var step_phase := [0.0,1.24]
+var glance := [0.0,0.0]
 var cab_damage := 0
 var cab_turn := 0.0
 var last_speed := 0.0
@@ -151,6 +155,14 @@ func reset_yard() -> void:
 		players[i].position = Vector3(1.95*SIDES[i],0.03,3)
 		players[i].rotation.y = 0
 		players[i].velocity = Vector3.ZERO
+		last_pose[i] = Vector3.INF
+		step_phase[i] = 1.24*i
+		lean[i] = Vector2.ZERO
+		lean_rate[i] = Vector2.ZERO
+		glance[i] = 0.0
+		land[i] = 0.0
+		air[i] = false
+		stride_gain[i] = 0.0
 		players[i].collision_layer = 8
 		seat[i] = false
 		carried[i] = 0
@@ -196,6 +208,10 @@ func exit_spot(i: int) -> Vector3:
 
 func cab_breakable() -> bool:
 	return true
+
+func in_reach(a: Vector3,b: Vector3) -> bool:
+	var sight := PhysicsRayQueryParameters3D.create(a+Vector3.UP*1.18,b+Vector3.UP*1.18,1|2)
+	return get_world_3d().direct_space_state.intersect_ray(sight).is_empty()
 
 func act(i: int, key: String) -> void:
 	var j := 1-i
@@ -255,7 +271,7 @@ func act(i: int, key: String) -> void:
 				cab_damage |= 1<<(0 if off.x<0 else 1)
 			elif absf(off.x)<1.34 and off.z< -2.6 and off.z> -3.48:
 				cab_damage |= 4
-		if not seat[j] and delta.length()<2.1:
+		if not seat[j] and delta.length()<2.1 and in_reach(p.position,players[j].position):
 			carried[j] = 0
 			pulling = [false,false]
 			hit[j] = 0.72
@@ -263,7 +279,7 @@ func act(i: int, key: String) -> void:
 	elif key == "pull" and not carried[i]:
 		if pulling[j]:
 			pulling[j] = false
-		elif not seat[j] and delta.length()<2.2:
+		elif not seat[j] and delta.length()<2.2 and in_reach(p.position,players[j].position):
 			pulling[i] = not pulling[i]
 			carried[j] = 0
 	elif key == "jump" and p.position.y < 0.08:
@@ -294,7 +310,7 @@ func walk(i: int, dt: float) -> void:
 		desired = Vector3.ZERO
 	if pulling[j]:
 		var gap := players[j].position-p.position
-		if gap.length()>3.3:
+		if gap.length()>3.3 or not in_reach(p.position,players[j].position):
 			pulling[j] = false
 		else:
 			desired = desired*0.2 + gap.normalized()*maxf(0,gap.length()-1)*6
@@ -308,7 +324,7 @@ func walk(i: int, dt: float) -> void:
 		elif gap.length()<0.64:
 			desired -= gap.normalized()*(0.64-gap.length())*9
 		dir = gap
-	if pulling[i] or punch[i]>0.35:
+	if pulling[i] or (punch[i]>0.35 and hit[j]>0.3):
 		dir = players[j].position-p.position
 	if dir.length()>0.01:
 		p.rotation.y = lerp_angle(p.rotation.y,atan2(dir.x,dir.z),minf(1,dt*15))
@@ -383,11 +399,15 @@ func bumper() -> void:
 		impulses[i] = truck.basis*launch
 		speed *= 0.47
 
+func payload_kg() -> float:
+	return 42.0 if belted else 0.0
+
 func steer_truck(dt: float) -> void:
 	horn = maxf(0,horn-dt)
 	var control: Vector2 = motion[driver] if driver>=0 and (not parked or finished) else Vector2.ZERO
 	var braking := 14.75 if fitted(29) and job_uses_tires() else 12.0
-	speed = move_toward(speed,-control.y*8,dt*(braking if absf(control.y)<0.05 else 5))
+	var inertia := 1.0+payload_kg()/535.0 if job_uses_tires() else 1.0
+	speed = move_toward(speed,-control.y*8,dt*(braking if absf(control.y)<0.05 else 5)/inertia)
 	var angle := -control.x*clampf(speed*0.45,-1.45,1.45)*dt
 	truck.rotate_y(angle)
 	if truck.test_move(truck.transform,Vector3.ZERO,null,0.001,true):
@@ -516,13 +536,33 @@ func animate(dt: float) -> void:
 		d.root.rotation = Vector3.ZERO
 		straps[i].visible = belted
 		handles[i].visible = not belted and not finished and SIDES[i] not in carried
-		var cycle := clock_time*12 + i*1.24
-		var stride: float = motion[i].length()
 		var step := minf(0.035,dt)
+		# Move the feet by ground travelled. Pulling a sofa or getting wedged
+		# between walls slows the steps even when WASD is still held.
+		var pos := players[i].position
+		var delta: Vector3 = pos-last_pose[i]
+		last_pose[i] = pos
+		delta.y = 0
+		var distance := delta.length()
+		if seat[i] or distance>0.55:
+			distance = 0
+		var rate := distance/maxf(dt,0.001)
+		var desired := clampf(rate*0.32,0.0,1.0) if motion[i].length()>0.05 else 0.0
+		stride_gain[i] = lerpf(stride_gain[i],desired,1-exp(-15*dt))
+		step_phase[i] = fposmod(step_phase[i]+distance*3.3+stride_gain[i]*dt*2.0,TAU)
+		var cycle: float = step_phase[i]
+		var stride: float = stride_gain[i]
+		var other := players[i].to_local(players[1-i].position)
+		other.y = 0
+		var reach := other.normalized()
 		var local_move: Vector3 = players[i].basis.inverse()*Vector3(motion[i].x,0,motion[i].y)
 		var balance := Vector2(local_move.z*0.15,-local_move.x*0.12+sin(cycle)*stride*0.107)
 		if carrying_heavy(i):
-			balance.x = -0.24
+			balance.x = -0.22+local_move.z*0.06
+		if pulling[i]:
+			balance.x -= 0.28
+		elif pulling[1-i]:
+			balance += Vector2(reach.z,-reach.x)*minf(0.66,other.length()*0.23)
 		if hit[i]>0.1:
 			balance.y += sin(hit[i]*4.0)*1.27
 		lean_rate[i] += ((balance-lean[i])*119.0-lean_rate[i]*10.0)*step
@@ -537,26 +577,32 @@ func animate(dt: float) -> void:
 		d.root.rotation.z = lean[i].y
 		d.root.rotation.x = lean[i].x
 		d.root.scale = Vector3(1-squash*0.45,1+squash,1-squash*0.45)
-		d.head.rotation.y = 0
+		var look := 0.0
+		if reach.z>0.2 and other.length()<4.8 and not seat[i]:
+			look = clampf(atan2(reach.x,reach.z),-0.56,0.56)*(1.0-0.59*stride)
+		glance[i] = lerpf(glance[i],look,1-exp(-6*dt))
+		d.head.rotation.y = glance[i]
 		d.head.rotation.z = clampf(-lean_rate[i].y*0.048,-0.37,0.37)
 		d.head.rotation.x = -lean[i].x*0.63
-		d.head.position.y = 1.23+0.014*sin(cycle*0.23)
+		d.head.position.y = 1.23+0.014*sin(clock_time*2.76+i*0.68)
 		d.head.scale.y = 1.24 if pulling[1-i] else 1.0
 		for k in 2:
-			var blink := fposmod(cycle*0.084,3.95)
+			var blink := fposmod(clock_time+i*1.64,3.95)
 			d.eyes[k].scale.y = 0.019 if hit[i]>0.3 or blink>3.84 else 0.113
 			d.ears[k].rotation.z = -SIDES[k]*(0.13+0.1*stride*sin(cycle+1.3))-d.head.rotation.z
+			d.ears[k].rotation.x = 1.5*squash+clampf(lean_rate[i].x*0.064,-0.3,0.3)+0.11*stride*sin(cycle-0.42)
 			d.boots[k].position.z = cos(cycle)*stride*SIDES[k]*0.21
 			d.boots[k].position.y = 0.17+maxf(0,sin(cycle)*SIDES[k])*stride*0.14
 			var hand: Node3D = d.hands[k]
 			hand.scale = Vector3.ONE
 			var point := hand.global_position
+			var task := hand_task(i,k)
 			if carried[i]:
 				point = handle_at(carried[i])+sofa.basis.z*SIDES[k]*0.22
-			elif hand_task(i,k)!=Vector3.INF:
-				point = hand_task(i,k)
+			elif task!=Vector3.INF:
+				point = task
 			elif pulling[i]:
-				point = players[1-i].position + Vector3.UP*1.7
+				point = players[1-i].position+Vector3.UP*1.59+players[i].basis.x*SIDES[k]*0.23
 			elif punch[i]>0.31 and k == 0:
 				point += players[i].basis.z*1.25 + Vector3.UP*0.24
 			else:

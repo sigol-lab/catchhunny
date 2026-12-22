@@ -1,8 +1,11 @@
 extends Node
 
-const SOUNDS := ["morning","click","grab","buckle","order","delivery","cash","splash","snap","hop","bonk","tug","motor","horn","spray","glass"]
+const THEMES := ["morning","lane","fireflies"]
+const SOUNDS := ["click","grab","buckle","order","delivery","cash","splash","snap","hop","bonk","tug","motor","horn","spray","glass","slide","drag"]
 var library := {}
-var music: AudioStreamPlayer
+var music: Array[AudioStreamPlayer] = []
+var screen_position := PackedFloat32Array()
+var roll_cooldown := 0.0
 var motor: AudioStreamPlayer
 var water: AudioStreamPlayer
 var state := 0
@@ -12,16 +15,17 @@ var last_glass := 0
 var last_latch := 0
 
 func setup() -> void:
-	for key in SOUNDS:
+	for key in SOUNDS+THEMES:
 		var wav := AudioStreamWAV.load_from_file("res://sounds/"+key+".wav")
 		if not wav:
 			continue
-		if key in ["morning","motor","spray"]:
+		if key in THEMES or key in ["motor","spray"]:
 			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			wav.loop_begin = 0
 			wav.loop_end = int(wav.get_length()*wav.mix_rate)
 		library[key] = wav
-	music = ambient("morning",-24)
+	for theme in THEMES:
+		music.append(ambient(theme,-24 if theme=="morning" else -80))
 	motor = ambient("motor",-80)
 	water = ambient("spray",-80)
 
@@ -46,7 +50,8 @@ func cue(key: String, volume := -18.0) -> void:
 
 func cycle() -> String:
 	state = (state+1)%3
-	music.stream_paused = state!=0
+	for track in music:
+		track.stream_paused = state!=0
 	return ["음악과 효과음 켜짐","효과음만 켜짐","모든 소리 꺼짐"][state]
 
 func rising(name: String, value: bool, sound: String, volume := -18.0) -> void:
@@ -55,6 +60,14 @@ func rising(name: String, value: bool, sound: String, volume := -18.0) -> void:
 	previous[name] = value
 
 func hear(g) -> void:
+	var dt: float = get_process_delta_time()
+	var theme := 0
+	if g.online:
+		theme = 2 if g.job==g.Job.HOME and g.home.layout.night else 1
+	for i in music.size():
+		var channel := music[i]
+		var volume := db_to_linear(-24.0 if i==theme else -80.0)
+		channel.volume_linear = lerpf(channel.volume_linear,volume,1-exp(-dt*2.8))
 	var audible: bool = g.online and state!=2
 	motor.volume_db = -30 if audible and g.driver>=0 else -80
 	motor.pitch_scale = 0.81+minf(absf(g.speed),9)*0.11
@@ -70,6 +83,21 @@ func hear(g) -> void:
 	if not audible:
 		previous.clear()
 		return
+	roll_cooldown = maxf(0.0,roll_cooldown-dt)
+	if g.job==g.Job.IVY_MOVE:
+		var now := PackedFloat32Array()
+		g.route.screens.pack(now)
+		if now.size()==screen_position.size() and roll_cooldown==0:
+			for i in now.size():
+				if absf(now[i]-screen_position[i])>maxf(0.003,dt*0.57) and g.players[g.my].position.distance_to(g.route.screens.leaves[i].position)<9:
+					cue("slide",-22)
+					roll_cooldown = 0.89
+					break
+		screen_position = now
+	elif not screen_position.is_empty():
+		screen_position.clear()
+	var grip: int = g.grabbing[g.my]
+	rising("floor",g.moving_job() and grip>=0 and g.Catalog.heavy(grip) and g.grabbing[1-g.my]!=grip and g.motion[g.my].length()>0.42,"drag",-26)
 	rising("belt",g.belted,"buckle")
 	rising("pay",g.finished,"delivery",-14)
 	rising("horn",g.horn>0.02,"horn",-21)

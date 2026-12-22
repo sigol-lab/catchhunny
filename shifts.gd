@@ -1,7 +1,7 @@
 extends RefCounted
 # One in-progress visit per main contract. Only the host writes the farm.
 # A shift uses the same primitive numeric representation as a guest snapshot.
-const JOBS := [3,4,5,7,8,9]
+const JOBS := [3,4,5,7,8,9,10]
 const RESUME := 100
 const VERSION := 1
 const PERIOD := 20.0
@@ -123,7 +123,7 @@ func activate(g) -> void:
 	if g.site:
 		g.site.resume()
 		return
-	if g.job==g.Job.BIG_MOVE:
+	if g.moving_job():
 		g.last_truck_z = g.truck.position.z
 		g.work_done = g.bay.count(g.DONE)
 		g.truck_rock = 0
@@ -141,6 +141,6 @@ func activate(g) -> void:
 		for spot in g.spots:
 			g.work_done += int(spot.value>=3.0)
 	g.physics_pause(false)
-	for b in (g.loads if g.job==g.Job.BIG_MOVE else g.litter if g.job==g.Job.BIG_CLEAN else []):
+	for b in (g.loads if g.moving_job() else g.litter if g.job==g.Job.BIG_CLEAN else []):
 		if not b.freeze:
 			b.sleeping = false

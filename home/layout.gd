@@ -3,7 +3,11 @@ extends RefCounted
 enum { ID, KIND, X, Z, ANGLE, DYE, OUT, REV, WIDTH }
 const Catalog = preload("res://furniture.gd")
 const LAND := Rect2(-12,-10,24,20)
-const CAPACITY := 168
+const NORTH := 1
+const EAST := 2
+const EXTENSIONS := ["","작업장 뒤편","차고 옆 부지"]
+const COST := [0,1250,1800]
+const CAPACITY := 288
 const TINTS := ["기본","살구","바다","레몬","숲","라일락","크림"]
 const PIGMENT := ["e4bb88","dc7257","4d91b2","e5a735","52926c","99669e","f4dbb8"]
 const GROUPS := ["거실","살림","벽·바닥","작업장","마당"]
@@ -39,6 +43,21 @@ const EXTRAS := [
 ]
 var history := [[],[]]
 
+static func land(wings: int) -> Rect2:
+	var extra := LAND
+	if wings & NORTH:
+		extra = extra.grow_side(SIDE_TOP,6.0)
+	if wings & EAST:
+		extra = extra.grow_side(SIDE_RIGHT,8.0)
+	return extra
+
+static func capacity(wings: int) -> int:
+	return 168+(56 if wings & NORTH else 0)+(64 if wings & EAST else 0)
+
+static func limits(wings: int, rev: int) -> Array:
+	var area := land(wings)
+	return [capacity(wings),kind_count()-1,int(area.end.x*100),int(-area.position.y*100),23,TINTS.size()-1,1,rev]
+
 static func kind_count() -> int:
 	return 20+EXTRAS.size()
 
@@ -73,27 +92,31 @@ static func initial() -> Dictionary:
 			[28,-75,-770,0],[19,300,-756,21],[2,-55,-499,4],[35,-982,388,0],
 			[37,-991,438,0],[40,231,675,3],[38,-509,331,0],[32,-473,-773,0]]:
 		rows.append([rows.size()+1,row[0],row[1],row[2],row[3],0,1,0])
-	return {"v":1,"rev":0,"rows":rows,"night":false}
+	return {"v":1,"rev":0,"rows":rows,"night":false,"wings":0}
 
 static func clean(raw: Variant) -> Dictionary:
 	if not raw is Dictionary or not raw.has_all(["v","rev","rows","night"]) or raw.v!=1 or not raw.night is bool:
 		return {}
-	if not raw.rows is Array or raw.rows.size()>CAPACITY or not number(raw.rev,0,2000000000):
+	# Older plots start without extensions, retaining their furniture and revisions.
+	if not number(raw.get("wings",0),0,NORTH|EAST) or not number(raw.rev,0,2000000000):
 		return {}
+	var wings := int(raw.get("wings",0))
+	if not raw.rows is Array or raw.rows.size()>capacity(wings):
+		return {}
+	var max_fields := limits(wings,int(raw.rev))
 	var rows := []
 	for entry in raw.rows:
 		if not entry is Array or entry.size()!=WIDTH:
 			return {}
-		var limits := [CAPACITY,kind_count()-1,1200,1000,23,TINTS.size()-1,1,int(raw.rev)]
 		var row := []
 		for i in WIDTH:
-			if not number(entry[i],-limits[i] if i in [X,Z] else 0,limits[i]):
+			if not number(entry[i],-max_fields[i] if i in [X,Z] else 0,max_fields[i]):
 				return {}
 			row.append(int(entry[i]))
-		if row[ID]!=rows.size()+1:
+		if row[ID]!=rows.size()+1 or (row[OUT] and not inside(wings,footprint(row))):
 			return {}
 		rows.append(row)
-	return {"v":1,"rev":int(raw.rev),"rows":rows,"night":raw.night}
+	return {"v":1,"rev":int(raw.rev),"rows":rows,"night":raw.night,"wings":wings}
 
 static func number(n: Variant,lo: int,hi: int) -> bool:
 	return (n is int or n is float) and n>=lo and n<=hi and n==int(n)
@@ -121,14 +144,19 @@ static func overlap(a: Array,b: Array,epsilon := 0.008) -> bool:
 			return false
 	return true
 
+static func inside(wings: int, shape: Array) -> bool:
+	var border := land(wings).grow(0.004)
+	for i in [1,-1]:
+		for j in [1,-1]:
+			if not border.has_point(shape[0]+i*shape[1]+j*shape[2]):
+				return false
+	return true
+
 static func valid_position(plot: Dictionary,row: Array,obstacles: Array) -> String:
 	var k: int = row[KIND]
 	var shape := footprint(row)
-	for i in [1,-1]:
-		for j in [1,-1]:
-			var corner: Vector2 = shape[0]+i*shape[1]+j*shape[2]
-			if not LAND.grow(0.004).has_point(corner):
-				return "집터 밖이에요"
+	if not inside(plot.wings,shape):
+		return "집터 밖이에요"
 	for r in plot.rows:
 		if r[ID]==row[ID] or not r[OUT] or layer(r[KIND])!=layer(k):
 			continue
@@ -150,6 +178,25 @@ func transact(book, p: int, cmd: String, obstacles: Array, occupied: Array) -> S
 		return "저장 폴더를 확인해 주세요"
 	var plot: Dictionary = book.data.plot
 	var next: Dictionary = book.data.duplicate(true)
+	if cmd.begins_with("expand,"):
+		var parts := cmd.split(",")
+		if parts.size()!=3 or parts[1] not in ["1","2"] or not parts[2].is_valid_int():
+			return "잘못된 요청"
+		var wing := int(parts[1])
+		if plot.wings & wing:
+			return "이미 넓힌 곳이에요"
+		if int(parts[2])!=plot.rev:
+			return "설계가 바뀌었어요. 다시 확인해 주세요"
+		var amount: int = COST[wing]
+		if next.cash<amount:
+			return "공동 잔액이 부족해요"
+		next.plot.wings |= wing
+		next.plot.rev += 1
+		next.cash -= amount
+		next.rows.push_front([Time.get_datetime_string_from_system(false,true),p,EXTENSIONS[wing]+" 확장",-amount,next.cash])
+		if not book.save(next):
+			return "저장 실패"
+		return "%s 확장   −%d꿀"%[EXTENSIONS[wing],amount]
 	if cmd=="night":
 		next.plot.night = not plot.night
 		next.plot.rev += 1
@@ -174,7 +221,7 @@ func transact(book, p: int, cmd: String, obstacles: Array, occupied: Array) -> S
 		var bits := cmd.split(",")
 		if bits.size()!=9 or bits[0]!="set":
 			return "잘못된 요청"
-		var limit := [CAPACITY,kind_count()-1,1200,1000,23,TINTS.size()-1,1,plot.rev]
+		var limit := limits(plot.wings,plot.rev)
 		for i in WIDTH:
 			if not bits[i+1].is_valid_int():
 				return "잘못된 요청"
@@ -193,7 +240,7 @@ func transact(book, p: int, cmd: String, obstacles: Array, occupied: Array) -> S
 					old = stored.duplicate()
 					break
 			if row[ID]==0:
-				if plot.rows.size()>=CAPACITY:
+				if plot.rows.size()>=capacity(plot.wings):
 					return "보관함의 물건을 사용해 주세요"
 				price_now = price(row[KIND])
 				if book.data.cash<price_now:

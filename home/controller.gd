@@ -51,7 +51,7 @@ func enter(g) -> void:
 	space.apply(layout)
 	g.training_area.hide()
 	g.training_ground.collision_layer = 0
-	g.bounds = Space.AREA
+	g.bounds = space.area
 	g.truck.transform = Transform3D(Basis.IDENTITY,Space.TRUCK_START)
 	for p in 2:
 		g.players[p].position = Vector3(g.SIDES[p]*0.98,0.05,3.2)

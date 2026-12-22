@@ -37,6 +37,16 @@ var zoom := 26.0
 var pointer := Vector2.ZERO
 var available := false
 var last_point := Vector2.INF
+var grid_wings := -1
+var survey: Panel
+var extend_button: Button
+var lots := []
+var details: Label
+var balance: Label
+var order: Button
+var estimate := 0
+var quote_rev := -1
+var highlight: Node3D
 
 func small(parent: Control,text: String,x: int,y: int,w: int,h: int,fn: Callable,fonts := 15) -> Button:
 	var control: Button = g.btn(parent,text,x,y,w,fn)
@@ -71,6 +81,18 @@ func setup(game) -> void:
 	header = g.panel(344,18,918,61)
 	status = g.label_at(header,"",21,15,20)
 	action = g.label_at(header,"",540,20,15,"79564b")
+	extend_button = small(header,"집터 확장",368,10,144,41,show_lots)
+	survey = g.panel(18,18,306,684)
+	g.label_at(survey,"집터 확장",20,20,25)
+	g.label_at(survey,"어디를 먼저 넓힐까요?",20,68,16,"267465")
+	for i in [L.NORTH,L.EAST]:
+		var b := small(survey,"",18,119+65*(i-1),270,54,select_lot.bind(i),16)
+		lots.append(b)
+	details = g.label_at(survey,"",21,272,18)
+	balance = g.label_at(survey,"",21,418,17,"267465")
+	g.label_at(survey,"구매한 땅은 되팔 수 없어요.\n가구와 장비는 그대로 유지돼요.",21,493,15,"85553f")
+	order = small(survey,"",17,565,272,45,purchase,16)
+	small(survey,"설계로 돌아가기  Esc",17,624,272,39,close_lots)
 	tools = g.panel(344,629,918,73)
 	g.label_at(tools,"마감",19,24,16)
 	for j in L.PIGMENT.size():
@@ -86,7 +108,7 @@ func setup(game) -> void:
 	g.home.changed.connect(refresh)
 
 func hide_controls():
-	for c in [inventory,header,tools]:
+	for c in [inventory,header,tools,survey]:
 		c.hide()
 
 func open():
@@ -108,8 +130,7 @@ func open():
 	for c in [inventory,header,tools]:
 		c.show()
 	g.cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	center = Vector2.ZERO
-	zoom = 26
+	fit_lot(g.home.layout.wings)
 	pointer = Vector2(807,360)
 	build_grid()
 	camera()
@@ -121,6 +142,7 @@ func open():
 func close():
 	if not active:
 		return
+	close_lots()
 	clear_selection()
 	active = false
 	g.home.space.decorating = false
@@ -133,17 +155,101 @@ func close():
 	g.room_ui.visible = g.online
 
 func build_grid():
+	var shown := not lines or lines.visible
 	if lines:
+		lines.hide()
 		lines.queue_free()
 	lines = g.group(g.home.space)
-	for x in range(-12,13):
-		g.box(lines,Vector3(x,0.118,0),Vector3(0.016 if x%2 else 0.031,0.005,20),"f0e0b6",0)
-	for z in range(-10,11):
-		g.box(lines,Vector3(0,0.118,z),Vector3(24,0.005,0.016 if z%2 else 0.031),"f0e0b6",0)
-	for side in [-1,1]:
-		g.box(lines,Vector3(side*12,0.128,0),Vector3(0.075,0.014,20),"fff0af",0)
-		g.box(lines,Vector3(0,0.128,side*10),Vector3(24,0.014,0.075),"fff0af",0)
+	grid_wings = g.home.layout.wings
+	lines.visible = shown
+	var land := L.land(grid_wings)
+	var mid := land.get_center()
+	for x in range(int(land.position.x),int(land.end.x)+1):
+		g.box(lines,Vector3(x,0.118,mid.y),Vector3(0.016 if x%2 else 0.031,0.005,land.size.y),"f0e0b6",0)
+	for z in range(int(land.position.y),int(land.end.y)+1):
+		g.box(lines,Vector3(mid.x,0.118,z),Vector3(land.size.x,0.005,0.016 if z%2 else 0.031),"f0e0b6",0)
+	for corner in [land.position,land.end]:
+		g.box(lines,Vector3(corner.x,0.128,mid.y),Vector3(0.075,0.014,land.size.y),"fff0af",0)
+		g.box(lines,Vector3(mid.x,0.128,corner.y),Vector3(land.size.x,0.014,0.075),"fff0af",0)
 	g.batch_props(lines)
+
+func fit_lot(wings: int):
+	var land := L.land(wings)
+	zoom = maxf(land.size.x*0.87,land.size.y*1.3)
+	center = land.get_center()
+	camera()
+
+func show_lots():
+	if pending or not selection.is_empty() or g.home.layout.wings==3:
+		return
+	survey.show()
+	inventory.hide()
+	tools.hide()
+	extend_button.hide()
+	g.home.space.fence.hide()
+	select_lot(L.EAST if g.home.layout.wings & L.NORTH else L.NORTH)
+
+func close_lots():
+	if not survey.visible:
+		return
+	survey.hide()
+	if highlight:
+		highlight.hide()
+		highlight.queue_free()
+		highlight = null
+	g.home.space.fence.show()
+	estimate = 0
+	tools.show()
+	inventory.show()
+	fit_lot(g.home.layout.wings)
+	refresh()
+
+func select_lot(wing: int):
+	var current: int = g.home.layout.wings
+	if not survey.visible or current & wing or pending:
+		return
+	estimate = wing
+	quote_rev = g.home.layout.rev
+	var next := current|wing
+	var before := L.land(current)
+	var after := L.land(next)
+	var delta := after.size-before.size
+	var extra := Rect2(after.position,Vector2(after.size.x,delta.y))
+	if wing==L.EAST:
+		extra = Rect2(Vector2(before.end.x,before.position.y),Vector2(delta.x,after.size.y))
+	if highlight:
+		highlight.hide()
+		highlight.queue_free()
+	highlight = g.group(g.home.space)
+	for z in range(int(extra.position.y),int(extra.end.y),2):
+		for x in range(int(extra.position.x),int(extra.end.x),2):
+			g.box(highlight,Vector3(x+1,0.079,z+1),Vector3(1.94,0.02,1.94),"62c0ad",0)
+	for pos in [extra.position,extra.end]:
+		g.box(highlight,Vector3(pos.x,0.117,extra.get_center().y),Vector3(0.12,0.03,extra.size.y),"fff0af",0)
+		g.box(highlight,Vector3(extra.get_center().x,0.117,pos.y),Vector3(extra.size.x,0.03,0.12),"fff0af",0)
+	g.batch_props(highlight)
+	fit_lot(next)
+	status.text = "%s   ·   +%d m²"%[L.EXTENSIONS[wing],extra.get_area()]
+	action.text = "민트색 땅이 새로 생겨요"
+	for i in [L.NORTH,L.EAST]:
+		var b: Button = lots[i-1]
+		b.disabled = (current & i)!=0
+		b.text = L.EXTENSIONS[i]+("     보유" if b.disabled else "     %d꿀"%L.COST[i])
+		color_button(b,"226b64" if i==wing else "f1e4cf","fffaf1" if i==wing else "795649")
+	details.text = "설계 공간   %d × %d m\n\n면적     %d → %d m²\n보유     %d → %d개"%[after.size.x,after.size.y,before.get_area(),after.get_area(),L.capacity(current),L.capacity(next)]
+	show_balance()
+
+func show_balance():
+	var cash_now: int = g.book.data.cash
+	var cost: int = L.COST[estimate]
+	balance.text = "공동 잔액    %d꿀\n"%cash_now
+	balance.text += "결제 후        %d꿀"%(cash_now-cost) if cash_now>=cost else "%d꿀이 더 필요해요"%(cost-cash_now)
+	order.text = "공동 지갑에서 %d꿀 결제"%cost
+	order.disabled = cash_now<cost or pending!=0
+
+func purchase():
+	if survey.visible and estimate>0 and not order.disabled and not pending:
+		submit("expand,%d,%d"%[estimate,quote_rev])
 
 func camera():
 	var focus := Vector3(center.x-zoom*0.218,0,center.y)
@@ -154,7 +260,18 @@ func camera():
 func refresh():
 	if not active:
 		return
-	total.text = "공용 %s꿀    ·    %d / %d"%[g.book.data.cash,g.home.layout.rows.size(),L.CAPACITY]
+	var wings: int = g.home.layout.wings
+	if grid_wings!=wings:
+		build_grid()
+		fit_lot(wings)
+	if survey.visible:
+		if quote_rev!=g.home.layout.rev:
+			close_lots()
+		else:
+			show_balance()
+		return
+	extend_button.visible = selection.is_empty() and wings!=3
+	total.text = "공용 %s꿀    ·    %d / %d"%[g.book.data.cash,g.home.layout.rows.size(),L.capacity(wings)]
 	for i in tabs.size():
 		color_button(tabs[i],"226b64" if i==group_id else "f1e4cf","fffaf1" if i==group_id else "795649")
 	for j in 11:
@@ -181,7 +298,7 @@ func refresh():
 	elif flash_until==0:
 		message.text = "물건을 클릭하면 옮길 수 있어요."
 	if selection.is_empty():
-		status.text = "집 · 작업장 · 차고"
+		status.text = "집 · 작업장 · 차고    %d m²"%L.land(wings).get_area()
 		action.text = "WASD  이동     휠  확대     V  눈금     C  가운데"
 
 func category(i: int):
@@ -342,6 +459,7 @@ func replied(text: String,success: bool):
 	pending = 0
 	if not active:
 		return
+	close_lots()
 	if success or text=="상대가 먼저 옮겼어요":
 		clear_selection()
 	message.text = text
@@ -354,16 +472,26 @@ func update(dt: float):
 		return
 	if pending and Time.get_ticks_msec()>pending:
 		replied("연결 상태를 확인하세요",false)
+	if survey.visible:
+		return
 	if flash_until and Time.get_ticks_msec()>flash_until:
 		flash_until = 0
 		message.text = "새 물건은 확정할 때 결제돼요."
 	var direction := Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 	if direction.length_squared()>0:
-		center = (center+direction.normalized()*dt*zoom*0.62).clamp(Vector2(-12,-10),Vector2(12,10))
+		var land := L.land(grid_wings)
+		center = (center+direction.normalized()*dt*zoom*0.62).clamp(land.position,land.end)
 		camera()
 	ghost()
 
 func input(event: InputEvent):
+	if survey.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode==KEY_ESCAPE:
+				close_lots()
+			elif event.keycode==KEY_U:
+				close()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_U: close()
@@ -375,9 +503,7 @@ func input(event: InputEvent):
 			KEY_E: turn(1 if event.shift_pressed else 6)
 			KEY_V: lines.visible = not lines.visible
 			KEY_C:
-				center = Vector2.ZERO
-				zoom = 26
-				camera()
+				fit_lot(grid_wings)
 			KEY_Z:
 				if event.ctrl_pressed:
 					undo()
@@ -392,8 +518,9 @@ func input(event: InputEvent):
 			turn(1 if event.shift_pressed else 6)
 		elif event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
 			var before := floor_point()
-			zoom = clampf(zoom*(1.13 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else 0.884),6.5,31.0)
+			var land := L.land(grid_wings)
+			zoom = clampf(zoom*(1.13 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else 0.884),6.5,land.size.y*1.55)
 			camera()
-			center = (center+before-floor_point()).clamp(Vector2(-12,-10),Vector2(12,10))
+			center = (center+before-floor_point()).clamp(land.position,land.end)
 			camera()
 		g.get_viewport().set_input_as_handled()

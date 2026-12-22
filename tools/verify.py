@@ -9,13 +9,19 @@ import time
 BASE = Path(__file__).resolve().parents[1]
 SUITE = {
     "physics": (),
+    "balance": (),
     "vehicle": (),
+    "freight": (),
     "wallet": (),
     "rounds": (),
     "shifts": (),
     "home": (),
+    "menu": (),
+    "expansion": (),
+    "dividers": (),
     "site_rules": (),
     "removal": ("--overnight",),
+    "ivy": ("--ivy", "--overnight"),
     "wash": (),
     "cleanup": (),
     "garage": ("--overnight",),
@@ -28,7 +34,7 @@ def run(godot: Path, names):
     (BASE / ".tests").mkdir(exist_ok=True)
     failed = []
     for name in names or SUITE:
-        program = "garage" if name == "restore" else name
+        program = {"restore": "garage", "ivy": "removal"}.get(name, name)
         log = BASE / ".tests" / ("verify_" + name + ".log")
         start = time.monotonic()
         command = [str(godot), "--headless", "--path", str(BASE),

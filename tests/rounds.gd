@@ -34,8 +34,11 @@ func copy_state():
 	peer.receive_state(packet)
 	check(peer.round_id==g.round_id and peer.job==g.job,"round ID or job mismatch")
 	check(peer.work_done==g.work_done,"progress mismatch")
-	if g.job==3:
+	if g.moving_job():
 		check(peer.grabbing==g.grabbing and peer.bay==g.bay and peer.route.shattered==g.route.shattered,"furniture state")
+		if g.job==10:
+			for k in 6:
+				check(absf(peer.route.screens.shift(k)-g.route.screens.shift(k))<0.01,"moving wall")
 		for j in 20:
 			check(g.loads[j].position.distance_to(peer.loads[j].position)<0.001,"cargo transform")
 	if g.job==4:
@@ -90,7 +93,7 @@ func run():
 	frames += 1
 	if test_id<0:
 		if frames==1:
-			for job in [0,1,2,7,8,9,6,3,4,5]:
+			for job in [0,1,2,7,8,9,6,3,10,3,10,4,5]:
 				change(job)
 			g.route.hit_glass(g.route.panels[0].position,1.1)
 			copy_state()
@@ -109,7 +112,7 @@ func run():
 			g.spots[10].value = 2.5
 			g.spots[20].value = 1.3
 			copy_state()
-			print("Nine jobs and home, votes, state replication ",errors)
+			print("Ten jobs and home, votes, state replication ",errors)
 			test_id = 0
 			frames = 0
 		return

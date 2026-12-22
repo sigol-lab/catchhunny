@@ -1,5 +1,8 @@
 extends Node3D
 const Catalog = preload("res://furniture.gd")
+const Screens = preload("res://jobs/dividers.gd")
+var ivy := false
+var screens: Screens
 const AREA := Rect2(-16,-75,32,95)
 const START_CENTER := Vector3(0,0,-3)
 const END_CENTER := Vector3(0,0,-58)
@@ -48,21 +51,29 @@ func barrier(pos: Vector3, size: Vector3, color: String, draw_mesh := true) -> v
 	if draw_mesh:
 		g.box(walls if room_build else self,pos,size,color,0.066)
 
+func room_z(index: int, end: bool) -> float:
+	var z: float = ROOMS_Z[index/2+(2 if end else 0)]
+	return -119.0-z if ivy and end else z
+
 func room_coordinates(i: int, end: bool) -> Vector3:
 	var room := floori(i/5.0)
 	var s := -1 if room%2==0 else 1
-	var depth: float = ROOMS_Z[room/2+(2 if end else 0)]
+	var depth := room_z(room,end)
 	# Deliberately exchange the positions of small and large items at the new address.
 	var j: int = [1,0,3,2,4][i%5] if end else i%5
 	var x: float = [8.86,13.26,8.86,13.26,11.04][j]
 	var z: float = [-2.31,-2.31,2.31,2.31,0.18][j]
 	if end and j==4:
 		x += 0.36
-	return Vector3(x*s,0,depth+z)
+	return Vector3(x*s,0,depth+(-z if ivy and end else z))
 
-func build(game) -> void:
+func build(game, second := false) -> void:
 	g = game
-	name = "HunnyCrossing"
+	ivy = second
+	name = "IvyCourt" if ivy else "HunnyCrossing"
+	if ivy:
+		screens = Screens.new()
+		add_child(screens)
 	badge_font.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	add_child(ground)
 	add_child(walls)
@@ -137,6 +148,9 @@ func build(game) -> void:
 		var label := sign_text(patch,Vector3(0,0.19,0),"%02d"%[i+1],color,0.0046)
 		label.visibility_range_end = 13.0
 		labels.append(label)
+	if ivy:
+		g.batch_props(screens)
+		assert(screens.leaves.size()==Screens.COUNT)
 	g.batch_props(self)
 	for piece in walls.get_children():
 		if piece.position.y<0.16:
@@ -160,9 +174,11 @@ func sightline(camera: Camera3D) -> void:
 			continue
 		points.append(person+Vector3.UP*0.44)
 		points.append(person+Vector3.UP*1.34)
-		if g.job==3 and g.grabbing[i]>=0:
+		if g.moving_job() and g.grabbing[i]>=0:
 			points.append(g.loads[g.grabbing[i]].position)
 			points.append(g.grip_world(g.grabbing[i],g.grip_side[i]))
+	if ivy:
+		screens.sightline(camera,points)
 	for item in cutaways:
 		var block: AABB = item[1]
 		if block.get_center().distance_squared_to(camera.position)>420:
@@ -180,11 +196,12 @@ func sightline(camera: Camera3D) -> void:
 # second doorway. The glass verandas create an optional shorter way out.
 func build_room(idx: int, destination: bool) -> void:
 	var s := -1 if idx%2==0 else 1
-	var z: float = ROOMS_Z[idx/2+(2 if destination else 0)]
+	var z := room_z(idx,destination)
 	var tint: String = Catalog.COLORS[idx]
 	var x := s*11.1
-	var inward := -1 if (idx<2)==destination else 1
-	var offset: float = OPENINGS[idx]*(-1 if destination else 1)
+	var reverse := destination and not ivy
+	var inward := -1 if (idx<2)==reverse else 1
+	var offset: float = OPENINGS[idx]*(-1 if reverse else 1)
 	var gate: float = WIDTHS[idx]
 	room_fronts.append(Vector3(s*6.34,0,z))
 	gates.append(Vector3(s*6.34,0,z+offset))
@@ -212,8 +229,8 @@ func build_room(idx: int, destination: bool) -> void:
 		g.box(walls,pos-Vector3(s*0.16,0.79,0),Vector3(0.47,0.14,2.4),FENCE)
 		for k in [-1,1]:
 			g.box(walls,pos+Vector3(-s*0.19,0,k*1.28),Vector3(0.22,1.58,0.39),tint,0.09)
-		if idx!=0 and (side==-inward or idx==3):
-			var len_z := 3.16 if idx==1 else 3.68
+		if (idx!=0 or ivy) and (side==-inward or idx==3):
+			var len_z := 2.33 if idx==0 else 3.16 if idx==1 else 3.68
 			var wall := Vector3(s*11.04,1.02,z+side*(4.85-len_z/2))
 			barrier(wall,Vector3(0.26,2.04,len_z),tint)
 			g.box(walls,wall+Vector3.UP*1.04,Vector3(0.34,0.09,len_z+0.12),FENCE)
@@ -223,37 +240,51 @@ func build_room(idx: int, destination: bool) -> void:
 	tag.visibility_range_begin = 5.2
 	tag.visibility_range_end = 15.0
 	signs.append(tag)
-	if idx in [1,3] or (idx==2 and destination):
+	if ivy or idx in [1,3] or (idx==2 and destination):
 		var at := Vector3(s*3.56,0,z+offset)
 		g.box(walls,at+Vector3(s*1.33,0.034,0),Vector3(2.81,0.02,5.63),"d3b38f",0)
 		for k in [-1,1]:
 			barrier(at+Vector3(0,1.03,k*1.94),Vector3(0.24,2.06,1.65),tint)
 			g.box(walls,at+Vector3(0,2.09,k*1.94),Vector3(0.32,0.09,1.71),FENCE)
-		build_glass(at)
+		if ivy:
+			var turn := signi(int(offset*100))
+			var corner := at+Vector3(1.42*s,1.03,turn*2.67)
+			barrier(corner,Vector3(2.81,2.06,0.23),tint)
+			g.box(walls,corner+Vector3.UP*1.06,Vector3(2.92,0.09,0.31),FENCE)
+			if idx!=1:
+				screens.make(g,at,s,-turn,tint)
+			else:
+				build_glass(at)
+			if idx<2:
+				build_glass(Vector3(12.58*s,0,z+inward*5),true)
+		else:
+			build_glass(at)
 
 func partition(a: float,b: float,z: float,s: int,color: String) -> void:
 	var pos := Vector3((a+b)*0.5*s,0.93,z)
 	barrier(pos,Vector3(b-a,1.86,0.2),color)
 	g.box(walls,pos+Vector3.UP*0.94,Vector3(b-a+0.06,0.1,0.24),FENCE)
 
-func build_glass(at: Vector3) -> void:
+func build_glass(at: Vector3, across := false) -> void:
 	var pane := StaticBody3D.new()
 	add_child(pane)
 	pane.position = at
+	if across:
+		pane.rotation.y = PI/2
 	panels.append(pane)
 	g.solid(pane,Vector3(0,1.03,0),Vector3(0.1,2.06,2.24))
 	var face: MeshInstance3D = g.box(pane,Vector3(0,1.03,0),Vector3(0.09,2.06,2.24),FENCE)
 	face.material_override = glass
 	for k in [-1,1]:
-		g.box(self,at+Vector3(0,1.08,k*1.16),Vector3(0.19,2.16,0.1),FENCE)
+		g.box(self,at+pane.basis.z*k*1.16+Vector3.UP*1.08,Vector3(0.19,2.16,0.1),FENCE).rotation.y = pane.rotation.y
 		g.box(pane,Vector3(0,1.25,k*0.55),Vector3(0.118,0.68,0.088),"e2fffc").rotation.x = 0.62
-	g.box(self,at+Vector3(0,2.12,0),Vector3(0.26,0.13,2.44),FENCE)
+	g.box(self,at+Vector3(0,2.12,0),Vector3(0.26,0.13,2.44),FENCE).rotation.y = pane.rotation.y
 
 func hit_glass(pos: Vector3, reach: float) -> bool:
 	for i in panels.size():
 		if shattered & (1<<i):
 			continue
-		var gap := pos-panels[i].position
+		var gap := panels[i].to_local(pos)
 		if absf(gap.x)<reach and absf(gap.z)<1.17 and pos.y<2.2:
 			set_glass(shattered|(1<<i),true)
 			return true
@@ -264,7 +295,7 @@ func set_glass(bits: int, effects: bool) -> void:
 		var pane := panels[i]
 		if effects and (bits & (1<<i)) and not (shattered & (1<<i)):
 			for k in 16:
-				var p := pane.position+Vector3(0,0.3+0.45*(k/4),-0.84+0.56*(k%4))
+				var p := pane.to_global(Vector3(0,0.3+0.45*(k/4),-0.84+0.56*(k%4)))
 				var piece: Node3D = g.box(self,p,Vector3(0.05,0.28,0.21),"a5e1e5")
 				var velocity := Vector3(sin(k*3.73)*2.7,1.35+cos(k*2.17),sin(k*1.1))
 				fragments.append([piece,velocity,0.95])
@@ -291,6 +322,8 @@ func _process(dt: float) -> void:
 func enable(on: bool) -> void:
 	visible = on
 	ground.collision_layer = 1 if on else 0
+	if ivy:
+		screens.reset(on,g.guest_view)
 	set_glass(0,false)
 	for a in fragments:
 		a[0].queue_free()

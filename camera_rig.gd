@@ -105,12 +105,12 @@ func follow(game, dt: float) -> void:
 		arm = maxf(arm,8.4)
 	elif game.job==5 and absf(aim.x)>3.4:
 		tilt = maxf(tilt,0.73)
-	elif game.job==3 and game.grabbing[me]>=0:
+	elif game.moving_job() and game.grabbing[me]>=0:
 		var load_pos: Vector3 = game.loads[game.grabbing[me]].global_position
 		aim = aim.lerp(load_pos,0.46)
 		arm = maxf(arm,7.35)
 		tilt = maxf(tilt,0.55)
-	elif game.job==3 and absf(aim.x)>3.5:
+	elif game.moving_job() and absf(aim.x)>3.5:
 		tilt = maxf(tilt,0.52)
 		aim += body.basis.z*0.58
 	elif game.carried[me]:

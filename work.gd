@@ -1,7 +1,7 @@
 extends "res://play.gd"
 
 # Jobs share the same village, two characters and cashbook.
-enum Job { MOVE, WASH, CLEAN, BIG_MOVE, BIG_WASH, BIG_CLEAN, HOME, SCRAP, RESTORE, REMODEL }
+enum Job { MOVE, WASH, CLEAN, BIG_MOVE, BIG_WASH, BIG_CLEAN, HOME, SCRAP, RESTORE, REMODEL, IVY_MOVE }
 const BIN_POSITIONS := [Vector3(-3.8,0,1.1), Vector3(3.8,0,1.1)]
 const LITTER_POINTS := [Vector2(-1,4),Vector2(1,4),Vector2(3,2.9),Vector2(-3,2.9),
 	Vector2(-1,-1.9),Vector2(1,-1.9),Vector2(-5.3,4.7),Vector2(5.3,4.7),
@@ -30,14 +30,17 @@ var bin_labels := []
 
 signal round_started
 
+func moving_job() -> bool:
+	return job in [Job.BIG_MOVE,Job.IVY_MOVE]
+
 func cab_breakable() -> bool:
-	return job in [Job.BIG_MOVE,Job.HOME,Job.MOVE]
+	return job in [Job.BIG_MOVE,Job.IVY_MOVE,Job.HOME,Job.MOVE]
 
 func wave_out(i: int) -> bool:
 	return acting[i] and cab_breakable() and bool(cab_damage & (1<<(0 if driver==i else 1)))
 
 func job_uses_tires() -> bool:
-	return job in [Job.BIG_MOVE,Job.BIG_WASH,Job.HOME,Job.SCRAP,Job.RESTORE]
+	return job in [Job.BIG_MOVE,Job.IVY_MOVE,Job.BIG_WASH,Job.HOME,Job.SCRAP,Job.RESTORE]
 
 func setup_work() -> void:
 	wash_root = group(truck)
@@ -182,7 +185,7 @@ func act(i: int, key: String) -> void:
 	if key=="reset":
 		vote(i,job)
 		return
-	if job in [Job.MOVE,Job.BIG_MOVE,Job.BIG_WASH,Job.HOME,Job.SCRAP,Job.RESTORE]:
+	if job in [Job.MOVE,Job.BIG_MOVE,Job.IVY_MOVE,Job.BIG_WASH,Job.HOME,Job.SCRAP,Job.RESTORE]:
 		super.act(i,key)
 		return
 	if hit[i]>0.22:

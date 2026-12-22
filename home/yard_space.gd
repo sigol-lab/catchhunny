@@ -1,13 +1,17 @@
 extends Node3D
 const L = preload("res://home/layout.gd")
 const Art = preload("res://home/decor.gd")
-const AREA := Rect2(-14,-12.5,28,26.5)
+const MARGINS := Vector4(2,2.5,2,4)
 const WOOD := "91613f"
 const MILK := "ffefc6"
 const LEAF := "689565"
 const TRUCK_START := Vector3(8,0,-5.05)
 var game
 var base := StaticBody3D.new()
+var fence: StaticBody3D
+var foundation: Node3D
+var wings := -1
+var area: Rect2
 var pieces := {}
 var rows := {}
 var pictures := {}
@@ -27,9 +31,8 @@ func setup(g) -> void:
 	game = g
 	name = "Home"
 	add_child(base)
-	g.solid(base,Vector3(0,-0.53,0),Vector3(33,1.06,31))
+	g.solid(base,Vector3(0,-0.53,0),Vector3(55,1.06,50))
 	g.box(self,Vector3(0,-0.068,0),Vector3(146,0.125,130),"8abb73",0)
-	g.box(self,Vector3(0,0.009,0),Vector3(24,0.016,20),"9aba63",0)
 	g.box(self,Vector3(7.97,0.015,4.18),Vector3(6.0,0.021,22),"c99f74",0)
 	g.box(self,Vector3(0,0.019,11.81),Vector3(112,0.029,4.4),"c29b76",0)
 	g.box(self,Vector3(-3.51,0.038,-5.46),Vector3(16.28,0.02,6.51),"996644",0)
@@ -49,26 +52,12 @@ func setup(g) -> void:
 		g.box(self,Vector3(-7.25+0.99*i,0.055,-1.82),Vector3(0.97,0.023,0.63),WOOD)
 	for i in 17:
 		g.box(self,Vector3(7.98,0.034,-1.0+i*0.63),Vector3(5.46,0.012,0.041),"c29268",0)
-	for s in [-1,1]:
-		g.solid(base,Vector3(14.24*s,0.98,0.74),Vector3(0.48,2,26.5))
-		g.solid(base,Vector3(0,0.98,0.75+13.5*s),Vector3(28,2,0.5))
-		g.box(self,Vector3(14*s,0.69,0),Vector3(0.15,0.13,24.91),MILK)
-		g.box(self,Vector3(0,0.72,0.75+s*13.21),Vector3(28,0.15,0.14),MILK)
-		for k in 13:
-			g.box(self,Vector3(14*s,0.51,k*2-12),Vector3(0.17,1.03,0.17),MILK)
-			if k%2==0:
-				g.tree(Vector3((15.9+(k%3)*0.69)*s,0,k*2-12),self)
-				g.ball(self,Vector3(13.45*s,0.36,k*2-11.4),Vector3(1.52,1.42,1.64),LEAF)
-		for i in 15:
-			g.box(self,Vector3(i*2-14,0.52,0.75+s*13.21),Vector3(0.179,1.06,0.179),MILK)
-			if i%2==0:
-				g.tree(Vector3(i*2-14,0,16.44*s),self)
 	for k in 21:
 		var angle := k*TAU/21
 		var d := Vector3(cos(angle),0,sin(angle))
-		g.ball(self,d*44-Vector3.UP*6,Vector3(39,25+9*sin(angle*5),42),"7ca085" if k%2 else "93b085")
+		g.ball(self,d*51-Vector3.UP*6,Vector3(39,25+9*sin(angle*5),42),"7ca085" if k%2 else "93b085")
 		for i in 3:
-			g.ball(self,d*44+Vector3(i*3,13+k%4,0),Vector3(6.28,3.12+(i%2)*3.2,4.11),"fff3da")
+			g.ball(self,d*51+Vector3(i*3,13+k%4,0),Vector3(6.28,3.12+(i%2)*3.2,4.11),"fff3da")
 	# Timber carport. The solid beams and roof lift out of view indoors.
 	rafters = g.group(self)
 	for x in [4.83,11.28]:
@@ -115,6 +104,59 @@ func setup(g) -> void:
 		light_cache.append(lamp)
 	enable(false)
 
+func build_edge(next: int) -> void:
+	if next==wings:
+		return
+	wings = next
+	if fence:
+		fence.collision_layer = 0
+		fence.hide()
+		fence.queue_free()
+		foundation.hide()
+		foundation.queue_free()
+	fence = StaticBody3D.new()
+	add_child(fence)
+	foundation = game.group(self)
+	var yard := L.land(wings)
+	area = yard.grow_individual(MARGINS.x,MARGINS.y,MARGINS.z,MARGINS.w)
+	var mid := area.get_center()
+	var center := yard.get_center()
+	game.box(foundation,Vector3(center.x,0.009,center.y),Vector3(yard.size.x,0.016,yard.size.y),"9aba63",0)
+	for s in [-1,1]:
+		var x: float = mid.x+s*area.size.x/2
+		var z: float = mid.y+s*area.size.y/2
+		game.solid(fence,Vector3(x+s*0.24,0.98,mid.y),Vector3(0.48,2,area.size.y))
+		game.solid(fence,Vector3(mid.x,0.98,z+s*0.25),Vector3(area.size.x,2,0.5))
+		game.box(fence,Vector3(x,0.69,mid.y),Vector3(0.15,0.13,area.size.y),MILK)
+		game.box(fence,Vector3(mid.x,0.72,z),Vector3(area.size.x,0.15,0.14),MILK)
+		for k in range(1,int(area.size.y),2):
+			var at := area.position.y+k
+			game.box(fence,Vector3(x,0.51,at),Vector3(0.17,1.03,0.17),MILK)
+			if k%4==1:
+				game.tree(Vector3(x+(1.9+(k%3)*0.69)*s,0,at),fence)
+				game.ball(fence,Vector3(x-0.55*s,0.36,at+0.6),Vector3(1.52,1.42,1.64),LEAF)
+		for k in range(0,int(area.size.x)+1,2):
+			var at := area.position.x+k
+			game.box(fence,Vector3(at,0.52,z),Vector3(0.179,1.06,0.179),MILK)
+			if k%4==0:
+				game.tree(Vector3(at,0,z+2.93*s),fence)
+	# The new land has a flush, buildable workshop slab and a second apron.
+	if wings & L.NORTH:
+		for i in 8:
+			for j in 3:
+				var tile := Vector3(-10.5+i*2.9,0.03,-10.95-j*1.92)
+				game.box(foundation,tile,Vector3(2.885,0.037,1.905),"c79f79" if (i+j)%2 else "c49e77",0)
+	if wings & L.EAST:
+		for i in 4:
+			for j in 5:
+				var tile := Vector3(12.98+i*1.92,0.028,-8.91+j*1.94)
+				game.box(foundation,tile,Vector3(1.9,0.036,1.92),"a7afab" if (i+j)%2 else "a2aba8",0)
+		for i in [12.44,19.03]:
+			game.box(foundation,Vector3(i,0.052,-4.9),Vector3(0.13,0.01,8.9),MILK,0)
+	game.batch_props(fence)
+	game.batch_props(foundation)
+	fence.collision_layer = 1 if visible else 0
+
 func make_sign(parent: Node3D,where: Vector3,text: String,size: float) -> void:
 	var label := Label3D.new()
 	var font := SystemFont.new()
@@ -136,6 +178,8 @@ func obstacles() -> Array:
 			continue
 		var pos: Vector3 = game.players[p].position
 		shapes.append(L.rectangle(Vector2(pos.x,pos.z),Vector3(0.83,1,0.83),0))
+	# Always leave the return parking bay clear, even when the truck is away.
+	shapes.append(L.rectangle(Vector2(TRUCK_START.x,TRUCK_START.z),Vector3(2.95,1,5.37),0))
 	var t: Node3D = game.truck
 	shapes.append(L.rectangle(Vector2(t.position.x,t.position.z),Vector3(2.95,1,5.37),t.rotation.y))
 	for x in [4.83,11.28]:
@@ -147,6 +191,8 @@ func enable(on: bool):
 	visible = on
 	decorating = false
 	base.collision_layer = 1 if on else 0
+	if fence:
+		fence.collision_layer = base.collision_layer
 	for b in pieces.values():
 		b.collision_layer = 1 if on else 0
 	mood(on and night)
@@ -272,6 +318,9 @@ func photo(path: String) -> void:
 		hang(picture)
 
 func apply(plot: Dictionary) -> void:
+	build_edge(plot.wings)
+	if visible:
+		game.bounds = area
 	var change_cover: bool = mint!=(1 in game.book.data.owned)
 	mint = 1 in game.book.data.owned
 	night = plot.night

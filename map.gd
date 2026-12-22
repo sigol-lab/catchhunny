@@ -22,7 +22,7 @@ func at(v: Vector3) -> Vector2:
 	return offset+Vector2(v.x,v.z+27.5)*zoom
 
 func update_map() -> void:
-	visible = enlarged and g.hud.visible and g.job==3 and not g.ledger.visible and not g.board.visible and not g.album.screen.visible
+	visible = enlarged and g.hud.visible and g.moving_job() and not g.ledger.visible and not g.board.visible and not g.album.screen.visible
 	if not visible:
 		return
 	size = Vector2(440,516)

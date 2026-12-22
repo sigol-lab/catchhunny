@@ -9,6 +9,7 @@ var current := -1
 var pilot := -1
 var trace := false
 var overnight := false
+var ivy := false
 var start_at := 0
 var through := 20
 var trips := 0
@@ -22,7 +23,8 @@ func start():
 	g.create_game(true)
 	g.setup_work()
 	g.book.path = "res://.tests/delivery_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
-	g.configure_work(3,false)
+	ivy = "--ivy" in OS.get_cmdline_user_args()
+	g.configure_work(g.Job.IVY_MOVE if ivy else g.Job.BIG_MOVE,false)
 	for arg in OS.get_cmdline_user_args():
 		if arg=="--overnight":
 			overnight = true
@@ -66,7 +68,7 @@ func start():
 	if active_trip(3):
 		await solo_load([4,9],0)
 		await solo_load([12,19],2)
-		await drive(true,-70.7)
+		await drive(true,-59.1 if ivy else -70.7)
 		if overnight:
 			await reload_after_shift()
 		await solo_deliver([12,19])
@@ -102,7 +104,7 @@ func start():
 	await rest(50)
 	print("Replay delivered ",g.work_done," items over ",trips," trips in ",int(g.elapsed)," s. Distance ",int(dist)," m")
 	if start_at==0 and through>=6:
-		if g.work_done!=20 or not g.finished or g.book.data.cash!=2100 or g.book.data.rows.size()!=1:
+		if g.work_done!=20 or not g.finished or g.book.data.cash!=g.Wallet.PAY[g.job] or g.book.data.rows.size()!=1:
 			failed("payment after full delivery")
 			return
 		print("PASS complete 20-item household, 7 journeys, paid once")
@@ -125,9 +127,10 @@ func reload_after_shift() -> void:
 	g.book.load_book()
 	g.shifts = g.Shifts.new()
 	g.shifts.refresh(g)
+	var job := g.Job.IVY_MOVE if ivy else g.Job.BIG_MOVE
 	for p in 2:
-		g.decide(p,"vote103")
-	if g.job!=3 or g.bay!=bays or not g.straps_on or g.route.shattered!=panes or not at.is_equal_approx(g.truck.position) or absf(when-g.elapsed)>0.01:
+		g.decide(p,"vote"+str(job+g.Shifts.RESUME))
+	if g.job!=job or g.bay!=bays or not g.straps_on or g.route.shattered!=panes or not at.is_equal_approx(g.truck.position) or absf(when-g.elapsed)>0.01:
 		failed("bad saved truck or load")
 		return
 	print("Restored fully loaded truck at ",at," with ",g.work_done," delivered, t=",int(g.elapsed))
@@ -177,6 +180,9 @@ func engage(p: int):
 func walking_grid() -> RefCounted:
 	var nav := Grid.new()
 	nav.init(g,0.38)
+	if ivy:
+		for panel in g.route.screens.leaves:
+			nav.block(panel,0.36)
 	for i in g.loads.size():
 		if g.bay[i]<0:
 			nav.block(g.loads[i],0.356)
@@ -203,7 +209,7 @@ func approach(targets: Array, occupants := [0,1]) -> void:
 				paths[p].pop_front()
 				continue
 			g.motion[p] = (delta*4.6).limit_length()
-			if g.punch[p]<=0 and g.route.shattered<31:
+			if g.punch[p]<=0 and g.route.shattered < (1<<g.route.panels.size())-1:
 				for j in g.route.panels.size():
 					var pane: Vector3 = g.route.panels[j].position
 					if not (g.route.shattered&(1<<j)) and pt(pane).distance_to(body(p))<1.24 and body(p).distance_to(body(1-p))>2.12:
@@ -221,6 +227,8 @@ func approach(targets: Array, occupants := [0,1]) -> void:
 	failed("walking to %s paths %s"%[targets,paths])
 
 func span(i: int) -> float:
+	if ivy and i in [0,1]:
+		return 1.62
 	return g.Catalog.DATA[i][2].x*0.49+0.69
 
 func ends(c: Vector2,width: float) -> Array:
@@ -255,6 +263,28 @@ func pair_at(to: Vector2,width := 0.0,close := 0.36) -> void:
 
 func clear_pane(gate: Vector2):
 	var p := 1 if gate.x>0 else 0
+	if ivy:
+		var screens := g.route.screens
+		for j in screens.leaves.size():
+			var base := pt(screens.starts[j])
+			if absf(base.y-gate.y)>0.5 or base.x*gate.x<0:
+				continue
+			if screens.shift(j)>1.88:
+				return
+			var stops := [body(0),body(1)]
+			var side := signf(base.x)
+			var inside := current==0 and gate.y>0
+			if inside:
+				p = 1
+			stops[p] = base+Vector2(side*(0.91 if inside else -0.94),0)
+			await approach(stops,[p])
+			await rest(9)
+			g.act(p,"punch")
+			await rest(80)
+			print("Shoved ",j," now ",screens.shift(j)," from ",body(p))
+			if screens.shift(j)<1.83:
+				failed("divider "+str(j))
+			return
 	for j in g.route.panels.size():
 		if g.route.shattered&(1<<j):
 			continue
@@ -273,10 +303,14 @@ func load_heavy(i: int, slot: int):
 	var gate := pt(g.route.gates[i/5])
 	await clear_pane(gate)
 	if g.nearest(0)!=i or g.nearest(1)!=i:
-		await approach(ends(start_pos,span(i)))
+		await approach(ends(start_pos,span(i)),[1] if ivy and i==0 and g.nearest(0)==0 else [0,1])
 	engage(0)
 	engage(1)
 	await rest(39)
+	if ivy and i==1:
+		await pair_at(Vector2(-13.26,3.39))
+		await pair_at(Vector2(-8.87,3.39))
+		start_pos.x = -8.87
 	if i==13:
 		await pair_at(Vector2(-13.26,14.63))
 		await pair_at(Vector2(-8.61,14.63))
@@ -325,6 +359,9 @@ func carry(p: int,goal: Vector2, limit := 0.14):
 		await physics_frame
 	failed("single going to %s"%goal)
 
+func dst(z: float) -> float:
+	return -119.0-z if ivy else z
+
 func shift_stool():
 	current = 14
 	await approach([Vector2(-10.23,14.61),body(1)],[0])
@@ -338,11 +375,11 @@ func shift_stool():
 
 func place_aside():
 	current = 19
-	await approach([body(0),Vector2(10.32,-64.23)],[1])
+	await approach([body(0),Vector2(10.32,dst(-64.23))],[1])
 	engage(1)
 	await rest(20)
-	await carry(1,Vector2(10.03,-63.88))
-	await carry(1,Vector2(10.03,-61.48))
+	await carry(1,Vector2(10.03,dst(-63.88)))
+	await carry(1,Vector2(10.03,dst(-61.48)))
 	await rest(24)
 	g.act(1,"grab")
 	await rest(32)
@@ -354,8 +391,8 @@ func put_back():
 	await approach([body(0),at-Vector2(0.78,0.16)],[1])
 	engage(1)
 	await rest(16)
-	await carry(1,Vector2(10.04,-64.31))
-	await carry(1,Vector2(10.25,-64.31))
+	await carry(1,Vector2(10.04,dst(-64.31)))
+	await carry(1,Vector2(10.25,dst(-64.31)))
 	await rest(18)
 	g.act(1,"grab")
 	await rest(58)
@@ -367,7 +404,7 @@ func deliver_heavy(i: int):
 	current = i
 	var gate := pt(g.route.gates[i/5+4])
 	if i==13:
-		gate.y += 0.38
+		gate.y += -0.38 if ivy else 0.38
 	var dest := pt(g.route.target_map[i])
 	await clear_pane(gate)
 	var width := maxf(1.85,span(i))
@@ -379,19 +416,26 @@ func deliver_heavy(i: int):
 	await pair_at(Vector2(0,gate.y),width)
 	if i==10:
 		await pair_at(Vector2(-8.57,gate.y),1.65)
-		await pair_at(Vector2(-8.57,-64.46),1.65)
-		await pair_at(Vector2(dest.x,-64.46))
+		await pair_at(Vector2(-8.57,dst(-64.46)),1.65)
+		await pair_at(Vector2(dest.x,dst(-64.46)))
 	elif i==16:
 		await pair_at(Vector2(8.56,gate.y))
 		dest.x = 8.56
 	elif i==15:
 		await pair_at(Vector2(8.86,gate.y))
-		await pair_at(Vector2(8.86,-64.41))
-		await pair_at(Vector2(dest.x,-64.41))
+		await pair_at(Vector2(8.86,dst(-64.41)))
+		await pair_at(Vector2(dest.x,dst(-64.41)))
 	elif i==5:
 		await pair_at(Vector2(8.86,gate.y))
-		await pair_at(Vector2(8.86,-54.61))
-		await pair_at(Vector2(dest.x,-54.61))
+		await pair_at(Vector2(8.86,dst(-54.61)))
+		await pair_at(Vector2(dest.x,dst(-54.61)))
+	elif ivy and i==13:
+		await pair_at(Vector2(-6.28,gate.y))
+		await pair_at(Vector2(-8.62,gate.y-0.56))
+	elif ivy and i==0:
+		await pair_at(Vector2(-8.86,gate.y))
+		await pair_at(Vector2(-8.86,-64.48))
+		await pair_at(Vector2(dest.x,-64.48))
 	else:
 		await pair_at(Vector2(dest.x,gate.y))
 	await pair_at(dest,1.66 if i==16 else 0.0)
@@ -405,6 +449,8 @@ func deliver_heavy(i: int):
 
 func drive(forward: bool,z: float):
 	current = -1
+	if ivy and forward:
+		z = -59.1 if z < -65 else -70.7
 	var base := pt(g.truck.position)+Vector2(0,1.12)
 	if not g.near_truck(0) or not g.near_truck(1):
 		await approach(ends(base,2.09))
@@ -431,7 +477,7 @@ func drive(forward: bool,z: float):
 			if not last and (delta.length()<1.42 or delta.y*sign_dir>0):
 				passed = true
 				break
-			if last and -delta.y*sign_dir<=maxf(0.23,g.speed*g.speed/24.0):
+			if last and -delta.y*sign_dir<=maxf(0.23,g.speed*g.speed*(1.0+g.payload_kg()/535.0)/24.0):
 				g.motion[0] = Vector2.ZERO
 				if absf(g.speed)<0.01:
 					passed = true
@@ -508,7 +554,10 @@ func solo_load(ids: Array,row: int):
 			path.append(Vector2(side*8.66,item.y if i==14 else 14.58))
 		path.append(Vector2(side*8.68,door.y))
 		path.append(Vector2(side*2.72,door.y))
-		if i in [14,17,18]:
+		if ivy and i in [12,14,17,18,19]:
+			path.append(Vector2(side*1.73,door.y))
+			path.append(Vector2(side*1.69,0.74))
+		elif i in [14,17,18]:
 			path.append(Vector2(side*2.14,1.15))
 		path.append(Vector2(side*3.19,slot.y))
 		path.append(Vector2(side*1.825,slot.y))
@@ -543,12 +592,12 @@ func solo_deliver(ids: Array):
 		pickup[p] = Vector2(side*1.98,item.y)
 		var door := pt(g.route.gates[i/5+4])
 		if i==14:
-			door.y += 0.44
+			door.y += -0.44 if ivy else 0.44
 		await clear_pane(door)
 		var dest := pt(g.route.target_map[i])
 		var path := [Vector2(side*2.31,door.y),Vector2(side*8.22,door.y)]
 		if i in [7,9,12,17,19,14]:
-			var clear := -54.48 if i in [7,9] else -64.35
+			var clear := dst(-54.48) if i in [7,9] else dst(-64.35)
 			path.append(Vector2(side*8.33,clear))
 		if i in [9,19,4,14]:
 			path.append(Vector2(dest.x-side*1.16,dest.y))
