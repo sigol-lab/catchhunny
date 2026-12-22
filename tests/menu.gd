@@ -24,6 +24,10 @@ func start():
 	check(g.job_cards[3].visible and not g.job_cards[10].visible,"original moving card")
 	g.toggle_house()
 	check(g.job_cards[10].visible and not g.job_cards[3].visible,"alternate moving card")
+	g.toggle_house()
+	check(g.job_cards[11].visible and not g.job_cards[10].visible,"mill card")
+	g.toggle_house()
+	check(g.job_cards[3].visible and not g.job_cards[11].visible,"loop through all three")
 	g.swap_tier()
 	check(not g.job_cards[10].visible and g.job_cards[2].visible,"practice page")
 	g.toggle_board()
@@ -64,5 +68,5 @@ func start():
 	g.sound.cycle()
 	check(g.sound.library.size()==20 and not g.sound.music[0].stream_paused,"soundtrack loaded")
 	if not failed:
-		print("PASS choosing either house, following partner, compact controls, reminders, music and practice")
+		print("PASS cycling three houses, following partner, compact controls, reminders, music and practice")
 	quit(mini(1,failed))

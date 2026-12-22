@@ -97,6 +97,7 @@ func hear(g) -> void:
 	elif not screen_position.is_empty():
 		screen_position.clear()
 	var grip: int = g.grabbing[g.my]
+	rising("shoulder",g.moving_job() and g.raised[g.my],"tug",-22)
 	rising("floor",g.moving_job() and grip>=0 and g.Catalog.heavy(grip) and g.grabbing[1-g.my]!=grip and g.motion[g.my].length()>0.42,"drag",-26)
 	rising("belt",g.belted,"buckle")
 	rising("pay",g.finished,"delivery",-14)

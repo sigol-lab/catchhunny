@@ -15,8 +15,11 @@ var bay := []
 var settled := []
 var wobble := []
 var cargo_motion := []
+var lining_up := {}
 var grabbing := [-1,-1]
 var grip_side := [0,0]
+var raised := [false,false]
+const SHOULDER_HEIGHT := 0.68
 var stalled := [0.0,0.0]
 var grip_cooldown := [0.0,0.0]
 var belt_timer := 0.0
@@ -37,6 +40,8 @@ func setup_cargo() -> void:
 		add_child(b)
 		b.name = "Cargo%02d"%(i+1)
 		b.mass = spec[1]
+		b.max_contacts_reported = 6
+		b.contact_monitor = true
 		b.collision_layer = CARGO_LAYER
 		b.collision_mask = 1|2|CARGO_LAYER
 		b.continuous_cd = true
@@ -77,9 +82,11 @@ func configure_work(next: int, view_only: bool) -> void:
 	elapsed = 0
 	grabbing = [FREE,FREE]
 	grip_side = [0,0]
+	raised = [false,false]
 	grip_cooldown = [0.0,0.0]
 	stalled = [0.0,0.0]
 	straps_on = false
+	lining_up.clear()
 	truck_risk = 0
 	truck_rock = 0
 	belt_timer = 0
@@ -90,16 +97,16 @@ func configure_work(next: int, view_only: bool) -> void:
 	training_ground.collision_layer = 0 if estate else 1
 	bounds = Route.AREA if estate else Rect2(-8,-30,16,40)
 	if estate:
-		var ivy := next==Job.IVY_MOVE
-		if route and route.ivy!=ivy:
+		var style := maxi(0,MOVES.find(next))
+		if route and route.style!=style:
 			route.enable(false)
-		if not estates.has(ivy):
+		if not estates.has(style):
 			route = Route.new()
 			add_child(route)
-			route.build(self,ivy)
-			estates[ivy] = route
+			route.build(self,style)
+			estates[style] = route
 		else:
-			route = estates[ivy]
+			route = estates[style]
 		if loads.is_empty():
 			setup_cargo()
 	if route:
@@ -128,8 +135,10 @@ func place_at_start(i: int) -> void:
 	var size: Vector3 = Catalog.DATA[i][2]
 	b.freeze = true
 	b.collision_layer = CARGO_LAYER
-	b.position = route.start_map[i]+Vector3.UP*(size.y*0.5+0.03)
-	b.rotation = Vector3.ZERO
+	b.transform = Transform3D(Basis.IDENTITY,route.start_map[i]+Vector3.UP*(size.y*0.5+0.03))
+	# Commit the new floor before the solver wakes the body. The last vote
+	# can arrive between physics ticks while another move is still active.
+	b.force_update_transform()
 	b.linear_velocity = Vector3.ZERO
 	b.angular_velocity = Vector3.ZERO
 	b.axis_lock_angular_x = false
@@ -244,6 +253,7 @@ func unhold(p: int) -> void:
 	release_collision(p)
 	grabbing[p] = FREE
 	grip_side[p] = 0
+	raised[p] = false
 	stalled[p] = 0
 
 func cargo_grab(p: int) -> void:
@@ -251,17 +261,11 @@ func cargo_grab(p: int) -> void:
 	var other := 1-p
 	if i>=0:
 		var idx := available_slot(i)
-		if idx>=0 and not straps_on:
-			bay[i] = idx
-			loads[i].freeze = true
-			loads[i].linear_velocity = Vector3.ZERO
-			loads[i].angular_velocity = Vector3.ZERO
-			wobble[i] = Vector2.ZERO
-			cargo_motion[i] = Vector2.ZERO
-			straps_on = false
-			if grabbing[other]==i:
-				unhold(other)
-				grip_cooldown[other] = 0.46
+		if idx>=0 and not straps_on and grabbing[other]==i:
+			# Let go together over open space, keeping the actual velocities.
+			# Missing the bed or balancing across a rail does not count.
+			unhold(other)
+			grip_cooldown[other] = 0.46
 		unhold(p)
 		completed_by = p
 		return
@@ -271,6 +275,7 @@ func cargo_grab(p: int) -> void:
 	if i<0:
 		return
 	grabbing[p] = i
+	lining_up.erase(i)
 	if not Catalog.heavy(i):
 		var dir := players[p].position.direction_to(loads[i].position)
 		players[p].rotation.y = atan2(dir.x,dir.z)
@@ -314,9 +319,12 @@ func act(p: int, key: String) -> void:
 	if not seat[p] and key=="grab" and hit[p]<0.22:
 		cargo_grab(p)
 		return
+	if grabbing[p]>=0 and key=="ride" and hit[p]<=0.22:
+		raised[p] = not raised[p]
+		return
 	if grabbing[p]>=0 and key not in ["jump"]:
 		return
-	if key=="jump" and not seat[p] and hit[p]<=0.22 and players[p].position.y<0.08:
+	if key=="jump" and not seat[p] and hit[p]<=0.22 and (players[p].is_on_floor() if route.hill else players[p].position.y<0.08):
 		impulses[p].y = 5.51
 		pulling[1-p] = false
 		return
@@ -358,9 +366,17 @@ func recover(p: int) -> void:
 	if i>=0 and i!=grabbing[1-p] and bay[i]==FREE:
 		var b := loads[i]
 		var pos := b.position
-		pos.y = Catalog.DATA[i][2].y*0.5+0.12
+		var half: Vector3 = Catalog.DATA[i][2]*0.5
 		for angle in [b.rotation.y,0.0,PI/2]:
-			var pose := Transform3D(Basis(Vector3.UP,angle),pos)
+			var rotation_basis := Basis(Vector3.UP,angle)
+			var top := floor_at(pos)
+			if route.hill:
+				for side in SIDES:
+					for end in SIDES:
+						var corner := pos+rotation_basis*Vector3(side*half.x,0,end*half.z)
+						top = maxf(top,floor_at(corner))
+			pos.y = top+half.y+0.12
+			var pose := Transform3D(rotation_basis,pos)
 			if clear_pose(b,pose):
 				unhold(p)
 				b.transform = pose
@@ -370,22 +386,34 @@ func recover(p: int) -> void:
 				warped = 0.8
 				return
 
+func floor_at(at: Vector3) -> float:
+	return route.surface(at) if job==Job.HILL_MOVE else 0.0
+
 func walk_speed(p: int) -> float:
 	if moving_job() and grabbing[p]>=0:
 		var i: int = grabbing[p]
+		var ease := 0.78 if raised[p] else 1.0
 		if Catalog.heavy(i):
-			return 2.83-Catalog.DATA[i][1]*0.012 if grabbing[1-p]==i else 1.48-Catalog.DATA[i][1]*0.013
-		return 3.82-Catalog.DATA[i][1]*0.032
+			return ease*(2.83-Catalog.DATA[i][1]*0.012 if grabbing[1-p]==i else 1.48-Catalog.DATA[i][1]*0.013)
+		return ease*(3.82-Catalog.DATA[i][1]*0.032)
 	return super.walk_speed(p)
 
 func carrying_heavy(p: int) -> bool:
 	return grabbing[p]>=0 if moving_job() else super.carrying_heavy(p)
 
+func turn_to_load(p: int) -> float:
+	if moving_job() and grabbing[p]>=0 and Catalog.heavy(grabbing[p]):
+		var v := players[p].to_local(grip_world(grabbing[p],grip_side[p]))
+		return atan2(v.x,v.z)
+	return super.turn_to_load(p)
+
 func hand_task(p: int,k: int) -> Vector3:
 	if moving_job() and grabbing[p]>=0:
 		var i: int = grabbing[p]
 		if Catalog.heavy(i):
-			return grip_world(i,grip_side[p])+loads[i].basis.z*SIDES[k]*0.22
+			var half: Vector3 = Catalog.DATA[i][2]*0.5
+			var along := loads[i].basis.z*float(SIDES[k]*grip_side[p])*minf(0.33,half.z*0.75)
+			return grip_world(i,grip_side[p])+along-loads[i].basis.y*maxf(0,half.y-0.66)
 		return loads[i].position+players[p].basis.x*SIDES[k]*0.29
 	return super.hand_task(p,k)
 
@@ -412,7 +440,9 @@ func adjust_step(p: int, step: Vector3) -> Vector3:
 	return step
 
 func balance_ends(b: RigidBody3D, width: float) -> bool:
-	var gap: float = (players[0].position.y-players[1].position.y)*grip_side[0]
+	var difference := players[0].position.y-players[1].position.y
+	difference += SHOULDER_HEIGHT*(int(raised[0])-int(raised[1]))
+	var gap: float = difference*grip_side[0]
 	if absf(gap)<0.08 and b.basis.y.y>0.99945:
 		return true
 	# A new helper takes up the weight over time. One player jumping lifts
@@ -454,6 +484,8 @@ func lift_piece(i: int, dt: float) -> void:
 			b.angular_velocity.y = clampf(wrapf(body.rotation.y-b.rotation.y,-PI,PI)*8,-5,5)
 		var near := near_truck(p)
 		goal.y += half_h + (1.35 if near and enough else 0.54 if enough else 0.77)
+		if raised[p]:
+			goal.y += SHOULDER_HEIGHT if enough else 0.26
 		var velocity := b.linear_velocity+b.angular_velocity.cross(arm)
 		var portion := b.mass*(0.5 if pair else 1.0)
 		var force := ((goal-grip)*49-velocity*11.7+Vector3.UP*9.8)*portion
@@ -469,6 +501,35 @@ func lift_piece(i: int, dt: float) -> void:
 		stalled[p] = stalled[p]+dt if horizontal>1.47 else 0.0
 		if stalled[p]>(0.79 if fitted(31) else 0.52):
 			unhold(p)
+
+func catch_in_bed(i: int) -> bool:
+	# A load is registered only after the body has landed on the bed.
+	var b := loads[i]
+	if straps_on or b.position.distance_squared_to(truck.position)>21.0:
+		return false
+	var at := truck.to_local(b.position)
+	var bottom: float = at.y-Catalog.DATA[i][2].y*0.5
+	if absf(bottom-0.94)>0.086 or absf(at.x)>1.27 or at.z< -0.22 or at.z>2.48:
+		return false
+	if b.linear_velocity.length()>0.86 or b.angular_velocity.length()>1.15:
+		return false
+	var idx := available_slot(i)
+	if idx<0:
+		return false
+	# Only a real contact counts. A passing object can be in range
+	# without ever touching the bed, e.g. it may be resting on a box.
+	if truck not in b.get_colliding_bodies():
+		return false
+	var drift := at-slot_at(i,idx)
+	var velocity := truck.basis.inverse()*b.linear_velocity
+	wobble[i] = Vector2(drift.x,drift.z).limit_length(0.32)
+	cargo_motion[i] = Vector2(velocity.x,velocity.z)
+	lining_up[i] = [truck.quaternion.inverse()*b.quaternion,0.0]
+	bay[i] = idx
+	b.freeze = true
+	b.linear_velocity = Vector3.ZERO
+	b.angular_velocity = Vector3.ZERO
+	return true
 
 func load_motion(i: int, local_accel: Vector2, dt: float, impact := 0.0) -> void:
 	var b := loads[i]
@@ -486,6 +547,13 @@ func load_motion(i: int, local_accel: Vector2, dt: float, impact := 0.0) -> void
 	cargo_motion[i] = v
 	var up := truck_rock*resistance
 	var rot := Basis.from_euler(Vector3(-displacement.y*0.37,0,displacement.x*0.38))
+	if lining_up.has(i):
+		var arrival: Array = lining_up[i]
+		arrival[1] = minf(1,arrival[1]+dt*3.4)
+		var original: Quaternion = arrival[0]
+		rot = Basis(original.slerp(rot.get_rotation_quaternion(),smoothstep(0,1,arrival[1])))
+		if arrival[1]>=1:
+			lining_up.erase(i)
 	b.transform = truck.transform*Transform3D(rot,s+Vector3(displacement.x,up,displacement.y))
 	# On impact the truck has already stopped. Loose cargo retains its
 	# previous velocity until it meets the rail, the cab or a roadside object.
@@ -547,8 +615,10 @@ func move_tick(dt: float) -> void:
 		else:
 			b.axis_lock_angular_x = false
 			b.axis_lock_angular_z = false
+			if catch_in_bed(i):
+				continue
 			var rel: Vector3 = b.position-route.target_map[i]
-			if absf(rel.x)<1.06 and absf(rel.z)<1.08 and b.position.y<Catalog.DATA[i][2].y*0.5+0.32 and b.linear_velocity.length()<0.46 and b.basis.y.y>0.7:
+			if absf(rel.x)<1.06 and absf(rel.z)<1.08 and absf(rel.y-Catalog.DATA[i][2].y*0.5)<0.32 and b.linear_velocity.length()<0.46 and b.basis.y.y>0.7:
 				settled[i] += dt
 				if settled[i]>0.41:
 					bay[i] = DONE

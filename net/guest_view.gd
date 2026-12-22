@@ -57,6 +57,7 @@ func preview_walk(g, delta: Vector3) -> Vector3:
 	var player: CharacterBody3D = g.players[1]
 	var base: Transform3D = g.target[1]
 	base.origin.y += 0.04
+	delta.y = g.floor_at(base.origin+delta)-g.floor_at(base.origin)
 	var pose := base
 	# Sweeping the capsule also stops prediction at glass, rolling partitions
 	# and the truck. Keep the tangential component while rounding a corner.

@@ -75,7 +75,7 @@ func fixture(i: int, at_truck: bool):
 	for p in 2:
 		var delta := Vector3((size.x*0.49+0.69)*g.SIDES[p],0.03,0)
 		if at_truck:
-			delta.x = g.SIDES[p]*1.975-(0.0 if heavy else -0.65)
+			delta.x = g.SIDES[p]*(1.975 if heavy else 1.825)-(0.0 if heavy else -0.65)
 		if p==1 and not heavy:
 			delta.x = 3.1 if at_truck else -signf(origin.x)*3.2
 		g.players[p].position = Vector3(origin.x,0,origin.z)+delta
@@ -94,7 +94,7 @@ func run():
 	frames += 1
 	if test_id<0:
 		if frames==1:
-			for job in [0,1,2,7,8,9,6,3,10,3,10,4,5]:
+			for job in [0,1,2,7,8,9,6,3,10,11,3,11,10,4,5]:
 				change(job)
 			g.route.hit_glass(g.route.panels[0].position,1.1)
 			copy_state()
@@ -113,7 +113,7 @@ func run():
 			g.spots[10].value = 2.5
 			g.spots[20].value = 1.3
 			copy_state()
-			print("Ten jobs and home, votes, state replication ",errors)
+			print("Eleven jobs and home, votes, state replication ",errors)
 			test_id = 0
 			frames = 0
 		return
@@ -137,10 +137,12 @@ func run():
 			137:
 				check(g.available_slot(i)>=0,"no available bed slot %s"%b.position)
 				g.act(0,"grab")
-				check(g.bay[i]>=0,"loading")
+				check(g.bay[i]==g.FREE and not b.freeze,"must fall onto bed")
+			175:
+				check(g.bay[i]>=0,"loading %s"%b.position)
 				g.act(0,"strap")
 				check(g.straps_on,"belt on")
-			148:
+			186:
 				check(g.nearest(0)==-1,"cargo should stay secured")
 				g.truck_risk = 1.10
 				g.speed = 6
@@ -148,12 +150,12 @@ func run():
 				check(g.bay[i]>=0,"strapped cargo slipped")
 				g.speed = 0
 				copy_state()
-			176:
+			216:
 				g.act(0,"strap")
 				check(not g.straps_on,"belt off")
 				pickup(i)
 				check(g.bay[i]==g.FREE,"unload")
-			202:
+			242:
 				test_id += 1
 				frames = 0
 				if test_id==20:

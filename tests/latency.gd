@@ -33,10 +33,13 @@ func start():
 	root.add_child(host)
 	screen.add_child(guest)
 	guest.my = 1
-	var job := 10 if "--ivy" in OS.get_cmdline_user_args() else 3
+	var job := 11 if "--hill" in OS.get_cmdline_user_args() else 10 if "--ivy" in OS.get_cmdline_user_args() else 3
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--frames="):
 			lag = clampi(int(arg.get_slice("=",1)),1,30)
+	if job==11:
+		for pilot in pilots:
+			pilot.test_shoulder = true
 	if "--guest-driver" in OS.get_cmdline_user_args():
 		for pilot in pilots:
 			pilot.first_driver = 1

@@ -10,6 +10,7 @@ var pilot := -1
 var trace := false
 var overnight := false
 var ivy := false
+var hill := false
 var start_at := 0
 var through := 20
 var trips := 0
@@ -24,7 +25,8 @@ func start():
 	g.setup_work()
 	g.book.path = "res://.tests/delivery_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
 	ivy = "--ivy" in OS.get_cmdline_user_args()
-	g.configure_work(g.Job.IVY_MOVE if ivy else g.Job.BIG_MOVE,false)
+	hill = "--hill" in OS.get_cmdline_user_args()
+	g.configure_work(g.Job.HILL_MOVE if hill else g.Job.IVY_MOVE if ivy else g.Job.BIG_MOVE,false)
 	for arg in OS.get_cmdline_user_args():
 		if arg=="--overnight":
 			overnight = true
@@ -127,7 +129,7 @@ func reload_after_shift() -> void:
 	g.book.load_book()
 	g.shifts = g.Shifts.new()
 	g.shifts.refresh(g)
-	var job := g.Job.IVY_MOVE if ivy else g.Job.BIG_MOVE
+	var job := g.Job.HILL_MOVE if hill else g.Job.IVY_MOVE if ivy else g.Job.BIG_MOVE
 	for p in 2:
 		g.decide(p,"vote"+str(job+g.Shifts.RESUME))
 	if g.job!=job or g.bay!=bays or not g.straps_on or g.route.shattered!=panes or not at.is_equal_approx(g.truck.position) or absf(when-g.elapsed)>0.01:
@@ -252,7 +254,7 @@ func pair_at(to: Vector2,width := 0.0,close := 0.36) -> void:
 			g.motion[p] = (delta*4.5).limit_length()
 			if delta.length()>0.211:
 				ready = false
-		if i==13 and to.y> -4.0 and g.available_slot(i)==2:
+		if i==13 and to.y> -4.0 and g.available_slot(i)==2 and g.truck.to_local(g.loads[i].position).z<2.1:
 			g.motion = [Vector2.ZERO,Vector2.ZERO]
 			return
 		if ready and pt(g.loads[i].position).distance_to(to)<close:
@@ -335,13 +337,13 @@ func load_heavy(i: int, slot: int):
 	var final := pt(g.truck.to_global(g.slot_at(i,slot)))
 	var width := maxf(1.84,span(i))
 	await pair_at(Vector2(0,gate.y),width)
-	if i==11:
+	if i==11 or i==13:
 		await pair_at(Vector2(0,1.15),1.84)
 		await rest(15)
-	await pair_at(Vector2(-0.18 if i==13 else 0.0,final.y),1.95 if i==13 else width,0.29)
+	await pair_at(Vector2(-0.075 if i==13 else 0.0,final.y),2.04 if i==13 else width,0.29)
 	await rest(1 if i==13 else 20)
 	g.act(0,"grab")
-	await rest(10)
+	await wait_for_bed([i])
 	if g.bay[i]<0:
 		failed("load did not register")
 	print("Loaded ",i," in ",g.bay[i]," t=",int(g.elapsed))
@@ -414,6 +416,10 @@ func deliver_heavy(i: int):
 	engage(1)
 	await rest(38)
 	await pair_at(Vector2(0,gate.y),width)
+	if hill:
+		for p in 2:
+			g.act(p,"ride")
+		await rest(34)
 	if i==10:
 		await pair_at(Vector2(-8.57,gate.y),1.65)
 		await pair_at(Vector2(-8.57,dst(-64.46)),1.65)
@@ -429,6 +435,10 @@ func deliver_heavy(i: int):
 		await pair_at(Vector2(8.86,gate.y))
 		await pair_at(Vector2(8.86,dst(-54.61)))
 		await pair_at(Vector2(dest.x,dst(-54.61)))
+	elif hill and i==13:
+		await pair_at(Vector2(-5.32,gate.y-0.39),1.45)
+		await pair_at(Vector2(-8.08,gate.y+0.04),1.24,0.49)
+		await pair_at(Vector2(-8.54,gate.y+0.82),1.34)
 	elif ivy and i==13:
 		await pair_at(Vector2(-6.28,gate.y))
 		await pair_at(Vector2(-8.62,gate.y-0.56))
@@ -438,6 +448,10 @@ func deliver_heavy(i: int):
 		await pair_at(Vector2(dest.x,-64.48))
 	else:
 		await pair_at(Vector2(dest.x,gate.y))
+	if hill:
+		for p in 2:
+			g.act(p,"ride")
+		await rest(33)
 	await pair_at(dest,1.66 if i==16 else 0.0)
 	await rest(12)
 	g.act(0,"grab")
@@ -516,7 +530,8 @@ func move_paths(routes: Array, cargoes: Array, pace := 1.0):
 			if not commands[p].is_empty():
 				complete = false
 				var delta: Vector2 = commands[p][0]-body(p)
-				if delta.length()<0.14:
+				var near_bed: bool = commands[p].size()==1 and absf(commands[p][0].x)<2.0
+				if delta.length()<(0.054 if near_bed else 0.14):
 					commands[p].pop_front()
 				else:
 					g.motion[p] = (delta*4.2).limit_length(pace)
@@ -525,6 +540,16 @@ func move_paths(routes: Array, cargoes: Array, pace := 1.0):
 			return
 		await physics_frame
 	failed("failed to complete single carry %s"%[commands])
+
+func wait_for_bed(ids: Array):
+	for frame in 76:
+		var full := true
+		for id in ids:
+			if id>=0 and g.bay[id]<0:
+				full = false
+		if full:
+			return
+		await rest(1)
 
 func solo_load(ids: Array,row: int):
 	var pickup := [body(0),body(1)]
@@ -553,14 +578,14 @@ func solo_load(ids: Array,row: int):
 		if i==14 or i==19:
 			path.append(Vector2(side*8.66,item.y if i==14 else 14.58))
 		path.append(Vector2(side*8.68,door.y))
-		path.append(Vector2(side*2.72,door.y))
-		if ivy and i in [12,14,17,18,19]:
+		path.append(Vector2(side*(1.9 if hill else 2.72),door.y))
+		if (ivy or hill) and i in [12,14,17,18,19]:
 			path.append(Vector2(side*1.73,door.y))
 			path.append(Vector2(side*1.69,0.74))
 		elif i in [14,17,18]:
 			path.append(Vector2(side*2.14,1.15))
 		path.append(Vector2(side*3.19,slot.y))
-		path.append(Vector2(side*1.825,slot.y))
+		path.append(Vector2(side*1.79,slot.y))
 		paths[p] = path
 	await approach(pickup,occupants)
 	for p in occupants:
@@ -569,8 +594,10 @@ func solo_load(ids: Array,row: int):
 	await rest(27)
 	await move_paths(paths,ids)
 	for p in occupants:
-		current = ids[p]
 		g.act(p,"grab")
+	await wait_for_bed(ids)
+	for p in occupants:
+		current = ids[p]
 		if g.bay[current]!=row+p:
 			failed("single load to %d"%(row+p))
 			return

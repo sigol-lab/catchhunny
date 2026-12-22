@@ -286,6 +286,9 @@ func act(i: int, key: String) -> void:
 		impulses[i].y = 4.8
 		pulling[j] = false
 
+func floor_at(_at: Vector3) -> float:
+	return 0.0
+
 func adjust_step(_i: int, step: Vector3) -> Vector3:
 	return step
 
@@ -471,6 +474,12 @@ func tick(dt: float) -> void:
 func carrying_heavy(i: int) -> bool:
 	return carried[i]!=0
 
+func turn_to_load(i: int) -> float:
+	if not carried[i]:
+		return 0
+	var v := players[i].to_local(handle_at(carried[i]))
+	return atan2(v.x,v.z)
+
 func hand_task(_i: int,_k: int) -> Vector3:
 	return Vector3.INF
 
@@ -575,13 +584,14 @@ func animate(dt: float) -> void:
 			balance.y += sin(hit[i]*4.0)*1.27
 		lean_rate[i] += ((balance-lean[i])*119.0-lean_rate[i]*10.0)*step
 		lean[i] += lean_rate[i]*step
-		var up: bool = players[i].position.y>0.1 and not seat[i]
+		var up: bool = players[i].position.y>floor_at(players[i].position)+0.1 and not seat[i]
 		if air[i] and not up:
 			land[i] = 0.34
 		air[i] = up
 		land[i] = maxf(0,land[i]-step)
 		var squash: float = 0.18*sin(land[i]*18.4)*land[i]*2.94
 		d.root.position.y = absf(sin(cycle))*stride*0.074 + absf(lean[i].y)*0.074
+		d.root.rotation.y = turn_to_load(i)
 		d.root.rotation.z = lean[i].y
 		d.root.rotation.x = lean[i].x
 		d.root.scale = Vector3(1-squash*0.45,1+squash,1-squash*0.45)
@@ -606,7 +616,7 @@ func animate(dt: float) -> void:
 			var point := hand.global_position
 			var task := hand_task(i,k)
 			if carried[i]:
-				point = handle_at(carried[i])+sofa.basis.z*SIDES[k]*0.22
+				point = handle_at(carried[i])+sofa.basis.z*SIDES[k]*float(carried[i])*0.29
 			elif task!=Vector3.INF:
 				point = task
 			elif pulling[i]:
@@ -615,6 +625,13 @@ func animate(dt: float) -> void:
 				point += players[i].basis.z*1.25 + Vector3.UP*0.24
 			else:
 				point += Vector3.DOWN*0.35 + players[i].basis.z*sin(cycle)*stride*SIDES[k]*0.13
+			var curved: bool = not seat[i] and (carried[i]!=0 or (task!=Vector3.INF and carrying_heavy(i)) or pulling[i])
+			var rig: Node3D = d.sleeves[k]
+			rig.visible = curved
+			hand.visible = not curved
+			if curved:
+				curve_sleeve(rig,hand.position,rig.to_local(point),SIDES[k],sin(cycle)*stride)
+				continue
 			var diff := hand.global_position.direction_to(point)
 			hand.global_basis = Basis(Quaternion(Vector3.DOWN,diff)) if diff.length()>0.01 else Basis.IDENTITY
 			hand.scale.y = clampf(hand.global_position.distance_to(point)/0.32,1,5.5)

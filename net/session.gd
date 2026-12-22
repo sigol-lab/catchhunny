@@ -70,8 +70,8 @@ func open_room(is_host: bool, text: String) -> void:
 	if "--scenario=move20" in args or "--scenario=home" in args:
 		start = Job.HOME if "--scenario=home" in args else Job.BIG_MOVE
 		practice = false
-	if "--scenario=ivy" in args:
-		start = Job.IVY_MOVE
+	if "--scenario=ivy" in args or "--scenario=hill" in args:
+		start = Job.IVY_MOVE if "--scenario=ivy" in args else Job.HILL_MOVE
 		practice = false
 	configure_work(start if is_host and not practice else Job.MOVE,true)
 	sofa.freeze = true
@@ -283,7 +283,7 @@ func encode_state() -> PackedByteArray:
 			var q := items[j].quaternion
 			fields.append_array([int(disposed[j]),p.x,p.y,p.z,q.x,q.y,q.z,q.w])
 	elif moving_job():
-		fields.append_array([grabbing[0],grabbing[1],grip_side[0],grip_side[1],int(straps_on),truck_risk,truck_rock,route.shattered])
+		fields.append_array([grabbing[0],grabbing[1],grip_side[0],grip_side[1],int(straps_on) | (int(raised[0])<<1) | (int(raised[1])<<2),truck_risk,truck_rock,route.shattered])
 		for i in loads.size():
 			var p := loads[i].position
 			var q := loads[i].quaternion
@@ -312,7 +312,7 @@ func receive_state(payload: PackedByteArray) -> void:
 		if not is_finite(value) or absf(value)>1000000:
 			return
 	var new_job := int(f[46])
-	var expected := [55,59+spots.size(),57+8*items.size(),63+8*Catalog.DATA.size(),62+spots.size(),60 if sweep else -1,59,55+Garage.WIRE_SIZE,55+Garage.WIRE_SIZE,55+Inn.WIRE_SIZE,63+8*Catalog.DATA.size()+Route.Screens.COUNT]
+	var expected := [55,59+spots.size(),57+8*items.size(),63+8*Catalog.DATA.size(),62+spots.size(),60 if sweep else -1,59,55+Garage.WIRE_SIZE,55+Garage.WIRE_SIZE,55+Inn.WIRE_SIZE,63+8*Catalog.DATA.size()+Route.Screens.COUNT,63+8*Catalog.DATA.size()]
 	if new_job<0 or new_job>=expected.size() or f.size()!=expected[new_job]:
 		return
 	if new_job!=job or int(f[47])!=round_id:
@@ -340,10 +340,11 @@ func receive_state(payload: PackedByteArray) -> void:
 			var rot := Quaternion(f[m+4],f[m+5],f[m+6],f[m+7])
 			if is_equal_approx(rot.length_squared(),1.0):
 				items[j].quaternion = rot.normalized()
-	elif new_job in [Job.BIG_MOVE,Job.IVY_MOVE]:
+	elif new_job in MOVES:
 		grabbing = [clampi(int(f[55]),-1,19),clampi(int(f[56]),-1,19)]
 		grip_side = [clampi(int(f[57]),-1,1),clampi(int(f[58]),-1,1)]
-		straps_on = bool(f[59])
+		straps_on = bool(int(f[59])&1)
+		raised = [bool(int(f[59])&2),bool(int(f[59])&4)]
 		truck_risk = f[60]
 		truck_rock = f[61]
 		if route.shattered!=int(f[62]):

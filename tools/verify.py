@@ -10,6 +10,8 @@ BASE = Path(__file__).resolve().parents[1]
 SUITE = {
     "physics": (),
     "balance": (),
+    "elevation": (),
+    "drop": (),
     "vehicle": (),
     "freight": (),
     "wallet": (),
@@ -21,9 +23,11 @@ SUITE = {
     "dividers": (),
     "latency": (),
     "lag_ivy": ("--ivy", "--guest-driver", "--frames=12"),
+    "lag_hill": ("--hill", "--guest-driver", "--frames=7"),
     "site_rules": (),
     "removal": ("--overnight",),
     "ivy": ("--ivy", "--overnight"),
+    "hill": ("--hill", "--overnight"),
     "wash": (),
     "cleanup": (),
     "garage": ("--overnight",),
@@ -36,7 +40,8 @@ def run(godot: Path, names):
     (BASE / ".tests").mkdir(exist_ok=True)
     failed = []
     for name in names or SUITE:
-        program = {"restore": "garage", "ivy": "removal", "lag_ivy": "latency"}.get(name, name)
+        program = {"restore": "garage", "ivy": "removal", "hill": "removal",
+                   "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name)
         log = BASE / ".tests" / ("verify_" + name + ".log")
         start = time.monotonic()
         command = [str(godot), "--headless", "--path", str(BASE),

@@ -4,6 +4,7 @@ extends RefCounted
 var grid := AStarGrid2D.new()
 const STEP := 0.20
 var static_mask := []
+var max_floor := 0.0
 
 func at(p: Vector3) -> Vector2i:
 	return Vector2i((Vector2(p.x,p.z)/STEP).round())
@@ -38,7 +39,7 @@ func path(start: Vector3, dest: Vector3) -> Array:
 
 func block(body: CollisionObject3D, padding: float) -> void:
 	for shape in body.get_children():
-		if not shape is CollisionShape3D:
+		if not shape is CollisionShape3D or shape.has_meta("walkable"):
 			continue
 		var v: Vector3
 		if shape.shape is BoxShape3D and absf(shape.global_basis.x.x)>0.999:
@@ -47,7 +48,7 @@ func block(body: CollisionObject3D, padding: float) -> void:
 			var aabb: AABB = shape.global_transform*shape.shape.get_debug_mesh().get_aabb()
 			v = aabb.size*0.5
 		var pos: Vector3 = shape.global_position
-		if pos.y+v.y<0.1 or pos.y-v.y>1.52:
+		if pos.y+v.y<0.1 or pos.y-v.y>1.52+max_floor:
 			continue
 		var ext := v+Vector3(padding,0,padding)
 		var low := Vector2i((Vector2(pos.x-ext.x,pos.z-ext.z)/STEP).ceil())
@@ -55,6 +56,7 @@ func block(body: CollisionObject3D, padding: float) -> void:
 		grid.fill_solid_region(Rect2i(low,high-low+Vector2i.ONE).intersection(grid.region),true)
 
 func init(g, margin := 0.39):
+	max_floor = 1.56 if g.moving_job() and g.route.hill else 0.0
 	var start := Vector2i((g.bounds.position/STEP).ceil())
 	grid.region = Rect2i(start,Vector2i(g.bounds.size/STEP)+Vector2i.ONE)
 	grid.cell_size = Vector2.ONE*STEP

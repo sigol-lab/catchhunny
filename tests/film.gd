@@ -9,6 +9,9 @@ var done := [false,false]
 var tail := 0
 var second_house := "--ivy" in OS.get_cmdline_user_args()
 var jumped := false
+var hill := "--hill" in OS.get_cmdline_user_args()
+var held := 0
+var lowered := false
 
 func _initialize():
 	call_deferred("start")
@@ -19,13 +22,17 @@ func start():
 	g.book.path = "res://.tests/film_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
 	g.album.folder = "res://.tests/album"
 	g.album.enabled = false
-	g.configure_work(10 if second_house else 3,false)
+	g.configure_work(11 if hill else 10 if second_house else 3,false)
 	if second_house:
 		g.my = 1
 		g.panel_hold = 0.0
 	g.quality = "플레이 리플레이"
 	g.online = true
 	g.enter()
+	if hill:
+		g.panel_hold = 0
+		g.cam.pitch = 0.42
+		g.cam.distance = 8.55
 	g.cam.follow(g,1)
 	physics_frame.connect(run)
 
@@ -34,6 +41,19 @@ func act(key: String,p: int):
 
 func run():
 	frames += 1
+	if hill and g.grabbing==[0,0] and crew[0].phase==2 and held<155:
+		held += 1
+		g.motion = [Vector2.ZERO,Vector2.ZERO]
+		if held==40:
+			g.act(0,"ride")
+		if held==99:
+			g.act(1,"ride")
+		g.tick(1.0/60)
+		return
+	if hill and held>0 and not lowered and g.loads[0].position.x> -2.38:
+		lowered = true
+		for p in 2:
+			g.act(p,"ride")
 	if second_house:
 		# Cut from the passenger's view to the driver's at the start of the trip.
 		g.last_frame = Time.get_ticks_msec()

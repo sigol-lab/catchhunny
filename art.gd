@@ -83,13 +83,57 @@ func rounded(size: Vector3, r: float) -> Mesh:
 func box(parent: Node, pos: Vector3, size: Vector3, color: String, r := 0.04) -> MeshInstance3D:
 	return piece(parent, rounded(size,r), pos, color)
 
-func solid(parent: CollisionObject3D, pos: Vector3, size: Vector3) -> void:
+func solid(parent: CollisionObject3D, pos: Vector3, size: Vector3) -> CollisionShape3D:
 	var c := CollisionShape3D.new()
 	var b := BoxShape3D.new()
 	b.size = size
 	c.shape = b
 	parent.add_child(c)
 	c.position = pos
+	return c
+
+# The original small resting arm is also used when seated. While lifting,
+# a curved sleeve can extend to an individual grip without scaling the mitten.
+func sleeve(body: Node3D, color: String) -> Node3D:
+	if not meshes.has("sleeve"):
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.106
+		mesh.bottom_radius = 0.106
+		mesh.height = 1.0
+		mesh.radial_segments = 20
+		meshes.sleeve = mesh
+	var rig := group(body)
+	for i in 4:
+		ball(rig,Vector3.ZERO,Vector3.ONE*0.216,color)
+		piece(rig,meshes.sleeve,Vector3.ZERO,color)
+	ball(rig,Vector3.ZERO,Vector3.ONE*0.269,MILK)
+	rig.hide()
+	return rig
+
+func curve_sleeve(rig: Node3D, shoulder: Vector3, target: Vector3, side: int, wobble: float) -> void:
+	var wrist := shoulder+(target-shoulder).limit_length(2.53)
+	var reach := wrist-shoulder
+	var lifted := smoothstep(0.14,1.1,reach.y)
+	var bend := shoulder.lerp(wrist,0.48)
+	bend.y -= 0.23+0.05*wobble
+	bend.x += side*(0.19+lifted*0.29)
+	# Leave enough room at cheek height for the face to stay visible.
+	bend.x = side*maxf(side*bend.x,0.47+lifted*0.35)
+	bend.z += 0.08*lifted
+	var a := shoulder
+	for j in 4:
+		var t := float(j+1)*0.25
+		var b := shoulder.lerp(bend,t).lerp(bend.lerp(wrist,t),t)
+		var segment: Node3D = rig.get_child(j*2+1)
+		rig.get_child(j*2).position = a
+		segment.position = (a+b)*0.5
+		var arm := b-a
+		segment.visible = arm.length_squared()>0.000001
+		if segment.visible:
+			segment.quaternion = Quaternion(Vector3.UP,arm.normalized())
+			segment.scale = Vector3(1,arm.length(),1)
+		a = b
+	rig.get_child(8).position = wrist
 
 func doll(body: Node3D, index: int) -> Dictionary:
 	var root := group(body)
@@ -102,6 +146,7 @@ func doll(body: Node3D, index: int) -> Dictionary:
 	ball(head,Vector3.ZERO,Vector3(1.06,0.95,0.93),color)
 	ball(head,Vector3(0,-0.06,0.21),Vector3(0.91,0.75,0.65),face)
 	var hands := []
+	var sleeves := []
 	var boots := []
 	var eyes := []
 	var ears := []
@@ -118,6 +163,7 @@ func doll(body: Node3D, index: int) -> Dictionary:
 		ball(hand,Vector3(0,-0.149,0),Vector3(0.24,0.405,0.26),color)
 		ball(hand,Vector3(0,-0.31,0),Vector3(0.255,0.26,0.27),MILK)
 		hands.append(hand)
+		sleeves.append(sleeve(root,color))
 		boots.append(box(root,Vector3(0.2*s,0.17,0.035),Vector3(0.32,0.34,0.46),trim,0.14))
 	ball(head,Vector3(0,-0.065,0.538),Vector3(0.079,0.052,0.03),DARK)
 	for s in [-1,1]:
@@ -128,7 +174,7 @@ func doll(body: Node3D, index: int) -> Dictionary:
 	box(root,Vector3(0,0.66,-0.39),Vector3(0.409,0.17,0.075),MILK,0.035)
 	ball(root,Vector3(0,0.6,-0.438),Vector3.ONE*0.08,"e6a12d")
 	box(root,Vector3(0,0.64,0.38),Vector3(0.24,0.085,0.022),MILK,0.01)
-	return {"root":root,"head":head,"hands":hands,"boots":boots,"eyes":eyes,"ears":ears}
+	return {"root":root,"head":head,"hands":hands,"sleeves":sleeves,"boots":boots,"eyes":eyes,"ears":ears}
 
 func couch_model(n: Node3D) -> void:
 	box(n,Vector3(0,-0.22,0),Vector3(2.34,0.34,1.05),"ac4838",0.12)

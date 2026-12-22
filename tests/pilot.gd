@@ -5,6 +5,7 @@ var phase := 0
 var age := 0.0
 var towards := 0
 var first_driver := 0
+var test_shoulder := false
 var solo_angle := 0.0
 var pair_height := 0.0
 var traced := -1
@@ -82,6 +83,20 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				solo_angle = maxf(solo_angle,absf(b.basis.x.y))
 			if g.grabbing==[0,0] and b.position.y>1.01:
 				pair_height = b.position.y
+				if test_shoulder:
+					send.call("ride")
+					change(29)
+				else:
+					change(2)
+		29:
+			if g.raised==[true,true] and b.position.y>g.route.start_map[0].y+1.64:
+				change(30)
+		30:
+			if age>0.72:
+				send.call("ride")
+				change(31)
+		31:
+			if g.raised==[false,false] and b.position.y<g.route.start_map[0].y+1.19:
 				change(2)
 		2,3,4,11,12,13,17,18:
 			var goal: Vector2 = {

@@ -1,7 +1,10 @@
 extends Node3D
 const Catalog = preload("res://furniture.gd")
 const Screens = preload("res://jobs/dividers.gd")
+const Hillside = preload("res://jobs/hillside.gd")
+var style := 0
 var ivy := false
+var hill: Hillside
 var screens: Screens
 const AREA := Rect2(-16,-75,32,95)
 const START_CENTER := Vector3(0,0,-3)
@@ -65,12 +68,19 @@ func room_coordinates(i: int, end: bool) -> Vector3:
 	var z: float = [-2.31,-2.31,2.31,2.31,0.18][j]
 	if end and j==4:
 		x += 0.36
-	return Vector3(x*s,0,depth+(-z if ivy and end else z))
+	return Vector3(x*s,Hillside.rise(s<0,end) if hill else 0.0,depth+(-z if ivy and end else z))
 
-func build(game, second := false) -> void:
+func surface(pos: Vector3) -> float:
+	return hill.surface(pos) if hill else 0.0
+
+func build(game, design := 0) -> void:
 	g = game
-	ivy = second
-	name = "IvyCourt" if ivy else "HunnyCrossing"
+	style = design
+	ivy = design==1
+	if design==2:
+		hill = Hillside.new()
+		add_child(hill)
+	name = "MillHill" if hill else "IvyCourt" if ivy else "HunnyCrossing"
 	if ivy:
 		screens = Screens.new()
 		add_child(screens)
@@ -119,17 +129,27 @@ func build(game, second := false) -> void:
 	for s in [-1,1]:
 		for k in range(5):
 			var z := -12-k*8
+			if hill and ((s<0 and k==0) or (s>0 and k==4)):
+				continue
 			g.tree(Vector3(s*(11.7+k%2),0,z),self)
 			for j in 3:
 				g.ball(self,Vector3(s*(10+j),0.29,z+2.6),Vector3(1.19,1.22,1.46),"80ab4d")
 		for z in [-9,-47]:
 			g.box(self,Vector3(5.5*s,2.57,z),Vector3(0.18,5.14,0.18),g.WOOD)
 			g.box(self,Vector3(4.81*s,4.76,z),Vector3(1.79,0.84,0.21),g.TEAL)
-			sign_text(self,Vector3(4.81*s,4.79,z),"출발" if z==-9 else "새집",g.TEAL,0.0085)
+			for side in [-1,1]:
+				var road_sign := sign_text(self,Vector3(4.81*s,4.79,z+0.126*side),"출발" if z==-9 else "새집",g.TEAL,0.0085)
+				road_sign.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+				road_sign.rotation.y = PI if side<0 else 0.0
+				road_sign.double_sided = false
+				road_sign.visibility_range_end = 30
 	for destination in [false,true]:
 		for room in range(4):
 			room_build = true
-			build_room(room,destination)
+			if hill:
+				build_raised_room(room,destination)
+			else:
+				build_room(room,destination)
 			room_build = false
 		var dock_z := END_CENTER.z if destination else START_CENTER.z
 		for s in [-1,1]:
@@ -151,9 +171,11 @@ func build(game, second := false) -> void:
 	if ivy:
 		g.batch_props(screens)
 		assert(screens.leaves.size()==Screens.COUNT)
+	if hill:
+		hill.village(self)
 	g.batch_props(self)
 	for piece in walls.get_children():
-		if piece.position.y<0.16:
+		if piece.position.y<0.16 or piece.get_aabb().size.y<0.04:
 			continue
 		var material: StandardMaterial3D = piece.material_override
 		if not tinted.has(material):
@@ -191,6 +213,21 @@ func sightline(camera: Camera3D) -> void:
 		if item[4]!=fade:
 			item[0].material_override = item[3] if fade else item[2]
 			item[4] = fade
+
+func build_raised_room(idx: int, destination: bool) -> void:
+	var height := Hillside.rise(idx%2==0,destination)
+	# The room owns wall meshes, shapes, signs and separate glass bodies.
+	# Raise them together before batching and computing camera cutaways.
+	var containers := [walls,ground,self]
+	var first := [walls.get_child_count(),ground.get_child_count(),get_child_count()]
+	build_room(idx,destination)
+	for k in containers.size():
+		var parent: Node3D = containers[k]
+		for j in range(first[k],parent.get_child_count()):
+			parent.get_child(j).position.y += height
+	room_fronts[-1].y = height
+	gates[-1].y = height
+	hill.add_wing(self,idx,destination)
 
 # Two connected wings around the loading court. The party walls have a
 # second doorway. The glass verandas create an optional shorter way out.
@@ -242,9 +279,14 @@ func build_room(idx: int, destination: bool) -> void:
 	signs.append(tag)
 	if ivy or idx in [1,3] or (idx==2 and destination):
 		var at := Vector3(s*3.56,0,z+offset)
-		g.box(walls,at+Vector3(s*1.33,0.034,0),Vector3(2.81,0.02,5.63),"d3b38f",0)
+		if hill:
+			# On the incline, the glass follows the height of the ramp.
+			at.y = -Hillside.rise(s<0,destination)*(Hillside.TOP-absf(at.x))/Hillside.RUN
+		else:
+			g.box(walls,at+Vector3(s*1.33,0.034,0),Vector3(2.81,0.02,5.63),"d3b38f",0)
 		for k in [-1,1]:
-			barrier(at+Vector3(0,1.03,k*1.94),Vector3(0.24,2.06,1.65),tint)
+			var foot := Hillside.rise(s<0,destination)+at.y if hill else 0.0
+			barrier(at+Vector3(0,1.03-foot*0.5,k*1.94),Vector3(0.24,2.06+foot,1.65),tint)
 			g.box(walls,at+Vector3(0,2.09,k*1.94),Vector3(0.32,0.09,1.71),FENCE)
 		if ivy:
 			var turn := signi(int(offset*100))
@@ -285,7 +327,7 @@ func hit_glass(pos: Vector3, reach: float) -> bool:
 		if shattered & (1<<i):
 			continue
 		var gap := panels[i].to_local(pos)
-		if absf(gap.x)<reach and absf(gap.z)<1.17 and pos.y<2.2:
+		if absf(gap.x)<reach and absf(gap.z)<1.17 and gap.y<2.2 and gap.y> -0.82:
 			set_glass(shattered|(1<<i),true)
 			return true
 	return false
@@ -310,8 +352,9 @@ func _process(dt: float) -> void:
 		a[1].y -= dt*11.0
 		n.position += a[1]*dt
 		n.rotation += Vector3(2,5,9)*dt
-		if n.position.y<0.1:
-			n.position.y = 0.1
+		var floor_y := surface(n.position)+0.1
+		if n.position.y<floor_y:
+			n.position.y = floor_y
 			a[1].y = absf(a[1].y)*0.35
 		a[2] -= dt
 		n.scale = Vector3.ONE*clampf(a[2]*3,0.01,1.0)
