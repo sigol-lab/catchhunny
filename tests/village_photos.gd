@@ -62,6 +62,9 @@ func start():
 	g.cam.follow(g,1)
 	g.field_ui(8)
 	await photo("arrival")
+	g.toggle_map()
+	await photo("yard_map")
+	g.toggle_map()
 	g.cam.yaw = PI
 	g.cam.follow(g,1)
 	await photo("lookback")
@@ -76,6 +79,27 @@ func start():
 	g.cam.yaw = 0.0
 	g.cam.follow(g,1)
 	await photo("return")
+	var examples := [0,14,28,43,48] if args.is_empty() else Array(args).map(func(t):return int(t))
+	for n in examples:
+		Step.ask(g,n)
+		Step.stand(g,0,s.gate()+Vector3(0,0,14.9))
+		g.cam.follow(g,1)
+		await photo("near_%s"%n)
+		print("arrival %d "%n,Step.approach(g))
+		g.field_ui(9)
+		g.cam.follow(g,0.99)
+		g.toggle_map()
+		await photo("map_%s"%n)
+		g.toggle_map()
+		g.decide(0,"vote41")
+		g.decide(1,"vote41")
+		await physics_frame
 	g.online = false
 	g.started = false
+	g.set_process(false)
+	g.configure_work(0,true)
+	await process_frame
+	g.free()
+	for i in 6:
+		await RenderingServer.frame_post_draw
 	quit()

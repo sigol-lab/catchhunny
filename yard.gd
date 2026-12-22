@@ -288,7 +288,7 @@ func open_design():
 func toggle_map():
 	if board.visible or ledger.visible or album.screen.visible:
 		return
-	if moving_job() or field_job():
+	if moving_job() or field_job() or street_plot:
 		cam.release_cursor()
 		if job==Job.VILLAGE and not minimap.enlarged:
 			minimap.atlas.open_for(self)
@@ -887,7 +887,7 @@ func _process(dt: float) -> void:
 
 func smoke(dt: float) -> void:
 	test_age += dt
-	if test_age>100:
+	if test_age>(174 if "--deliver" in args else 100):
 		print("FAIL phase ",pilot.phase if pilot else test_phase," ",sofa.position, " truck ",truck.position," cash ",book.data.cash," revision ",home.layout.rev)
 		get_tree().quit(1)
 		return
@@ -896,7 +896,7 @@ func smoke(dt: float) -> void:
 	test_clock += dt
 	if "--scenario=drive" in args:
 		if not pilot:
-			pilot = load("res://tests/live_drive.gd").new()
+			pilot = load("res://tests/live_delivery.gd" if "--deliver" in args else "res://tests/live_drive.gd").new()
 		if pilot.step(self,my,dt,request):
 			print("PASS 2PC village depot, cooperative road trip and physical work site")
 			get_tree().quit(0)

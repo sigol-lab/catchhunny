@@ -47,7 +47,6 @@ static func approach(g) -> String:
 	if issue:
 		return issue
 	var s = g.site
-	var id: int = s.job_id()
 	for k in s.models().size():
 		var car = s.rigs[s.HIRES+k]
 		car.position = s.gate()+Vector3((k*2-1)*4.621,0,10)
@@ -59,6 +58,11 @@ static func approach(g) -> String:
 	s.cooldown = [0.0,0.0]
 	for k in s.kits().size():
 		s.amount[s.FIRST_KIT+k] = s.distance(s.depot_point(),s.check_in())+1.0
+	return deliver(g)
+
+static func deliver(g) -> String:
+	var s = g.site
+	var id: int = s.job_id()
 	g.visit.update(g,0.016)
 	for k in s.kits().size():
 		var j: int = s.FIRST_KIT+k
