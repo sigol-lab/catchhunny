@@ -24,6 +24,7 @@ SUITE = {
     "fair": (),
     "click": (),
     "dashboard": (),
+    "long_save": (),
     "poses": (),
     "expansion": (),
     "dividers": (),

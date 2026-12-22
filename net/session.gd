@@ -22,6 +22,10 @@ var view := preload("res://net/guest_view.gd").new()
 var last_sent := 0
 var guest_rows := []
 var syncing := false
+var expected_count := -1
+var sent_count := -1
+var unsent := 0
+var next_page_ms := 0
 const Residents = preload("res://village/directory.gd")
 var playtime := preload("res://jobs/playful.gd").new()
 var fair := preload("res://village/fair.gd").new()
@@ -145,7 +149,10 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			view.reset()
 			target.clear()
 			syncing = false
-			guest_rows.clear()
+			guest_rows = []
+			expected_count = -1
+			sent_count = -1
+			unsent = 0
 			if my == 0:
 				fair.last_ticket[1] = -1
 				sofa.freeze = belted or finished or job!=Job.MOVE
@@ -211,52 +218,75 @@ func sync_book(recent_only:=0) -> void:
 	if job==Job.HOME and home.space:
 		home.space.apply(home.layout)
 	book_changed.emit()
-	if online and my == 0:
-		if recent_only and not book.data.rows.is_empty():
-			var update := {"cash":book.data.cash,"owned":book.data.owned,"rows":book.data.rows.slice(0,recent_only),"start":-1,"last":true,"count":book.data.rows.size()}
-			link.send("L",JSON.stringify(update).to_utf8_buffer())
-			return
-		# History is sent in bounded pages so a long-running save cannot
-		# exceed one stream message. A new transfer replaces the previous one.
-		for start in range(0,maxi(book.data.rows.size(),1),128):
-			var data := {"cash":book.data.cash,"owned":book.data.owned,
-				"rows":book.data.rows.slice(start,start+128),"start":start,
-				"last":start+128>=book.data.rows.size()}
-			link.send("L",JSON.stringify(data).to_utf8_buffer())
+	if online and my==0:
+		var count: int = book.data.rows.size()
+		# Transactions are always prepended. New entries can travel while
+		# the older pages are being sent, without restarting the transfer.
+		if sent_count>=0 and count-sent_count in [1,2] and (not recent_only or recent_only==count-sent_count):
+			send_history(-1,book.data.rows.slice(0,count-sent_count))
+		else:
+			unsent = count
+			next_history(0,true)
+		sent_count = count
+
+func send_history(start: int,entries: Array):
+	link.send("L",JSON.stringify({"cash":book.data.cash,"owned":book.data.owned,
+		"rows":entries,"start":start,"last":unsent==0,"count":book.data.rows.size()}).to_utf8_buffer())
+
+func next_history(now: int,first:=false):
+	if not first and (unsent<=0 or now<next_page_ms or not online or my!=0):
+		return
+	if link.output.size()>link.MAX_SIZE and not first:
+		return
+	var offset: int = book.data.rows.size()-unsent
+	var entries: Array = book.data.rows.slice(offset,offset+128)
+	unsent -= entries.size()
+	send_history(offset,entries)
+	next_page_ms = (Time.get_ticks_msec() if first else now)+45
 
 func receive_book(payload: PackedByteArray) -> void:
 	var d = JSON.parse_string(payload.get_string_from_utf8())
-	if not d is Dictionary or not d.has_all(["cash","owned","rows","start","last"]):
+	if not d is Dictionary or not d.has_all(["cash","owned","rows","start","last","count"]):
 		return
 	if not d.rows is Array or d.rows.size()>128 or not d.owned is Array or d.owned.size()>Wallet.ITEMS.size():
 		return
-	if not d.cash is float or d.cash < 0 or not d.start is float or not d.last is bool:
+	if not d.cash is float or d.cash<0 or not is_finite(d.cash) or d.cash!=int(d.cash) or not d.last is bool:
 		return
-	if d.start == 0:
-		guest_rows.clear()
-		syncing = true
-	var recent: bool = d.start==-1 and d.rows.size() in [1,2] and d.last and d.get("count")==book.data.rows.size()+d.rows.size()
-	if not recent and (not syncing or d.start != guest_rows.size() or d.start > 100000):
+	if not d.count is float or not d.start is float or d.start!=int(d.start) or d.count!=int(d.count) or d.count<0:
+		return
+	var recent: bool = d.start==-1
+	var first: bool = d.start==0
+	if recent:
+		if d.rows.size() not in [1,2] or expected_count<0 or d.count!=expected_count+d.rows.size():
+			return
+	elif not first and (not syncing or d.start!=guest_rows.size() or d.count!=expected_count):
+		return
+	var received: int = (0 if first else guest_rows.size())+d.rows.size()
+	if received>d.count or d.last!=(received==d.count):
 		return
 	for r in d.rows:
 		if not r is Array or r.size()!=5 or not r[0] is String or not r[2] is String:
 			return
-		if not r[1] is float or not r[3] is float or not r[4] is float:
+		if not r[1] is float or r[1] not in [0.0,1.0] or not r[3] is float or not r[4] is float:
 			return
 	for i in d.owned.size():
-		if not d.owned[i] is float or d.owned[i] < 0 or d.owned[i]>=Wallet.ITEMS.size():
+		if not d.owned[i] is float or d.owned[i]<0 or d.owned[i]>=Wallet.ITEMS.size() or d.owned[i]!=int(d.owned[i]):
 			return
 		d.owned[i] = int(d.owned[i])
-	if recent:
-		guest_rows = d.rows+book.data.rows
+	expected_count = int(d.count)
+	syncing = not d.last
+	if first:
+		guest_rows = d.rows
+	elif recent:
+		guest_rows = d.rows+guest_rows
 	else:
 		guest_rows.append_array(d.rows)
-	if d.last:
-		book.data = {"cash":int(d.cash),"owned":d.owned,"rows":guest_rows.duplicate()}
-		syncing = false
+	if first or recent:
+		book.data = {"cash":int(d.cash),"owned":d.owned,"rows":guest_rows}
 		decorate()
 		if job==Job.HOME and home.space:
 			home.space.apply(home.layout)
+	if first or recent or d.last:
 		book_changed.emit()
 
 func receive_world(body: PackedByteArray) -> void:
@@ -542,6 +572,7 @@ func live_frame() -> PackedByteArray:
 func simulate(dt: float) -> void:
 	var now := Time.get_ticks_msec()
 	if my == 0:
+		next_history(now)
 		if now-last_move>450:
 			motion[1] = Vector2.ZERO
 			acting[1] = false
