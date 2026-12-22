@@ -1,5 +1,6 @@
 extends SceneTree
 const Game = preload("res://yard.gd")
+const D = preload("res://tests/drive_steps.gd")
 var g := Game.new()
 var failed := 0
 
@@ -42,8 +43,18 @@ func start():
 	g.players[0].position = Vector3(110,0,20)
 	g.work_ui()
 	check(g.dialogue.from_partner and g.board.visible,"remote invitation")
+	var before: Vector3 = g.players[0].position
 	g.dialogue.accept()
-	check(g.job==10 and not g.board.visible,"join the new move")
+	g.work_ui()
+	g.field_ui(0.25)
+	g.waybill.update()
+	check(g.job==41 and g.site.ticket==10 and not g.board.visible,"accepted with no jump")
+	check(g.players[0].position==before and g.waybill.visible,"travel slip is visible")
+	g.toggle_map()
+	check(g.minimap.enlarged and g.minimap.atlas.regional,"street map on duty")
+	g.toggle_map()
+	var issue := D.approach(g)
+	check(issue.is_empty() and g.job==10 and g.street_plot and not g.board.visible,"join the new move at its address "+issue)
 	g.work_ui()
 	g.hint.text = g.prompt()
 	g.field_ui(0.2)

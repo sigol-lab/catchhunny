@@ -103,6 +103,17 @@ func terrain():
 				o(p,0.741,0.88+sin(j)*0.46,1.985,"adb092" if j%3 else "95a584")
 				if j%3==0:
 					o(p+X*0.25*side,0.754,1.015,1.234,LEAF)
+			for j in range(3,int(length)-3,6):
+				var a := pt(x-side*(0.658+absf(sin(j))*0.17),band[0]+j)
+				for k in 4:
+					var h := 0.621+sin(k+j)*0.244
+					var centre := a+Z*(0.28*k)+X*0.152*cos(k+j)
+					o(centre+Y*(h*0.31),0.11,h+0.256,0.097,"7fba57",Z*cos(k)*0.15)
+					o(centre+Y*(h*0.83),0.118,h*0.46,0.159,"bf794a")
+				var pad: Vector3 = a-X*side*(0.849+0.417*sin(j))+Z*0.625-Y*0.068
+				o(pad,0.927,0.083,0.764,"54a875")
+				o(pad+Z*0.513-X*0.421,0.586,0.086,0.451,"86bb64")
+				dot(pad+Y*0.081,0.259,"f7a7ad" if j%4==1 else CREAM)
 	site.game.village.index.reserve(Vector2(62,0),Vector2(16.78,2*d+2),"강과 다리는 비워 두세요")
 	ring_hills()
 
@@ -427,6 +438,64 @@ func meadows():
 		if absf(x-62)>10:
 			o(pt(x,124.189+1.8*sin(i*0.262),-0.036),9.441,0.059,6.782,SAND)
 
+func verges():
+	# Low, drive-through verge planting. Town decorations replace it in
+	# the same render tile, including in a town from an older save.
+	var reserved := []
+	for id in Roads.LOTS:
+		reserved.append(Roads.plot(id).grow(1.52))
+		reserved.append(Rect2(Roads.gate(id)-Vector2(15,1),Vector2(30,25)))
+	reserved.append(Rect2(Roads.ANNEX-Roads.HUB*0.5,Roads.HUB).grow(1.26))
+	var shades := ["ffaf3b","fff2b2","f47764","e590b0","faf4da"]
+	for across in [true,false]:
+		for lane in (Roads.CROSSINGS if across else Roads.MERIDIANS+Roads.CENTRAL):
+			var axis := Vector2.RIGHT if across else Vector2.DOWN
+			var cross := Vector2.DOWN if across else Vector2.RIGHT
+			var low: int = (-195 if lane in Roads.LINKS else -670) if across else (-186 if lane in Roads.CENTRAL else -450)
+			var high: int = -low if across else (168 if lane in Roads.CENTRAL else 440)
+			var along := low+12.0
+			while along<high-9:
+				var inner := absf(along)<190 and absi(lane)<155
+				var side := -1 if rng.randi()%2 else 1
+				var q: Vector2 = axis*along+cross*(lane+rng.randf_range(7.43,10.63)*side)
+				along += rng.randf_range(7.4,13.1) if inner else rng.randf_range(17.4,28.1)
+				if absf(q.x-62)<9.18 or q.y>446:
+					continue
+				if across and Roads.intersection(roundi(q.x),lane) or not across and Roads.crossroad(lane,roundi(q.y)):
+					continue
+				var seed := rng.randi()
+				var tint: String = shades[seed%shades.size()]
+				for j in 3+seed%3:
+					var p: Vector2 = q+axis*(j-1.5)*1.33+cross*rng.randf_range(-0.691,0.809)
+					if p.length()<19 or not verge_space(p,reserved):
+						continue
+					var tile := cell(T.point(p))
+					if not wildflowers.has(tile):
+						wildflowers[tile] = []
+					wildflowers[tile].append([p,tint,seed+j])
+
+func verge_space(p: Vector2,reserved: Array) -> bool:
+	for rect in reserved:
+		if rect.has_point(p):
+			return false
+	if absf(p.x)<190 and absf(p.y)<155:
+		if p.y>121 or absf(p.x-62)<9.3:
+			return false
+		for rect in zones:
+			if rect.grow(0.875).has_point(p):
+				return false
+	return true
+
+func verge(p: Vector2,tint: String,seed: int):
+	var pos := T.point(p)
+	var h := 0.26+float(seed%5)*0.092
+	o(pos,1.861,0.083,1.648,"84b565")
+	o(pos+Y*h*0.217,1.198,h,0.97,"58974f" if seed%2 else "76a749")
+	for i in 3:
+		var bud := pos+pt(cos(i*2.094+seed%7)*0.356,sin(i*2.094+seed%7)*0.301)
+		o(bud+Y*h*0.524,0.553,h*0.751,0.472,"89ba57" if i==0 else "67a74b")
+		dot(bud+Y*h*0.917,0.229,tint if i or seed%3 else CREAM)
+
 func sprout(p: Vector2,tint: String):
 	for i in 3:
 		var sprig := T.point(p)+pt(0.219*cos(i*2),0.198*sin(i*2),0.122)
@@ -445,6 +514,7 @@ func build(field):
 	motor_pool()
 	zones.append(Rect2(Roads.OFFICE-Roads.HUB*0.5,Roads.HUB))
 	meadows()
+	verges()
 	belt.build(site,self)
 	static_counts = pieces.size()
 	compile(site.land,true,null,66.0)

@@ -24,7 +24,7 @@ func at(v: Vector3) -> Vector2:
 	return offset+(Vector2(v.x,v.z)-focus)*zoom
 
 func update_map() -> void:
-	visible = enlarged and g.hud.visible and (g.moving_job() or (g.field_job() and g.site)) and not g.ledger.visible and not g.board.visible and not g.album.screen.visible
+	visible = enlarged and g.hud.visible and (g.street_plot or g.moving_job() or (g.field_job() and g.site)) and not g.ledger.visible and not g.board.visible and not g.album.screen.visible
 	if not visible:
 		return
 	if g.job==g.Job.VILLAGE:
@@ -36,7 +36,11 @@ func update_map() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(440,516)
 	position = Vector2(1260-size.x,113)
-	if g.field_job():
+	if g.street_plot:
+		var lot: Array = atlas.R.LOTS[g.job]
+		focus = Vector2(0,(lot[2]+22.0-lot[1])*0.5)
+		zoom = minf((size.y-100)/(lot[1]+lot[2]+22.0),(size.x-54)/(maxf(16.0,lot[0])*2))
+	elif g.field_job():
 		focus = Vector2.ZERO
 		zoom = minf((size.y-98)/(g.site.area.y*2),(size.x-52)/(g.site.area.x*2))
 	else:
@@ -59,12 +63,52 @@ func _gui_input(event: InputEvent):
 		atlas.click(event.position,event.button_index)
 		accept_event()
 
+func forecourt():
+	if not g.street_plot:
+		return
+	var south: float = atlas.R.LOTS[g.job][2]
+	var top := at(Vector3(-10,0,south))
+	draw_rect(Rect2(top,Vector2(20,22)*zoom),Color("ead2a6"))
+	for i in 2:
+		var x := -4.621 if i==0 else 4.621
+		draw_rect(Rect2(at(Vector3(x-3.12,0,south+3.93)),Vector2(6.24,12.14)*zoom),Color("8fa399"))
+	var tip := at(Vector3(0,0,south+19.5))
+	draw_line(tip-Vector2.RIGHT*zoom*9.7,tip+Vector2.RIGHT*zoom*9.7,Color("427768"),2.8)
+	draw_string(g.font,tip+Vector2(zoom*10+6,5),"마을길",HORIZONTAL_ALIGNMENT_LEFT,-1,14,INK)
+	if g.parked_town:
+		for r in g.parked_town.rigs:
+			var v: Vector3 = r.position-g.visit.centre
+			if r.visible and g.visit.apron(g,v):
+				arrow(v,-r.basis.z,Color("5c6d82"))
+
+func simple_yard():
+	var lot: Array = atlas.R.LOTS[g.job]
+	draw_style_box(paper,Rect2(Vector2.ZERO,size))
+	draw_string(g.font,Vector2(18,30),atlas.R.M.TITLE[g.job],HORIZONTAL_ALIGNMENT_LEFT,-1,18,INK)
+	draw_string(g.font,Vector2(size.x-38,28),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,15,INK)
+	draw_rect(Rect2(at(Vector3(-lot[0],0,-lot[1])),Vector2(2*lot[0],lot[1]+lot[2])*zoom),Color("d1dca2"))
+	forecourt()
+	if g.truck.visible and g.truck.position.y>= -1:
+		arrow(g.truck.position,-g.truck.basis.z,Color("288d82"))
+	if g.job==g.Job.MOVE:
+		draw_circle(at(g.sofa.position),7,Color("d9603d"))
+		draw_circle(at(g.RUG),13,Color("b25557"),false,2.7)
+	for k in 2:
+		if not g.seat[k]:
+			var p := at(g.players[k].position)
+			draw_circle(p,7,INK)
+			draw_circle(p,5.7,Color("ffbc17" if k==0 else "38a7ee"))
+	draw_string(g.font,Vector2(18,size.y-16),atlas.R.address(g.job),HORIZONTAL_ALIGNMENT_LEFT,-1,16,INK)
+
 func _draw() -> void:
 	if g and g.job==g.Job.VILLAGE and g.site:
 		atlas.render(self,g)
 		return
 	if g and g.field_job() and g.site:
 		draw_field()
+		return
+	if g and g.street_plot and not g.moving_job():
+		simple_yard()
 		return
 	if not g or not g.route:
 		return
@@ -73,6 +117,7 @@ func _draw() -> void:
 	draw_string(g.font,Vector2(size.x-32,26),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,15,INK)
 	var top := at(Vector3(-16,0,-75))
 	draw_rect(Rect2(top,Vector2(32,95)*zoom),Color("b7ce96"))
+	forecourt()
 	draw_rect(Rect2(at(Vector3(-6,0,-75)),Vector2(12,95)*zoom),Color("e3c9a0"))
 	for z in [-21,-32,-41]:
 		var x := 1.5 if z!=-32 else -16.0
@@ -96,11 +141,12 @@ func _draw() -> void:
 
 func draw_field():
 	var site = g.site
-	var corner: Vector2 = offset-site.area*zoom
+	var corner: Vector2 = at(Vector3(-site.area.x,0,-site.area.y))
 	draw_style_box(paper,Rect2(Vector2.ZERO,size))
 	draw_string(g.font,Vector2(18,28),site.main_title,HORIZONTAL_ALIGNMENT_LEFT,-1,18,INK)
 	draw_string(g.font,Vector2(size.x-38,28),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,15,INK)
 	draw_rect(Rect2(corner,site.area*2*zoom),Color(site.shade))
+	forecourt()
 	for block in site.ground.get_children():
 		if not block is CollisionShape3D or block.disabled or not block.shape is BoxShape3D:
 			continue

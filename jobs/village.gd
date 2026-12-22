@@ -85,7 +85,9 @@ func leave():
 
 func redraw_area(before: Array,after: Array):
 	avenue.rebuild(before,after)
-	if not before and not after:
+	# Only the host chooses the lot. Guests receive the exact location
+	# with the vehicles, independently of the layout packet ordering.
+	if game.my==0 and not before and not after:
 		art.belt.choose_depot()
 
 func occupied(id: int) -> bool:
@@ -206,7 +208,6 @@ func animate(dt: float):
 	if game.guest_view and game.my==1:
 		for r in residents:
 			r.live(game.elapsed,dt)
-	art.belt.distant()
 	update_street()
 	var dest := D.point(path.step)
 	var gap := distance(here(me),dest)

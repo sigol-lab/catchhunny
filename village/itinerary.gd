@@ -94,6 +94,14 @@ func update(s,pn: int):
 	if manual:
 		target = s.flat(s.goal)
 		caption = "내 표시"
+		for id in R.LOTS:
+			if target.is_equal_approx(R.gate(id)+Vector2.DOWN*R.BAY):
+				front = R.road(id)
+				caption = "%02d번지"%(id+1)
+				break
+		if target.is_equal_approx(s.art.belt.depot_at):
+			front = Vector2(target.x,-12 if target==R.OFFICE else 168)
+			caption = "출동 창고"
 	elif s.ticket<0:
 		route.clear()
 		destination = Vector2.INF
@@ -104,12 +112,18 @@ func update(s,pn: int):
 		caption = "출동 창고"
 		for k in s.kits().size():
 			var j: int = s.FIRST_KIT+k
+			if s.travelled(k) and s.parked_at_gate(k) and s.distance(s.goods[j].position,s.check_in())<22:
+				continue
 			if s.state[j]==s.LOOSE and not s.hand.has(j) and s.distance(s.goods[j].position,s.counter())>16:
 				target = s.flat(s.goods[j].position)
 				caption = s.kits()[k]
 				break
 		if target==s.art.belt.depot_at:
 			front = Vector2(target.x,-12 if target==R.OFFICE else 168)
+	elif not s.vehicle(pn) and p.distance_to(s.flat(s.check_in()))<26:
+		# After parking each player has their own last stretch on foot.
+		target = s.flat(s.check_in())
+		caption = "입구 발판" if s.has_manifest() else "장비 인계"
 	else:
 		target = R.gate(s.job_id())+Vector2.DOWN*R.BAY
 		front = R.road(s.job_id())

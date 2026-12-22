@@ -97,10 +97,10 @@ static func find(rows: Array,id: int) -> Array:
 			return row
 	return []
 
-func covered(p: Vector2) -> bool:
+func covered(p: Vector2,margin:=0.34) -> bool:
 	for a in nearby(p):
 		var d := (p-point(a)).rotated(yaw(a)).abs()-extent(a)
-		if d.x<0.34 and d.y<0.34:
+		if d.x<margin and d.y<margin:
 			return true
 	return false
 

@@ -36,6 +36,7 @@ func capture(g,pairs: Array):
 			for i in dots.size():
 				mm.set_instance_transform(i,dots[i])
 			place(mm,Transform3D.IDENTITY,node)
+	g.detail_ranges(self)
 	Street.barrier(g,self,R.LOTS[number][2])
 	position = R.origin(number)
 

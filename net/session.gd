@@ -374,7 +374,7 @@ func vote(i: int, choice: int) -> void:
 				votes = [-1,-1]
 				visit.mark_exit(self)
 				for pn in 2:
-					village.offer(pn,"두 사람 모두 짐을 내려놓고 현장 입구로 나와 주세요")
+					village.offer(pn,visit.exit_hint(self))
 				return
 		shifts.agree(self,choice)
 

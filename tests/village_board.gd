@@ -224,3 +224,5 @@ func resume():
 	problem = Drive.approach(g)
 	check(problem.is_empty(),"deliver to saved site "+problem)
 	check(g.job==3 and absf(g.elapsed-72.814)<0.15,"resume through resident")
+	check(g.visit.incoming_cars.size()==1 and g.truck.visible and not g.parked_town.rigs[10].visible,"no duplicate on repeat delivery")
+	check((g.truck.position+g.visit.centre).distance_to(g.parked_town.rigs[10].position)<0.015,"returned to arriving vehicle")

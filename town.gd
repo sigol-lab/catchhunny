@@ -113,10 +113,10 @@ func landscape() -> void:
 func tree(pos: Vector3, parent: Node3D=null) -> void:
 	var n := group(parent if parent else training_area,pos)
 	box(n,Vector3(0,1,0),Vector3(0.52,2.2,0.52),WOOD,0.18)
-	ball(n,Vector3(0,2.56,0),Vector3(3.23,3.6,3.1),"539965")
-	ball(n,Vector3(0.4,3.52,0),Vector3(2.38,2.78,2.4),"75b449")
+	ball(n,Vector3(0,2.56,0),Vector3(3.23,3.6,3.1),"539965",16)
+	ball(n,Vector3(0.4,3.52,0),Vector3(2.38,2.78,2.4),"75b449",16)
 	for s in [-1,1]:
-		ball(n,Vector3(1.32*s,2.7,0.66),Vector3.ONE*0.33,"ff9844")
+		ball(n,Vector3(1.32*s,2.7,0.66),Vector3.ONE*0.33,"ff9844",12)
 
 func scenic_hills() -> void:
 	var rng := RandomNumberGenerator.new()

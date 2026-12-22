@@ -38,6 +38,8 @@ func box(n: Node3D,pos: Vector3,dims: Vector3,tint: String,r:=0.04) -> MeshInsta
 	return game.box(n,pos,dims,tint,r)
 
 func orb(n: Node3D,pos: Vector3,dims: Vector3,tint: String) -> MeshInstance3D:
+	if n==land and dims.length_squared()<12:
+		return game.ball(n,pos,dims,tint,16 if dims.length_squared()>0.85 else 12)
 	return game.ball(n,pos,dims,tint)
 
 func post(n: Node3D,pos: Vector3,r: float,h: float,tint: String) -> MeshInstance3D:

@@ -209,6 +209,16 @@ func follow(game, dt: float) -> void:
 	if hit:
 		var clearance := maxf(0.4,focus.distance_to(hit.position)-0.4)
 		want = maxf(tilt,atan2(2.3,clearance))
+		if game.job==game.Job.VILLAGE:
+			# Houses have different roof lines. Test the raised arm itself
+			# until both the roof and the near edge of the building clear.
+			var space := get_world_3d().direct_space_state
+			while want<1.4:
+				q.to = focus+(back*cos(want)+Vector3.UP*sin(want))*arm
+				if space.intersect_ray(q).is_empty():
+					break
+				want += 0.135
+			want = minf(1.43,want+0.08)
 	var zone: Rect2 = game.bounds.grow(0.4)
 	var edge := zone.get_center()
 	var margin := minf(zone.size.x/2-absf(focus.x-edge.x),zone.size.y/2-absf(focus.z-edge.y))

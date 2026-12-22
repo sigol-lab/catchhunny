@@ -5,6 +5,7 @@ extends RefCounted
 ## vector lets long-standing saves keep all their old local coordinates.
 const R = preload("res://village/addresses.gd")
 const Atlas = R.M
+const Layout = preload("res://village/layout.gd")
 const StreetView = preload("res://village/street_view.gd")
 const STREET_BIT := 1<<16
 const APART := 19.0
@@ -38,6 +39,7 @@ func show_street(g):
 		return
 	var town = g.site
 	var id: int = town.job_id()
+	town.art.belt.distant()
 	if drawing!=id:
 		close_preview()
 	if id<0 or drawing==id:
@@ -242,7 +244,7 @@ func couple(g,move_in: bool):
 	town.compass.hide()
 	town.art.belt.posts[g.job].hide()
 	incoming_cars.clear()
-	if town.job_id()!=g.job or town.ticket>=100:
+	if town.job_id()!=g.job:
 		return
 	var used := []
 	for k in town.models().size():
@@ -263,25 +265,43 @@ func couple(g,move_in: bool):
 		used.append(dest)
 		incoming_cars.append([src,dest])
 		town.mute_vehicle(src)
-		if not move_in:
+		if move_in and town.ticket<100:
+			handoff(g,car,dest)
+
+func handoff(g,car,dest):
+	dest.transform = car.transform.translated(-centre)
+	if dest==g.truck:
+		g.controls_cab.unpack(car.controls_cab.bits(),car.controls_cab.reserve())
+		g.cab_damage = car.broken
+		g.last_truck_z = dest.position.z
+	else:
+		copy_cab(car,dest)
+		dest.target_pose = dest.transform
+		dest.starting = dest.transform
+		if dest.kind==dest.TRACTOR:
+			dest.attached = g.job in [28,29]
+			dest.trailer_yaw = dest.rotation.y
+			dest.trail.position = dest.trailer_center()
+			dest.trail.rotation.y = dest.trailer_yaw
+			dest.trail.visible = dest.attached
+		dest.update_gear()
+	dest.force_update_transform()
+
+func resumed_cars(g):
+	# Reuse the arrival vehicle on an empty job. Keep an existing loaded or
+	# deployed machine with its load. The street copy is hidden in both cases.
+	for pair in incoming_cars:
+		var work = pair[1]
+		if work==g.truck:
+			if g.packed_count()>0:
+				continue
+		elif work.snare>=0 or work.operating or work.pinned or work.blade_down or g.site.owner_id.has(work.machine_id) or (work.tool and work.tool.raised()):
 			continue
-		dest.transform = car.transform.translated(-centre)
-		if dest==g.truck:
-			g.controls_cab.unpack(car.controls_cab.bits(),car.controls_cab.reserve())
-			g.cab_damage = car.broken
-			g.last_truck_z = dest.position.z
-		else:
-			copy_cab(car,dest)
-			dest.target_pose = dest.transform
-			dest.starting = dest.transform
-			if dest.kind==dest.TRACTOR:
-				dest.attached = g.job in [28,29]
-				dest.trailer_yaw = dest.rotation.y
-				dest.trail.position = dest.trailer_center()
-				dest.trail.rotation.y = dest.trailer_yaw
-				dest.trail.visible = dest.attached
-			dest.update_gear()
-		dest.force_update_transform()
+		elif not apron(g,work.position):
+			# Stationary machinery can be supporting the current work, e.g.
+			# a livestock trailer or a crane. Keep it on the property.
+			continue
+		handoff(g,g.parked_town.rigs[pair[0]],work)
 
 func copy_cab(a,b):
 	b.controls_cab.unpack(a.controls_cab.bits(),a.controls_cab.reserve())
@@ -322,6 +342,40 @@ func collect(g):
 func apron(g,p: Vector3) -> bool:
 	return absf(p.x)<9.87 and p.z>R.LOTS[g.job][2]+0.28
 
+# A machine left on a saved job is represented by its original parked
+# vehicle on the street. Never rebuild that vehicle under a waiting player,
+# or through another machine that has since used the same bay.
+func returning_space(g) -> bool:
+	var parked := []
+	var passing := []
+	for pair in incoming_cars:
+		var ride = g.parked_town.rigs[pair[0]]
+		var work = pair[1]
+		var rolling := apron(g,work.position)
+		var pose: Transform3D = work.transform if rolling else ride.transform.translated(-centre)
+		var yaw := pose.basis.get_euler().y
+		var boxes := passing if rolling else parked
+		boxes.append([Vector2(pose.origin.x,pose.origin.z),Vector2(ride.spec[0],ride.spec[1])*0.5,yaw])
+		if ride.kind==ride.TRACTOR and ride.attached:
+			var trail: Vector3 = pose.origin+pose.basis.z*3.89 if rolling else ride.trail.position-centre
+			boxes.append([Vector2(trail.x,trail.z),Vector2(1.26,1.223),yaw if rolling else ride.trailer_yaw])
+	for box in parked:
+		for pn in 2:
+			if g.seat[pn]:
+				continue
+			var p: Vector3 = g.players[pn].position
+			if Layout.intersects(box[0],box[1],box[2],Vector2(p.x,p.z),Vector2.ONE*0.37,0):
+				return false
+		for other in passing:
+			if Layout.intersects(box[0],box[1],box[2],other[0],other[1],other[2]):
+				return false
+	return true
+
+func exit_hint(g) -> String:
+	if not returning_space(g):
+		return "차가 돌아올 주차 칸을 비우고 가운데 길로 나와 주세요"
+	return "두 사람 모두 짐을 내려놓고 현장 입구로 나와 주세요"
+
 func gate_ready(g) -> bool:
 	if not g.street_plot:
 		return false
@@ -338,7 +392,7 @@ func gate_ready(g) -> bool:
 				return false
 		elif not g.playtime.free_hands(g,pn):
 			return false
-	return true
+	return returning_space(g)
 
 func mark_exit(g):
 	if not beacon:
@@ -378,6 +432,7 @@ func advance(g,dt: float):
 		message_time = 1.04
 
 func resume_at_gate(g):
+	resumed_cars(g)
 	# The team came back in person. Stored work pieces, damage and machine
 	# loads stay where they were, but hands and seats cannot still be taken.
 	for pn in 2:

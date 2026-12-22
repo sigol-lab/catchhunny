@@ -11,7 +11,6 @@ const ORANGE := Color("c55832")
 const GOLD := Color("ffbe54")
 var g
 var style := StyleBoxFlat.new()
-var status := StyleBoxFlat.new()
 var chip := StyleBoxFlat.new()
 var cap := StyleBoxFlat.new()
 
@@ -25,8 +24,6 @@ func setup(game):
 	style.shadow_size = 5
 	style.shadow_color = Color("35252046")
 	style.set_corner_radius_all(16)
-	status.bg_color = Color("ffe3b0")
-	status.set_corner_radius_all(8)
 	chip.set_corner_radius_all(8)
 	cap.bg_color = SEA
 	cap.corner_radius_top_left = 16
@@ -37,7 +34,7 @@ func update():
 	visible = g.hud.visible and g.job==g.Job.VILLAGE and g.site and g.site.ticket>=0 and not g.minimap.enlarged and not g.ledger.visible and not g.board.visible and not g.album.screen.visible and not g.dashboard.menu.visible and not g.arcade.menu.visible and not g.gestures.menu.visible and not g.motor_desk.menu.visible
 	if visible:
 		position.y = 18 if g.compact and g.hud.size.x<919 else 113
-		size.y = 119+maxi(0,g.site.kits().size()-1)*26
+		size.y = 123+maxi(0,g.site.kits().size()-1)*26
 		queue_redraw()
 
 func label(p: Vector2,txt: String,sz: int,color:=INK,limit: float= -1):
@@ -93,7 +90,7 @@ func _draw():
 		chip.bg_color = Color("d7ead9") if done or loaded else Color("ffebc3")
 		draw_style_box(chip,Rect2(231,y-16,47,21))
 		label(Vector2(242,y),status_text,13,SEA if done or loaded else WOOD)
-	var y := size.y-16
+	var y := size.y-19
 	draw_dashed_line(Vector2(12,y-11),Vector2(281,y-11),Color("e7d8ba"),1,4)
 	arrow(Vector2(25,y+3))
 	var next: String = s.path.caption

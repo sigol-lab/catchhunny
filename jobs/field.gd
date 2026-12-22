@@ -33,6 +33,8 @@ func enter(g,id: int):
 	game.truck.force_update_transform()
 	setup()
 	game.batch_props(land)
+	if game.street_plot or id==Atlas.VILLAGE:
+		game.detail_ranges(self)
 	for k in 2:
 		var flag := group()
 		poles.append(flag)

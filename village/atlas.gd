@@ -10,6 +10,9 @@ const WIDE := Rect2(22,81,644,437.4)
 var regional := false
 var addresses := []
 var attention := -1
+var preview_trip := PackedVector2Array()
+var preview_id := -1
+var preview_base := Vector2.INF
 const INK := Color("443338")
 const TEAL := Color("236c63")
 const PAPER := Color("fff7dc")
@@ -73,8 +76,56 @@ func draw_centre():
 	for zone in [[-176,-132,"바람 목장"],[-54,-131,"솔방울 숲"],[80,-133,"별사탕 언덕"],[-111,15,"톱니 골목"],[-64,120,"모래사장"],[102,40,"파도 부두"]]:
 		caption(at(Vector2(zone[0],zone[1])),zone[2],15,TEAL)
 
+func fir(p: Vector2,shade: Color,scale: float):
+	map.draw_line(p+Vector2.DOWN*scale*0.1,p+Vector2.DOWN*scale,Color("946248"),scale*0.38)
+	map.draw_circle(p+Vector2.DOWN*scale*0.1,scale*0.78,shade.darkened(0.08),true,-1,true)
+	map.draw_circle(p+Vector2.UP*scale*0.3,scale*0.63,shade,true,-1,true)
+
+func miniature(rect: Rect2,id: int,tint: Color):
+	var w := rect.size.x
+	var h := rect.size.y
+	if h<24 or w<9:
+		return
+	var mid := rect.get_center()
+	var inset := minf(7.0,w*0.33)
+	var snow := id in [26,27]
+	var dock := id in [20,24,25,34,35,48]
+	var orchard := id in [22,23,28,29,30,31,49]
+	if dock:
+		map.draw_rect(rect.grow(-1),Color("85c9d0"))
+		map.draw_rect(Rect2(Vector2(mid.x-1.73,rect.position.y+5),Vector2(3.46,h-8)),Color("d4985c"))
+		for k in 3:
+			var y := rect.position.y+9.0+k*(h-27.0)/3.0
+			map.draw_line(Vector2(mid.x-(inset-1),y),Vector2(mid.x+(inset-1),y),PAPER,1.35)
+		return
+	var ground := Color("eaf8ef" if snow else "8bbd76" if orchard else "f0d39e")
+	map.draw_rect(rect.grow(-1.23),ground)
+	if w>18 and h>39:
+		for k in [0,1,2]:
+			var px := rect.position.x+5 if k!=1 else rect.end.x-5
+			fir(Vector2(px,rect.position.y+5+k*(h-24)*0.43),Color("71a185" if snow else "629663"),3.4)
+	var from := rect.position.y+(h-15)*0.5
+	var pos := Vector2(mid.x,from)
+	if id in [32,33]:
+		map.draw_circle(pos,6.0,tint,false,2.13,true)
+		for j in 6:
+			var point := pos+Vector2.from_angle(TAU*j/6)*6.0
+			map.draw_line(pos,point,Color("af714e"),1.1)
+			map.draw_circle(point,1.983,Color("ea7947") if j%2==0 else PAPER)
+	elif orchard:
+		fir(pos,Color("407862"),5.03)
+	elif w>=12:
+		var r := minf(inset,6.8)
+		map.draw_rect(Rect2(pos-Vector2(r*0.81,1),Vector2(r*1.62,r)),Color("fff8e4"))
+		map.draw_rect(Rect2(pos+Vector2(-1.16,0.7),Vector2(2.33,r-1.6)),Color("825a44"))
+		map.draw_colored_polygon(PackedVector2Array([pos+Vector2(-r,0),pos+Vector2(0,-r*0.89),pos+Vector2(r,0)]),tint)
+
 func draw_world():
-	map.draw_rect(WIDE,Color("a7cc89"))
+	map.draw_rect(WIDE,Color("b3d28f"))
+	for j in 94:
+		var p := Vector2(fposmod(78.57*j,618.0)+34,94+fposmod(j*43.61,412.0))
+		if absf(p.x-at(Vector2(62,0)).x)>7.0:
+			fir(p,Color("93b779" if j%3 else "97bf83"),3.92)
 	map.draw_rect(Rect2(at(Vector2(-692,448)),Vector2(644,10.3)),Color("efd096"))
 	map.draw_rect(Rect2(at(Vector2(54,-470)),Vector2(8,437.1)),Color("65b6c7"))
 	var core := Rect2(at(-R.CORE),2*R.CORE*0.465)
@@ -102,13 +153,17 @@ func draw_world():
 			if hover:
 				attention = id
 			var color := Color("db592f") if active else tint
-			map.draw_rect(rect,color.lightened(0.63 if not hover else 0.3))
-			map.draw_rect(rect,color,false,1.8 if active else 0.8)
+			map.draw_rect(rect,color.lightened(0.68))
+			miniature(rect,id,color)
+			if active or hover:
+				map.draw_rect(rect.grow(2.5),PAPER,false,3.7)
+				map.draw_circle(pt,13.2,PAPER,true,-1,true)
+			map.draw_rect(rect,color,false,2.41 if active or hover else 0.96)
 			map.draw_line(pt,at(R.road(id)),color,1.762,true)
 			map.draw_circle(pt,10.5 if active else 9.7,color,true,-1,true)
 			caption(pt+Vector2(-7.25,4.25),"%02d"%(id+1),12,PAPER)
 			addresses.append([rect,pt,R.gate(id)+Vector2.DOWN*R.BAY])
-	caption(at(Vector2(-109,-119)),"광장 · 주민",14,TEAL)
+	caption(at(Vector2(-115,-119)),"광장 · 주민",14,TEAL)
 	caption(Vector2(25,70),"북쪽   /   목장     ·     산장     ·     솔숲     ·     부두",15,TEAL)
 	caption(Vector2(487,70),"동쪽   /   어항과 등대",15,TEAL)
 	for index in D.FOLK.size():
@@ -128,10 +183,25 @@ func overlays():
 	var area := WIDE if regional else VIEW
 	var office: Vector2 = g.site.art.belt.depot_at
 	var centre := at(office)
+	var path = g.site.path
+	if regional and g.site.ticket>=0 and g.site.needs_pickup(g.my):
+		var id: int = g.site.job_id()
+		if preview_id!=id or preview_base!=office:
+			preview_id = id
+			preview_base = office
+			preview_trip = path.trace(office,R.gate(id)+Vector2.DOWN*R.BAY,R.road(id))
+		for j in range(1,preview_trip.size()):
+			map.draw_dashed_line(at(preview_trip[j-1]),at(preview_trip[j]),Color("ab5a33"),2.35,5.0)
 	if area.has_point(centre):
 		map.draw_circle(centre,10 if regional else 13,TEAL,true,-1,true)
 		caption(centre+Vector2(-7,5),"출",14,PAPER)
-		marks.append([Rect2(),centre,office])
+		var tag := centre+Vector2(18,14) if regional else centre+Vector2(6,-32)
+		if regional and office==R.ANNEX:
+			tag = centre+Vector2(-57,-27)
+		var tag_box := Rect2(tag-Vector2(5,14),Vector2(70,20))
+		map.draw_rect(tag_box,TEAL)
+		caption(tag,"출동 창고",13,PAPER)
+		marks.append([tag_box,centre,office])
 	var route: PackedVector2Array = g.site.path.route
 	if route.size()>1:
 		for j in range(1,route.size()):
@@ -179,7 +249,10 @@ func legend():
 		var rect := Rect2(line-Vector2(15,18),Vector2(207,37))
 		if rect.has_point(map.get_local_mouse_position()):
 			map.draw_rect(rect,Color("f2e4c8"))
-		slug(line,label,shade)
+		if regional:
+			map.draw_circle(line,6.4,shade,true,-1,true)
+		else:
+			slug(line,label,shade)
 		caption(line+Vector2(21,6),folk[0]+"  ·  "+("장비·차고·도로" if i==20 else folk[1]),16)
 		marks.append([rect,pt,folk[2]])
 	for i in 2:

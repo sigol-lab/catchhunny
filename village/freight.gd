@@ -199,6 +199,7 @@ func build_loans(specs: Array):
 	var first := get_child_count()
 	for k in specs.size():
 		var rig := spawn(specs[k],bay_for(k))
+		game.detail_ranges(rig)
 		rig.force_update_transform()
 	for j in range(first,get_child_count()):
 		loan_nodes.append(get_child(j))
@@ -269,9 +270,12 @@ func load_case(pn: int,j: int) -> bool:
 		if found_wrong:
 			game.village.offer(pn,kits()[k]+"  ·  "+Rig.NAMES[required_kind(k)]+"에 실어 주세요"+("  (한 대에 하나씩)" if models().size()==2 else ""))
 		return false
-	if drivers[k]!=pick.machine_id:
-		invalidate(k)
 	var apron := flat(pick.position-depot_point()).abs()-Roads.HUB*0.5
+	if drivers[k]!=pick.machine_id:
+		if apron.x>=3 or apron.y>=3:
+			game.village.offer(pn,"창고에서 출발한 차에 다시 실어 주세요")
+			return false
+		invalidate(k)
 	if not issued[k] and apron.x<3 and apron.y<3:
 		issued[k] = true
 	if not issued[k]:
@@ -297,12 +301,18 @@ func at_lot(p: Vector3) -> bool:
 	var offset := p-gate()
 	return absf(offset.x)<9.2 and offset.z>3.182 and offset.z<16.654
 
+func other_load(id: int) -> bool:
+	for j in FIRST_KIT:
+		if owner_id[j]==id:
+			return true
+	return false
+
 func parked_at_gate(k: int) -> bool:
 	var id: int = drivers[k]
 	if id<0 or id>=rigs.size():
 		return false
 	var r := rigs[id]
-	return r.kind==required_kind(k) and at_lot(r.position) and absf(r.speed)<0.24 and not r.operating and not r.pinned and r.snare<0 and not (r.tool and r.tool.raised())
+	return r.kind==required_kind(k) and at_lot(r.position) and not other_load(id) and absf(r.speed)<0.24 and not r.operating and not r.pinned and r.snare<0 and not (r.tool and r.tool.raised())
 
 func travelled(k: int) -> bool:
 	return issued[k] and amount[FIRST_KIT+k]>=minf(32.0,distance(depot_point(),check_in())*0.48)
@@ -312,8 +322,10 @@ func drop(pn: int,j: int) -> bool:
 		return super.drop(pn,j)
 	var k := j-FIRST_KIT
 	if minf(distance(here(pn),check_in()),distance(goods[j].position,check_in()))<2.132:
-		if not travelled(k) or not parked_at_gate(k):
-			game.village.offer(pn,"장비를 실어 온 차를 입구 주차 칸에 세워 주세요")
+		if drivers[k]>=0 and other_load(drivers[k]):
+			game.village.offer(pn,"작업 차량에 실린 일반 짐부터 내려 주세요")
+		elif not travelled(k) or not parked_at_gate(k):
+			game.village.offer(pn,"장비를 실어 온 차를 입구 주차 칸에 세워 주세요" if travelled(k) else "창고에서 차에 장비를 싣고 직접 운전해 와야 해요")
 		else:
 			pin(j,FIXED,Transform3D(Basis.IDENTITY,check_in()+at((k*2-1)*0.989,-0.992,0.365)))
 			latch(pn)
@@ -418,7 +430,9 @@ func unpack_rigs(f: PackedFloat32Array,k: int) -> int:
 	return end
 
 func pack_freight(f: PackedFloat32Array):
-	var n := 0
+	# Preserve the depot used for this visit even when the last legacy
+	# decoration over the original plot has been put in storage.
+	var n := (1<<10) if art.belt.depot_at==Roads.ANNEX else 0
 	for k in loan_models.size():
 		n |= (loan_models[k]+1)<<(5*k)
 	var paired: int = drivers[0]+1+16*(drivers[1]+1)
@@ -430,9 +444,12 @@ func unpack_freight(f: PackedFloat32Array):
 	if choice!= -1 and (choice<0 or choice>=150 or not Roads.LOTS.has(choice%RESUME)):
 		return
 	version = int(f[k+1])
+	var codeword := int(f[k+2])
+	var depot := Roads.ANNEX if codeword&(1<<10) else Roads.OFFICE
+	if depot!=art.belt.depot_at:
+		art.belt.locate_depot(depot)
 	if ticket!=choice:
 		new_ticket(choice)
-	var codeword := int(f[k+2])
 	var hired := []
 	for i in 2:
 		var model := ((codeword>>(5*i))&31)-1
@@ -452,9 +469,14 @@ func needs_pickup(pn: int) -> bool:
 	if ticket<0 or kits().is_empty():
 		return false
 	var car := vehicle(pn)
-	if car and models().size()==2:
+	var held: int = hand[pn]-FIRST_KIT
+	if held>=0 and travelled(held) and parked_at_gate(held):
+		return false
+	if models().size()==2:
 		for k in kits().size():
-			if owner_id[FIRST_KIT+k]==car.machine_id:
+			if car and owner_id[FIRST_KIT+k]==car.machine_id:
+				return false
+			if not car and held<0 and travelled(k) and parked_at_gate(k) and distance(here(pn),check_in())<22:
 				return false
 	for k in kits().size():
 		if not delivered(k) and state[FIRST_KIT+k]!=CARGO:
@@ -497,6 +519,6 @@ func update_street():
 	var pn: int = game.my
 	if ticket>=0:
 		intake.text = arrival_caption()
-	if goal.is_finite() and distance(here(pn),goal)<2.14:
+	if goal.is_finite() and distance(here(pn),goal)<(7.54 if goal==depot_point() or vehicle(pn) else 2.14):
 		goal = Vector3.INF
 	path.update(self,pn)

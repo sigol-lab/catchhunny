@@ -148,7 +148,7 @@ func compile(parent: Node3D,chunk:=false,override: Material=null,span:=TILE,smal
 			var distance_limit := 156.0
 			for p in group:
 				var dims: Vector3 = p[1].basis.get_scale()
-				if dims.length_squared()>440 and key.z%8 in [ROUND,SOFT,DRUM]:
+				if dims.length_squared()>440:
 					distance_limit = 1200.0
 					break
 			batch.visibility_range_end = distance_limit

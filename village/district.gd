@@ -81,7 +81,7 @@ func replant(before: Array,after: Array):
 		if not row or not row[L.OUT]:
 			continue
 		var center := L.pose(row).origin
-		var margin := Vector3.ONE*(L.extent(row).length()+0.34)
+		var margin := Vector3.ONE*(L.extent(row).length()+0.948)
 		var low := art.cell(center-margin)
 		var high := art.cell(center+margin)
 		for x in range(low.x,high.x+1):
@@ -96,7 +96,10 @@ func replant(before: Array,after: Array):
 		add_child(batch)
 		bloom[tile] = batch
 		for patch in art.wildflowers[tile]:
-			if not game.village.index.covered(patch[0]):
+			if patch.size()==3:
+				if not game.village.index.covered(patch[0],0.948):
+					art.verge(patch[0],patch[1],patch[2])
+			elif not game.village.index.covered(patch[0]):
 				art.sprout(patch[0],patch[1])
 		art.compile(batch,false,null,art.TILE,true)
 		for child in batch.get_children():
@@ -151,7 +154,11 @@ func daylight(fraction: float,leaving:=false):
 	game.daylight.ground_horizon_color = game.daylight.sky_horizon_color
 	game.day_env.fog_light_color = Color("ffefdf" if leaving else "c8e1df").lerp(Color("836c94"),fraction)
 	game.day_env.fog_density = 0.003 if leaving else 0.00168+0.00094*fraction
-	game.day_sun.directional_shadow_max_distance = 52 if leaving else 66
+	# Keep a full-detail shadow pass around the crew. Repeating the entire
+	# town's caster list in four cascades is expensive on a laptop.
+	game.day_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if leaving else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	game.day_sun.directional_shadow_split_1 = 0.1 if leaving else 0.263
+	game.day_sun.directional_shadow_max_distance = 52 if leaving else 58
 	for lamp in lamps:
 		lamp.light_energy = 2.45*night_factor
 

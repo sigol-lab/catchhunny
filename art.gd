@@ -31,15 +31,32 @@ func piece(parent: Node, mesh: Mesh, pos: Vector3, color: String) -> MeshInstanc
 	a.position = pos
 	return a
 
-func ball(parent: Node, pos: Vector3, size: Vector3, color: String) -> MeshInstance3D:
-	if not meshes.has("orb"):
+func ball(parent: Node, pos: Vector3, size: Vector3, color: String,segments:=28) -> MeshInstance3D:
+	var key := "orb%d"%segments
+	if not meshes.has(key):
 		var orb := SphereMesh.new()
-		orb.radial_segments = 28
-		orb.rings = 16
-		meshes.orb = orb
-	var n := piece(parent, meshes.orb, pos, color)
+		orb.radial_segments = segments
+		orb.rings = 16 if segments==28 else segments/2
+		meshes[key] = orb
+	var n := piece(parent, meshes[key], pos, color)
 	n.scale = size
 	return n
+
+# Range-limit tiny street details and individual machine parts. Physics,
+# interaction points, labels and the large spatial batches are unaffected.
+func detail_ranges(root: Node3D):
+	for n in root.get_children():
+		if not n is Node3D:
+			continue
+		if n is MeshInstance3D and n.mesh and not n.visibility_range_end and not n.visibility_range_begin:
+			var extent: float = (n.get_aabb().size*n.scale).length()
+			if extent<=12:
+				n.visibility_range_end = clampf(36.0+extent*35.0,45.0,159.0)
+				n.visibility_range_end_margin = 5
+				if extent<0.15:
+					n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if n.get_child_count():
+			detail_ranges(n)
 
 # Project a subdivided cube onto the rounded edges of an inner box.
 func rounded(size: Vector3, r: float, steps:=2) -> Mesh:

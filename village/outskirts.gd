@@ -132,6 +132,12 @@ func front(id: int,tint: String):
 			var bush: Vector3 = pos+X*s*12.534+Z*(1.652+j*4.653)
 			o(bush+Y*0.25,3.142,1.186,3.445,LEAF)
 			o(bush+Y*0.795+X*0.475,1.352,0.53,1.218,HONEY if j%2 else RED)
+		# The inset bands mark how far the two work lanes extend. Keep
+		# the entrance and turning apron clear, even for trailer hitches.
+		for i in 6:
+			b(pillar+Z*(1.924+i*3.071)+Y*0.029,0.158,0.02,1.884,CREAM,Vector3.ZERO,CUBE)
+		for j in 3:
+			b(pos+Z*18.955+X*(s*(4.617+j*0.801))+Y*0.022,0.416,0.021,0.81,CREAM,Y*0.284,CUBE)
 		var stick: Vector3 = pos+X*10.784*s+Z*18.332
 		c(stick+Y*1.068,0.211,2.155,WOOD)
 		b(stick+Y*2.178,3.536,1.061,0.197,tint)
@@ -225,7 +231,13 @@ func supply_yard():
 			b(p+Y*0.044+Z*6.123*k,6.312,0.022,0.128,CREAM)
 			b(p+Y*0.044+X*k*0.574-Z*4.029,0.277,0.022,1.762,HONEY,Y*(-k*0.857))
 		for j in 3:
-			c(Vector3(s*9.442,0.16+0.293*j,5.631),1.031,0.29,INK)
+			var tire := Vector3(s*(9.442+0.068*sin(j*4)),0.144+0.263*j,5.631)
+			c(tire,0.984,0.17,INK)
+			c(tire+Y*0.082,0.956,0.638,"403b48",Vector3.ZERO,RING)
+			c(tire-Y*0.082,0.956,0.638,"403b48",Vector3.ZERO,RING)
+			if j==2:
+				c(tire+Y*0.094,0.611,0.052,IRON)
+				c(tire+Y*0.125,0.263,0.111,CREAM)
 		add(model(1),shift(s*9.498,0,-6.235))
 	b(Vector3(0,0.023,5.941),11.982,0.039,4.363,MINT)
 	for j in 3:
@@ -279,11 +291,15 @@ func sightline(camera: Vector3,focus: Vector3):
 func choose_depot():
 	# An existing save can have a park on the new square. In that case the
 	# depot opens on the south ring road, leaving all player property intact.
-	depot_at = R.OFFICE
+	var point := R.OFFICE
 	for row in field.game.village.layout.rows:
 		if row[L.OUT] and L.intersects(L.point(row),L.extent(row),L.yaw(row),R.OFFICE,R.HUB*0.5,0):
-			depot_at = R.ANNEX
+			point = R.ANNEX
 			break
+	locate_depot(point)
+
+func locate_depot(point: Vector2):
+	depot_at = point
 	if reserve_row:
 		reserve_row[0] = depot_at
 	depot.position = D.point(depot_at)
