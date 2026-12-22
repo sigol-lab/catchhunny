@@ -20,6 +20,13 @@ var previous_hit := [0.0,0.0]
 var was_finished := false
 var button_album: Button
 var enabled := true
+const Play = preload("res://jobs/playful.gd")
+const THEMES := ["햇살","꽃길","별밤"]
+var frame_style := 0
+var style_button: Button
+var auto_button: Button
+var next_duo := 0
+var last_duo := 0
 
 func setup(g) -> void:
 	font = g.font
@@ -35,8 +42,8 @@ func setup(g) -> void:
 	g.label_at(screen,"우리의 추억",26,19,26)
 	g.btn(screen,"저장 폴더",447,15,127,open_folder)
 	g.btn(screen,"닫기",706,15,105,toggle)
-	var auto_button: Button = g.btn(screen,"자동  ON",581,15,118,func(): enabled=not enabled)
-	auto_button.pressed.connect(func(): auto_button.text = "자동  ON" if enabled else "자동  OFF")
+	style_button = g.btn(screen,"프레임   ·   햇살",245,15,189,cycle_theme)
+	auto_button = g.btn(screen,"자동  ON",581,15,118,toggle_auto)
 	slide = TextureRect.new()
 	slide.position = Vector2(35,73)
 	slide.size = Vector2(770,493)
@@ -47,10 +54,61 @@ func setup(g) -> void:
 	g.btn(screen,"이전 사진",28,579,135,advance.bind(1))
 	g.btn(screen,"다음 사진",676,579,135,advance.bind(-1))
 	g.btn(screen,"집 액자에 걸기",482,579,176,set_picture)
+	if not g.test and not "--capture" in g.args:
+		load_preferences()
 	if not g.test and not "--capture" in g.args and FileAccess.file_exists("user://picture.txt"):
 		var chosen := FileAccess.get_file_as_string("user://picture.txt")
 		if chosen.begins_with(folder+"/") and chosen.ends_with("_frame.png") and not chosen.contains(".."):
 			g.home.image_path = chosen
+
+func load_preferences():
+	var cfg := ConfigFile.new()
+	var path := folder.path_join("preferences.cfg")
+	if FileAccess.file_exists(path) and cfg.load(path)==OK:
+		var value = cfg.get_value("album","automatic",true)
+		if value is bool:
+			enabled = value
+		value = cfg.get_value("album","frame",0)
+		if value is int and value>=0 and value<THEMES.size():
+			frame_style = value
+	auto_button.text = "자동  ON" if enabled else "자동  OFF"
+	style_button.text = "프레임   ·   "+THEMES[frame_style]
+
+func remember():
+	var cfg := ConfigFile.new()
+	cfg.set_value("album","automatic",enabled)
+	cfg.set_value("album","frame",frame_style)
+	if DirAccess.make_dir_recursive_absolute(folder)!=OK or cfg.save(folder.path_join("preferences.cfg"))!=OK:
+		caption.text = "설정을 저장할 수 없어요"
+
+func cycle_theme():
+	frame_style = (frame_style+1)%THEMES.size()
+	style_button.text = "프레임   ·   "+THEMES[frame_style]
+	caption.text = "다음 촬영부터 "+THEMES[frame_style]+" 프레임"
+	remember()
+
+func toggle_auto():
+	enabled = not enabled
+	auto_button.text = "자동  ON" if enabled else "자동  OFF"
+	caption.text = "둘의 동작과 완료 순간을 찍어요" if enabled else "P를 누를 때만 찍어요"
+	remember()
+
+func moment(g) -> String:
+	var kind: int = g.playtime.kind[0]
+	if kind not in Play.PAIR or kind!=g.playtime.kind[1]:
+		last_duo = 0
+		return ""
+	if last_duo==kind:
+		return ""
+	# Time the shutter to hand contact; walking poses can stay active.
+	var peak := 0.754 if kind==Play.Act.FIVE else 1.11
+	if g.playtime.time[0]<peak:
+		return ""
+	last_duo = kind
+	if Time.get_ticks_msec()<next_duo or not enabled or not g.hand_available() or busy:
+		return ""
+	next_duo = Time.get_ticks_msec()+45000
+	return ["꼭 안아 주던 날","우리 둘의 하이파이브","오늘도 고생했어","둘만의 춤","손잡고 한 걸음","오늘은 내가 업어 줄게","내 품에 쏙"][Play.PAIR.find(kind)]
 
 func set_picture() -> void:
 	if file_list.is_empty() or not slide.texture:
@@ -80,7 +138,8 @@ func toggle() -> void:
 	screen.visible = not screen.visible
 	if screen.visible:
 		file_list.clear()
-		for day in DirAccess.get_directories_at(folder):
+		var days := DirAccess.get_directories_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray()
+		for day in days:
 			for picture in DirAccess.get_files_at(folder.path_join(day)):
 				if picture.ends_with("_frame.png"):
 					file_list.append(folder.path_join(day).path_join(picture))
@@ -106,7 +165,7 @@ func advance(step: int) -> void:
 
 func manual() -> void:
 	var g = get_parent()
-	if not g.hud.visible or g.ledger.visible or g.board.visible or screen.visible:
+	if not g.hand_available():
 		return
 	capture("우리 둘의 하루")
 
@@ -120,10 +179,14 @@ func react(g) -> void:
 	if not g.hud.visible:
 		screen.hide()
 		return
-	if enabled and panel_buttons.visible and not g.test and not "--capture" in g.args:
+	var now := Time.get_ticks_msec()
+	var shared := moment(g)
+	if enabled and g.hand_available() and not g.test and not "--capture" in g.args:
 		if g.finished and not was_finished:
 			capture(g.Wallet.JOBS[g.job]+" 완료!")
-		elif Time.get_ticks_msec()>next_auto and (g.hit[0]>previous_hit[0] or g.hit[1]>previous_hit[1]):
+		elif not shared.is_empty():
+			capture(shared)
+		elif now>next_auto and (g.hit[0]>previous_hit[0] or g.hit[1]>previous_hit[1]):
 			next_auto = Time.get_ticks_msec()+30000
 			capture("오늘도 우당탕!")
 	was_finished = g.finished
@@ -142,6 +205,7 @@ func capture(title: String) -> void:
 	var filename := clock+"_"+str(Time.get_ticks_usec())+"_"+Crypto.new().generate_random_bytes(3).hex_encode()
 	var stem := path.path_join(filename)
 	var slot: int = g.my
+	var theme := frame_style
 	var place: String = g.Wallet.JOBS[g.job]
 	var unix_time := Time.get_unix_time_from_system()
 	var zone := Time.get_time_zone_from_system()
@@ -162,6 +226,7 @@ func capture(title: String) -> void:
 	var design := PhotoFrame.new()
 	design.texture = ImageTexture.create_from_image(picture)
 	design.when = day.replace("-",".")
+	design.style = theme
 	design.desc = title
 	design.font = font
 	target.add_child(design)
@@ -169,7 +234,7 @@ func capture(title: String) -> void:
 	var decorated := target.get_texture().get_image()
 	target.queue_free()
 	var record := {"date":now,"unix":unix_time,"offset_minutes":zone.bias,"camera":slot+1,
-		"job":place,"title":title}
+		"job":place,"title":title,"frame":THEMES[theme]}
 	var files := [stem+"_original.png",stem+"_frame.png",stem+".json"]
 	if not decorated or decorated.is_empty():
 		busy = false
@@ -204,6 +269,7 @@ class PhotoFrame:
 	extends Node2D
 	var texture: Texture2D
 	var when: String
+	var style := 0
 	var desc: String
 	var font: Font
 
@@ -227,20 +293,51 @@ class PhotoFrame:
 		draw_circle(Vector2(12,-3),3,INK)
 		draw_set_transform(Vector2.ZERO,0)
 
+	func star(p: Vector2,scale_size: float,tint: Color):
+		var points := PackedVector2Array()
+		for j in 8:
+			var length := scale_size if j%2==0 else scale_size*0.32
+			points.append(p+Vector2(cos(PI*j/4)*0.84,sin(PI*j/4))*length)
+		draw_colored_polygon(points,tint)
+
+	func flower(p: Vector2,r: float):
+		for j in 5:
+			draw_circle(p+Vector2.from_angle(j*TAU/5-PI/2)*r*0.71,r*0.54,Color("ed928f"),true,-1,true)
+		draw_circle(p,r*0.471,Color("ffe89c"),true,-1,true)
+
 	func _draw() -> void:
-		draw_rect(Rect2(0,0,1536,1056),CREAM)
+		var paper: Color = [CREAM,Color("ffede9"),Color("293756")][style]
+		var ink := INK if style<2 else CREAM
+		var stamp := GREEN if style==0 else Color("9a4260") if style==1 else Color("99dbd7")
+		draw_rect(Rect2(0,0,1536,1056),paper)
 		var slot := Rect2(48,48,1440,810)
-		draw_rect(slot.grow(5),INK)
+		draw_rect(slot.grow(5),ink)
 		var src := texture.get_size()
 		var scale_fit := minf(src.x/slot.size.x,src.y/slot.size.y)
 		var region := Rect2((src-slot.size*scale_fit)*0.5,slot.size*scale_fit)
 		draw_texture_rect_region(texture,slot,region)
-		draw_string(font,Vector2(70,945),desc,HORIZONTAL_ALIGNMENT_LEFT,1050,48,INK)
-		draw_string(font,Vector2(74,1007),"C A T C H    H U N N Y",HORIZONTAL_ALIGNMENT_LEFT,640,26,GREEN)
-		draw_string(font,Vector2(1045,978),when,HORIZONTAL_ALIGNMENT_RIGHT,410,49,INK)
+		draw_string(font,Vector2(70,945),desc,HORIZONTAL_ALIGNMENT_LEFT,1050,48,ink)
+		draw_string(font,Vector2(74,1007),"C A T C H    H U N N Y",HORIZONTAL_ALIGNMENT_LEFT,640,26,stamp)
+		draw_string(font,Vector2(1045,978),when,HORIZONTAL_ALIGNMENT_RIGHT,410,49,ink)
 		for i in 15:
 			draw_circle(Vector2(536+25*i,996+sin(i*0.52)*12),3.4,Color("eaa046"))
-		bee(Vector2(948,978),-0.21)
-		bee(Vector2(1441,59),0.35)
-		heart(Vector2(1008,934),1.48,Color("e96856"))
-		heart(Vector2(63,61),2.15,Color("f38561"))
+		match style:
+			0:
+				bee(Vector2(948,978),-0.21)
+				bee(Vector2(1441,59),0.35)
+				heart(Vector2(1008,934),1.48,Color("e96856"))
+				heart(Vector2(63,61),2.15,Color("f38561"))
+			1:
+				flower(Vector2(67,59),31)
+				flower(Vector2(132,49),19)
+				flower(Vector2(1456,849),31)
+				flower(Vector2(1490,800),19)
+				flower(Vector2(977,977),26)
+				heart(Vector2(1039,949),1.57,Color("d7567b"))
+			2:
+				for p in [Vector2(68,72),Vector2(1424,63),Vector2(1482,115),Vector2(976,981),Vector2(1034,939)]:
+					star(p,31,Color("ffce6f"))
+					star(p+Vector2(31,-32),14,CREAM)
+				for i in 27:
+					var x := 57+i*53
+					star(Vector2(x,19+4*sin(i*1.83)),5+(i%3)*1.83,Color("b6e8e6"))
