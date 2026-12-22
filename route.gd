@@ -9,6 +9,10 @@ const FENCE := "ffecc1"
 var g
 var ground := StaticBody3D.new()
 var labels := []
+var walls := Node3D.new()
+var cutaways := []
+var tinted := {}
+var room_build := false
 var receiver := []
 var gates := []
 var room_fronts := []
@@ -42,7 +46,7 @@ func sign_text(owner: Node3D, where: Vector3, text: String, tint: String, size :
 func barrier(pos: Vector3, size: Vector3, color: String, draw_mesh := true) -> void:
 	g.solid(ground,pos,size)
 	if draw_mesh:
-		g.box(self,pos,size,color,0.066)
+		g.box(walls if room_build else self,pos,size,color,0.066)
 
 func room_coordinates(i: int, end: bool) -> Vector3:
 	var room := floori(i/5.0)
@@ -52,6 +56,8 @@ func room_coordinates(i: int, end: bool) -> Vector3:
 	var j: int = [1,0,3,2,4][i%5] if end else i%5
 	var x: float = [8.86,13.26,8.86,13.26,11.04][j]
 	var z: float = [-2.31,-2.31,2.31,2.31,0.18][j]
+	if end and j==4:
+		x += 0.36
 	return Vector3(x*s,0,depth+z)
 
 func build(game) -> void:
@@ -59,6 +65,7 @@ func build(game) -> void:
 	name = "HunnyCrossing"
 	badge_font.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	add_child(ground)
+	add_child(walls)
 	glass.albedo_color = Color("73dce290")
 	glass.roughness = 0.21
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -110,7 +117,9 @@ func build(game) -> void:
 			sign_text(self,Vector3(4.81*s,4.79,z),"출발" if z==-9 else "새집",g.TEAL,0.0085)
 	for destination in [false,true]:
 		for room in range(4):
+			room_build = true
 			build_room(room,destination)
+			room_build = false
 		var dock_z := END_CENTER.z if destination else START_CENTER.z
 		for s in [-1,1]:
 			g.box(self,Vector3(3*s,0.034,dock_z),Vector3(0.14,0.015,8.5),FENCE,0)
@@ -129,6 +138,43 @@ func build(game) -> void:
 		label.visibility_range_end = 13.0
 		labels.append(label)
 	g.batch_props(self)
+	for piece in walls.get_children():
+		if piece.position.y<0.16:
+			continue
+		var material: StandardMaterial3D = piece.material_override
+		if not tinted.has(material):
+			var tint: StandardMaterial3D = material.duplicate()
+			tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			tint.albedo_color.a = 0.17
+			tinted[material] = tint
+		var aabb: AABB = piece.transform*piece.get_aabb()
+		cutaways.append([piece,aabb.grow(0.35),material,tinted[material],false])
+
+func sightline(camera: Camera3D) -> void:
+	# Fade only the nearby geometry between the camera and the hands/players.
+	# Physics bodies and all other players' views are unchanged.
+	var points: Array[Vector3] = []
+	for i in 2:
+		var person: Vector3 = g.players[i].position
+		if g.seat[i] or person.distance_to(camera.position)>14.4:
+			continue
+		points.append(person+Vector3.UP*0.44)
+		points.append(person+Vector3.UP*1.34)
+		if g.job==3 and g.grabbing[i]>=0:
+			points.append(g.loads[g.grabbing[i]].position)
+			points.append(g.grip_world(g.grabbing[i],g.grip_side[i]))
+	for item in cutaways:
+		var block: AABB = item[1]
+		if block.get_center().distance_squared_to(camera.position)>420:
+			continue
+		var fade := false
+		for point in points:
+			if block.intersects_segment(camera.position,point)!=null:
+				fade = true
+				break
+		if item[4]!=fade:
+			item[0].material_override = item[3] if fade else item[2]
+			item[4] = fade
 
 # Two connected wings around the loading court. The party walls have a
 # second doorway. The glass verandas create an optional shorter way out.
@@ -142,9 +188,9 @@ func build_room(idx: int, destination: bool) -> void:
 	var gate: float = WIDTHS[idx]
 	room_fronts.append(Vector3(s*6.34,0,z))
 	gates.append(Vector3(s*6.34,0,z+offset))
-	g.box(self,Vector3(x,0.03,z),Vector3(9.6,0.021,9.83),Catalog.LIGHTS[idx],0)
+	g.box(walls,Vector3(x,0.03,z),Vector3(9.6,0.021,9.83),Catalog.LIGHTS[idx],0)
 	for k in range(-4,5):
-		g.box(self,Vector3(x,0.041,z+k*1.03),Vector3(9.46,0.003,0.021),"c59973",0)
+		g.box(walls,Vector3(x,0.041,z+k*1.03),Vector3(9.46,0.003,0.021),"c59973",0)
 	barrier(Vector3(s*15.77,1.41,z),Vector3(0.4,2.82,9.98),tint)
 	for side in [-1,1]:
 		var wall_z: float = z+side*4.92
@@ -156,39 +202,39 @@ func build_room(idx: int, destination: bool) -> void:
 		var edge: float = offset+side*gate*0.5
 		var half: float = (4.95-edge*side)*0.5
 		barrier(Vector3(s*6.34,1.13,z+edge+side*half),Vector3(0.25,2.26,half*2),tint)
-		g.box(self,Vector3(s*6.34,1.35,z+edge+side*0.06),Vector3(0.38,2.7,0.23),FENCE)
+		g.box(walls,Vector3(s*6.34,1.35,z+edge+side*0.06),Vector3(0.38,2.7,0.23),FENCE)
 		# Recessed windows with a sill and a slatted sun shade.
 		var pos := Vector3(s*15.53,1.75,z+side*2.46)
-		g.box(self,pos,Vector3(0.22,1.54,2.28),FENCE)
-		g.box(self,pos-Vector3.RIGHT*0.14*s,Vector3(0.11,1.38,2.12),"87babc")
-		g.box(self,pos-Vector3.RIGHT*0.21*s,Vector3(0.12,1.39,0.082),FENCE)
-		g.box(self,pos-Vector3.RIGHT*0.23*s,Vector3(0.12,0.09,2.14),FENCE)
-		g.box(self,pos-Vector3(s*0.16,0.79,0),Vector3(0.47,0.14,2.4),FENCE)
+		g.box(walls,pos,Vector3(0.22,1.54,2.28),FENCE)
+		g.box(walls,pos-Vector3.RIGHT*0.14*s,Vector3(0.11,1.38,2.12),"87babc")
+		g.box(walls,pos-Vector3.RIGHT*0.21*s,Vector3(0.12,1.39,0.082),FENCE)
+		g.box(walls,pos-Vector3.RIGHT*0.23*s,Vector3(0.12,0.09,2.14),FENCE)
+		g.box(walls,pos-Vector3(s*0.16,0.79,0),Vector3(0.47,0.14,2.4),FENCE)
 		for k in [-1,1]:
-			g.box(self,pos+Vector3(-s*0.19,0,k*1.28),Vector3(0.22,1.58,0.39),tint,0.09)
+			g.box(walls,pos+Vector3(-s*0.19,0,k*1.28),Vector3(0.22,1.58,0.39),tint,0.09)
 		if idx!=0 and (side==-inward or idx==3):
 			var len_z := 3.16 if idx==1 else 3.68
 			var wall := Vector3(s*11.04,1.02,z+side*(4.85-len_z/2))
 			barrier(wall,Vector3(0.26,2.04,len_z),tint)
-			g.box(self,wall+Vector3.UP*1.04,Vector3(0.34,0.09,len_z+0.12),FENCE)
+			g.box(walls,wall+Vector3.UP*1.04,Vector3(0.34,0.09,len_z+0.12),FENCE)
 	# No solid lintel over the high furniture. Trim frames the opening.
-	g.box(self,Vector3(s*6.34,2.8,z+offset),Vector3(0.44,0.25,gate+0.58),FENCE)
-	var tag := sign_text(self,Vector3(s*6.34,3.19,z+offset),("새집 " if destination else "")+Catalog.ROOMS[idx],tint,0.007)
-	tag.visibility_range_begin = 4.0
+	g.box(walls,Vector3(s*6.34,2.8,z+offset),Vector3(0.44,0.25,gate+0.58),FENCE)
+	var tag := sign_text(self,Vector3(s*6.34,3.19,z+offset),("새집 " if destination else "")+Catalog.ROOMS[idx],tint,0.0051)
+	tag.visibility_range_begin = 5.2
 	tag.visibility_range_end = 15.0
 	signs.append(tag)
 	if idx in [1,3] or (idx==2 and destination):
 		var at := Vector3(s*3.56,0,z+offset)
-		g.box(self,at+Vector3(s*1.33,0.034,0),Vector3(2.81,0.02,5.63),"d3b38f",0)
+		g.box(walls,at+Vector3(s*1.33,0.034,0),Vector3(2.81,0.02,5.63),"d3b38f",0)
 		for k in [-1,1]:
 			barrier(at+Vector3(0,1.03,k*1.94),Vector3(0.24,2.06,1.65),tint)
-			g.box(self,at+Vector3(0,2.09,k*1.94),Vector3(0.32,0.09,1.71),FENCE)
+			g.box(walls,at+Vector3(0,2.09,k*1.94),Vector3(0.32,0.09,1.71),FENCE)
 		build_glass(at)
 
 func partition(a: float,b: float,z: float,s: int,color: String) -> void:
 	var pos := Vector3((a+b)*0.5*s,0.93,z)
 	barrier(pos,Vector3(b-a,1.86,0.2),color)
-	g.box(self,pos+Vector3.UP*0.94,Vector3(b-a+0.06,0.1,0.24),FENCE)
+	g.box(walls,pos+Vector3.UP*0.94,Vector3(b-a+0.06,0.1,0.24),FENCE)
 
 func build_glass(at: Vector3) -> void:
 	var pane := StaticBody3D.new()

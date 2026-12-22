@@ -30,6 +30,12 @@ var bin_labels := []
 
 signal round_started
 
+func cab_breakable() -> bool:
+	return job in [Job.BIG_MOVE,Job.HOME,Job.MOVE]
+
+func wave_out(i: int) -> bool:
+	return acting[i] and cab_breakable() and bool(cab_damage & (1<<(0 if driver==i else 1)))
+
 func job_uses_tires() -> bool:
 	return job in [Job.BIG_MOVE,Job.BIG_WASH,Job.HOME]
 

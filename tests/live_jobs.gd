@@ -75,7 +75,28 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 			if p==0 and age>0.46 and not used:
 				send.call("ride")
 				used = true
-			if g.held[0]<0 and wet:
+			if g.held[0]<0 and wet and g.shifts.cards.has(4):
+				change(10)
+		10:
+			if age>0.34:
+				send.call("vote6")
+				change(11)
+		11:
+			if g.job==6 and g.shifts.cards.has(5) and g.shifts.cards.has(4):
+				change(12)
+		12:
+			if age>0.3:
+				send.call("vote104")
+				change(13)
+		13:
+			if g.job==4 and g.spots[3].value>=1.0 and g.spots[15].value>=1.0 and g.in_pad() and g.nozzle[1]==0:
+				change(14)
+		14:
+			if age>0.3:
+				send.call("vote105")
+				change(15)
+		15:
+			if g.job==5 and g.route.shattered&1 and g.held==[-1,-1]:
 				change(16)
 		16:
 			return age>0.9-0.47*p

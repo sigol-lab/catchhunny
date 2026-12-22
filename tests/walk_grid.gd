@@ -2,7 +2,7 @@ extends RefCounted
 
 # Build a test-only walking grid from solid geometry. Used by control replays.
 var grid := AStarGrid2D.new()
-const STEP := 0.25
+const STEP := 0.20
 var static_mask := []
 
 func at(p: Vector3) -> Vector2i:
@@ -45,8 +45,8 @@ func block(body: CollisionObject3D, padding: float) -> void:
 		if pos.y+v.y<0.1 or pos.y-v.y>1.52:
 			continue
 		var ext := v+Vector3(padding,0,padding)
-		var low := at(pos-ext)
-		var high := at(pos+ext)
+		var low := Vector2i((Vector2(pos.x-ext.x,pos.z-ext.z)/STEP).ceil())
+		var high := Vector2i((Vector2(pos.x+ext.x,pos.z+ext.z)/STEP).floor())
 		grid.fill_solid_region(Rect2i(low,high-low+Vector2i.ONE).intersection(grid.region),true)
 
 func init(g, margin := 0.39):

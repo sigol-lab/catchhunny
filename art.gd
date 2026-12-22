@@ -115,7 +115,7 @@ func doll(body: Node3D, index: int) -> Dictionary:
 		ball(ear,Vector3(0,0.05,0),Vector3(0.24,0.25 if index == 0 else 0.48,0.23),color)
 		ball(ear,Vector3(0,0.08,0.075),Vector3(0.13,0.13 if index == 0 else 0.29,0.12),trim)
 		var hand := group(root,Vector3(0.4*s,0.78,0))
-		ball(hand,Vector3(0,-0.13,0),Vector3(0.24,0.46,0.26),color)
+		ball(hand,Vector3(0,-0.149,0),Vector3(0.24,0.405,0.26),color)
 		ball(hand,Vector3(0,-0.31,0),Vector3(0.255,0.26,0.27),MILK)
 		hands.append(hand)
 		boots.append(box(root,Vector3(0.2*s,0.17,0.035),Vector3(0.32,0.34,0.46),trim,0.14))
@@ -141,6 +141,63 @@ func couch_model(n: Node3D) -> void:
 		for z in [-0.36,0.36]:
 			box(n,Vector3(s*0.94,-0.44,z),Vector3(0.16,0.2,0.16),WOOD)
 
+var panes := []
+var helm: Node3D
+var stop_lights := []
+var wipers := []
+var lamps := []
+var glass_fx := []
+
+func cab(n: Node3D) -> void:
+	# Open the cab. Occupants stay attached to the moving truck on both PCs.
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color("5798a733")
+	glass.roughness = 0.19
+	for i in 4:
+		var side := -1 if i%2==0 else 1
+		var panel := group(n,Vector3(side*1.22 if i<2 else 0,1.79,-1.18 if i<2 else -1.19+side*0.69))
+		if i<2:
+			panel.rotation.y = -side*PI/2
+		var width := 1.27 if i<2 else 2.4
+		var pane := box(panel,Vector3.ZERO,Vector3(width,0.84,0.036),MILK,0.018)
+		pane.material_override = glass
+		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for k in 2:
+			var gleam := box(panel,Vector3(-width*0.34+k*0.12,0.13,0),Vector3(0.046,0.45-0.13*k,0.044),MILK,0.012)
+			gleam.rotation.z = -0.46
+			gleam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		panes.append(panel)
+	for side in [-1,1]:
+		box(n,Vector3(0.61*side,1.39,-0.75),Vector3(0.85,0.57,0.2),"98553e",0.097)
+		box(n,Vector3(0.61*side,1.56,-0.71),Vector3(0.56,0.25,0.22),"c76c44",0.1)
+		box(n,Vector3(side*1.307,1.7,-1.65),Vector3(0.29,0.05,0.065),DARK)
+		box(n,Vector3(side*1.384,1.21,-0.75),Vector3(0.05,0.084,0.26),MILK)
+		var arm := group(n,Vector3(side*0.54,1.43,-1.921))
+		wipers.append(arm)
+		box(arm,Vector3(-0.17,0.046,0),Vector3(0.74,0.045,0.037),DARK).rotation.z = -0.2
+		lamps.append(box(n,Vector3(side*1.03,1.08,-2.59),Vector3(0.48,0.28,0.14),MILK,0.06))
+	helm = group(n,Vector3(-0.59,1.44,-1.63))
+	var wheel := TorusMesh.new()
+	wheel.inner_radius = 0.21
+	wheel.outer_radius = 0.254
+	wheel.rings = 22
+	wheel.ring_segments = 10
+	piece(helm,wheel,Vector3.ZERO,DARK).rotation.x = PI/2
+	for j in 3:
+		var spoke := group(helm)
+		spoke.rotation.z = j*TAU/3
+		box(spoke,Vector3(0,0.1,0),Vector3(0.048,0.23,0.045),DARK)
+	ball(helm,Vector3.ZERO,Vector3(0.14,0.14,0.086),RED)
+	box(n,Vector3(0,1.38,-1.77),Vector3(2.31,0.14,0.25),DARK,0.065)
+	box(n,Vector3(0,0.93,-2.58),Vector3(1.05,0.32,0.089),DARK)
+	for y in [0.85,0.94,1.03]:
+		box(n,Vector3(0,y,-2.63),Vector3(0.9,0.03,0.03),"acbfb6")
+	for z in [-2.69,2.7]:
+		box(n,Vector3(0,0.57,z),Vector3(0.72,0.22,0.05),"fec95b")
+		for x in [-0.28,0.28]:
+			ball(n,Vector3(x,0.6,z+0.023*signf(z)),Vector3.ONE*0.041,DARK)
+
 func truck_model(n: Node3D) -> Array:
 	var wheels := []
 	box(n,Vector3(0,0.58,0),Vector3(2.82,0.45,5.18),TEAL,0.14)
@@ -148,14 +205,13 @@ func truck_model(n: Node3D) -> Array:
 	for i in 9:
 		box(n,Vector3((i-4)*0.3,0.916,1.04),Vector3(0.283,0.045,2.95), "dda66c" if i%2 else "d3975c",0.01)
 	box(n,Vector3(0,1.07,-1.48),Vector3(2.76,0.72,2.19),TEAL,0.16)
-	box(n,Vector3(0,1.76,-1.18),Vector3(2.51,1.05,1.56),"385569",0.22)
+	cab(n)
 	box(n,Vector3(0,2.29,-1.18),Vector3(2.73,0.24,1.8),MILK,0.11)
 	box(n,Vector3(0,0.53,2.61),Vector3(2.86,0.21,0.14),MILK)
 	for s in [-1,1]:
 		box(n,Vector3(s*1.36,1.035,1),Vector3(0.11,0.35,3.04),TEAL)
 		box(n,Vector3(s*1.36,1.22,1),Vector3(0.14,0.055,3.04),MILK)
-		box(n,Vector3(s*1.14,0.7,2.59),Vector3(0.36,0.15,0.09),RED)
-		box(n,Vector3(s*1.03,1.08,-2.59),Vector3(0.48,0.28,0.14),MILK,0.06)
+		stop_lights.append(box(n,Vector3(s*1.14,0.7,2.59),Vector3(0.36,0.15,0.09),RED))
 		box(n,Vector3(s*1.43,1.65,-1.72),Vector3(0.22,0.35,0.18),TEAL)
 		for z in [-1.86,-0.54]:
 			box(n,Vector3(s*1.19,1.77,z),Vector3(0.14,0.98,0.16),TEAL)

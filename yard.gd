@@ -14,6 +14,7 @@ var hud: Panel
 var ledger: Panel
 var board: Panel
 var job_buttons := []
+var resume_buttons := {}
 var board_note: Label
 var task_button: Button
 var keys_label: Label
@@ -238,7 +239,7 @@ func build_board() -> void:
 	board = panel(144,108,992,530)
 	board.hide()
 	label_at(board,"오늘은 어떤 일을 할까요?",30,20,29)
-	label_at(board,"두 사람이 같은 의뢰를 고르면 새로 시작해요. 저장한 돈과 앨범은 유지돼요.",30,74,16,"785548")
+	label_at(board,"본편은 의뢰마다 자동 저장돼요. 둘이 ‘새로’를 고르면 그 의뢰의 이전 진행을 지워요.",30,74,16,"785548")
 	btn(board,"닫기",858,21,102,toggle_board)
 	var descriptions := ["한 번 싣고 함께 하역해요","거품과 물을 바꾸며 씻어요","같은 색 통에 던져 넣어요",
 		"살림 20개 · 두 채의 집 · 시골길","손님 차 6대 · 세척부터 출고까지","쓰레기 60개 · 얼룩 24곳 · 저택"]
@@ -251,6 +252,9 @@ func build_board() -> void:
 		label_at(board,descriptions[j],x,y+68,15)
 		var b := btn(board,"고르기",x,y+105,285,select_job.bind(j))
 		job_buttons.append(b)
+		if j in Shifts.JOBS:
+			resume_buttons[j] = btn(board,"이어서",x+104,y+105,181,select_job.bind(Shifts.RESUME+j))
+			resume_buttons[j].hide()
 	job_buttons.append(btn(board,"우리 집",669,21,175,select_job.bind(Job.HOME)))
 	board_note = label_at(board,"",32,476,17,"24645e")
 
@@ -273,14 +277,27 @@ func show_work() -> void:
 	minimap.enlarged = false
 
 func work_ui() -> void:
-	if votes[1-my]>=0 and votes[1-my]<Wallet.JOBS.size():
-		board_note.text = "상대가 고른 일    ·    "+Wallet.JOBS[votes[1-my]]
+	var other_choice: int = votes[1-my]
+	var id := other_choice % Shifts.RESUME
+	if shifts.problem:
+		board_note.text = "진행을 저장하지 못했어요. 호스트 저장 공간을 확인한 뒤 다시 골라 주세요."
+	elif other_choice>=0 and id<Wallet.JOBS.size():
+		board_note.text = "상대가 고른 일    ·    "+Wallet.JOBS[id]+("    ·    이어서" if other_choice>=Shifts.RESUME else "")
 	elif votes[my]>=0:
 		board_note.text = "상대가 선택할 때까지 기다려요.   선택한 버튼을 다시 누르면 취소돼요."
 	else:
 		board_note.text = "둘 다 같은 일을 선택하면 시작합니다."
 	for i in job_buttons.size():
 		job_buttons[i].text = "선택 취소" if votes[my]==i else ("같이 시작" if votes[1-my]==i else ("다시 하기" if i==job else "고르기"))
+	for j in resume_buttons:
+		var b: Button = resume_buttons[j]
+		b.visible = shifts.cards.has(j) and j!=job
+		job_buttons[j].size.x = 92 if b.visible else 285
+		if b.visible:
+			var seconds: int = shifts.cards[j][1]
+			var index: int = j+Shifts.RESUME
+			job_buttons[j].text = "취소" if votes[my]==j else "새로"
+			b.text = "선택 취소" if votes[my]==index else ("같이 이어서" if other_choice==index else "이어서  %02d분 %02d초"%[seconds/60,seconds%60])
 	job_buttons[Job.HOME].text = "취소 · 우리 집" if votes[my]==Job.HOME else ("같이 집에 가기" if votes[1-my]==Job.HOME else "우리 집으로")
 	job_buttons[Job.HOME].disabled = job==Job.HOME
 	if votes[1-my]>=0:
@@ -379,7 +396,7 @@ func build_menu() -> void:
 	info.size.x = 440
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
-	label_at(menu,"온라인 2인   /   v0.6",302,521,15,"946849")
+	label_at(menu,"온라인 2인   /   v0.7",302,521,15,"946849")
 	manual = panel(50,130,498,446)
 	manual.hide()
 	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)
@@ -556,6 +573,7 @@ func close_game() -> void:
 	if closing:
 		return
 	closing = true
+	shifts.save_current(self)
 	sound.stop_all()
 	link.close()
 	await get_tree().create_timer(0.16).timeout
@@ -608,6 +626,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			request(keys[e.keycode])
 
 func _physics_process(dt: float) -> void:
+	if closing:
+		return
 	link.poll()
 	if test:
 		smoke(dt)
@@ -626,8 +646,8 @@ func _physics_process(dt: float) -> void:
 		simulate(dt)
 
 func prompt() -> String:
-	if save_error or not book.writable:
-		return "가계부 저장 오류  ·  호스트의 저장 폴더를 확인하세요"
+	if save_error or not book.writable or shifts.problem:
+		return "저장 오류  ·  호스트의 저장 폴더를 확인하세요"
 	if my==1 and Time.get_ticks_msec()-last_frame > 950:
 		return "상대의 신호를 기다리고 있어요…"
 	if finished:
@@ -692,6 +712,8 @@ func _process(dt: float) -> void:
 	cam.follow(self,dt)
 	if job==Job.HOME:
 		home.space.see_inside(cam,players)
+	elif job in [Job.BIG_MOVE,Job.BIG_CLEAN] and route:
+		route.sightline(cam)
 	for i in 2:
 		tags[i].visible = not ledger.visible and not board.visible and not album.screen.visible and not cam.is_position_behind(players[i].position) and (i==my or online)
 		tags[i].text = str(i+1)+"P"+("  나" if i==my else "")
@@ -717,7 +739,7 @@ func smoke(dt: float) -> void:
 		if not pilot:
 			pilot = load("res://tests/live_jobs.gd").new()
 		if pilot.step(self,my,dt,request):
-			print("PASS 2PC 6-van job, spray, votes, glass break and throw")
+			print("PASS 2PC 6-van job, spray, votes, glass break, throw and two saved jobs resumed")
 			get_tree().quit(0)
 		return
 	if move_test:

@@ -22,6 +22,8 @@ var guest_rows := []
 var syncing := false
 var home := preload("res://home/controller.gd").new()
 var allowance := 8.0
+const Shifts = preload("res://shifts.gd")
+var shifts := Shifts.new()
 
 func configure_work(next: int, view_only: bool) -> void:
 	super.configure_work(next,view_only)
@@ -50,6 +52,7 @@ func open_room(is_host: bool, text: String) -> void:
 	started = true
 	room_code = ""
 	book = Wallet.new()
+	shifts = Shifts.new()
 	home.reset()
 	if "--smoke" in OS.get_cmdline_user_args():
 		var isolated := OS.get_environment("CH_TEST_INVITE").get_base_dir()
@@ -72,6 +75,7 @@ func open_room(is_host: bool, text: String) -> void:
 	link.start(is_host,text)
 
 func leave_room(reason := "") -> void:
+	shifts.save_current(self)
 	link.close()
 	online = false
 	started = false
@@ -122,6 +126,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				pulling = [false,false]
 				acting = [false,false]
 				physics_pause(true)
+				shifts.save_current(self)
 				for obj in items:
 					obj.freeze = true
 				quality = ""
@@ -156,6 +161,8 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 
 func sync_book() -> void:
 	decorate()
+	if my==0:
+		shifts.refresh(self)
 	if job==Job.HOME and home.space:
 		home.space.apply(home.layout)
 	book_changed.emit()
@@ -200,6 +207,11 @@ func receive_book(payload: PackedByteArray) -> void:
 		book_changed.emit()
 
 func receive_world(body: PackedByteArray) -> void:
+	if body.size()<=1024:
+		var d = JSON.parse_string(body.get_string_from_utf8())
+		if d is Dictionary and d.get("type")=="shifts":
+			shifts.receive(d)
+			return
 	home.receive(body)
 
 func request(key: String) -> void:
@@ -210,9 +222,22 @@ func request(key: String) -> void:
 	else:
 		link.send("A",key.to_ascii_buffer())
 
+func vote(i: int, choice: int) -> void:
+	if choice>=Shifts.RESUME:
+		var id := choice-Shifts.RESUME
+		if id==job or not shifts.cards.has(id):
+			return
+	elif choice<0 or choice>=Wallet.JOBS.size() or (choice==Job.HOME and job==Job.HOME):
+		return
+	votes[i] = -1 if votes[i]==choice else choice
+	if votes[0]>=0 and votes[0]==votes[1]:
+		shifts.agree(self,choice)
+
 func decide(i: int,key: String) -> void:
-	if key in ["vote0","vote1","vote2","vote3","vote4","vote5","vote6"]:
-		vote(i,int(key.right(1)))
+	if key.begins_with("vote"):
+		var name_id := key.trim_prefix("vote")
+		if name_id.length()<=3 and name_id.is_valid_int():
+			vote(i,int(name_id))
 	elif job==Job.HOME and home.consume(i,key):
 		return
 	elif key in ["buy0","buy1","buy2"]:
@@ -233,7 +258,7 @@ func encode_state() -> PackedByteArray:
 		fields.append_array([v.x,v.y,v.z,q.x,q.y,q.z,q.w])
 	fields.append_array([carried[0],carried[1],int(seat[0]),int(seat[1]),driver,
 		int(belted),int(finished),speed,motion[0].x,motion[0].y,hit[0],hit[1],
-		punch[0],punch[1],int(pulling[0]),int(pulling[1]),int(save_error),int(parked)])
+		punch[0],punch[1],int(pulling[0]),int(pulling[1]),int(save_error),int(parked)|(cab_damage<<1)])
 	fields.append_array([job,round_id,votes[0],votes[1],int(acting[0]),int(acting[1]),work_done,horn,elapsed])
 	if job==Job.WASH:
 		fields.append_array([int(foam_mode[0]),int(foam_mode[1]),aiming[0],aiming[1]])
@@ -360,7 +385,8 @@ func receive_state(payload: PackedByteArray) -> void:
 	punch = [f[40],f[41]]
 	pulling = [bool(f[42]),bool(f[43])]
 	save_error = bool(f[44])
-	parked = bool(f[45])
+	parked = bool(int(f[45])&1)
+	cab_damage = (int(f[45])>>1)&15
 	last_frame = Time.get_ticks_msec()
 
 func simulate(dt: float) -> void:
@@ -370,6 +396,7 @@ func simulate(dt: float) -> void:
 			motion[1] = Vector2.ZERO
 			acting[1] = false
 		tick(dt)
+		shifts.advance(self,dt)
 		if online and Engine.get_physics_frames()%2==0:
 			link.send("F",encode_state())
 	elif motion[1] != last_direction or now-last_sent>=33:

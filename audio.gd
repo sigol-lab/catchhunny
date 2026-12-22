@@ -64,6 +64,8 @@ func hear(g) -> void:
 	rising("belt",g.belted,"buckle")
 	rising("pay",g.finished,"delivery",-14)
 	rising("horn",g.horn>0.02,"horn",-21)
+	for i in 4:
+		rising("pane"+str(i),bool(g.cab_damage&(1<<i)),"glass",-17)
 	rising("park",g.parked,"order")
 	rising("grab",g.carried.has(1) or g.carried.has(-1) or g.held[0]>=0 or g.held[1]>=0 or g.grabbing[0]>=0 or g.grabbing[1]>=0,"grab")
 	rising("grab_peer",g.pulling.has(true),"tug")

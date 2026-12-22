@@ -61,6 +61,9 @@ func record(who: int, item: int, job := 0) -> bool:
 	var next := data.duplicate(true)
 	if item >= 0:
 		next.owned.append(item)
+	elif next.get("shifts") is Dictionary:
+		# The reward and removal of the saved job commit in the same file.
+		next.shifts.erase(str(job))
 	next.cash += change
 	next.rows.push_front([Time.get_datetime_string_from_system(false,true),who,
 		JOBS[job] if item < 0 else ITEMS[item],change,next.cash])

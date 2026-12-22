@@ -42,6 +42,11 @@ var lean := [Vector2.ZERO,Vector2.ZERO]
 var lean_rate := [Vector2.ZERO,Vector2.ZERO]
 var land := [0.0,0.0]
 var air := [false,false]
+var clock_time := 0.0
+var cab_damage := 0
+var cab_turn := 0.0
+var last_speed := 0.0
+var last_cab := 0
 
 func create_game(host: bool) -> void:
 	landscape()
@@ -91,7 +96,13 @@ func create_game(host: bool) -> void:
 		add_child(p)
 		p.collision_layer = 8
 		p.collision_mask = 15
-		solid(p,Vector3(0,0.78,0),Vector3(0.64,1.52,0.64))
+		var hitbox := CollisionShape3D.new()
+		var shape := CapsuleShape3D.new()
+		shape.height = 1.52
+		shape.radius = 0.34
+		hitbox.shape = shape
+		hitbox.position.y = 0.78
+		p.add_child(hitbox)
 		players.append(p)
 		var doll := doll(p,players.size()-1)
 		dolls.append(doll)
@@ -111,6 +122,15 @@ func decorate() -> void:
 		h.visible = 2 in book.data.owned
 
 func reset_yard() -> void:
+	cab_damage = 0
+	last_cab = 0
+	cab_turn = 0
+	last_speed = 0
+	for pane in panes:
+		pane.show()
+	for part in glass_fx:
+		part[0].queue_free()
+	glass_fx.clear()
 	truck.transform = Transform3D(Basis.IDENTITY,START)
 	driver = -1
 	horn = 0
@@ -146,6 +166,37 @@ func near_truck(i: int) -> bool:
 	var pos := truck.to_local(players[i].position)
 	return absf(pos.x) < 3.8 and absf(pos.z) < 4.4
 
+func clear_pose(body: CollisionObject3D, pose: Transform3D) -> bool:
+	var space := get_world_3d().direct_space_state
+	for child in body.get_children():
+		if child is CollisionShape3D:
+			var query := PhysicsShapeQueryParameters3D.new()
+			query.shape = child.shape
+			query.transform = pose*child.transform
+			query.collision_mask = 1|2|4|8|32
+			query.exclude = [body.get_rid()]
+			if not space.intersect_shape(query,1).is_empty():
+				return false
+	return true
+
+func exit_spot(i: int) -> Vector3:
+	var p := players[i]
+	var space := get_world_3d().direct_space_state
+	for z in [1.05,-1.28,2.42,0.0,-2.38,3.32,-3.32]:
+		for side in [SIDES[i],-SIDES[i]]:
+			var exit := truck.to_global(Vector3(2.08*side if absf(z)<3 else 0.71*side,0.02,z))
+			if not bounds.grow(-0.42).has_point(Vector2(exit.x,exit.z)):
+				continue
+			if not clear_pose(p,Transform3D(p.basis,exit)):
+				continue
+			var ray := PhysicsRayQueryParameters3D.create(truck.position+Vector3.UP,exit+Vector3.UP,1)
+			if space.intersect_ray(ray).is_empty():
+				return exit
+	return Vector3.INF
+
+func cab_breakable() -> bool:
+	return true
+
 func act(i: int, key: String) -> void:
 	var j := 1-i
 	var p := players[i]
@@ -156,12 +207,11 @@ func act(i: int, key: String) -> void:
 		return
 	if key == "ride" and not carried[i]:
 		if seat[i] and absf(speed) < 0.45:
+			var exit := exit_spot(i)
+			if not exit.is_finite():
+				return
 			seat[i] = false
 			p.collision_layer = 8
-			var side: int = SIDES[i]
-			var exit := truck.to_global(Vector3(2.08*side,0.02,1.05))
-			if not bounds.grow(-0.55).has_point(Vector2(exit.x,exit.z)):
-				exit = truck.to_global(Vector3(-2.08*side,0.02,1.05))
 			p.position = exit
 			if driver == i:
 				driver = j if seat[j] else -1
@@ -174,6 +224,9 @@ func act(i: int, key: String) -> void:
 				driver = i
 		return
 	if seat[i]:
+		if key=="punch" and cab_breakable() and punch[i]<=0:
+			cab_damage |= 1<<(0 if driver==i else 1)
+			punch[i] = 0.6
 		if key=="jump" and horn<=0.0:
 			horn = 0.56
 		return
@@ -193,6 +246,12 @@ func act(i: int, key: String) -> void:
 				pulling[i] = false
 	elif key == "punch" and punch[i] <= 0 and not carried[i]:
 		punch[i] = 0.55
+		if cab_breakable():
+			var off := truck.to_local(p.position)
+			if absf(off.z+1.18)<0.95 and absf(off.x)<2.69:
+				cab_damage |= 1<<(0 if off.x<0 else 1)
+			elif absf(off.x)<1.34 and off.z< -2.6 and off.z> -3.48:
+				cab_damage |= 4
 		if not seat[j] and delta.length()<2.1:
 			carried[j] = 0
 			pulling = [false,false]
@@ -220,7 +279,7 @@ func walk(i: int, dt: float) -> void:
 	hit[i] = maxf(0,hit[i]-dt)
 	punch[i] = maxf(0,punch[i]-dt)
 	if seat[i]:
-		p.position = truck.to_global(Vector3(0.62*SIDES[i],1.1,-1.16))
+		p.position = truck.to_global(Vector3(-0.59 if driver==i else 0.59,1.1,-1.16))
 		return
 	var dir := Vector3(motion[i].x,0,motion[i].y)
 	var pace := walk_speed(i)
@@ -297,6 +356,27 @@ func job_uses_tires() -> bool:
 func fitted(k: int) -> bool:
 	return (equipment & (1<<(k-28)))!=0
 
+func stumble(p: int) -> void:
+	carried[p] = 0
+	pulling = [false,false]
+	hit[p] = 0.62
+
+func bumper() -> void:
+	if absf(speed)<1.35:
+		return
+	var heading := -signf(speed)
+	for i in 2:
+		if seat[i] or hit[i]>0 or players[i].collision_layer==0:
+			continue
+		var off := truck.to_local(players[i].position)
+		if off.y>1.18 or absf(off.x)>1.74 or off.z*heading<2.40 or off.z*heading>2.98:
+			continue
+		var side := signf(off.x) if absf(off.x)>0.05 else float(SIDES[i])
+		stumble(i)
+		var launch := Vector3(side*(3.6+absf(speed)*0.49),3.2,heading*(3.1+absf(speed)))
+		impulses[i] = truck.basis*launch
+		speed *= 0.47
+
 func steer_truck(dt: float) -> void:
 	horn = maxf(0,horn-dt)
 	var control: Vector2 = motion[driver] if driver>=0 and (not parked or finished) else Vector2.ZERO
@@ -308,7 +388,11 @@ func steer_truck(dt: float) -> void:
 		truck.rotate_y(-angle)
 	var collision := truck.move_and_collide(-truck.basis.z*speed*dt)
 	if collision:
+		if absf(speed)>=5.7 and cab_breakable():
+			cab_damage |= 4 if speed>0 else 8
 		speed = 0
+	else:
+		bumper()
 
 func drive(dt: float) -> void:
 	steer_truck(dt)
@@ -356,7 +440,63 @@ func carrying_heavy(i: int) -> bool:
 func hand_task(_i: int,_k: int) -> Vector3:
 	return Vector3.INF
 
+func wave_out(_p: int) -> bool:
+	return false
+
+func seated_pose(i: int, d: Dictionary) -> void:
+	var side := -1 if driver==i else 1
+	var wave := wave_out(i)
+	var pos := Vector3(side*(1.28 if wave else 0.59),0.86+sin(clock_time*17)*absf(speed)*0.002,-1.16)
+	var rot := Vector3(-0.13 if not wave else 0.0,side*1.31 if wave else PI,-0.17*cab_turn)
+	d.root.global_transform = truck.global_transform*Transform3D(Basis.from_euler(rot).scaled(Vector3.ONE*0.717),pos)
+	d.head.rotation = Vector3(0.06*sin(clock_time*7),sin(clock_time*2)*0.16+cab_turn*0.26,0)
+	for k in 2:
+		var arm: Node3D = d.hands[k]
+		arm.rotation = Vector3(-1.19 if driver==i else -0.5,0,0)
+		arm.scale = Vector3.ONE*1.18
+		arm.get_child(1).scale.y = 0.26
+		if wave and k==(0 if side<0 else 1):
+			arm.rotation = Vector3(-0.28,0,PI+0.76*sin(clock_time*12))
+			arm.scale.y = 2.15
+		d.boots[k].position = Vector3(SIDES[k]*0.21,0.34,0.34)
+
+func vehicle_visuals(dt: float) -> void:
+	for i in panes.size():
+		var broken := bool(cab_damage & (1<<i))
+		var pane: Node3D = panes[i]
+		pane.visible = not broken
+		if broken and not (last_cab & (1<<i)):
+			for k in 12:
+				var at := pane.to_global(Vector3((k%4-1.5)*0.26,(k/4-1)*0.19,0))
+				var shard := box(self,at,Vector3(0.13,0.17,0.028),"a1e5eb",0.013)
+				glass_fx.append([shard,Vector3(sin(k*2.22)*3,cos(k*1.7)+1.33,sin(k*1.29)*3),0.92])
+	last_cab = cab_damage
+	for k in range(glass_fx.size()-1,-1,-1):
+		var chip: Array = glass_fx[k]
+		chip[2] -= dt
+		chip[1].y -= dt*12.5
+		chip[0].position += chip[1]*dt
+		chip[0].rotation += Vector3(7,12,4)*dt
+		if chip[0].position.y<0.06:
+			chip[0].position.y = 0.06
+			chip[1].y = absf(chip[1].y)*0.29
+		chip[0].scale = Vector3.ONE*clampf(chip[2]*3.4,0.01,1)
+		if chip[2]<=0:
+			chip[0].queue_free()
+			glass_fx.remove_at(k)
+	cab_turn = lerpf(cab_turn,motion[driver].x if driver>=0 else 0.0,1-exp(-9*dt))
+	helm.rotation = Vector3(0.24,0,cab_turn*0.82)
+	for lamp in stop_lights:
+		lamp.material_override = paint("ffebca" if speed< -0.05 else "ff281c" if last_speed>speed+0.01 else RED)
+	for lamp in lamps:
+		lamp.material_override = paint("fffbd4" if driver>=0 else MILK)
+	for arm in wipers:
+		arm.rotation.z = -absf(sin(horn*5.61))*1.11
+	last_speed = speed
+
 func animate(dt: float) -> void:
+	clock_time += dt
+	vehicle_visuals(dt)
 	unloading_mat.visible = parked
 	for i in 2:
 		unload_wings[i].visible = not finished
@@ -365,10 +505,12 @@ func animate(dt: float) -> void:
 		t.rotate_x(-speed*dt*2.1)
 	for i in 2:
 		var d: Dictionary = dolls[i]
-		d.root.visible = not seat[i]
+		d.root.visible = true
+		d.root.position = Vector3.ZERO
+		d.root.rotation = Vector3.ZERO
 		straps[i].visible = belted
 		handles[i].visible = not belted and not finished and SIDES[i] not in carried
-		var cycle := Time.get_ticks_msec()*0.012 + i*1.24
+		var cycle := clock_time*12 + i*1.24
 		var stride: float = motion[i].length()
 		var step := minf(0.035,dt)
 		var local_move: Vector3 = players[i].basis.inverse()*Vector3(motion[i].x,0,motion[i].y)
@@ -389,6 +531,7 @@ func animate(dt: float) -> void:
 		d.root.rotation.z = lean[i].y
 		d.root.rotation.x = lean[i].x
 		d.root.scale = Vector3(1-squash*0.45,1+squash,1-squash*0.45)
+		d.head.rotation.y = 0
 		d.head.rotation.z = clampf(-lean_rate[i].y*0.048,-0.37,0.37)
 		d.head.rotation.x = -lean[i].x*0.63
 		d.head.position.y = 1.23+0.014*sin(cycle*0.23)
@@ -400,6 +543,7 @@ func animate(dt: float) -> void:
 			d.boots[k].position.z = cos(cycle)*stride*SIDES[k]*0.21
 			d.boots[k].position.y = 0.17+maxf(0,sin(cycle)*SIDES[k])*stride*0.14
 			var hand: Node3D = d.hands[k]
+			hand.scale = Vector3.ONE
 			var point := hand.global_position
 			if carried[i]:
 				point = handle_at(carried[i])+sofa.basis.z*SIDES[k]*0.22
@@ -413,4 +557,7 @@ func animate(dt: float) -> void:
 				point += Vector3.DOWN*0.35 + players[i].basis.z*sin(cycle)*stride*SIDES[k]*0.13
 			var diff := hand.global_position.direction_to(point)
 			hand.global_basis = Basis(Quaternion(Vector3.DOWN,diff)) if diff.length()>0.01 else Basis.IDENTITY
-			hand.scale.y = clampf(hand.global_position.distance_to(point)/0.34,1,5)
+			hand.scale.y = clampf(hand.global_position.distance_to(point)/0.32,1,5.5)
+			hand.get_child(1).scale.y = 0.26/hand.scale.y
+		if seat[i]:
+			seated_pose(i,d)

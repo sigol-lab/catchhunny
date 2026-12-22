@@ -145,7 +145,7 @@ func nearest(p: int, radius := 1.6) -> int:
 	var best := FREE
 	var wrist := players[p].position+Vector3.UP*1.02
 	for i in loads.size():
-		if bay[i]==DONE or (bay[i]>=0 and (absf(speed)>0.25 or straps_on)):
+		if (bay[i]==DONE and finished) or (bay[i]>=0 and (absf(speed)>0.25 or straps_on)):
 			continue
 		if not Catalog.heavy(i) and grabbing[1-p]==i:
 			continue
@@ -155,6 +155,8 @@ func nearest(p: int, radius := 1.6) -> int:
 			var delta := wrist-grip_world(i,side)
 			delta.y *= 0.49
 			var d := delta.length()
+			if bay[i]==DONE:
+				d *= 1.16
 			if bay[i]>=0 and Catalog.heavy(i) and not Catalog.long_load(i):
 				d *= 0.73
 			if grabbing[1-p]==i:
@@ -261,7 +263,10 @@ func cargo_grab(p: int) -> void:
 		grip_side[p] = -grip_side[other]
 	players[p].add_collision_exception_with(b)
 	held_exceptions[p] = i
-	if bay[i]>=0:
+	if bay[i]!=FREE:
+		if bay[i]==DONE:
+			work_done = maxi(0,work_done-1)
+			settled[i] = 0.0
 		bay[i] = FREE
 		b.freeze = false
 		b.linear_velocity = Vector3.ZERO
@@ -301,18 +306,10 @@ func act(p: int, key: String) -> void:
 	if hit[1-p]>0.22 or pulling[p]:
 		unhold(1-p)
 
-func clear_pose(body: CollisionObject3D, pose: Transform3D) -> bool:
-	var space := get_world_3d().direct_space_state
-	for child in body.get_children():
-		if child is CollisionShape3D:
-			var query := PhysicsShapeQueryParameters3D.new()
-			query.shape = child.shape
-			query.transform = pose*child.transform
-			query.collision_mask = 1|2|8|CARGO_LAYER
-			query.exclude = [body.get_rid()]
-			if not space.intersect_shape(query,1).is_empty():
-				return false
-	return true
+func stumble(p: int) -> void:
+	if job==Job.BIG_MOVE:
+		unhold(p)
+	super.stumble(p)
 
 func recover(p: int) -> void:
 	if warped>0:
@@ -372,6 +369,11 @@ func adjust_step(p: int, step: Vector3) -> Vector3:
 		return step
 	var player := players[p]
 	if not Catalog.heavy(i):
+		var tug := player.position+player.basis.z*1.15-loads[i].position
+		tug.y = 0.0
+		# The arm stretches before a snag pulls the object free.
+		if tug.dot(step)>0.0:
+			step *= 1.0-0.54*smoothstep(0.96,1.8,tug.length())
 		return step
 	var gap := grip_world(i,grip_side[p])-player.position
 	gap.y = 0
@@ -412,6 +414,11 @@ func lift_piece(i: int, dt: float) -> void:
 		var force := ((goal-grip)*49-velocity*11.7+Vector3.UP*9.8)*portion
 		var up := (326.0 if enough else b.mass*6.75)
 		force.y = clampf(force.y,-310,up)
+		# Support the weight even while the player pushes against a bed rail.
+		# The available sideways pull is the remainder of the arm force.
+		if enough:
+			var lateral := Vector2(force.x,force.z).limit_length(sqrt(510*510-force.y*force.y))
+			force = Vector3(lateral.x,force.y,lateral.y)
 		b.apply_force(force.limit_length(510),arm)
 		var horizontal := Vector2(goal.x-grip.x,goal.z-grip.z).length()
 		stalled[p] = stalled[p]+dt if horizontal>1.47 else 0.0
