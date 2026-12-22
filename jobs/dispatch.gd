@@ -107,7 +107,7 @@ func street_vehicle(p: int):
 	if not r:
 		return null
 	var other = site.nearest_rig(p) if field_job() else null
-	if not other and (moving_job() or job in [Job.MOVE,Job.BIG_WASH,Job.RESTORE]) and truck.visible and near_truck(p):
+	if not other and (moving_job() or job in [Job.MOVE,Job.BIG_WASH,Job.RESTORE]) and near_truck(p):
 		other = truck
 	var here := players[p].position
 	return r if not other or here.distance_squared_to(r.position)<here.distance_squared_to(other.position) else null

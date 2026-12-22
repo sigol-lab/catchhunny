@@ -217,6 +217,41 @@ func clean_and_supply():
 	await advance(80)
 	check(g.job==41 and g.book.data.rows.size()==1,"leave separately after the job")
 
+func restore_and_drive():
+	# A restored car has a custom body mesh over the main vehicle collider.
+	# The van in town must keep its own driver when the next car is spawned.
+	D.ask(g,8)
+	var s = g.street()
+	D.stand(g,0,s.counter()-Vector3.BACK*0.795)
+	await enter_alone(1,8)
+	if g.job!=8:
+		return
+	desk(0)
+	mount(0,s.rigs[10])
+	var q = g.site
+	q.state.fill(q.FIXED)
+	q.coats.fill(1.0)
+	g.animate(DT)
+	D.stand(g,1,Vector3(2.39,0,0.124))
+	check(q.finished_paint() and g.near_truck(1) and not g.truck.visible,"restoration has its own model over a live body")
+	g.decide(1,"ride")
+	check(g.driver==1 and g.in_cab(1) and s.rigs[10].pilot==0,"town driver and customer test driver")
+	g.motion[1] = Vector2.UP
+	for i in 386:
+		if g.truck.position.z< -19.13:
+			break
+		g.tick(DT)
+		await physics_frame
+	g.motion[1] = Vector2.ZERO
+	await advance(98)
+	check(q.stage==1 and not g.seat[1] and g.seat[0] and g.mounted_body(0)==s.rigs[10],"next customer does not eject the courier")
+	mirror(true)
+	g.decide(0,"ride")
+	D.stand(g,1,s.check_in())
+	g.decide(0,"vote41")
+	g.decide(1,"vote41")
+	check(g.job==41 and g.shifts.cards.has(8),"close partly restored shift")
+
 func late_machines():
 	D.ask(g,14)
 	var s = g.street()
@@ -459,6 +494,8 @@ func start():
 	root.add_child(space)
 	await boot()
 	await clean_and_supply()
+	if g.job==41:
+		await restore_and_drive()
 	if g.job==41:
 		await late_machines()
 	else:

@@ -177,7 +177,9 @@ func handle_at(s: int) -> Vector3:
 	return sofa.to_global(Vector3(1.16*s,0,0))
 
 func near_truck(i: int) -> bool:
-	if not truck.visible:
+	# A restoration uses a separate chassis mesh over this body. Only
+	# an unissued or inactive vehicle has no physical layer.
+	if truck.collision_layer==0:
 		return false
 	var pos := truck.to_local(players[i].position)
 	return absf(pos.x) < 3.8 and absf(pos.z) < 4.4
