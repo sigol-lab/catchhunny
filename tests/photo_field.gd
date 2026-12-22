@@ -56,6 +56,19 @@ func start():
 			g.town_editor.move_camera()
 			await shot("town_edit")
 			g.town_editor.close()
+			var player_pos: Vector3 = g.players[0].position
+			g.players[0].position = g.site.stall-Vector3.BACK*2.3
+			g.book.data.cash = 1915
+			g.talk_here()
+			g.fair.random.seed = 644
+			for mode in 3:
+				g.elapsed += 4.0
+				g.arcade.select_game(mode)
+				g.arcade.start_round()
+				g.arcade.elapsed = 3.2
+				await shot("arcade%d"%mode)
+			g.arcade.close()
+			g.players[0].position = player_pos
 			g.village.layout.night = true
 			g.site.avenue.evening = true
 			g.site.avenue.daylight(1.0)

@@ -127,7 +127,7 @@ func commit(p: int,old: Array,row: Array,cost: int,note: String,undo:=false):
 					h[1] = town.rev
 					break
 	if cost:
-		game.sync_book(true)
+		game.sync_book(1)
 	publish(old,row)
 	if game.online:
 		var msg := {"type":"tile","rev":layout.rev,"last":layout.last,"night":layout.night,"row":row}

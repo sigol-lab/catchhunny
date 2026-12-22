@@ -23,6 +23,7 @@ var last_sent := 0
 var guest_rows := []
 var syncing := false
 const Residents = preload("res://village/directory.gd")
+var fair := preload("res://village/fair.gd").new()
 var village := preload("res://village/controller.gd").new()
 var legacy_test := false
 var home := preload("res://home/controller.gd").new()
@@ -33,6 +34,7 @@ var shifts := Shifts.new()
 func configure_work(next: int, view_only: bool) -> void:
 	super.configure_work(next,view_only)
 	home.enter(self)
+	fair.ready_at = [0.0,0.0]
 
 func tick(dt: float) -> void:
 	if job==Job.HOME:
@@ -60,6 +62,7 @@ func open_room(is_host: bool, text: String) -> void:
 	shifts = Shifts.new()
 	home.reset()
 	village.reset()
+	fair.reset()
 	if "--smoke" in OS.get_cmdline_user_args():
 		var isolated := OS.get_environment("CH_TEST_INVITE").get_base_dir()
 		if isolated.is_empty() or not isolated.is_absolute_path():
@@ -122,6 +125,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			syncing = false
 			guest_rows.clear()
 			if my == 0:
+				fair.last_ticket[1] = -1
 				sofa.freeze = belted or finished or job!=Job.MOVE
 				physics_pause(false)
 				if job==Job.CLEAN:
@@ -178,7 +182,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			if my == 1 and online:
 				receive_world(body)
 
-func sync_book(recent_only:=false) -> void:
+func sync_book(recent_only:=0) -> void:
 	decorate()
 	if my==0:
 		shifts.refresh(self)
@@ -187,7 +191,7 @@ func sync_book(recent_only:=false) -> void:
 	book_changed.emit()
 	if online and my == 0:
 		if recent_only and not book.data.rows.is_empty():
-			var update := {"cash":book.data.cash,"owned":book.data.owned,"rows":[book.data.rows[0]],"start":-1,"last":true,"count":book.data.rows.size()}
+			var update := {"cash":book.data.cash,"owned":book.data.owned,"rows":book.data.rows.slice(0,recent_only),"start":-1,"last":true,"count":book.data.rows.size()}
 			link.send("L",JSON.stringify(update).to_utf8_buffer())
 			return
 		# History is sent in bounded pages so a long-running save cannot
@@ -209,7 +213,7 @@ func receive_book(payload: PackedByteArray) -> void:
 	if d.start == 0:
 		guest_rows.clear()
 		syncing = true
-	var recent: bool = d.start==-1 and d.rows.size()==1 and d.last and d.get("count")==book.data.rows.size()+1
+	var recent: bool = d.start==-1 and d.rows.size() in [1,2] and d.last and d.get("count")==book.data.rows.size()+d.rows.size()
 	if not recent and (not syncing or d.start != guest_rows.size() or d.start > 100000):
 		return
 	for r in d.rows:
@@ -222,8 +226,7 @@ func receive_book(payload: PackedByteArray) -> void:
 			return
 		d.owned[i] = int(d.owned[i])
 	if recent:
-		guest_rows = book.data.rows.duplicate()
-		guest_rows.push_front(d.rows[0])
+		guest_rows = d.rows+book.data.rows
 	else:
 		guest_rows.append_array(d.rows)
 	if d.last:
@@ -239,6 +242,9 @@ func receive_world(body: PackedByteArray) -> void:
 		var d = JSON.parse_string(body.get_string_from_utf8())
 		if d is Dictionary and d.get("type")=="shifts":
 			shifts.receive(d)
+			return
+		if d is Dictionary and d.get("type")=="fair":
+			fair.receive(d)
 			return
 		if d is Dictionary and d.get("type") in ["town","tile","v_note"]:
 			village.receive(self,d)
@@ -283,6 +289,8 @@ func vote(i: int, choice: int) -> void:
 func decide(i: int,key: String) -> void:
 	if key=="decline":
 		votes = [-1,-1]
+	elif key.begins_with("play/"):
+		fair.command(self,i,key)
 	elif key.begins_with("town/"):
 		village.command(i,key)
 	elif key.begins_with("vote"):

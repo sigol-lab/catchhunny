@@ -18,6 +18,7 @@ var mouse_hand := false
 var compact := false
 var ledger: Panel
 var board: Panel
+var arcade := preload("res://village/arcade.gd").new()
 var dialogue := preload("res://village/dialogue.gd").new()
 var task_button: Button
 var keys_label: Label
@@ -170,6 +171,7 @@ func _ready() -> void:
 	album.setup(self)
 	planner.setup(self)
 	town_editor.setup(self)
+	arcade.setup(self)
 	round_started.connect(show_work)
 	if "--capture" in args:
 		book.path = "res://.tests/demo_%d.json"%OS.get_process_id()
@@ -256,7 +258,7 @@ func _ready() -> void:
 		connecting(false,FileAccess.get_file_as_string(test_path))
 
 func open_design():
-	if board.visible:
+	if board.visible or arcade.menu.visible:
 		return
 	if job==Job.HOME:
 		planner.open()
@@ -272,13 +274,14 @@ func toggle_map():
 		mouse_hand = false
 
 func talk_here() -> bool:
-	return dialogue.talk()
+	return dialogue.talk() or arcade.open()
 
 func show_work() -> void:
 	mouse_hand = false
 	panel_hold = 5.5
 	planner.close()
 	town_editor.close()
+	arcade.reset()
 	album.screen.hide()
 	dialogue.reset()
 	ledger.hide()
@@ -474,6 +477,7 @@ func copy_code() -> void:
 	copy_button.text = "복사했어요!  상대에게 보내 주세요"
 
 func show_again() -> void:
+	arcade.reset()
 	town_editor.close()
 	planner.close()
 	cam.release_cursor()
@@ -498,6 +502,7 @@ func enter() -> void:
 	refresh_book()
 
 func show_menu(reason: String) -> void:
+	arcade.reset()
 	town_editor.close()
 	planner.close()
 	var messages := {
@@ -538,7 +543,7 @@ func change_page(d: int) -> void:
 	refresh_book()
 
 func toggle_book() -> void:
-	if board.visible:
+	if board.visible or arcade.menu.visible:
 		return
 	album.screen.hide()
 	cam.release_cursor()
@@ -562,7 +567,7 @@ func buy(id: int) -> void:
 	request("buy"+str(id))
 
 func hand_available() -> bool:
-	return hud and hud.visible and not (planner.active or town_editor.active or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (job==Job.VILLAGE and minimap.enlarged))
+	return hud and hud.visible and not (planner.active or town_editor.active or arcade.menu.visible or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (job==Job.VILLAGE and minimap.enlarged))
 
 func _unhandled_input(e: InputEvent) -> void:
 	# Only the 3D view receives a press. Releases are handled globally, even
@@ -586,7 +591,7 @@ func _input(e: InputEvent) -> void:
 	if planner.active:
 		planner.input(e)
 		return
-	if hud and hud.visible and not ledger.visible and not board.visible and not album.screen.visible and not (job==Job.VILLAGE and minimap.enlarged):
+	if hud and hud.visible and not ledger.visible and not board.visible and not arcade.menu.visible and not album.screen.visible and not (job==Job.VILLAGE and minimap.enlarged):
 		cam.control(e)
 		if e is InputEventMouseMotion and not cam.looking and (e.position.y<113 or e.position.y>618):
 			panel_hold = maxf(panel_hold,3.2)
@@ -614,6 +619,10 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		leave_room()
 		return
 	if not e.pressed or e.echo or not hud.visible:
+		return
+	if arcade.menu.visible:
+		if e.keycode==KEY_ESCAPE:
+			arcade.close()
 		return
 	if board.visible:
 		if e.keycode==KEY_ESCAPE:
@@ -745,6 +754,9 @@ func field_ui(dt: float) -> void:
 		if not quiet:
 			hud.size = Vector2(1240,82)
 	room_ui.visible = not quiet
+	if arcade.menu.visible:
+		room_ui.hide()
+		album.panel_buttons.hide()
 	if quiet:
 		album.panel_buttons.hide()
 		hud.size = Vector2(ceilf(hint.get_minimum_size().x)+34,45)
