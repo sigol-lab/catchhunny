@@ -356,7 +356,27 @@ func keys(pn: int) -> String:
 			return "장치 접는 중    완전히 접힌 뒤 E 하차"
 		return r.tool.keys().replace("Q 주행     ","" if r.tool.raised() else "Q 주행     ")+("    Q 접기" if r.tool.raised() else "    E 하차")+"    R 복구"
 	if r:
-		return "WASD  조작     Q  장치    F  작동    G  보조    E  하차    H  교대·정차    Space  경적    R  복구    N  지도"
+		var basic := "WASD 주행    "
+		match r.kind:
+			Rig.MINI: basic += "Q 뒷자리 접기"
+			Rig.PICKUP,Rig.CART: basic += "Q 적재함 문"
+			Rig.VAN: basic += "Q 후방 리프트"
+			Rig.FORK: basic += "Q 포크 승강·기울기    좌클릭 팔레트"
+			Rig.DIGGER: basic += "Q 버킷 작업"
+			Rig.CRANE:
+				if r.operating:
+					return "A·D 선회    W·S 길이    좌클릭+W·S 높이    좌클릭 걸기    G 자석    Q 주행    E 하차"
+				basic += "Q 받침·붐"
+			Rig.TOW:
+				if r.operating:
+					return "W·S 길이    A·D 방향    좌클릭 고리·꾹 감기    G 풀기    Q 주행    E 하차"
+				basic += "Q 윈치·데크"
+			Rig.TRACTOR: basic += "G 트레일러    Q 제설날" if code=="yard" and not r.attached else "Q 트레일러"
+			Rig.SKATE: return basic+"좌클릭 깃발    E 하차    R 복구    N 지도"
+			Rig.TROLLEY: return "A·D 조향    Q 발 구르기    E 하차    R 복구"
+			Rig.MOWER: basic += "Q 회전날"
+			_: basic += "Q 장치    좌클릭 작동    G 보조"
+		return basic+"    E 하차    H 교대·정차    Space 경적    R 복구    N 지도"
 	return "WASD 이동    "+controls+"    우클릭 시점"
 
 func tally(_pn: int) -> String:

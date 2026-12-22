@@ -107,7 +107,7 @@ func toggle():
 			r.height = 0.777 if r.blade_down else 1.166
 		site.latch()
 		return
-	if absf(r.speed)>0.48:
+	if absf(r.speed)>0.48 or (r.kind==V.REFUSE and r.blade_down):
 		return
 	if r.operating and r.kind==V.AUGER and r.height<0.0:
 		return
@@ -159,6 +159,8 @@ func key(pn: int,action: String) -> bool:
 		return true
 	if action!="grab":
 		return false
+	if r.kind==V.REFUSE and r.blade_down:
+		return true
 	if r.kind in MOBILE:
 		if site.attachment_action(r,pn):
 			return true

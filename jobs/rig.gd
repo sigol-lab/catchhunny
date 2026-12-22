@@ -155,6 +155,10 @@ func leave(pn: int):
 func recover() -> void:
 	if absf(speed)>0.9 and not pinned:
 		return
+	# Do not teleport a passenger down or interrupt the compactor stroke.
+	if tool and (tool.raised() or (kind==REFUSE and blade_down)):
+		return
+	var tank := sway.x
 	speed = 0
 	steer_clear()
 	pendulum = Vector2.ZERO
@@ -171,6 +175,8 @@ func recover() -> void:
 		trailer_yaw = rotation.y
 	if tool:
 		tool.defaults()
+		if kind in [MIXER,FIRE]:
+			sway.x = tank
 	update_gear()
 
 func steer_clear():

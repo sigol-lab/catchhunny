@@ -34,6 +34,7 @@ func run():
 			await advance(7)
 		action(0,"strap")
 		check(r.operating and r.pilot==0,"mode")
+		check("수동 유압" in s.keys(0),"hydraulic control discoverable in both demolition sites")
 		await one(1,base+at(6.98,2.1),1.23)
 		action(1,"grab")
 		check(s.hand[1]==6,"sign")

@@ -301,8 +301,8 @@ func refresh():
 	arch[stage].visible = remaining>0
 
 func keys(pn: int) -> String:
-	if vehicle(pn)==dig:
-		return "WASD 주행·회전·길이   Q 작업 전환   F 꾹 버킷   E 하차    R 복구    V 시점"
+	if vehicle(pn)==dig and not dig.operating:
+		return "WASD 주행·회전    Q 버킷 작업    E 하차    R 복구    V 시점"
 	return super.keys(pn)
 
 func tally(_pn: int) -> String:
