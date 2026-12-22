@@ -29,6 +29,7 @@ SUITE = {
     "lag_ivy": ("--ivy", "--guest-driver", "--frames=12"),
     "lag_hill": ("--hill", "--guest-driver", "--frames=7"),
     "site_rules": (),
+    "recycle": (),
     "repair": (),
     "repair_b": ("--alt",),
     "polish": (),

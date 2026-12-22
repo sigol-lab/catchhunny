@@ -160,6 +160,8 @@ func key(pn: int,action: String) -> bool:
 	if action!="grab":
 		return false
 	if r.kind in MOBILE:
+		if site.attachment_action(r,pn):
+			return true
 		match r.kind:
 			V.SWEEPER: empty_bin()
 			V.ROLLER: r.magnetic = not r.magnetic

@@ -348,7 +348,7 @@ func keys(pn: int) -> String:
 			return ("W·S 신축" if r.kind==Rig.LADDER else "A·D 돌출")+"    좌클릭 작업    Q 접기    우클릭 시점"
 		if r.tool.raised() and not r.operating:
 			return "장치 접는 중    완전히 접힌 뒤 E 하차"
-		return r.tool.keys()+("    Q 접기" if r.tool.raised() else "    E 하차")+"    R 복구"
+		return r.tool.keys().replace("Q 주행     ","" if r.tool.raised() else "Q 주행     ")+("    Q 접기" if r.tool.raised() else "    E 하차")+"    R 복구"
 	if r:
 		return "WASD  조작     Q  장치    F  작동    G  보조    E  하차    H  교대·정차    Space  경적    R  복구    N  지도"
 	return "WASD 이동    "+controls+"    우클릭 시점"
