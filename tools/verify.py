@@ -19,6 +19,8 @@ SUITE = {
     "shifts": (),
     "home": (),
     "menu": (),
+    "catalog": (),
+    "village_board": (),
     "expansion": (),
     "dividers": (),
     "latency": (),

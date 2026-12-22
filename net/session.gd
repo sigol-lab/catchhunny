@@ -22,6 +22,9 @@ var view := preload("res://net/guest_view.gd").new()
 var last_sent := 0
 var guest_rows := []
 var syncing := false
+const Residents = preload("res://village/directory.gd")
+var village := preload("res://village/controller.gd").new()
+var legacy_test := false
 var home := preload("res://home/controller.gd").new()
 var allowance := 8.0
 const Shifts = preload("res://shifts.gd")
@@ -56,6 +59,7 @@ func open_room(is_host: bool, text: String) -> void:
 	book = Wallet.new()
 	shifts = Shifts.new()
 	home.reset()
+	village.reset()
 	if "--smoke" in OS.get_cmdline_user_args():
 		var isolated := OS.get_environment("CH_TEST_INVITE").get_base_dir()
 		if isolated.is_empty() or not isolated.is_absolute_path():
@@ -66,7 +70,10 @@ func open_room(is_host: bool, text: String) -> void:
 	round_id = 0
 	var args := OS.get_cmdline_user_args()
 	var practice := "--smoke" in args and not "--scenario=move20" in args
-	var start := Job.HOME
+	var start := Job.VILLAGE
+	legacy_test = "--smoke" in args and not "--scenario=village" in args
+	if "--scenario=village" in args:
+		practice = false
 	if "--scenario=move20" in args or "--scenario=home" in args:
 		start = Job.HOME if "--scenario=home" in args else Job.BIG_MOVE
 		practice = false
@@ -122,6 +129,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 						items[j].freeze = disposed[j] or j in held
 				sync_book()
 				home.transmit()
+				village.transmit()
 			joined.emit()
 		"-":
 			if my == 1:
@@ -133,6 +141,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				sofa.freeze = true
 				pulling = [false,false]
 				acting = [false,false]
+				votes = [-1,-1]
 				physics_pause(true)
 				shifts.save_current(self)
 				for obj in items:
@@ -169,7 +178,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			if my == 1 and online:
 				receive_world(body)
 
-func sync_book() -> void:
+func sync_book(recent_only:=false) -> void:
 	decorate()
 	if my==0:
 		shifts.refresh(self)
@@ -177,6 +186,10 @@ func sync_book() -> void:
 		home.space.apply(home.layout)
 	book_changed.emit()
 	if online and my == 0:
+		if recent_only and not book.data.rows.is_empty():
+			var update := {"cash":book.data.cash,"owned":book.data.owned,"rows":[book.data.rows[0]],"start":-1,"last":true,"count":book.data.rows.size()}
+			link.send("L",JSON.stringify(update).to_utf8_buffer())
+			return
 		# History is sent in bounded pages so a long-running save cannot
 		# exceed one stream message. A new transfer replaces the previous one.
 		for start in range(0,maxi(book.data.rows.size(),1),128):
@@ -196,7 +209,8 @@ func receive_book(payload: PackedByteArray) -> void:
 	if d.start == 0:
 		guest_rows.clear()
 		syncing = true
-	if not syncing or d.start != guest_rows.size() or d.start > 100000:
+	var recent: bool = d.start==-1 and d.rows.size()==1 and d.last and d.get("count")==book.data.rows.size()+1
+	if not recent and (not syncing or d.start != guest_rows.size() or d.start > 100000):
 		return
 	for r in d.rows:
 		if not r is Array or r.size()!=5 or not r[0] is String or not r[2] is String:
@@ -207,7 +221,11 @@ func receive_book(payload: PackedByteArray) -> void:
 		if not d.owned[i] is float or d.owned[i] < 0 or d.owned[i]>=Wallet.ITEMS.size():
 			return
 		d.owned[i] = int(d.owned[i])
-	guest_rows.append_array(d.rows)
+	if recent:
+		guest_rows = book.data.rows.duplicate()
+		guest_rows.push_front(d.rows[0])
+	else:
+		guest_rows.append_array(d.rows)
 	if d.last:
 		book.data = {"cash":int(d.cash),"owned":d.owned,"rows":guest_rows.duplicate()}
 		syncing = false
@@ -217,10 +235,13 @@ func receive_book(payload: PackedByteArray) -> void:
 		book_changed.emit()
 
 func receive_world(body: PackedByteArray) -> void:
-	if body.size()<=1024:
+	if body.size()<=110000:
 		var d = JSON.parse_string(body.get_string_from_utf8())
 		if d is Dictionary and d.get("type")=="shifts":
 			shifts.receive(d)
+			return
+		if d is Dictionary and d.get("type") in ["town","tile","v_note"]:
+			village.receive(self,d)
 			return
 	home.receive(body)
 
@@ -239,12 +260,32 @@ func vote(i: int, choice: int) -> void:
 			return
 	elif choice<0 or choice>=Wallet.JOBS.size() or (choice==Job.HOME and job==Job.HOME):
 		return
+	if online and not legacy_test and votes[i]!=choice:
+		# A travelling companion may reply to an invitation from anywhere.
+		# Only a player standing by the right resident can create one.
+		if choice==Job.VILLAGE:
+			if job==Job.VILLAGE:
+				return
+		elif job!=Job.VILLAGE:
+			return
+		elif votes[1-i]>=0:
+			if votes[1-i]!=choice:
+				return
+		else:
+			var requested := choice%Shifts.RESUME
+			var resident := Residents.resident(requested)
+			if resident<0 or site.nearby_resident(i)!=resident:
+				return
 	votes[i] = -1 if votes[i]==choice else choice
 	if votes[0]>=0 and votes[0]==votes[1]:
 		shifts.agree(self,choice)
 
 func decide(i: int,key: String) -> void:
-	if key.begins_with("vote"):
+	if key=="decline":
+		votes = [-1,-1]
+	elif key.begins_with("town/"):
+		village.command(i,key)
+	elif key.begins_with("vote"):
 		var name_id := key.trim_prefix("vote")
 		if name_id.length()<=3 and name_id.is_valid_int():
 			vote(i,int(name_id))

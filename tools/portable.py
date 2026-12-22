@@ -17,6 +17,7 @@ def build(godot: Path, out: Path, cache: Path):
              "moving.gd", "route.gd", "furniture.gd", "map.gd", "depot.gd", "festival.gd", "tests/pilot.gd", "tests/live_jobs.gd", "tests/live_home.gd", "tests/live_garage.gd", "tests/live_inn.gd"]
     files += [p.relative_to(root).as_posix() for p in sorted((root / "jobs").glob("*.gd"))]
     files += [p.relative_to(root).as_posix() for p in sorted((root / "home").glob("*.gd"))]
+    files += [p.relative_to(root).as_posix() for p in sorted((root / "village").glob("*.gd"))]
     files += [p.relative_to(root).as_posix() for p in sorted((root / "sounds").glob("*.wav"))]
     for name in files:
         (out / name).parent.mkdir(parents=True, exist_ok=True)

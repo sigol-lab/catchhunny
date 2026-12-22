@@ -99,7 +99,7 @@ func follow(game, dt: float) -> void:
 		arm += 3.7
 		tilt = maxf(tilt,0.38)
 		if game.field_job():
-			tilt = maxf(tilt,0.63)
+			tilt = maxf(tilt,0.42 if game.job==game.Job.VILLAGE else 0.63)
 			if mount!=game.truck and mount.operating:
 				arm += 2.42
 				tilt = maxf(tilt,0.91)
@@ -113,6 +113,9 @@ func follow(game, dt: float) -> void:
 			arm = minf(distance,5.28)
 			if game.home.seated[1-me]==game.home.seated[me]:
 				aim = aim.lerp(game.players[1-me].global_position+Vector3.UP*1.04,0.48)
+	elif game.job==game.Job.VILLAGE:
+		arm += 0.8
+		tilt = maxf(tilt,0.13)
 	elif game.site:
 		tilt = maxf(tilt,0.66)
 		arm = maxf(arm,8.4)

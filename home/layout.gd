@@ -196,7 +196,7 @@ func transact(book, p: int, cmd: String, obstacles: Array, occupied: Array) -> S
 		next.rows.push_front([Time.get_datetime_string_from_system(false,true),p,EXTENSIONS[wing]+" 확장",-amount,next.cash])
 		if not book.save(next):
 			return "저장 실패"
-		return "%s 확장   −%d꿀"%[EXTENSIONS[wing],amount]
+		return "%s 확장   −%d 코인"%[EXTENSIONS[wing],amount]
 	if cmd=="night":
 		next.plot.night = not plot.night
 		next.plot.rev += 1
@@ -272,7 +272,7 @@ func transact(book, p: int, cmd: String, obstacles: Array, occupied: Array) -> S
 	if price_now>0:
 		next.cash -= price_now
 		next.rows.push_front([Time.get_datetime_string_from_system(false,true),p,title(row[KIND]),-price_now,next.cash])
-		status = "%s 구매   −%d꿀"%[title(row[KIND]),price_now]
+		status = "%s 구매   −%d 코인"%[title(row[KIND]),price_now]
 	if not book.save(next):
 		return "저장 실패"
 	if undoing:

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Village = preload("res://village/layout.gd")
 const Layout = preload("res://home/layout.gd")
 
 const Atlas = preload("res://jobs/manifest.gd")
@@ -41,6 +42,11 @@ func load_book() -> void:
 		if value.has("plot"):
 			value.plot = Layout.clean(value.plot)
 			if value.plot.is_empty():
+				writable = false
+				continue
+		if value.has("village"):
+			value.village = Village.clean(value.village)
+			if value.village.is_empty():
 				writable = false
 				continue
 		from_backup = file!=path

@@ -1,6 +1,7 @@
 extends "res://net/session.gd"
 var cam := preload("res://camera_rig.gd").new()
 var ui := CanvasLayer.new()
+var town_editor := preload("res://village/editor.gd").new()
 var planner := preload("res://home/planner.gd").new()
 var home_button: Button
 var closing := false
@@ -13,15 +14,11 @@ var menu: Panel
 var hud: Panel
 var book_button: Button
 var panel_hold := 0.0
+var mouse_hand := false
 var compact := false
 var ledger: Panel
 var board: Panel
-var job_buttons := []
-var resume_buttons := {}
-var job_cards := {}
-var practice := false
-var tier_button: Button
-var board_note: Label
+var dialogue := preload("res://village/dialogue.gd").new()
 var task_button: Button
 var keys_label: Label
 var rows: Label
@@ -135,7 +132,7 @@ func _ready() -> void:
 	book_changed.connect(refresh_book)
 	build_menu()
 	room_ui = panel(789,648,471,58)
-	task_button = btn(room_ui,"의뢰 선택  Tab",12,6,151,toggle_board)
+	task_button = btn(room_ui,"마을 지도  N",12,6,151,dialogue.task)
 	room_status = label_at(room_ui,"",180,17,16,"24645e")
 	leave = btn(room_ui,"방 나가기",331,6,128,leave_button)
 	room_ui.hide()
@@ -162,9 +159,9 @@ func _ready() -> void:
 	label_at(ledger,"공동 상점    ·    구매 즉시 두 사람에게 적용",28,420,19)
 	for i in 3:
 		btn(ledger,Wallet.ITEMS[i]+"  "+str(Wallet.COST[i]),28+237*i,471,228,buy.bind(i))
-	home_button = btn(hud,"집 꾸미기  U",758,18,155,planner.open)
+	home_button = btn(hud,"집 꾸미기  U",758,18,155,open_design)
 	home_button.hide()
-	build_board()
+	dialogue.setup(self)
 	minimap.setup(self)
 	timer_hint = label_at(room_ui,"",192,5,16,"24645e")
 	room_status.position.y = 27
@@ -172,6 +169,7 @@ func _ready() -> void:
 	add_child(album)
 	album.setup(self)
 	planner.setup(self)
+	town_editor.setup(self)
 	round_started.connect(show_work)
 	if "--capture" in args:
 		book.path = "res://.tests/demo_%d.json"%OS.get_process_id()
@@ -248,168 +246,51 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://.tests/couple.png")
 		ui.show()
-		board.show()
+		dialogue.task()
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.tests/board.png")
+		get_viewport().get_texture().get_image().save_png("res://.tests/visit.png")
 		close_game()
 	if test and "--host" in args:
 		connecting(true,"" if "--internet" in args else "127.0.0.1")
 	if test and "--guest" in args:
 		connecting(false,FileAccess.get_file_as_string(test_path))
 
-var house_index := 0
-var district := 0
-var sections := []
-var choices := {}
-var partner_vote := -1
-
-func build_board() -> void:
-	board = panel(144,102,992,572)
-	board.hide()
-	label_at(board,"오늘은 어디로 갈까요?",30,17,28)
-	btn(board,"닫기",858,16,102,toggle_board)
-	tier_button = btn(board,"연습 의뢰",506,16,152,swap_tier)
-	for page in Atlas.PAGES.size():
-		var b := btn(board,Atlas.DISTRICTS[page],31+page*145,77,136,pick_district.bind(page))
-		b.size.y = 38
-		sections.append(b)
-	label_at(board,"의뢰마다 자동 저장돼요.\n둘이 ‘새로’를 고르면 이전 진행이 지워져요.",638,74,15,"785548")
-	var descriptions := ["한 번 싣고 함께 하역해요","거품과 물을 바꾸며 씻어요","같은 색 통에 던져 넣어요",
-		"살림 20개 · 두 채의 집 · 시골길","손님 차 6대 · 세척부터 출고까지","쓰레기 60개 · 얼룩 24곳 · 저택","",
-		"차 6대 · 해체 · 분류 · 압축기","부품 72개 · 조립 · 도장 · 시운전","네 방 · 벽과 창틀 28곳 · 누수 4곳",
-		"살림 20개 · 꺾인 골목과 낯선 현관","살림 20개 · 높은 마루와 비탈길"]+Atlas.NOTE
-	for j in Wallet.JOBS.size():
-		if j==Job.HOME:
-			job_buttons.append(btn(board,"우리 집",669,16,175,select_job.bind(Job.HOME)))
-			continue
-		var at := Atlas.card(j)
-		var cell: Array = Atlas.PAGES[at.x][at.y] if at.x>=0 else [j]
-		var x := 31+315*(at.y%3)
-		var y := 145 if at.y<3 else 335
-		var card := Control.new()
-		card.position = Vector2(x,y)
-		card.size = Vector2(285,161)
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		board.add_child(card)
-		job_cards[j] = card
-		var tier := "본편" if j>=3 else "연습"
-		label_at(card,"%s   /   %d꿀"%[tier,Wallet.PAY[j]] if j!=Atlas.YARD else "자유 주행",0,0,16,"b35a32")
-		label_at(card,Wallet.JOBS[j],0,28,22)
-		label_at(card,descriptions[j],0,68,15)
-		if cell.size()>1:
-			var text := ("다른 집" if j in MOVES else "다른 곳")+"   %d / %d"%[at.z+1,cell.size()]
-			var switch := btn(card,text,160,-6,125,next_place.bind(j))
-			switch.size.y = 32
-			switch.add_theme_font_size_override("font_size",14)
-		var b := btn(card,"고르기",0,105,285,select_job.bind(j))
-		job_buttons.append(b)
-		if j in Shifts.JOBS:
-			resume_buttons[j] = btn(card,"이어서",104,105,181,select_job.bind(Shifts.RESUME+j))
-			resume_buttons[j].hide()
-	board_note = label_at(board,"",32,517,17,"24645e")
-	update_tier()
-
-func toggle_house() -> void:
-	next_place(MOVES[house_index])
-
-func next_place(id: int) -> void:
-	var at := Atlas.card(id)
-	var options: Array = Atlas.PAGES[at.x][at.y]
-	var next := (at.z+1)%options.size()
-	choices[options[0]] = next
-	if id in MOVES:
-		house_index = next
-	update_tier()
-
-func pick_district(page: int):
-	practice = false
-	district = page
-	update_tier()
-
-func swap_tier():
-	practice = not practice
-	update_tier()
-
-func update_tier():
-	tier_button.text = "본편 의뢰" if practice else "연습 의뢰"
-	for i in sections.size():
-		var active: bool = i==district and not practice
-		sections[i].text = ("●  " if active else "")+Atlas.DISTRICTS[i]
-		sections[i].get_theme_stylebox("normal").bg_color = Color("bc572e" if active else "226b64")
-	for id in job_cards:
-		job_cards[id].visible = id<3 and practice
-	if not practice:
-		for cell in Atlas.PAGES[district]:
-			job_cards[cell[choices.get(cell[0],0)]].visible = true
-
-func follow_ballot(id: int):
-	var at := Atlas.card(id)
-	if at.x>=0:
-		practice = false
-		district = at.x
-		choices[Atlas.PAGES[at.x][at.y][0]] = at.z
-		if id in MOVES:
-			house_index = at.z
-	elif id>=0 and id<3:
-		practice = true
-	update_tier()
-
-func toggle_board() -> void:
-	album.screen.hide()
-	cam.release_cursor()
-	ledger.hide()
-	board.visible = not board.visible
+func open_design():
 	if board.visible:
-		partner_vote = votes[1-my]
-		var selected: int = partner_vote if partner_vote>=0 else votes[my]
-		follow_ballot(selected%Shifts.RESUME if selected>=0 else job)
+		return
+	if job==Job.HOME:
+		planner.open()
+	elif job==Job.VILLAGE:
+		town_editor.open()
 
-func select_job(index: int) -> void:
-	request("vote"+str(index))
+func toggle_map():
+	if board.visible or ledger.visible or album.screen.visible:
+		return
+	if moving_job() or field_job():
+		cam.release_cursor()
+		minimap.enlarged = not minimap.enlarged
+		mouse_hand = false
+
+func talk_here() -> bool:
+	return dialogue.talk()
 
 func show_work() -> void:
+	mouse_hand = false
 	panel_hold = 5.5
 	planner.close()
+	town_editor.close()
 	album.screen.hide()
-	board.hide()
+	dialogue.reset()
 	ledger.hide()
 	cam.center()
 	cam.fresh = true
 	minimap.enlarged = false
 
 func work_ui() -> void:
-	var other_choice: int = votes[1-my]
-	var id := other_choice % Shifts.RESUME
-	if board.visible and partner_vote!=other_choice:
-		partner_vote = other_choice
-		if other_choice>=0:
-			follow_ballot(id)
-	if shifts.problem:
-		board_note.text = "진행을 저장하지 못했어요. 호스트 저장 공간을 확인한 뒤 다시 골라 주세요."
-	elif other_choice>=0 and id<Wallet.JOBS.size():
-		board_note.text = "상대가 고른 일    ·    "+Wallet.JOBS[id]+("    ·    이어서" if other_choice>=Shifts.RESUME else "")
-	elif votes[my]>=0:
-		board_note.text = "상대가 선택할 때까지 기다려요.   선택한 버튼을 다시 누르면 취소돼요."
-	else:
-		board_note.text = "둘 다 같은 일을 선택하면 시작합니다."
-	for i in job_buttons.size():
-		job_buttons[i].text = "선택 취소" if votes[my]==i else ("같이 시작" if votes[1-my]==i else ("다시 하기" if i==job else "고르기"))
-	for j in resume_buttons:
-		var b: Button = resume_buttons[j]
-		b.visible = shifts.cards.has(j) and j!=job
-		job_buttons[j].size.x = 92 if b.visible else 285
-		if b.visible:
-			var seconds: int = shifts.cards[j][1]
-			var index: int = j+Shifts.RESUME
-			job_buttons[j].text = "취소" if votes[my]==j else "새로"
-			b.text = "선택 취소" if votes[my]==index else ("같이 이어서" if other_choice==index else "이어서  %02d분 %02d초"%[seconds/60,seconds%60])
-	job_buttons[Job.HOME].text = "취소 · 우리 집" if votes[my]==Job.HOME else ("같이 집에 가기" if votes[1-my]==Job.HOME else "우리 집으로")
-	job_buttons[Job.HOME].disabled = job==Job.HOME
-	if votes[1-my]>=0:
-		task_button.text = "의뢰 도착!  Tab"
-	else:
-		task_button.text = "의뢰 선택  Tab"
-	home_button.visible = job==Job.HOME
+	dialogue.update()
+	task_button.text = "초대 도착" if votes[1-my]>=0 else ("마을 지도  N" if job==Job.VILLAGE else "마을로  Esc")
+	home_button.visible = not compact and job in [Job.HOME,Job.VILLAGE]
+	home_button.text = "마을 꾸미기  U" if job==Job.VILLAGE else "집 꾸미기  U"
 	if field_job():
 		keys_label.text = site.keys(my)
 	elif job==Job.REMODEL:
@@ -593,11 +474,12 @@ func copy_code() -> void:
 	copy_button.text = "복사했어요!  상대에게 보내 주세요"
 
 func show_again() -> void:
+	town_editor.close()
 	planner.close()
 	cam.release_cursor()
 	hud.hide()
 	ledger.hide()
-	board.hide()
+	dialogue.reset()
 	room_ui.hide()
 	waiting_ui.show()
 	show_invite()
@@ -616,6 +498,7 @@ func enter() -> void:
 	refresh_book()
 
 func show_menu(reason: String) -> void:
+	town_editor.close()
 	planner.close()
 	var messages := {
 		"code":"초대 코드가 맞지 않아요. 복사한 코드를 확인하세요.",
@@ -635,7 +518,7 @@ func show_menu(reason: String) -> void:
 		get_tree().quit(1)
 	hud.hide()
 	ledger.hide()
-	board.hide()
+	dialogue.reset()
 	room_ui.hide()
 	manual.hide()
 	waiting_ui.hide()
@@ -655,8 +538,9 @@ func change_page(d: int) -> void:
 	refresh_book()
 
 func toggle_book() -> void:
+	if board.visible:
+		return
 	album.screen.hide()
-	board.hide()
 	cam.release_cursor()
 	ledger.visible = not ledger.visible
 	page = 0
@@ -664,24 +548,45 @@ func toggle_book() -> void:
 
 func refresh_book() -> void:
 	planner.refresh()
-	cash.text = "%d 꿀" % book.data.cash
-	rows.text = "아직 거래가 없어요. 첫 배송은 360꿀!" if book.data.rows.is_empty() else ""
+	cash.text = "%d 코인" % book.data.cash
+	rows.text = "아직 거래가 없어요. 첫 배송은 360 코인!" if book.data.rows.is_empty() else ""
 	for r in book.data.rows.slice(page*7,page*7+7):
 		rows.text += "%s       %dP       %-16s        %+d          %d\n" % [r[0],r[1]+1,r[2],r[3],r[4]]
 	for child in ledger.get_children():
 		if child is Button and child.position.y>450:
 			var id := roundi((child.position.x-28)/237)
 			child.disabled = id in book.data.owned or book.data.cash < Wallet.COST[id]
-			child.text = Wallet.ITEMS[id]+("  ✓" if id in book.data.owned else "  %d꿀"%Wallet.COST[id])
+			child.text = Wallet.ITEMS[id]+("  ✓" if id in book.data.owned else "  %d 코인"%Wallet.COST[id])
 
 func buy(id: int) -> void:
 	request("buy"+str(id))
 
+func hand_available() -> bool:
+	return hud and hud.visible and not (planner.active or town_editor.active or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (job==Job.VILLAGE and minimap.enlarged))
+
+func _unhandled_input(e: InputEvent) -> void:
+	# Only the 3D view receives a press. Releases are handled globally, even
+	# over controls, so closing a photo or a shop cannot start spraying.
+	if not (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.pressed):
+		return
+	if not hand_available() or (minimap.visible and minimap.get_global_rect().has_point(e.position)):
+		return
+	get_viewport().set_input_as_handled()
+	if talk_here():
+		return
+	mouse_hand = true
+	request("grab")
+
 func _input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
+		mouse_hand = false
+	if town_editor.active:
+		town_editor.input(e)
+		return
 	if planner.active:
 		planner.input(e)
 		return
-	if hud and hud.visible and not ledger.visible and not board.visible and not album.screen.visible:
+	if hud and hud.visible and not ledger.visible and not board.visible and not album.screen.visible and not (job==Job.VILLAGE and minimap.enlarged):
 		cam.control(e)
 		if e is InputEventMouseMotion and not cam.looking and (e.position.y<113 or e.position.y>618):
 			panel_hold = maxf(panel_hold,3.2)
@@ -700,6 +605,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
 		close_game()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and cam:
+		mouse_hand = false
+		town_editor.painting = false
 		cam.release_cursor()
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -707,6 +614,15 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		leave_room()
 		return
 	if not e.pressed or e.echo or not hud.visible:
+		return
+	if board.visible:
+		if e.keycode==KEY_ESCAPE:
+			dialogue.cancel()
+		elif e.keycode in [KEY_ENTER,KEY_KP_ENTER]:
+			dialogue.accept()
+		return
+	if minimap.enlarged and e.keycode in [KEY_ESCAPE,KEY_N,KEY_TAB]:
+		minimap.enlarged = false
 		return
 	if e.keycode==KEY_M:
 		album.announce(sound.cycle())
@@ -719,24 +635,25 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode == KEY_P:
 		album.manual()
 		return
-	if e.keycode == KEY_TAB or (board.visible and e.keycode == KEY_ESCAPE):
-		toggle_board()
-		return
 	if e.keycode == KEY_B or (ledger.visible and e.keycode == KEY_ESCAPE):
 		toggle_book()
 	elif not ledger.visible and not board.visible:
-		if e.keycode==KEY_U and job==Job.HOME:
-			planner.open()
+		if e.keycode==KEY_U:
+			open_design()
 			return
-		if e.keycode==KEY_N:
-			minimap.enlarged = not minimap.enlarged
+		if e.keycode in [KEY_N,KEY_TAB]:
+			toggle_map()
+			return
+		if minimap.enlarged and job==Job.VILLAGE:
+			return
+		if e.keycode==KEY_ESCAPE and job!=Job.VILLAGE:
+			dialogue.task()
 			return
 		if e.keycode==KEY_R:
 			if moving_job() or site:
 				request("recover")
-				return
-			toggle_board()
-			select_job(job)
+			return
+		if e.keycode in [KEY_F,KEY_E] and talk_here():
 			return
 		var keys := {KEY_Q:"strap",KEY_F:"grab",KEY_G:"punch",KEY_H:"pull",KEY_E:"ride",KEY_SPACE:"jump",KEY_R:"reset"}
 		if keys.has(e.keycode):
@@ -748,19 +665,24 @@ func _physics_process(dt: float) -> void:
 	link.poll()
 	if test:
 		smoke(dt)
-	if not hud.visible and not planner.active:
+	if not hud.visible and not planner.active and not town_editor.active:
 		return
-	if planner.active:
+	if town_editor.active or planner.active:
 		motion[my] = Vector2.ZERO
 		acting[my] = false
 	elif not test:
-		acting[my] = not ledger.visible and not board.visible and not album.screen.visible and Input.is_key_pressed(KEY_F)
-		var stick := Vector2.ZERO if ledger.visible or board.visible or album.screen.visible else Vector2(
+		if not hand_available():
+			mouse_hand = false
+		acting[my] = hand_available() and (mouse_hand or Input.is_key_pressed(KEY_F))
+		var stick := Vector2.ZERO if not hand_available() else Vector2(
 			int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
 			int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).limit_length()
 		motion[my] = cam.movement(stick,seat[my] or (field_job() and site.fixed_view(my)))
 	if online:
 		simulate(dt)
+
+func button_names(text: String) -> String:
+	return text.replace("F를","좌클릭을").replace("F로","좌클릭으로").replace("F+","좌클릭+").replace("F ","좌클릭 ")
 
 func prompt() -> String:
 	if save_error or not book.writable or shifts.problem:
@@ -768,7 +690,7 @@ func prompt() -> String:
 	if my==1 and Time.get_ticks_msec()-last_frame > 950:
 		return "상대의 신호를 기다리고 있어요…"
 	if finished:
-		return "%s 완료!   +%d꿀    •    B로 쇼핑하거나 Tab으로 다음 일을 골라요"%[Wallet.JOBS[job],Wallet.PAY[job]]
+		return "%s 완료!   +%d 코인    •    Esc로 함께 마을로 돌아가요"%[Wallet.JOBS[job],Wallet.PAY[job]]
 	if job!=Job.MOVE:
 		return work_hint()
 	if parked:
@@ -802,7 +724,7 @@ func prompt() -> String:
 		var relative := Vector2(toward.x,toward.z).rotated(0 if cam.elevated else cam.yaw)
 		var key := ("D" if relative.x>0 else "A") if absf(relative.x)>absf(relative.y) else ("W" if relative.y<0 else "S")
 		return "함께 %s로 트럭 양옆을 따라 걸어요    •    적재함 중심까지 %.1f m"%[key,Vector2(toward.x,toward.z).length()]
-	return "소파 양끝의 노란 점 옆에서 각자 F를 눌러요    •    첫 배송  360꿀"
+	return "소파 양끝의 노란 점 옆에서 각자 F를 눌러요    •    첫 배송  360 코인"
 
 func field_ui(dt: float) -> void:
 	# Work sites keep their name, physical state and tally in view. A pointer
@@ -810,13 +732,14 @@ func field_ui(dt: float) -> void:
 	panel_hold = maxf(0,panel_hold-dt)
 	var menus := ledger.visible or board.visible or album.screen.visible
 	var interrupted := save_error or shifts.problem or not book.writable or (my==1 and Time.get_ticks_msec()-last_frame>950)
-	var quiet := job in Shifts.JOBS and panel_hold<=0 and not menus and not interrupted and not finished
+	var quiet := (job in Shifts.JOBS or job==Job.VILLAGE) and panel_hold<=0 and not menus and not interrupted and not finished
 	quiet = quiet and votes==[-1,-1] and Time.get_ticks_msec()>=leave_until
 	if compact!=quiet:
 		compact = quiet
 		keys_label.visible = not quiet
 		cash.visible = not quiet
 		book_button.visible = not quiet
+		home_button.visible = not quiet and job in [Job.HOME,Job.VILLAGE]
 		hint.add_theme_font_size_override("font_size",17 if quiet else 20)
 		hint.position = Vector2(16,10) if quiet else Vector2(22,11)
 		if not quiet:
@@ -835,6 +758,10 @@ func _process(dt: float) -> void:
 	minimap.update_map()
 	sound.hear(self)
 	planner.update(dt)
+	town_editor.update(dt)
+	if (town_editor.active or planner.active) and votes[1-my]>=0:
+		town_editor.close()
+		planner.close()
 	if job==Job.HOME:
 		home.space.sightline(players[my].position)
 	if not hud.visible:
@@ -842,9 +769,10 @@ func _process(dt: float) -> void:
 			tag.hide()
 		return
 	work_ui()
-	hint.text = prompt()
+	hint.text = button_names(prompt())
+	keys_label.text = button_names(keys_label.text)
 	field_ui(dt)
-	timer_hint.text = "우리 집" if job==Job.HOME else "%02d분 %02d초"%[int(elapsed)/60,int(elapsed)%60]
+	timer_hint.text = "마을 산책" if job==Job.VILLAGE else "우리 집" if job==Job.HOME else "%02d분 %02d초"%[int(elapsed)/60,int(elapsed)%60]
 	room_status.text = quality
 	leave.text = "정말 나가기?" if Time.get_ticks_msec()<leave_until else "방 나가기"
 	cam.follow(self,dt)
@@ -855,7 +783,7 @@ func _process(dt: float) -> void:
 	elif (moving_job() or job==Job.BIG_CLEAN) and route:
 		route.sightline(cam)
 	for i in 2:
-		tags[i].visible = not compact and not ledger.visible and not board.visible and not album.screen.visible and not cam.is_position_behind(players[i].position) and (i==my or online)
+		tags[i].visible = job!=Job.VILLAGE and not compact and not ledger.visible and not board.visible and not album.screen.visible and not cam.is_position_behind(players[i].position) and (i==my or online)
 		tags[i].text = str(i+1)+"P"+("  나" if i==my else "")
 		tags[i].position = cam.unproject_position(players[i].position+Vector3.UP*2.17)-Vector2(16,12)
 

@@ -2,6 +2,7 @@ extends Control
 
 # All symbols are projected from the live world. North is negative Z.
 var g
+var atlas := preload("res://village/atlas.gd").new()
 var enlarged := false
 var paper := StyleBoxFlat.new()
 var offset := Vector2.ZERO
@@ -26,6 +27,13 @@ func update_map() -> void:
 	visible = enlarged and g.hud.visible and (g.moving_job() or (g.field_job() and g.site)) and not g.ledger.visible and not g.board.visible and not g.album.screen.visible
 	if not visible:
 		return
+	if g.job==g.Job.VILLAGE:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		size = Vector2(1140,608)
+		position = Vector2(70,56)
+		queue_redraw()
+		return
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(440,516)
 	position = Vector2(1260-size.x,113)
 	if g.field_job():
@@ -46,7 +54,15 @@ func arrow(v: Vector3, direction: Vector3, col: Color) -> void:
 	points.append(points[0])
 	draw_polyline(points,INK,1,true)
 
+func _gui_input(event: InputEvent):
+	if visible and g.job==g.Job.VILLAGE and event is InputEventMouseButton and event.pressed:
+		atlas.click(event.position,event.button_index)
+		accept_event()
+
 func _draw() -> void:
+	if g and g.job==g.Job.VILLAGE and g.site:
+		atlas.render(self,g)
+		return
 	if g and g.field_job() and g.site:
 		draw_field()
 		return

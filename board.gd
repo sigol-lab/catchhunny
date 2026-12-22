@@ -63,7 +63,7 @@ func refresh() -> void:
 		card.position = Vector2(60+i*394, 190)
 		card.size = Vector2(372, 352)
 		add_child(card)
-		label_at(card, c.site + "   /   %d꿀" % int(c.pay), 24, 24, 330, 19, "805534")
+		label_at(card, c.site + "   /   %d 코인" % int(c.pay), 24, 24, 330, 19, "805534")
 		label_at(card, c.job, 24, 67, 330, 27)
 		label_at(card, c.task, 24, 128, 320, 21)
 		label_at(card, "변수   " + c.twist, 24, 219, 325, 17)

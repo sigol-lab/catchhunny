@@ -1,7 +1,8 @@
 extends RefCounted
-## Stable IDs are shared by the board, room, save file and wallet.
+## Stable IDs are shared by residents, room, save file and wallet.
 const FIRST := 12
 const YARD := 40
+const VILLAGE := 41
 const SITES := [3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39]
 const TRADES := ["tow","demo","delivery","assemble","window","camp","salvage","snow","ranch","garden","park","boat","restore","repair"]
 const TITLE := [
@@ -20,7 +21,7 @@ const TITLE := [
 	"어선 고치는 날", "호수 대여소",
 	"벼룩시장 복원사", "재봉소의 오래된 틀",
 	"목욕탕 출장 수리", "공동 주방 수리",
-	"차고 놀이터"]
+	"차고 놀이터","꿀바람 마을"]
 const NOTE := [
 	"잠긴 경차 · 진흙길과 견인차", "경사진 길 · 고장 난 승합차",
 	"흔들리는 지붕 · 목재 회수", "유리문과 칸막이 · 간판 보존",
@@ -36,7 +37,7 @@ const NOTE := [
 	"숨은 물구멍 · 항구 시험 운항", "기울어진 배 · 물통과 부표",
 	"흔들의자 · 남겨야 할 각인", "녹슨 재봉대와 다리 · 광택",
 	"온탕 배관과 밸브 · 수압", "싱크대와 새는 배관 · 조명",
-	"탈것 12종 · 무료 시승과 장비"]
+	"탈것 12종 · 무료 시승과 장비","마을 산책 · 주민과 이야기"]
 const REWARD := [
 	360,300,320,2100,1950,2000,0,2150,2450,2500,2750,2900,
 	2450, 2850,
@@ -53,24 +54,11 @@ const REWARD := [
 	2650, 2750,
 	2300, 2450,
 	2400, 2600,
-	0]
-const DISTRICTS := ["우리 마을","작업장","들판","항구"]
-const PAGES := [
-	[[3,10,11],[4],[5],[7],[8],[9]],
-	[[12,13],[14,15],[18,19],[36,37],[38,39],[40]],
-	[[16,17],[22,23],[26,27],[28,29],[30,31]],
-	[[20,21],[24,25],[32,33],[34,35]]]
+	0,0]
 
 static func trade(id: int) -> String:
+	if id==VILLAGE:
+		return "village"
 	if id==YARD:
 		return "yard"
 	return TRADES[(id-FIRST)/2]
-
-static func card(id: int) -> Vector3i:
-	for page in PAGES.size():
-		var cells: Array = PAGES[page]
-		for slot in cells.size():
-			var option: int = cells[slot].find(id)
-			if option>=0:
-				return Vector3i(page,slot,option)
-	return Vector3i(-1,id,0)

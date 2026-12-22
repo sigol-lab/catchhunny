@@ -1,0 +1,391 @@
+extends "res://village/models.gd"
+## The island is a continuous physics space. All ground markings fit below
+## the player's paving layer. Only the river banks and perimeter are impassable.
+const T = preload("res://village/directory.gd")
+const GREEN := "98c875"
+const SAND := "f1ce91"
+const SOIL := "e4ba80"
+const ROAD := "868985"
+const ROAD2 := "928c83"
+const WATER := "59bec6"
+const STALL := Vector2(-8,19)
+const PARK := [
+	[7,6.6,4.5,0.0],[9,-5.0,4.1,0.0],[1,-11,6.3,PI/2],
+	[0,-46,6.6,PI*0.5],[9,79,65,PI],[1,-101,-65,0.0],[0,117,-51,PI],[7,23,-86,PI]]
+var site
+var rng := RandomNumberGenerator.new()
+var zones := []
+var rotors := []
+var lights := []
+var static_counts := 0
+
+func pt(x: float,z: float,y:=0.0) -> Vector3:
+	return Vector3(x,y,z)
+
+func block(where: Vector2,size: Vector2,h: float,caption: String,allowed:=false):
+	var place := T.point(where)+Y*h*0.5
+	site.game.solid(site.ground,place,Vector3(size.x,h,size.y))
+	site.game.village.index.reserve(where,size,caption,allowed)
+	zones.append(Rect2(where-size*0.5,size))
+
+func ring_hills():
+	for j in 76:
+		var a := TAU*j/76
+		var x := cos(a)
+		var z := sin(a)
+		var s := minf(227/maxf(absf(x),0.001),195/maxf(absf(z),0.001))
+		var h := rng.randf_range(21,58)
+		var p := pt(s*x,s*z,-3)
+		if p.z<147:
+			o(p,74,h,71,["77a57c","87adb3","558c86","87ac87"][j%4])
+			if h>47:
+				o(p+Y*(h*0.372),40,h*0.301,48,"f3f6da")
+			if j%3==2:
+				o(p*0.898,29,18,29,"83b875")
+		elif j%4==1:
+			o(p+Z*30,45,17,42,"95b6a9")
+		if j%4==1:
+			for i in 5:
+				o(p+pt((i-2)*3.761,0,32+sin(a)*4.327),13,10.63-abs(i-2)*3,12,"fff2d8")
+
+func terrain():
+	site.area = T.LIMIT
+	site.shade = GREEN
+	site.letter.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
+	site.game.bounds = Rect2(-T.LIMIT,T.LIMIT*2)
+	site.add_child(site.land)
+	site.add_child(site.ground)
+	site.ground.collision_layer = 1
+	site.game.solid(site.ground,Vector3.DOWN*0.51,Vector3(369,1.02,305))
+	b(Y*(-0.321),710,0.42,650,WATER,Vector3.ZERO,CUBE)
+	b(pt(-65,0,-0.22),238,0.4,304,GREEN,Vector3.ZERO,CUBE)
+	b(pt(127,0,-0.22),114,0.4,304,GREEN,Vector3.ZERO,CUBE)
+	for x in [-65,127]:
+		b(pt(x,138,-0.106),238 if x<0 else 114,0.19,28,SAND,Vector3.ZERO,CUBE)
+		b(pt(x,147,-0.082),238 if x<0 else 114,0.136,9,"f5dba6",Vector3.ZERO,CUBE)
+	for side in [-1,1]:
+		site.game.solid(site.ground,pt(184.23*side,0,2),Vector3(0.46,6,305))
+		site.game.solid(site.ground,pt(0,152.23*side,2),Vector3(369,6,0.46))
+		for j in 62:
+			add(model(14 if j%3 else 13),shift(side*(186+rng.randf_range(0.2,3)),0,(j-31)*4.627))
+			if side<0:
+				add(model(14),shift((j-31)*6,0,-154-rng.randf_range(0.2,4)))
+	for i in 148:
+		var x := i*2.5-184
+		if x<54 or x>70:
+			var p := pt(x,152.012,-0.26)
+			o(p,3.53,0.894+cos(i*0.831)*0.523,1.56,"fbe5af")
+			o(p+Z*(1.31+0.514*sin(i*0.453)),3.76,0.348,1.024,"bbebdf")
+		b(pt(x,153.549+sin(i*0.44)*1.47,0.072),1.853,0.033,0.248,"e1fbf5")
+	for i in 163:
+		var z := (i-81)*2.034
+		b(pt(62+6.32*sin(i*3.765),z,-0.064),0.33+rng.randf()*1.875,0.016,0.216,"a1e0dc")
+	for side in [-1,1]:
+		var x: float = 62+8.05*side
+		for band in [[-152,-111.25],[-100.75,-17.25],[-6.75,80.75],[91.25,152]]:
+			var center: float = (band[0]+band[1])*0.5
+			var length: float = band[1]-band[0]
+			site.game.solid(site.ground,pt(x,center,0.89),Vector3(0.38,2.04,length))
+			b(pt(x,center,0.117),0.436,0.327,length,"a39276")
+			for j in ceili(length/1.93):
+				var p := pt(x,band[0]+0.3+j*1.93)
+				o(p,0.741,0.88+sin(j)*0.46,1.985,"adb092" if j%3 else "95a584")
+				if j%3==0:
+					o(p+X*0.25*side,0.754,1.015,1.234,LEAF)
+	site.game.village.index.reserve(Vector2(62,0),Vector2(16.78,306),"강과 다리는 비워 두세요")
+	ring_hills()
+
+func roadbed():
+	for x in T.AVENUES:
+		b(pt(x,0,-0.062),T.WIDE+1.46,0.099,273,SOIL,Vector3.ZERO,CUBE)
+		b(pt(x,0,-0.054),T.WIDE,0.094,272,ROAD2,Vector3.ZERO,CUBE)
+		for j in range(-30,31):
+			var z := j*4.46
+			if absf(z+106)>6 and absf(z+12)>6 and absf(z-86)>6:
+				b(pt(x,z,-0.002),0.149,0.013,2.51,CREAM,Vector3.ZERO,CUBE)
+		for side in [-1,1]:
+			for z in [-111,-7,91]:
+				for j in 6:
+					b(pt(x+1.342*(j-2.5),z+side*0.13,0.002),0.674,0.018,1.63,"eee1c9",Vector3.ZERO,CUBE)
+	for z in T.BRIDGES:
+		b(pt(0,z,-0.054),351,0.089,T.WIDE+1.33,SOIL,Vector3.ZERO,CUBE)
+		b(pt(0,z,-0.046),350,0.087,T.WIDE,ROAD,Vector3.ZERO,CUBE)
+		for j in range(-39,40):
+			var x := j*4.46
+			if absf(x+124)>6 and absf(x+20)>6 and absf(x-100)>6 and absf(x-158)>6 and absf(x-62)>11:
+				b(pt(x,z,0.001),2.513,0.013,0.146,CREAM,Vector3.ZERO,CUBE)
+		b(pt(62,z,-0.076),17.6,0.161,10.491,"bb885e",Vector3.ZERO,CUBE)
+		for j in 20:
+			b(pt(53.89+j*0.855,z,0.008),0.769,0.007,10.417,"d5a077" if j%3 else "d6a577",Vector3.ZERO,CUBE)
+		for s in [-1,1]:
+			var end: float = z+s*5.166
+			site.game.solid(site.ground,pt(62,end,0.571),Vector3(16.853,1.3,0.24))
+			b(pt(62,end,0.877),16.93,0.148,0.155,RED if z==-12 else WOOD)
+			b(pt(62,end,0.435),16.93,0.176,0.156,CREAM)
+			for j in 9:
+				var p := pt(53.743+2.07*j,end)
+				b(p+Y*0.536,0.235,1.274,0.247,RED if z==-12 else WOOD)
+				dot(p+Y*1.224,0.237,HONEY)
+				if j in [0,8]:
+					add(model(0),Transform3D(Basis.IDENTITY,p))
+					lights.append(p+Y*3.21)
+
+func path(a: Vector2,end: Vector2,w: float):
+	var d := end-a
+	if d.length_squared()<0.1:
+		return
+	var mid := (a+end)*0.5
+	b(pt(mid.x,mid.y,-0.024+rng.randf_range(-0.002,0.002)),w,0.046,d.length(),SOIL,Y*atan2(d.x,d.y),CUBE)
+	for j in int(d.length()/2):
+		var p := a.lerp(end,(j+0.5)/floorf(d.length()/2))+d.normalized().orthogonal()*rng.randf_range(-w*0.39,w*0.39)
+		o(pt(p.x,p.y,0.005),rng.randf_range(0.28,0.76),0.009,0.323,"efcd97")
+
+func corners():
+	path(Vector2(-15,5),Vector2(24,5),4)
+	path(Vector2(22,4),Vector2(22,85),3.35)
+	path(Vector2(-8,7),Vector2(-8,29),2.68)
+	path(Vector2(12,24),Vector2(-19,44),3.09)
+	path(Vector2(11,-13),Vector2(11,-101),3.392)
+	path(Vector2(134,-110),Vector2(134,130),4.252)
+	for person in T.FOLK:
+		var p: Vector2 = person[2]
+		if p.length()<18:
+			continue
+		var dest := Vector2(-124,p.y)
+		for x in T.AVENUES:
+			if absf(p.x-x)<absf(p.x-dest.x):
+				dest.x = x
+		path(p+Vector2.DOWN*1.621,dest+Vector2.DOWN*1.621,3.286)
+		for side in [-1,1]:
+			var n := p+Vector2(side*4.871,-3.62)
+			if n.x>52 and n.x<72:
+				continue
+			var pos := T.point(n)
+			add(model(0 if side==-1 else 8),Transform3D(Basis.IDENTITY,pos))
+			if side==-1:
+				lights.append(pos+Y*3.162)
+				block(n,Vector2(0.41,0.41),3.27,"이미 가로등이 있어요")
+			else:
+				block(n,Vector2(2,1),0.74,"주민의 화단이에요")
+
+func landmark(k: int,x: float,z: float,angle:=0.0,dye:=0):
+	var pos := Vector2(x,z)
+	var pose := shift(x,0,z,angle)
+	add(model(k,dye),pose)
+	for foot in C.feet(k):
+		var p: Vector3 = pose*T.point(foot[0])
+		var dim: Vector2 = foot[1]
+		site.game.solid(site.ground,p+Y*(foot[2]*0.5),Vector3(dim.x,foot[2],dim.y)).rotation.y = angle
+	var size := C.size(k)
+	var v := Vector2.RIGHT.rotated(angle)
+	var aabb := v.abs()*size.x+v.orthogonal().abs()*size.y
+	var rect := Rect2(pos-aabb*0.5,aabb)
+	zones.append(rect)
+	site.game.village.index.reserve(pos,aabb,"기존 시설이 있어요",k in [5,15,54,92])
+	if k in [43,47,84,88]:
+		rotors.append([pose,k,dye])
+	if k<8 or k==73:
+		lights.append(pose*(Y*float(C.DATA[k][C.HEIGHT])*0.813))
+
+func homes():
+	for i in T.FOLK.size():
+		var person: Array = T.FOLK[i]
+		var q: Vector2 = person[2]
+		var style: String = person[6]
+		var tint: String = T.HUES[person[3]]
+		site.game.village.index.reserve(q,Vector2(6.25,4.16),"주민이 걷는 길이에요",true)
+		zones.append(Rect2(q-Vector2(3.55,2.56),Vector2(7.1,5.12)))
+		var house := q+Vector2(0,-5.36)
+		var size := Vector2(6.9,5.24)
+		match style:
+			"square":
+				landmark(40,0,-3.671)
+				continue
+			"wheel":
+				landmark(47,q.x-2,house.y)
+				ferris(Vector2(q.x+6,house.y-1))
+				continue
+			"mill":
+				landmark(84,q.x,house.y)
+				landmark(86,q.x-9,house.y)
+				landmark(80,q.x-5,house.y+2)
+				continue
+			"light":
+				landmark(7,q.x,house.y)
+				landmark(78,q.x-7,house.y-1)
+				continue
+			"market":
+				landmark(36,q.x-2,house.y)
+				landmark(37,q.x+2,house.y)
+				landmark(38,q.x-8,house.y+1)
+				continue
+			"camp":
+				landmark(72,q.x+2.35,house.y)
+				landmark(72,q.x-2.35,house.y,0.446,4)
+				landmark(73,q.x+0.15,house.y+2.39)
+				continue
+			"garden":
+				landmark(87,q.x,house.y)
+				landmark(12,q.x-6,house.y)
+				continue
+			"garage","wash":
+				size = Vector2(7.574,5.424)
+			"snow":
+				landmark(14,q.x+6.83,house.y)
+				landmark(14,q.x-7.72,house.y-2)
+			"inn":
+				landmark(12,q.x+6.66,house.y)
+			"pier":
+				landmark(79,q.x-5,house.y-0.327)
+		block(house,size,4.4,"주민의 집이에요")
+		base = shift(house.x,0.0,house.y)
+		var wall: String = ["ffda9c","ffdabb","f4e3bd","ebba8d","f9dea8"][i%5]
+		cottage(size.x,size.y,3.368 if style!="inn" else 4.166,wall,tint,style)
+		match style:
+			"home":
+				for s in [-1,1]:
+					o(pt(0.187*s,2.735,3.725),0.5,0.78,0.26,RED,-Z*(s*0.693))
+			"post":
+				b(pt(0,2.728,3.775),1.335,0.845,0.135,CREAM)
+				for s in [-1,1]:
+					b(pt(s*0.296,2.811,3.942),0.752,0.105,0.061,RED,Z*(s*0.651))
+			"garage","wash":
+				part(RING,pt(0,2.794,3.641),Vector3(1.143,2,1.143),INK,X*PI/2)
+			"spa":
+				for j in 3:
+					c(pt((j-1)*0.837,2.767,3.177),0.462,0.775,RED)
+			"pier":
+				part(RING,pt(0,2.899,3.459),Vector3(1.376,1.726,1.376),RED,X*PI/2)
+		base = Transform3D.IDENTITY
+	# A walk-in fair booth on the south lane.
+	landmark(36,STALL.x,STALL.y,PI,7)
+	site.sign_at(site.land,T.point(STALL)+Y*3.165,"별밤 오락실","764374",0.0063)
+	site.game.village.index.reserve(STALL-Vector2(0,2.37),Vector2(4.252,2.684),"오락실 앞을 비워 주세요",true)
+	for i in 3:
+		dot(T.point(STALL)+pt(0.612*(i-1),-0.977,2.532),0.356,[HONEY,RED,MINT][i],true)
+
+func ferris(p: Vector2):
+	block(p,Vector2(3.563,3.14),4.521,"관람차가 있어요")
+	base = shift(p.x,0,p.y)
+	for side in [-1,1]:
+		bar(Y*7.71,pt(3.2*side,0,0),0.442,CREAM)
+		bar(Y*7.71,pt(3.2*side,-1.784,0),0.442,RED)
+	b(Y*0.426,7.43,0.852,3.67,MINT)
+	rotors.append([base,-1,0])
+	base = Transform3D.IDENTITY
+
+func wheel():
+	part(RING,Vector3.ZERO,Vector3(13.6,3.76,13.6),"e9645c",X*PI/2)
+	part(RING,Vector3.ZERO,Vector3(12.6,4.03,12.6),CREAM,X*PI/2)
+	for i in 12:
+		var p := (Y*6.241).rotated(Z,i*TAU/12)
+		bar(Vector3.ZERO,p,0.148,HONEY)
+		dot(p+Z*0.37,1.637,T.HUES[i%7])
+		dot(p+Z,0.747,GLOW,true)
+	dot(Vector3.ZERO,1.432,HONEY)
+
+func plaza():
+	b(pt(0.0,0.1,-0.009),29,0.028,14.489,"eac38e",Vector3.ZERO,CUBE)
+	for i in 4:
+		c(pt(0,0.54,0.006+i*0.002),13-i*0.424,0.0025,[CREAM,SOIL,CREAM,"e6bb80"][i])
+	for i in 16:
+		var v := Vector3(5.167,0.016,0).rotated(Y,i*TAU/16)
+		o(v+Z*0.54,0.282,0.02,0.282,HONEY if i%2 else CREAM)
+	for side in [-1,1]:
+		landmark(0,4.4*side,-3.68)
+		landmark(9,4.39*side,-2.3)
+		landmark(8,8.9*side,1.895)
+		landmark(12,15.028*side,-4.859)
+		landmark(13,14.243*side,4.529)
+		landmark(32,11.836*side,2.827,-side*PI*0.5)
+		landmark(0,7.396*side,8.745)
+		landmark(49,12*side,8.658)
+		landmark(49,10*side,8.658)
+		for k in 9:
+			bud(pt(side*(6.1+k*0.224),-2.296,0.046),RED if k%2 else CREAM)
+	for p in PARK:
+		var place := Vector2(p[1],p[2])
+		var w := Vector2(1.35,2.524) if p[0]==9 else Vector2(3.31,5.646)
+		if p[3]==PI/2:
+			w = Vector2(w.y,w.x)
+		site.game.village.index.reserve(place,w,"마을 차가 돌아오는 자리예요",true)
+		zones.append(Rect2(place-w*0.5,w))
+	site.game.village.index.reserve(Vector2(0,5.81),Vector2(6.012,3.5),"둘이 도착하는 자리예요",true)
+	# A string of pennants behind the fountain.
+	for s in [-1,1]:
+		c(pt(s*5.352,-6.531,2.679),0.114,5.369,WOOD)
+	for i in 20:
+		var x := (i-10)*0.535
+		var p := pt(x,-6.531,4.357+x*x*0.031)
+		bar(p,pt(x+0.535,-6.531,4.357+pow(x+0.535,2)*0.031),0.035,INK)
+		c(p+pt(0.266,0,-0.162),0.381,0.415,T.HUES[i%7],X*PI,CONE)
+
+func clear_patch(where: Vector2,space: float) -> bool:
+	if absf(where.x-62)<9+space or absf(where.x)>181 or absf(where.y)>149 or where.length()<24:
+		return false
+	for x in T.AVENUES:
+		if absf(where.x-x)<6+space:
+			return false
+	for z in T.BRIDGES:
+		if absf(where.y-z)<6+space:
+			return false
+	for rect in zones:
+		if rect.grow(space).has_point(where):
+			return false
+	return true
+
+func meadows():
+	for p in [[-40,21,15],[-51,20,12],[31,56,41],[0,114,78],[75,-35,13],[-157,126,80],[-55,-96,85],[130,13,57],[143,19,39],[-10,-69,43],[-45,116,77],[-153,-47,71],[43,109,47],[-45,38,35],[-76,-8,56],[138,-113,84],[87,114,7]]:
+		if clear_patch(Vector2(p[0],p[1]),3.4):
+			landmark(p[2],p[0],p[1])
+	# Groves keep the edges wooded but the inside lots open to players.
+	for i in 80:
+		var q := Vector2(rng.randf_range(-178,178),rng.randf_range(-146,142))
+		if not clear_patch(q,6.2):
+			continue
+		var kind := 78 if q.y>118 else 14 if q.y<-85 else 13 if i%3 else 12
+		for j in 5+i%3:
+			var p := q+Vector2.from_angle(j*2.391)*sqrt(j)*2.373
+			if not clear_patch(p,1.82):
+				continue
+			landmark(kind,p.x,p.y)
+			for m in 3:
+				o(pt(p.x+0.646*cos(m*2),p.y+0.812*sin(m*2),0.186),1.049,0.868,1.221,LEAF)
+	for j in 3200:
+		var p := Vector2(rng.randf_range(-181,181),rng.randf_range(-145,120))
+		if absf(p.x-62)<9 or p.length()<17:
+			continue
+		var centre := false
+		for x in T.AVENUES:
+			if absf(p.x-x)<5.3:
+				centre = true
+		for z in T.BRIDGES:
+			if absf(p.y-z)<5.3:
+				centre = true
+		if centre:
+			continue
+		var here := T.point(p)
+		if j%5==0:
+			for i in 3:
+				var sprig := here+pt(0.219*cos(i*2),0.198*sin(i*2),0.122)
+				o(sprig,0.166,0.266,0.17,LEAF,Z*0.51*sin(i*2.0))
+				dot(sprig+Y*0.113,0.142,CREAM if j%4 else HONEY)
+		else:
+			o(here-Y*0.023,0.519+0.661*absf(sin(j)),0.036,0.571,"89b962" if j%3 else "aed475")
+	for i in 104:
+		var x := -176+i*3.38
+		if absf(x-62)>10:
+			o(pt(x,124.189+1.8*sin(i*0.262),-0.036),9.441,0.059,6.782,SAND)
+
+func build(field):
+	site = field
+	rng.seed = 4421722
+	init(field.game)
+	terrain()
+	roadbed()
+	corners()
+	homes()
+	plaza()
+	meadows()
+	static_counts = pieces.size()
+	compile(site.land,true)

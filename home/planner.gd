@@ -234,7 +234,7 @@ func select_lot(wing: int):
 	for i in [L.NORTH,L.EAST]:
 		var b: Button = lots[i-1]
 		b.disabled = (current & i)!=0
-		b.text = L.EXTENSIONS[i]+("     보유" if b.disabled else "     %d꿀"%L.COST[i])
+		b.text = L.EXTENSIONS[i]+("     보유" if b.disabled else "     %d 코인"%L.COST[i])
 		color_button(b,"226b64" if i==wing else "f1e4cf","fffaf1" if i==wing else "795649")
 	details.text = "설계 공간   %d × %d m\n\n면적     %d → %d m²\n보유     %d → %d개"%[after.size.x,after.size.y,before.get_area(),after.get_area(),L.capacity(current),L.capacity(next)]
 	show_balance()
@@ -242,9 +242,9 @@ func select_lot(wing: int):
 func show_balance():
 	var cash_now: int = g.book.data.cash
 	var cost: int = L.COST[estimate]
-	balance.text = "공동 잔액    %d꿀\n"%cash_now
-	balance.text += "결제 후        %d꿀"%(cash_now-cost) if cash_now>=cost else "%d꿀이 더 필요해요"%(cost-cash_now)
-	order.text = "공동 지갑에서 %d꿀 결제"%cost
+	balance.text = "공동 잔액    %d 코인\n"%cash_now
+	balance.text += "결제 후        %d 코인"%(cash_now-cost) if cash_now>=cost else "%d 코인이 더 필요해요"%(cost-cash_now)
+	order.text = "공동 지갑에서 %d 코인 결제"%cost
 	order.disabled = cash_now<cost or pending!=0
 
 func purchase():
@@ -271,7 +271,7 @@ func refresh():
 			show_balance()
 		return
 	extend_button.visible = selection.is_empty() and wings!=3
-	total.text = "공용 %s꿀    ·    %d / %d"%[g.book.data.cash,g.home.layout.rows.size(),L.capacity(wings)]
+	total.text = "공용 %s 코인    ·    %d / %d"%[g.book.data.cash,g.home.layout.rows.size(),L.capacity(wings)]
 	for i in tabs.size():
 		color_button(tabs[i],"226b64" if i==group_id else "f1e4cf","fffaf1" if i==group_id else "795649")
 	for j in 11:
@@ -281,7 +281,7 @@ func refresh():
 			continue
 		var k: int = L.KINDS[group_id][j]
 		var in_stock := L.stock(g.home.layout,k)
-		var fee := "보관 %d"%in_stock if in_stock else "%d꿀"%L.price(k)
+		var fee := "보관 %d"%in_stock if in_stock else "%d 코인"%L.price(k)
 		b.text = L.title(k)+"       "+fee
 		var on: bool = not selection.is_empty() and selection[L.KIND]==k
 		color_button(b,"c95838" if on else ("eee4d4" if j%2 else "f5eddf"),"fffaf2" if on else "4a3639")
@@ -416,7 +416,7 @@ func ghost():
 		selection[L.REV] = g.home.layout.rev
 		var stock := L.stock(g.home.layout,k)
 		cost = 0 if stock else L.price(k)
-		note = "보관함에서 꺼내기" if stock else "새로 구매  %d꿀"%cost
+		note = "보관함에서 꺼내기" if stock else "새로 구매  %d 코인"%cost
 		if cost>g.book.data.cash:
 			problem = "공동 잔액 부족"
 	available = problem.is_empty()

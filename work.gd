@@ -16,7 +16,7 @@ enum Job { MOVE, WASH, CLEAN, BIG_MOVE, BIG_WASH, BIG_CLEAN, HOME, SCRAP, RESTOR
 	BOAT, BOAT_B,
 	POLISH, POLISH_B,
 	REPAIR, REPAIR_B,
-	TEST_YARD }
+	TEST_YARD, VILLAGE }
 const Atlas = preload("res://jobs/manifest.gd")
 const MOVES := [Job.BIG_MOVE,Job.IVY_MOVE,Job.HILL_MOVE]
 const BIN_POSITIONS := [Vector3(-3.8,0,1.1), Vector3(3.8,0,1.1)]

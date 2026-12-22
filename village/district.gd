@@ -1,0 +1,153 @@
+extends Node3D
+## Isolate editing work by chunk. Daylight, lamp positions and ride animation
+## use the same world coordinates for residents, guests and the editor.
+const L = preload("res://village/layout.gd")
+const C = L.C
+const Art = preload("res://village/landscape.gd")
+const Y := Vector3.UP
+var art: Art
+var scene
+var game
+var blocks := {}
+var spinning := {}
+var light_points := {}
+var lamps := []
+var evening := false
+var night_factor := -1.0
+var next_check := -1.0
+
+func setup(s,source: Art):
+	scene = s
+	game = scene.game
+	art = source
+	spinning[&"fixed"] = []
+	light_points[&"fixed"] = art.lights
+	for rotor in art.rotors:
+		rotate_prop(self,rotor[0],rotor[1],rotor[2],&"fixed")
+	for i in 8:
+		var light := OmniLight3D.new()
+		light.omni_range = 9.4
+		light.omni_attenuation = 1.36
+		light.light_color = Color("ffbd6c")
+		light.light_energy = 1.15
+		light.shadow_enabled = false
+		add_child(light)
+		light.hide()
+		lamps.append(light)
+	rebuild([],[])
+	daylight(1 if game.village.layout.night else 0)
+
+func rotate_prop(parent: Node3D,pose: Transform3D,kind: int,dye: int,tile):
+	var spin: Node3D = game.group(parent)
+	var center: Vector3 = {
+		-1:Vector3(0,7.71,0.27),43:Vector3(0,2.819,0),47:Vector3.ZERO,
+		84:Vector3(0,5.49,2.534),88:Vector3(0,1.7,0.167)}[kind]
+	spin.transform = pose.translated_local(center)
+	art.base = Transform3D.IDENTITY
+	match kind:
+		-1: art.wheel()
+		43: art.swings()
+		47: art.cabriolet(C.color(kind,dye))
+		84,88: art.fan(C.color(kind,dye),kind==84)
+	art.compile(spin)
+	spinning[tile].append([spin,kind,spin.transform])
+
+func rebuild(before: Array,after: Array):
+	var dirty := {}
+	if before.is_empty() and after.is_empty():
+		for tile in blocks:
+			dirty[tile] = true
+		for row in game.village.layout.rows:
+			if row[L.OUT]:
+				dirty[art.cell(L.pose(row).origin)] = true
+	for row in [before,after]:
+		if row and row[L.OUT]:
+			dirty[art.cell(L.pose(row).origin)] = true
+	for tile in dirty:
+		bake(tile)
+	evening = game.village.layout.night
+	next_check = -1
+
+func bake(tile: Vector2i):
+	if blocks.has(tile):
+		blocks[tile].free()
+		blocks.erase(tile)
+		spinning.erase(tile)
+		light_points.erase(tile)
+	var rows := []
+	for a in game.village.layout.rows:
+		if a[L.OUT] and art.cell(L.pose(a).origin)==tile:
+			rows.append(a)
+	if rows.is_empty():
+		return
+	var body := StaticBody3D.new()
+	add_child(body)
+	body.collision_layer = 1
+	var ids := []
+	blocks[tile] = body
+	spinning[tile] = []
+	light_points[tile] = []
+	for a in rows:
+		var k: int = a[L.KIND]
+		var trans := L.pose(a)
+		if k in [43,47,84,88]:
+			rotate_prop(body,trans,k,a[L.DYE],tile)
+		for f in C.feet(k):
+			var pos: Vector3 = trans*(L.Town.point(f[0])+Y*f[2]*0.5)
+			var size := Vector3(f[1].x,f[2],f[1].y)
+			ids.append(a[L.ID])
+			game.solid(body,pos,size).rotation.y = L.yaw(a)
+		if k<8 or k==73:
+			light_points[tile].append(trans*(Y*float(C.DATA[k][C.HEIGHT])*0.803))
+	body.set_meta("plots",ids)
+	for a in rows:
+		art.add(art.model(a[L.KIND],a[L.DYE]),L.pose(a))
+	art.compile(body,true)
+
+func daylight(fraction: float,leaving:=false):
+	night_factor = fraction
+	game.day_env.ambient_light_color = Color("fffbff").lerp(Color("abbbea"),fraction)
+	game.day_env.ambient_light_energy = lerpf(0.46 if leaving else 0.405,0.236,fraction)
+	game.day_sun.light_energy = lerpf(0.30,0.092,fraction)
+	game.day_sun.light_color = Color.WHITE.lerp(Color("d7c5ff"),fraction)
+	game.daylight.sky_top_color = Color("559bc6").lerp(Color("293657"),fraction)
+	game.daylight.sky_horizon_color = Color("ffeecc").lerp(Color("c78ca2"),fraction)
+	game.daylight.ground_horizon_color = game.daylight.sky_horizon_color
+	game.day_env.fog_light_color = Color("ffefdf" if leaving else "c8e1df").lerp(Color("836c94"),fraction)
+	game.day_env.fog_density = 0.003 if leaving else 0.00168+0.00094*fraction
+	game.day_sun.directional_shadow_max_distance = 52 if leaving else 66
+	for lamp in lamps:
+		lamp.light_energy = 2.45*night_factor
+
+func spin_now(dt: float):
+	if night_factor!=float(evening):
+		daylight(move_toward(night_factor,float(evening),dt*0.683))
+	var t: float = game.elapsed
+	for group in spinning.values():
+		for row in group:
+			var n: Node3D = row[0]
+			var initial: Transform3D = row[2]
+			match row[1]:
+				-1: n.basis = initial.basis.rotated(Vector3.BACK,t*0.135)
+				43: n.basis = initial.basis*Basis(Vector3.RIGHT,sin(t*2.062)*0.299)
+				47: n.basis = initial.basis*Basis(Y,t*0.56)
+				84: n.basis = initial.basis*Basis(Vector3.BACK,t*0.586)
+				88: n.basis = initial.basis*Basis(Vector3.BACK,t*3.24)
+	next_check -= dt
+	if next_check>0.0:
+		return
+	next_check = 0.24
+	var near := []
+	if night_factor>0.02:
+		var focus: Vector3 = game.players[game.my].position
+		if game.get("town_editor") and game.town_editor.active:
+			focus = game.town_editor.focus
+		for list in light_points.values():
+			for p in list:
+				if focus.distance_squared_to(p)<2304:
+					near.append(p)
+		near.sort_custom(func(a,b): return focus.distance_squared_to(a)<focus.distance_squared_to(b))
+	for i in lamps.size():
+		lamps[i].visible = i<near.size()
+		if lamps[i].visible:
+			lamps[i].position = near[i]

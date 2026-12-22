@@ -40,12 +40,27 @@ func start():
 			g.minimap.enlarged = true
 			await shot("track_map")
 			g.minimap.enlarged = false
-			g.toggle_board()
-			g.pick_district(1)
-			await shot("district")
-			g.pick_district(2)
-			await shot("district2")
-			g.toggle_board()
+		if id==41:
+			g.minimap.enlarged = true
+			await shot("village_map")
+			g.minimap.enlarged = false
+			g.players[0].position = g.site.residents[0].position+Vector3(-0.98,0.08,1.76)
+			g.cam.follow(g,0.76)
+			g.talk_here()
+			await shot("conversation")
+			g.dialogue.cancel()
+			g.open_design()
+			g.town_editor.choose_group(2)
+			g.town_editor.choose(1)
+			g.town_editor.focus = Vector3(5,0,14)
+			g.town_editor.move_camera()
+			await shot("town_edit")
+			g.town_editor.close()
+			g.village.layout.night = true
+			g.site.avenue.evening = true
+			g.site.avenue.daylight(1.0)
+			g.site.avenue.next_check = 0
+			await shot("town_night")
 		g.set_process(false)
 		g.hud.hide()
 		g.room_ui.hide()
