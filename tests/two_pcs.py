@@ -1,6 +1,7 @@
 """Run an isolated real Godot pair, exchanging the invite without printing it."""
 from pathlib import Path
 import argparse
+import json
 import os
 import subprocess
 import tempfile
@@ -41,6 +42,15 @@ def run(godot, project, internet=False, scenario="move", render=False):
                 if time.monotonic() > limit:
                     raise RuntimeError("Playthrough timed out")
                 time.sleep(.2)
+            if scenario == "home":
+                [save_file] = Path(temp).glob("test_*.json")
+                saved = json.loads(save_file.read_text(encoding="utf-8"))
+                plot = saved["plot"]
+                print("Saved home on host", plot["rev"], saved["cash"], plot["wings"], plot["rows"][-1][2:4])
+                if (plot["rev"] != 5 or saved["cash"] != 480 or plot["wings"] != 1
+                        or plot["rows"][-1][2:4] != [200, -1300] or len(saved["rows"]) != 4
+                        or saved["rows"][1][1] != 1 or saved["rows"][1][3] != -1250):
+                    raise RuntimeError("Host save does not match the guest's confirmed purchase")
             for log in logs:
                 data = log.read_text(encoding="utf-8", errors="replace")
                 if "PASS 2PC" not in data or "ERROR:" in data or "FAIL" in data:

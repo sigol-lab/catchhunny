@@ -820,7 +820,7 @@ func _process(dt: float) -> void:
 func smoke(dt: float) -> void:
 	test_age += dt
 	if test_age>100:
-		print("FAIL phase ",test_phase," ",sofa.position, " truck ",truck.position," wallet ",book.data)
+		print("FAIL phase ",pilot.phase if pilot else test_phase," ",sofa.position, " truck ",truck.position," cash ",book.data.cash," revision ",home.layout.rev)
 		get_tree().quit(1)
 		return
 	if not online and test_phase != 10 and not (pilot and pilot.phase==16):

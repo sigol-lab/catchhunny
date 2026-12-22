@@ -62,14 +62,20 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				if g.home.layout.rev==3 and g.book.data.cash==1915 and g.home.space.night:
 					g.planner.open()
 					g.planner.show_lots()
-					if p==1:
-						g.planner.purchase()
+					# An unpaired vote signals that both editors may now proceed.
+					# Never rely on the other peer seeing a one-frame intermediate revision.
+					if p==0:
+						send.call("vote4")
 					change(7)
 		7:
+			if p==1 and g.votes[0]==4 and not fired:
+				fired = true
+				g.planner.purchase()
 			if g.home.layout.rev==4 and g.book.data.cash==665 and g.home.layout.wings==1 and not g.planner.survey.visible:
 				if p==0:
 					send.call("home/expand,1,3")
-				elif not g.planner.pending:
+					send.call("vote5")
+				elif not g.planner.pending and g.votes[0]==5:
 					g.planner.choose(0)
 					g.planner.pointer = g.cam.unproject_position(Vector3(2,0.085,-13))
 					g.planner.place()
@@ -80,7 +86,16 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 			if g.home.layout.rev==5 and g.book.data.cash==480 and g.home.space.pieces.has(uid+1):
 				if g.home.layout.rows.back()[3]== -1300 and g.bounds.position.y== -18.5 and g.book.data.rows[1][1]==1:
 					g.planner.close()
-					change(16)
+					send.call("vote3")
+					change(9)
+		9:
+			if g.job==3 and age>0.50:
+				send.call("vote6")
+				change(10)
+		10:
+			if g.job==6 and g.home.layout.rev==5 and g.home.space.pieces.has(uid+1) and g.book.data.cash==480:
+				print("Expansion confirmed on peer ",p," rev ",g.home.layout.rev," cash ",g.book.data.cash)
+				change(16)
 		16:
 			return age>1.06-0.45*p
 	return false
