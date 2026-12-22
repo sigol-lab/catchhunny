@@ -1,6 +1,6 @@
 extends Node
 
-const SOUNDS := ["morning","click","grab","buckle","order","delivery","cash","splash","snap","hop","bonk","tug","motor","horn","spray"]
+const SOUNDS := ["morning","click","grab","buckle","order","delivery","cash","splash","snap","hop","bonk","tug","motor","horn","spray","glass"]
 var library := {}
 var music: AudioStreamPlayer
 var motor: AudioStreamPlayer
@@ -8,6 +8,7 @@ var water: AudioStreamPlayer
 var state := 0
 var previous := {}
 var last_clean := 0
+var last_glass := 0
 
 func setup() -> void:
 	for key in SOUNDS:
@@ -56,7 +57,7 @@ func hear(g) -> void:
 	var audible: bool = g.online and state!=2
 	motor.volume_db = -30 if audible and g.driver>=0 else -80
 	motor.pitch_scale = 0.81+minf(absf(g.speed),9)*0.11
-	water.volume_db = -26 if audible and g.job==1 and g.acting.has(true) else -80
+	water.volume_db = -26 if audible and g.job in [1,4] and g.acting.has(true) else -80
 	if not audible:
 		previous.clear()
 		return
@@ -64,11 +65,15 @@ func hear(g) -> void:
 	rising("pay",g.finished,"delivery",-14)
 	rising("horn",g.horn>0.02,"horn",-21)
 	rising("park",g.parked,"order")
-	rising("grab",g.carried.has(1) or g.carried.has(-1) or g.held[0]>=0 or g.held[1]>=0,"grab")
+	rising("grab",g.carried.has(1) or g.carried.has(-1) or g.held[0]>=0 or g.held[1]>=0 or g.grabbing[0]>=0 or g.grabbing[1]>=0,"grab")
 	rising("grab_peer",g.pulling.has(true),"tug")
 	for i in 2:
 		rising("bump"+str(i),g.hit[i]>0.24,"bonk")
 		rising("jump"+str(i),g.players[i].position.y>0.2 and not g.seat[i] and g.hit[i]<=0,"hop",-23)
+	if g.route and last_glass!=g.route.shattered:
+		if g.route.shattered>last_glass:
+			cue("glass",-14)
+		last_glass = g.route.shattered
 	if g.work_done>last_clean:
-		cue("splash" if g.job==1 else "grab",-23)
+		cue("splash" if g.job in [1,4] else "grab",-23)
 	last_clean = g.work_done

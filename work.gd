@@ -1,7 +1,7 @@
 extends "res://play.gd"
 
 # Jobs share the same village, two characters and cashbook.
-enum Job { MOVE, WASH, CLEAN }
+enum Job { MOVE, WASH, CLEAN, BIG_MOVE, BIG_WASH, BIG_CLEAN }
 const BIN_POSITIONS := [Vector3(-3.8,0,1.1), Vector3(3.8,0,1.1)]
 const LITTER_POINTS := [Vector2(-1,4),Vector2(1,4),Vector2(3,2.9),Vector2(-3,2.9),
 	Vector2(-1,-1.9),Vector2(1,-1.9),Vector2(-5.3,4.7),Vector2(5.3,4.7),
@@ -27,7 +27,7 @@ var held := [-1,-1]
 var particle_time := 0.0
 var work_done := 0
 var bin_labels := []
-var retarget := [0.0,0.0]
+
 signal round_started
 
 func setup_work() -> void:
@@ -111,12 +111,15 @@ func add_spot(p: Vector3, normal: Vector3) -> void:
 	mark.rotation.y = atan2(normal.x,normal.z)
 	var mud := group(mark)
 	var bubble := group(mark)
+	var shine := group(mark,Vector3(0,0,0.09))
+	for t in 3:
+		ball(shine,Vector3(0.06-t*0.06,(t-1)*0.096,0.02*t),Vector3(0.41,0.135,0.1),"76efc6").rotation.z = 0.45
 	for j in 5:
 		var a := j*TAU/5
 		var size := 0.22+0.071*(j%3)
 		ball(mud,Vector3(sin(a)*0.14,cos(a)*0.11,0),Vector3(size,size*0.94,0.08),"76422d" if j%2 else "995735")
 		ball(bubble,Vector3(sin(a)*0.17,cos(a)*0.13,0.065),Vector3(size,size,0.19),"b5e4fa" if j%2 else "ffffff")
-	spots.append({"p":p,"normal":normal,"mud":mud,"bubble":bubble,"value":0.0})
+	spots.append({"p":p,"normal":normal,"mud":mud,"bubble":bubble,"shine":shine,"value":0.0})
 
 func configure_work(next: int, view_only: bool) -> void:
 	guest_view = view_only
@@ -129,8 +132,9 @@ func configure_work(next: int, view_only: bool) -> void:
 	foam_mode = [true,false]
 	held = [-1,-1]
 	reset_yard()
-	wash_root.visible = job==Job.WASH
-	wash_ground.visible = job==Job.WASH
+	wash_root.visible = job in [Job.WASH,Job.BIG_WASH]
+	wash_ground.visible = job in [Job.WASH,Job.BIG_WASH]
+	wash_ground.position.z = -7.8 if job==Job.BIG_WASH else 0
 	bins.visible = job==Job.CLEAN
 	sofa.visible = job==Job.MOVE
 	sofa.freeze = view_only or job!=Job.MOVE
@@ -169,7 +173,7 @@ func act(i: int, key: String) -> void:
 	if key=="reset":
 		vote(i,job)
 		return
-	if job==Job.MOVE:
+	if job in [Job.MOVE,Job.BIG_MOVE,Job.BIG_WASH]:
 		super.act(i,key)
 		return
 	if hit[i]>0.22:
@@ -316,12 +320,15 @@ func clean_tick() -> void:
 			obj.linear_velocity = Vector3.ZERO
 			obj.angular_velocity = Vector3.ZERO
 
+func water_gun_visible(_i: int) -> bool:
+	return job==Job.WASH
+
 func animate(dt: float) -> void:
 	super.animate(dt)
 	particle_time += dt
 	for i in 2:
 		var gun: Node3D = sprayers[i]
-		gun.visible = job==Job.WASH
+		gun.visible = water_gun_visible(i)
 		var p := players[i]
 		if gun.visible:
 			gun.transform = p.transform
@@ -342,8 +349,10 @@ func animate(dt: float) -> void:
 				drop.position += Vector3(sin(k*3.0),cos(k*4.0),sin(k*7.0))*t*0.14
 				drop.scale = Vector3.ONE*(0.09+0.08*t if foam_mode[i] else 0.087)
 				drop.material_override = paint("f5ffff" if foam_mode[i] else "51c9ee")
-	if job==Job.WASH:
+	if job in [Job.WASH,Job.BIG_WASH]:
 		for mark in spots:
+			mark.shine.visible = job==Job.BIG_WASH and mark.value>=2.0 and mark.value<3.0
+			mark.shine.scale = Vector3.ONE*maxf(0.24,3.0-mark.value)
 			mark.mud.visible = mark.value<1.0
 			mark.bubble.visible = mark.value>=1.0 and mark.value<2
 			mark.mud.scale = Vector3.ONE * maxf(0.05,1.0-mark.value*0.5)
@@ -355,6 +364,6 @@ func animate(dt: float) -> void:
 func hand_task(i: int,k: int) -> Vector3:
 	if job==Job.CLEAN and held[i]>=0:
 		return items[held[i]].position+players[i].basis.x*SIDES[k]*0.27
-	if job==Job.WASH and not pulling[i] and punch[i]<0.31:
+	if water_gun_visible(i) and not pulling[i] and punch[i]<0.31:
 		return sprayers[i].position+sprayers[i].basis.z*(0.32 if k==0 else 0.03)
 	return Vector3.INF

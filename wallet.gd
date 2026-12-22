@@ -2,24 +2,46 @@ extends RefCounted
 
 const ITEMS := ["트럭 살구색 도장", "소파 민트색 커버", "커플 빨간 베레모"]
 const COST := [120, 90, 160]
-const JOBS := ["빵집 소파 배송","목장 트럭 세차","창고 앞 분리수거"]
-const PAY := [360,300,320]
+const JOBS := ["빵집 소파 배송","목장 트럭 세차","창고 앞 분리수거","스무 살림 이삿날","마을 세차 대작전","축제 뒤 대청소"]
+const PAY := [360,300,320,2100,1950,2000]
 var path := "user://farm_v1.json"
 var data := {"cash":0, "owned":[], "rows":[]}
 var writable := true
 
+var from_backup := false
+
+func valid_book(value: Variant) -> bool:
+	if not value is Dictionary or not value.has_all(["cash","owned","rows"]):
+		return false
+	if not value.rows is Array or not value.owned is Array or not value.cash is float or value.cash<0:
+		return false
+	for id in value.owned:
+		if not id is float or id<0 or id>=ITEMS.size() or id!=int(id):
+			return false
+	for row in value.rows:
+		if not row is Array or row.size()!=5 or not row[0] is String or not row[2] is String:
+			return false
+		if not row[1] is float or not row[3] is float or not row[4] is float:
+			return false
+	return true
+
 func load_book() -> void:
-	for file in [path, path+".bak"]:
+	writable = true
+	from_backup = false
+	for file in [path,path+".bak"]:
 		if not FileAccess.file_exists(file):
 			continue
-		var book = JSON.parse_string(FileAccess.get_file_as_string(file))
-		if book is Dictionary and book.has_all(["cash","owned","rows"]) and book.rows is Array and book.owned is Array:
-			data = book
-			data.cash = int(data.cash)
-			for i in data.owned.size():
-				data.owned[i] = int(data.owned[i])
-			return
-		writable = false
+		var value = JSON.parse_string(FileAccess.get_file_as_string(file))
+		if not valid_book(value):
+			writable = false
+			continue
+		from_backup = file!=path
+		writable = true
+		data = value
+		data.cash = int(data.cash)
+		for i in data.owned.size():
+			data.owned[i] = int(data.owned[i])
+		return
 
 func record(who: int, item: int, job := 0) -> bool:
 	if not writable or item < -1 or item >= ITEMS.size():
@@ -35,6 +57,11 @@ func record(who: int, item: int, job := 0) -> bool:
 	next.cash += change
 	next.rows.push_front([Time.get_datetime_string_from_system(false,true),who,
 		JOBS[job] if item < 0 else ITEMS[item],change,next.cash])
+	return save(next)
+
+func save(next: Dictionary) -> bool:
+	if not writable:
+		return false
 	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not file:
 		return false
@@ -44,9 +71,12 @@ func record(who: int, item: int, job := 0) -> bool:
 	file.close()
 	if not ok:
 		return false
-	if FileAccess.file_exists(path) and DirAccess.rename_absolute(path,path+".bak") != OK:
+	# Retain the good backup when recovering from a damaged primary.
+	var backup := path+".bak" if not from_backup else path+".broken-"+str(Time.get_ticks_usec())
+	if FileAccess.file_exists(path) and DirAccess.rename_absolute(path,backup) != OK:
 		return false
 	if DirAccess.rename_absolute(path+".tmp",path) != OK:
 		return false
+	from_backup = false
 	data = next
 	return true

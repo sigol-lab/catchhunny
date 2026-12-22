@@ -1,6 +1,8 @@
 extends "res://net/session.gd"
 var cam := preload("res://camera_rig.gd").new()
 var ui := CanvasLayer.new()
+var minimap := preload("res://map.gd").new()
+var timer_hint: Label
 var sound := preload("res://audio.gd").new()
 var album := preload("res://album.gd").new()
 var font := SystemFont.new()
@@ -44,6 +46,9 @@ var test_age := 0.0
 var step_index := 0
 var since_action := 0.0
 var work_test := "--scenario=work" in args
+var move_test := "--scenario=move20" in args
+var pilot
+var trades_test := "--scenario=trades" in args
 
 
 func panel(x: int,y: int,w: int,h: int) -> Panel:
@@ -147,6 +152,10 @@ func _ready() -> void:
 	for i in 3:
 		btn(ledger,Wallet.ITEMS[i]+"  "+str(Wallet.COST[i]),28+237*i,471,228,buy.bind(i))
 	build_board()
+	minimap.setup(self)
+	timer_hint = label_at(room_ui,"",192,5,16,"24645e")
+	room_status.position.y = 27
+	room_status.add_theme_font_size_override("font_size",13)
 	add_child(album)
 	album.setup(self)
 	round_started.connect(show_work)
@@ -161,7 +170,7 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png("res://.tests/game.png")
 		album.folder = "res://.tests/album"
 		await album.capture("우리 둘의 하루")
-		for j in [1,2]:
+		for j in [1,2,3,4,5]:
 			configure_work(j,false)
 			cam.follow(self,1)
 			await get_tree().process_frame
@@ -177,23 +186,23 @@ func _ready() -> void:
 		connecting(false,FileAccess.get_file_as_string(test_path))
 
 func build_board() -> void:
-	board = panel(169,124,942,495)
+	board = panel(144,108,992,530)
 	board.hide()
-	label_at(board,"오늘은 어떤 일을 할까요?",32,24,31)
-	label_at(board,"두 사람의 선택이 같으면 현장이 바뀌어요. 진행 중이던 작업은 처음부터 시작해요.",34,83,16,"785548")
-	btn(board,"닫기",810,24,99,toggle_board)
-	var descriptions := [
-		"소파 양끝을 들고 트럭에 실어요.\n빵집의 러그 위에 내려놓으세요.",
-		"진흙 위에 하얀 거품을 내고\n두 사람이 함께 헹궈요.",
-		"초록색 종이와 파란색 캔을\n같은 색 통에 던져 넣어요."]
+	label_at(board,"오늘은 어떤 일을 할까요?",30,20,29)
+	label_at(board,"두 사람이 같은 의뢰를 고르면 새로 시작해요. 저장한 돈과 앨범은 유지돼요.",30,74,16,"785548")
+	btn(board,"닫기",858,21,102,toggle_board)
+	var descriptions := ["한 번 싣고 함께 하역해요","거품과 물을 바꾸며 씻어요","같은 색 통에 던져 넣어요",
+		"살림 20개 · 두 채의 집 · 시골길","손님 차 6대 · 세척부터 출고까지","쓰레기 60개 · 얼룩 24곳 · 저택"]
 	for j in Wallet.JOBS.size():
-		var x := 34+300*j
-		label_at(board,"0%d     /     %d 꿀"%[j+1,Wallet.PAY[j]],x,147,18,"b35a32")
-		label_at(board,Wallet.JOBS[j],x,194,24)
-		label_at(board,descriptions[j],x,250,16)
-		var b := btn(board,"고르기",x,337,267,select_job.bind(j))
+		var x := 31+315*(j%3)
+		var y := 116 if j>=3 else 301
+		var tier := "본편" if j>=3 else "연습"
+		label_at(board,"%s   /   %d꿀"%[tier,Wallet.PAY[j]],x,y,16,"b35a32")
+		label_at(board,Wallet.JOBS[j],x,y+28,22)
+		label_at(board,descriptions[j],x,y+68,15)
+		var b := btn(board,"고르기",x,y+105,285,select_job.bind(j))
 		job_buttons.append(b)
-	board_note = label_at(board,"",34,424,18,"24645e")
+	board_note = label_at(board,"",32,476,17,"24645e")
 
 func toggle_board() -> void:
 	album.screen.hide()
@@ -210,6 +219,7 @@ func show_work() -> void:
 	ledger.hide()
 	cam.center()
 	cam.fresh = true
+	minimap.enlarged = false
 
 func work_ui() -> void:
 	if votes[1-my]>=0 and votes[1-my]<Wallet.JOBS.size():
@@ -224,14 +234,39 @@ func work_ui() -> void:
 		task_button.text = "의뢰 도착!  Tab"
 	else:
 		task_button.text = "의뢰 선택  Tab"
-	if job==Job.WASH:
+	if job==Job.BIG_MOVE:
+		keys_label.text = "WASD  이동     F  잡기·놓기     E  탑승     Q  벨트     G·H  장난     우클릭  시점     V  전환     N  지도"
+	elif job==Job.BIG_WASH:
+		keys_label.text = "WASD  이동·운전     F 꾹  도구 사용     Q  도구 전환     E  탑승     G·H  장난     우클릭  시점     V  전환"
+	elif job==Job.WASH:
 		keys_label.text = "F 꾹  분사     E  거품·물 전환      WASD  이동      우클릭 드래그  시점      V  내려다보기      C  시점 복원"
+	elif job==Job.BIG_CLEAN:
+		keys_label.text = "WASD  이동     F  줍기·놓기   /   꾹  걸레질     E  던지기     G·H  장난     우클릭  시점     V  전환"
 	elif job==Job.CLEAN:
 		keys_label.text = "F  집기·놓기     E  던지기     WASD  이동      우클릭 드래그  시점      V  내려다보기      C  시점 복원"
 	else:
 		keys_label.text = "WASD  이동·운전     F  잡기     E  탑승     G·H  장난     Space  점프     우클릭  시점     V  전환     C  복원"
 
+func move_hint() -> String:
+	var title := "새집으로 이사     %02d / 20"%work_done
+	if seat[my] or (grabbing[my]<0 and near_truck(my)):
+		var seat_name := "운전석" if driver==my else ("조수석" if seat[my] else "중고 트럭")
+		return "%s      •     %s    적재 %d/4    %s"%[title,seat_name,packed_count(),"벨트 잠김" if straps_on else "벨트 풀림"]
+	var i: int = grabbing[my] if grabbing[my]>=0 else nearest(my)
+	if i>=0:
+		return "%s      •     %02d  %s   %d kg"%[title,i+1,Catalog.DATA[i][0],Catalog.DATA[i][1]]
+	return title
+
 func work_hint() -> String:
+	if job==Job.BIG_MOVE:
+		return move_hint()
+	if job==Job.BIG_WASH:
+		var state := "출고 대기" if van_complete() else ("세차 중" if in_pad() else "입고 대기")
+		var tools := "물 %d%%    %s"%[ceili(water_level[my]*100),TOOLS[nozzle[my]]]
+		return "%d/%d   %s     •    %s   %d/24      •    %s"%[fleet_index+1,FLEET.size(),FLEET[fleet_index],state,work_done-fleet_index*spots.size(),tools]
+	if job==Job.BIG_CLEAN:
+		var thing: String = "  •   "+WASTE[int(held[my])%3] if held[my]>=0 else ""
+		return "축제 뒤 대청소     •     분리수거 %02d/%d    얼룩 %02d/%d"%[binned,SCRAPS,swept,STAINS]+thing
 	if job==Job.WASH:
 		var mode := "거품" if foam_mode[my] else "맑은 물"
 		var tip := "가까운 진흙에 F를 꾹 눌러요" if foam_mode[my] else "하얀 거품을 F로 헹궈요"
@@ -286,7 +321,7 @@ func build_menu() -> void:
 	info.size.x = 440
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
-	label_at(menu,"온라인 2인   /   v0.4",302,521,15,"946849")
+	label_at(menu,"온라인 2인   /   v0.5",302,521,15,"946849")
 	manual = panel(50,130,498,446)
 	manual.hide()
 	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)
@@ -480,11 +515,17 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode == KEY_B or (ledger.visible and e.keycode == KEY_ESCAPE):
 		toggle_book()
 	elif not ledger.visible and not board.visible:
+		if e.keycode==KEY_N:
+			minimap.enlarged = not minimap.enlarged
+			return
 		if e.keycode==KEY_R:
+			if job==Job.BIG_MOVE:
+				request("recover")
+				return
 			toggle_board()
 			select_job(job)
 			return
-		var keys := {KEY_F:"grab",KEY_G:"punch",KEY_H:"pull",KEY_E:"ride",KEY_SPACE:"jump",KEY_R:"reset"}
+		var keys := {KEY_Q:"strap",KEY_F:"grab",KEY_G:"punch",KEY_H:"pull",KEY_E:"ride",KEY_SPACE:"jump",KEY_R:"reset"}
 		if keys.has(e.keycode):
 			request(keys[e.keycode])
 
@@ -552,6 +593,8 @@ func _process(dt: float) -> void:
 			nodes[i].transform = nodes[i].transform.interpolate_with(target[i],1-exp(-24*dt))
 	animate(dt)
 	album.react(self)
+	move_visuals(my)
+	minimap.update_map()
 	sound.hear(self)
 	if not hud.visible:
 		for tag in tags:
@@ -559,6 +602,7 @@ func _process(dt: float) -> void:
 		return
 	work_ui()
 	hint.text = prompt()
+	timer_hint.text = "%02d분 %02d초"%[int(elapsed)/60,int(elapsed)%60]
 	room_status.text = quality
 	leave.text = "정말 나가기?" if Time.get_ticks_msec()<leave_until else "방 나가기"
 	cam.follow(self,dt)
@@ -573,9 +617,25 @@ func smoke(dt: float) -> void:
 		print("FAIL phase ",test_phase," ",sofa.position, " truck ",truck.position," wallet ",book.data)
 		get_tree().quit(1)
 		return
-	if not online and test_phase != 10:
+	if not online and test_phase != 10 and not (pilot and pilot.phase==16):
 		return
 	test_clock += dt
+	if trades_test:
+		if not pilot:
+			pilot = load("res://tests/live_jobs.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC 6-van job, spray, votes, glass break and throw")
+			get_tree().quit(0)
+		return
+	if move_test:
+		if job!=Job.BIG_MOVE or (my==1 and target.is_empty()):
+			return
+		if not pilot:
+			pilot = load("res://tests/pilot.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC 20-item contract, first complete delivery ",work_done," elapsed ",elapsed)
+			get_tree().quit(0)
+		return
 	if work_test:
 		work_smoke(dt)
 		return

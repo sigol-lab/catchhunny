@@ -92,6 +92,14 @@ func follow(game, dt: float) -> void:
 		angle = vehicle_yaw+relative_yaw
 		arm += 3.7
 		tilt = maxf(tilt,0.38)
+	elif game.job==3 and game.grabbing[me]>=0:
+		var load_pos: Vector3 = game.loads[game.grabbing[me]].global_position
+		aim = aim.lerp(load_pos,0.46)
+		arm = maxf(arm,7.35)
+		tilt = maxf(tilt,0.55)
+	elif game.job==3 and absf(aim.x)>3.5:
+		tilt = maxf(tilt,0.52)
+		aim += body.basis.z*0.58
 	elif game.carried[me]:
 		aim = aim.lerp(game.sofa.global_position,0.43)
 		arm = maxf(arm,7.2)
@@ -116,8 +124,10 @@ func follow(game, dt: float) -> void:
 	if hit:
 		var clearance := maxf(0.4,focus.distance_to(hit.position)-0.4)
 		want = maxf(tilt,atan2(2.3,clearance))
-	var margin := minf(8.45-absf(focus.x),20.4-absf(focus.z+10))
-	if absf(projection_pos.x)>8.35 or absf(projection_pos.z+10)>20.3:
+	var zone: Rect2 = game.bounds.grow(0.4)
+	var edge := zone.get_center()
+	var margin := minf(zone.size.x/2-absf(focus.x-edge.x),zone.size.y/2-absf(focus.z-edge.y))
+	if not zone.has_point(Vector2(projection_pos.x,projection_pos.z)):
 		want = maxf(want,atan2(4.4,maxf(0.8,margin)))
 	obstruction = lerpf(obstruction,maxf(0,want-tilt),1-exp(-12*dt))
 	tilt = minf(1.43,tilt+obstruction)

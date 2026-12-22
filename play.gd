@@ -20,6 +20,7 @@ var hit := [0.0,0.0]
 var punch := [0.0,0.0]
 var pulling := [false,false]
 var impulses := [Vector3.ZERO,Vector3.ZERO]
+var bounds := Rect2(-8,-30,16,40)
 var speed := 0.0
 var horn := 0.0
 var belted := false
@@ -59,7 +60,7 @@ func create_game(host: bool) -> void:
 	truck.collision_layer = 2
 	truck.collision_mask = 1
 	truck.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
-	solid(truck,Vector3(0,0.47,0),Vector3(2.84,0.94,5.22))
+	solid(truck,Vector3(0,0.51,0),Vector3(2.84,0.86,5.22))
 	solid(truck,Vector3(0,1.6,-1.48),Vector3(2.8,1.33,2.14))
 	tires = truck_model(truck)
 	for part in truck.get_children():
@@ -158,7 +159,7 @@ func act(i: int, key: String) -> void:
 			p.collision_layer = 8
 			var side: int = SIDES[i]
 			var exit := truck.to_global(Vector3(2.08*side,0.02,1.05))
-			if absf(exit.x)>7.45 or absf(exit.z+10)>19:
+			if not bounds.grow(-0.55).has_point(Vector2(exit.x,exit.z)):
 				exit = truck.to_global(Vector3(-2.08*side,0.02,1.05))
 			p.position = exit
 			if driver == i:
@@ -206,6 +207,12 @@ func act(i: int, key: String) -> void:
 		impulses[i].y = 4.8
 		pulling[j] = false
 
+func adjust_step(_i: int, step: Vector3) -> Vector3:
+	return step
+
+func walk_speed(i: int) -> float:
+	return 2.45 if carried[i] or pulling[i] else 4.7
+
 func walk(i: int, dt: float) -> void:
 	var p := players[i]
 	var j := 1-i
@@ -215,7 +222,7 @@ func walk(i: int, dt: float) -> void:
 		p.position = truck.to_global(Vector3(0.62*SIDES[i],1.1,-1.16))
 		return
 	var dir := Vector3(motion[i].x,0,motion[i].y)
-	var pace := 2.45 if carried[i] or pulling[i] else 4.7
+	var pace := walk_speed(i)
 	var desired := dir*pace
 	if hit[i] > 0.25:
 		desired = Vector3.ZERO
@@ -240,14 +247,14 @@ func walk(i: int, dt: float) -> void:
 	if dir.length()>0.01:
 		p.rotation.y = lerp_angle(p.rotation.y,atan2(dir.x,dir.z),minf(1,dt*15))
 	impulses[i].y -= 13*dt
-	p.velocity = desired + impulses[i]
-	p.collision_mask = 11 if carried[i] else 15
+	p.velocity = adjust_step(i,desired) + impulses[i]
+	p.collision_mask = (11 if carried[i] else 15) | 32
 	p.move_and_slide()
 	impulses[i] = Vector3(impulses[i].x*0.88,p.velocity.y,impulses[i].z*0.88)
 	if p.is_on_floor():
 		impulses[i].y = 0
-	p.position.x = clampf(p.position.x,-7.56,7.56)
-	p.position.z = clampf(p.position.z,-29.3,9.3)
+	p.position.x = clampf(p.position.x,bounds.position.x+0.42,bounds.end.x-0.42)
+	p.position.z = clampf(p.position.z,bounds.position.y+0.42,bounds.end.y-0.42)
 
 func lift(dt: float) -> void:
 	if belted:
@@ -283,7 +290,7 @@ func lift(dt: float) -> void:
 	else:
 		rest_time = 0
 
-func drive(dt: float) -> void:
+func steer_truck(dt: float) -> void:
 	horn = maxf(0,horn-dt)
 	var control: Vector2 = motion[driver] if driver>=0 and (not parked or finished) else Vector2.ZERO
 	speed = move_toward(speed,-control.y*8,dt*(12 if absf(control.y)<0.05 else 5))
@@ -294,6 +301,9 @@ func drive(dt: float) -> void:
 	var collision := truck.move_and_collide(-truck.basis.z*speed*dt)
 	if collision:
 		speed = 0
+
+func drive(dt: float) -> void:
+	steer_truck(dt)
 	if belted and not parked and driver>=0 and absf(truck.position.x)<2.1 and absf(truck.position.z+21)<1.95 and absf(speed)<0.3:
 		dock_time += dt
 		if dock_time > 0.5:

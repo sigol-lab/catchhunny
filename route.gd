@@ -1,0 +1,251 @@
+extends Node3D
+const Catalog = preload("res://furniture.gd")
+const AREA := Rect2(-16,-75,32,95)
+const START_CENTER := Vector3(0,0,-3)
+const END_CENTER := Vector3(0,0,-58)
+const ROOMS_Z := [4.5,14.5,-54.5,-64.5]
+const ROAD := "b99577"
+const FENCE := "ffecc1"
+var g
+var ground := StaticBody3D.new()
+var labels := []
+var receiver := []
+var gates := []
+var room_fronts := []
+var panels: Array[StaticBody3D] = []
+var shattered := 0
+var fragments := []
+var glass := StandardMaterial3D.new()
+const OPENINGS := [-0.84,-1.94,1.64,-1.55]
+const WIDTHS := [2.28,2.08,1.91,1.84]
+var start_map := []
+var target_map := []
+var signs := []
+var badge_font := SystemFont.new()
+
+func sign_text(owner: Node3D, where: Vector3, text: String, tint: String, size := 0.0056) -> Label3D:
+	var tag := Label3D.new()
+	owner.add_child(tag)
+	tag.font = badge_font
+	tag.text = text
+	tag.font_size = 52
+	tag.pixel_size = size
+	tag.modulate = Color("fffaf3")
+	tag.outline_modulate = Color(tint)
+	tag.outline_size = 18
+	tag.position = where
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.visibility_range_end = 19
+	tag.no_depth_test = false
+	return tag
+
+func barrier(pos: Vector3, size: Vector3, color: String, draw_mesh := true) -> void:
+	g.solid(ground,pos,size)
+	if draw_mesh:
+		g.box(self,pos,size,color,0.066)
+
+func room_coordinates(i: int, end: bool) -> Vector3:
+	var room := floori(i/5.0)
+	var s := -1 if room%2==0 else 1
+	var depth: float = ROOMS_Z[room/2+(2 if end else 0)]
+	# Deliberately exchange the positions of small and large items at the new address.
+	var j: int = [1,0,3,2,4][i%5] if end else i%5
+	var x: float = [8.86,13.26,8.86,13.26,11.04][j]
+	var z: float = [-2.31,-2.31,2.31,2.31,0.18][j]
+	return Vector3(x*s,0,depth+z)
+
+func build(game) -> void:
+	g = game
+	name = "HunnyCrossing"
+	badge_font.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
+	add_child(ground)
+	glass.albedo_color = Color("73dce290")
+	glass.roughness = 0.21
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	barrier(Vector3(0,-0.52,-27),Vector3(180,1.04,204),"7cb86e")
+	for s in [-1,1]:
+		barrier(Vector3(s*16.24,1.25,-27.5),Vector3(0.48,2.5,95),FENCE,false)
+		barrier(Vector3(0,1.25,-27.5+s*47.75),Vector3(32,2.5,0.5),FENCE,false)
+		g.box(self,Vector3(s*16,0.7,-27.5),Vector3(0.16,0.23,95),FENCE)
+		g.box(self,Vector3(0,0.7,-27.5+s*47.5),Vector3(32,0.23,0.16),FENCE)
+		for z in range(-74,21,3):
+			g.box(self,Vector3(s*16,0.56,z),Vector3(0.24,1.19,0.24),FENCE)
+			if z%2==0:
+				g.tree(Vector3(s*18.8,0,z),self)
+		for x in range(-15,16,3):
+			g.box(self,Vector3(x,0.56,-27.5+s*47.5),Vector3(0.24,1.19,0.24),FENCE)
+			if x%2==0:
+				g.tree(Vector3(x,0,-27.5+s*50),self)
+	for i in 24:
+		var v := Vector3(cos(i*TAU/24),0,sin(i*TAU/24))
+		g.ball(self,Vector3(-2,-5,-28)+Vector3(v.x*57,0,v.z*88),Vector3(49,31+9*sin(i*4.0),58),"80a18e" if i%2 else "9cb58b")
+		for k in 3:
+			g.ball(self,Vector3(k*3,17+i%7,-28)+Vector3(v.x*48,0,v.z*76),Vector3(7,4+3*(k%2),4.8),"fff8ed")
+	g.box(self,Vector3(0,0.002,-27),Vector3(12,0.017,94),ROAD,0)
+	for i in range(-71,18,3):
+		g.box(self,Vector3(0,0.017,i),Vector3(0.12,0.015,1.65),FENCE,0)
+	for z in [5,-60]:
+		g.box(self,Vector3(0,0.016,z),Vector3(31.97,0.016,29),"d2aa83",0)
+	for z in [-21,-32,-41]:
+		var s := -1 if z==-32 else 1
+		barrier(Vector3(10.25*s,0.6,z),Vector3(11.5,1.2,1.2),"518346")
+		for k in 7:
+			g.ball(self,Vector3((5.18+1.73*k)*s,1.18,z),Vector3(2.03,1.21,1.32),"6fac47")
+		for k in range(-4,5):
+			g.box(self,Vector3(k,0.026,z),Vector3(0.95,0.02,0.73),"ffca5b" if k%2 else "fff2cf",0)
+		for k in 3:
+			var x := (1.32+k*1.3)*s
+			g.box(self,Vector3(x,0.38,z),Vector3(1.24,0.76,0.77),g.RED,0.075)
+			g.box(self,Vector3(x,0.43,z),Vector3(1.25,0.18,0.78),FENCE)
+		barrier(Vector3(2.63*s,0.5,z),Vector3(3.89,1,0.79),FENCE,false)
+	for s in [-1,1]:
+		for k in range(5):
+			var z := -12-k*8
+			g.tree(Vector3(s*(11.7+k%2),0,z),self)
+			for j in 3:
+				g.ball(self,Vector3(s*(10+j),0.29,z+2.6),Vector3(1.19,1.22,1.46),"80ab4d")
+		for z in [-9,-47]:
+			g.box(self,Vector3(5.5*s,2.57,z),Vector3(0.18,5.14,0.18),g.WOOD)
+			g.box(self,Vector3(4.81*s,4.76,z),Vector3(1.79,0.84,0.21),g.TEAL)
+			sign_text(self,Vector3(4.81*s,4.79,z),"출발" if z==-9 else "새집",g.TEAL,0.0085)
+	for destination in [false,true]:
+		for room in range(4):
+			build_room(room,destination)
+		var dock_z := END_CENTER.z if destination else START_CENTER.z
+		for s in [-1,1]:
+			g.box(self,Vector3(3*s,0.034,dock_z),Vector3(0.14,0.015,8.5),FENCE,0)
+			g.box(self,Vector3(0,0.034,dock_z+4.24*s),Vector3(6,0.015,0.14),FENCE,0)
+	for i in 20:
+		start_map.append(room_coordinates(i,false))
+		target_map.append(room_coordinates(i,true))
+		var dest: Vector3 = target_map[i]
+		var patch: Node3D = g.group(self,dest)
+		receiver.append(patch)
+		var size: Vector3 = Catalog.DATA[i][2]
+		var color: String = Catalog.COLORS[i/5]
+		g.box(patch,Vector3(0,0.047,0),Vector3(size.x+0.3,0.014,size.z+0.3),color,0)
+		g.box(patch,Vector3(0,0.059,0),Vector3(size.x+0.17,0.014,size.z+0.17),FENCE,0)
+		var label := sign_text(patch,Vector3(0,0.19,0),"%02d"%[i+1],color,0.0046)
+		label.visibility_range_end = 13.0
+		labels.append(label)
+	g.batch_props(self)
+
+# Two connected wings around the loading court. The party walls have a
+# second doorway. The glass verandas create an optional shorter way out.
+func build_room(idx: int, destination: bool) -> void:
+	var s := -1 if idx%2==0 else 1
+	var z: float = ROOMS_Z[idx/2+(2 if destination else 0)]
+	var tint: String = Catalog.COLORS[idx]
+	var x := s*11.1
+	var inward := -1 if (idx<2)==destination else 1
+	var offset: float = OPENINGS[idx]*(-1 if destination else 1)
+	var gate: float = WIDTHS[idx]
+	room_fronts.append(Vector3(s*6.34,0,z))
+	gates.append(Vector3(s*6.34,0,z+offset))
+	g.box(self,Vector3(x,0.03,z),Vector3(9.6,0.021,9.83),Catalog.LIGHTS[idx],0)
+	for k in range(-4,5):
+		g.box(self,Vector3(x,0.041,z+k*1.03),Vector3(9.46,0.003,0.021),"c59973",0)
+	barrier(Vector3(s*15.77,1.41,z),Vector3(0.4,2.82,9.98),tint)
+	for side in [-1,1]:
+		var wall_z: float = z+side*4.92
+		if side==inward:
+			partition(6.26,11.53,wall_z,s,tint)
+			partition(13.64,15.91,wall_z,s,tint)
+		else:
+			partition(6.26,15.91,wall_z,s,tint)
+		var edge: float = offset+side*gate*0.5
+		var half: float = (4.95-edge*side)*0.5
+		barrier(Vector3(s*6.34,1.13,z+edge+side*half),Vector3(0.25,2.26,half*2),tint)
+		g.box(self,Vector3(s*6.34,1.35,z+edge+side*0.06),Vector3(0.38,2.7,0.23),FENCE)
+		# Recessed windows with a sill and a slatted sun shade.
+		var pos := Vector3(s*15.53,1.75,z+side*2.46)
+		g.box(self,pos,Vector3(0.22,1.54,2.28),FENCE)
+		g.box(self,pos-Vector3.RIGHT*0.14*s,Vector3(0.11,1.38,2.12),"87babc")
+		g.box(self,pos-Vector3.RIGHT*0.21*s,Vector3(0.12,1.39,0.082),FENCE)
+		g.box(self,pos-Vector3.RIGHT*0.23*s,Vector3(0.12,0.09,2.14),FENCE)
+		g.box(self,pos-Vector3(s*0.16,0.79,0),Vector3(0.47,0.14,2.4),FENCE)
+		for k in [-1,1]:
+			g.box(self,pos+Vector3(-s*0.19,0,k*1.28),Vector3(0.22,1.58,0.39),tint,0.09)
+		if idx!=0 and (side==-inward or idx==3):
+			var len_z := 3.16 if idx==1 else 3.68
+			var wall := Vector3(s*11.04,1.02,z+side*(4.85-len_z/2))
+			barrier(wall,Vector3(0.26,2.04,len_z),tint)
+			g.box(self,wall+Vector3.UP*1.04,Vector3(0.34,0.09,len_z+0.12),FENCE)
+	# No solid lintel over the high furniture. Trim frames the opening.
+	g.box(self,Vector3(s*6.34,2.8,z+offset),Vector3(0.44,0.25,gate+0.58),FENCE)
+	var tag := sign_text(self,Vector3(s*6.34,3.19,z+offset),("새집 " if destination else "")+Catalog.ROOMS[idx],tint,0.007)
+	tag.visibility_range_begin = 4.0
+	tag.visibility_range_end = 15.0
+	signs.append(tag)
+	if idx in [1,3] or (idx==2 and destination):
+		var at := Vector3(s*3.56,0,z+offset)
+		g.box(self,at+Vector3(s*1.33,0.034,0),Vector3(2.81,0.02,5.63),"d3b38f",0)
+		for k in [-1,1]:
+			barrier(at+Vector3(0,1.03,k*1.94),Vector3(0.24,2.06,1.65),tint)
+			g.box(self,at+Vector3(0,2.09,k*1.94),Vector3(0.32,0.09,1.71),FENCE)
+		build_glass(at)
+
+func partition(a: float,b: float,z: float,s: int,color: String) -> void:
+	var pos := Vector3((a+b)*0.5*s,0.93,z)
+	barrier(pos,Vector3(b-a,1.86,0.2),color)
+	g.box(self,pos+Vector3.UP*0.94,Vector3(b-a+0.06,0.1,0.24),FENCE)
+
+func build_glass(at: Vector3) -> void:
+	var pane := StaticBody3D.new()
+	add_child(pane)
+	pane.position = at
+	panels.append(pane)
+	g.solid(pane,Vector3(0,1.03,0),Vector3(0.1,2.06,2.24))
+	var face: MeshInstance3D = g.box(pane,Vector3(0,1.03,0),Vector3(0.09,2.06,2.24),FENCE)
+	face.material_override = glass
+	for k in [-1,1]:
+		g.box(self,at+Vector3(0,1.08,k*1.16),Vector3(0.19,2.16,0.1),FENCE)
+		g.box(pane,Vector3(0,1.25,k*0.55),Vector3(0.118,0.68,0.088),"e2fffc").rotation.x = 0.62
+	g.box(self,at+Vector3(0,2.12,0),Vector3(0.26,0.13,2.44),FENCE)
+
+func hit_glass(pos: Vector3, reach: float) -> bool:
+	for i in panels.size():
+		if shattered & (1<<i):
+			continue
+		var gap := pos-panels[i].position
+		if absf(gap.x)<reach and absf(gap.z)<1.17 and pos.y<2.2:
+			set_glass(shattered|(1<<i),true)
+			return true
+	return false
+
+func set_glass(bits: int, effects: bool) -> void:
+	for i in panels.size():
+		var pane := panels[i]
+		if effects and (bits & (1<<i)) and not (shattered & (1<<i)):
+			for k in 16:
+				var p := pane.position+Vector3(0,0.3+0.45*(k/4),-0.84+0.56*(k%4))
+				var piece: Node3D = g.box(self,p,Vector3(0.05,0.28,0.21),"a5e1e5")
+				var velocity := Vector3(sin(k*3.73)*2.7,1.35+cos(k*2.17),sin(k*1.1))
+				fragments.append([piece,velocity,0.95])
+		pane.visible = not (bits & (1<<i))
+		pane.collision_layer = 1 if pane.visible and visible else 0
+	shattered = bits
+
+func _process(dt: float) -> void:
+	for i in range(fragments.size()-1,-1,-1):
+		var a: Array = fragments[i]
+		var n: Node3D = a[0]
+		a[1].y -= dt*11.0
+		n.position += a[1]*dt
+		n.rotation += Vector3(2,5,9)*dt
+		if n.position.y<0.1:
+			n.position.y = 0.1
+			a[1].y = absf(a[1].y)*0.35
+		a[2] -= dt
+		n.scale = Vector3.ONE*clampf(a[2]*3,0.01,1.0)
+		if a[2]<=0:
+			n.queue_free()
+			fragments.remove_at(i)
+
+func enable(on: bool) -> void:
+	visible = on
+	ground.collision_layer = 1 if on else 0
+	set_glass(0,false)
+	for a in fragments:
+		a[0].queue_free()
+	fragments.clear()

@@ -1,0 +1,521 @@
+extends "res://work.gd"
+const Catalog = preload("res://furniture.gd")
+const Route = preload("res://route.gd")
+const FREE := -1
+const DONE := -2
+const CARGO_LAYER := 32
+const BAY_CENTERS := [Vector3(-0.655,0,0.31),Vector3(0.655,0,0.31),Vector3(-0.655,0,1.71),Vector3(0.655,0,1.71)]
+var route: Route
+var loads: Array[RigidBody3D] = []
+var cargo_name := []
+var cargo_bands := []
+var bay_markers := []
+var bay := []
+var settled := []
+var wobble := []
+var cargo_motion := []
+var grabbing := [-1,-1]
+var grip_side := [0,0]
+var stalled := [0.0,0.0]
+var grip_cooldown := [0.0,0.0]
+var belt_timer := 0.0
+var straps_on := false
+var truck_rock := 0.0
+var truck_risk := 0.0
+var last_truck_z := 0.0
+var completed_by := 0
+var elapsed := 0.0
+var warped := 0.0
+var held_exceptions := [-1,-1]
+
+func create_move() -> void:
+	route = Route.new()
+	add_child(route)
+	route.build(self)
+	for i in Catalog.DATA.size():
+		var spec: Array = Catalog.DATA[i]
+		var size: Vector3 = spec[2]
+		var b := RigidBody3D.new()
+		route.add_child(b)
+		b.name = "Cargo%02d"%(i+1)
+		b.mass = spec[1]
+		b.collision_layer = CARGO_LAYER
+		b.collision_mask = 1|2|CARGO_LAYER
+		b.continuous_cd = true
+		b.angular_damp = 4.4 if i not in [3,18] else 2.35
+		b.linear_damp = 0.95 if i not in [7,19] else 0.14
+		var physics := PhysicsMaterial.new()
+		physics.bounce = 0.15 if i in [0,2,16] else 0.04
+		physics.friction = 0.15 if i in [7,19] else 0.64
+		b.physics_material_override = physics
+		solid(b,Vector3.ZERO,size)
+		Catalog.model(self,b,i)
+		loads.append(b)
+		var label: Label3D = route.sign_text(b, Vector3.UP*(size.y*0.5+0.33),"%02d"%[i+1],Catalog.COLORS[i/5])
+		label.visibility_range_end = 12.0
+		label.pixel_size = 0.0042
+		cargo_name.append(label)
+		var band := group(b)
+		cargo_bands.append(band)
+		for s in SIDES:
+			box(band,Vector3(0,0,s*(size.z*0.5+0.05)),Vector3(0.095,size.y+0.16,0.048),DARK)
+		box(band,Vector3(0,size.y*0.5+0.056,0),Vector3(0.105,0.055,size.z+0.18),DARK)
+		box(band,Vector3(0,size.y*0.5+0.11,0),Vector3(0.23,0.087,0.18),"ffc251")
+		bay.append(FREE)
+		settled.append(0.0)
+		wobble.append(Vector2.ZERO)
+		cargo_motion.append(Vector2.ZERO)
+	for pos in BAY_CENTERS:
+		var marker := group(truck,pos+Vector3.UP*0.955)
+		bay_markers.append(marker)
+		for s in SIDES:
+			box(marker,Vector3(0,0,0.59*s),Vector3(1.2,0.02,0.06),MILK)
+			box(marker,Vector3(0.59*s,0,0),Vector3(0.06,0.02,1.2),MILK)
+
+func configure_work(next: int, view_only: bool) -> void:
+	super.configure_work(next,view_only)
+	for p in 2:
+		release_collision(p)
+	elapsed = 0
+	grabbing = [FREE,FREE]
+	grip_side = [0,0]
+	grip_cooldown = [0.0,0.0]
+	stalled = [0.0,0.0]
+	straps_on = false
+	truck_risk = 0
+	truck_rock = 0
+	belt_timer = 0
+	warped = 0
+	var big := next==Job.BIG_MOVE
+	var estate := big or job==Job.BIG_CLEAN
+	training_area.visible = not estate
+	training_ground.collision_layer = 0 if estate else 1
+	bounds = Route.AREA if estate else Rect2(-8,-30,16,40)
+	if estate and not route:
+		create_move()
+	if route:
+		route.enable(estate)
+		for patch in route.receiver:
+			patch.visible = big
+		for b in bay_markers:
+			b.visible = big
+		for i in loads.size():
+			loads[i].visible = big
+			if big:
+				place_at_start(i)
+			else:
+				loads[i].freeze = true
+				loads[i].collision_layer = 0
+	if not big:
+		return
+	truck.position = Route.START_CENTER
+	last_truck_z = truck.position.z
+	for i in 2:
+		players[i].position = route.start_map[0]+Vector3(1.94*SIDES[i],0.04,0)
+		players[i].rotation.y = -SIDES[i]*PI/2
+
+func place_at_start(i: int) -> void:
+	var b := loads[i]
+	var size: Vector3 = Catalog.DATA[i][2]
+	b.freeze = true
+	b.collision_layer = CARGO_LAYER
+	b.position = route.start_map[i]+Vector3.UP*(size.y*0.5+0.03)
+	b.rotation = Vector3.ZERO
+	b.linear_velocity = Vector3.ZERO
+	b.angular_velocity = Vector3.ZERO
+	b.axis_lock_angular_x = false
+	b.axis_lock_angular_z = false
+	b.freeze = guest_view
+	b.sleeping = false
+	bay[i] = FREE
+	settled[i] = 0.0
+	wobble[i] = Vector2.ZERO
+	cargo_motion[i] = Vector2.ZERO
+
+func physics_pause(pause: bool) -> void:
+	if job==Job.BIG_MOVE:
+		for i in loads.size():
+			loads[i].freeze = pause or bay[i]!=FREE
+		guest_view = false
+
+func grip_world(i: int, side: int) -> Vector3:
+	return loads[i].to_global(Vector3(side*Catalog.DATA[i][2].x*0.49,0,0))
+
+func nearest(p: int, radius := 1.6) -> int:
+	var best := FREE
+	var wrist := players[p].position+Vector3.UP*1.02
+	for i in loads.size():
+		if bay[i]==DONE or (bay[i]>=0 and (absf(speed)>0.25 or straps_on)):
+			continue
+		if not Catalog.heavy(i) and grabbing[1-p]==i:
+			continue
+		for side in SIDES:
+			if grabbing[1-p]==i and grip_side[1-p]==side:
+				continue
+			var delta := wrist-grip_world(i,side)
+			delta.y *= 0.49
+			var d := delta.length()
+			if bay[i]>=0 and Catalog.heavy(i) and not Catalog.long_load(i):
+				d *= 0.73
+			if grabbing[1-p]==i:
+				d *= 0.7
+			if d<radius:
+				var ray := PhysicsRayQueryParameters3D.create(wrist,grip_world(i,side),1)
+				if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+					continue
+				best = i
+				radius = d
+	return best
+
+func packed_count() -> int:
+	var total := 0
+	for i in loads.size():
+		if bay[i]>=0:
+			total += 2 if Catalog.long_load(i) else 1
+	return total
+
+func used_mask() -> int:
+	var mask := 0
+	for i in loads.size():
+		if bay[i]>=0:
+			mask |= (3 if Catalog.long_load(i) else 1) << int(bay[i])
+	return mask
+
+func slot_at(i: int, idx: int) -> Vector3:
+	var value: Vector3 = BAY_CENTERS[idx]
+	if Catalog.long_load(i):
+		value.x = 0
+	value.y = 0.953+Catalog.DATA[i][2].y*0.5
+	return value
+
+func available_slot(i: int) -> int:
+	if absf(speed)>0.25:
+		return FREE
+	var mask := used_mask()
+	var space := 1.17
+	var pos := truck.to_local(loads[i].position)
+	if pos.y-Catalog.DATA[i][2].y*0.5 < 0.76:
+		return FREE
+	var large := Catalog.long_load(i)
+	if large and absf(loads[i].basis.x.dot(truck.basis.x))<0.84:
+		return FREE
+	var best := FREE
+	for k in 4:
+		if large and k%2==1:
+			continue
+		if mask & ((3 if large else 1)<<k):
+			continue
+		var delta := pos-slot_at(i,k)
+		var d := Vector2(delta.x,delta.z).length()
+		if d<space:
+			best = k
+			space = d
+	return best
+
+func release_collision(p: int) -> void:
+	var i: int = held_exceptions[p]
+	if i>=0:
+		players[p].remove_collision_exception_with(loads[i])
+		held_exceptions[p] = -1
+
+func unhold(p: int) -> void:
+	release_collision(p)
+	grabbing[p] = FREE
+	grip_side[p] = 0
+	stalled[p] = 0
+
+func cargo_grab(p: int) -> void:
+	var i: int = grabbing[p]
+	var other := 1-p
+	if i>=0:
+		var idx := available_slot(i)
+		if idx>=0 and not straps_on:
+			bay[i] = idx
+			loads[i].freeze = true
+			loads[i].linear_velocity = Vector3.ZERO
+			loads[i].angular_velocity = Vector3.ZERO
+			wobble[i] = Vector2.ZERO
+			cargo_motion[i] = Vector2.ZERO
+			straps_on = false
+			if grabbing[other]==i:
+				unhold(other)
+				grip_cooldown[other] = 0.46
+		unhold(p)
+		completed_by = p
+		return
+	if grip_cooldown[p]>0:
+		return
+	i = nearest(p)
+	if i<0:
+		return
+	grabbing[p] = i
+	if not Catalog.heavy(i):
+		var dir := players[p].position.direction_to(loads[i].position)
+		players[p].rotation.y = atan2(dir.x,dir.z)
+	pulling = [false,false]
+	var b := loads[i]
+	grip_side[p] = signi(roundi(b.to_local(players[p].position).x*100))
+	if grip_side[p]==0:
+		grip_side[p] = SIDES[p]
+	if grabbing[other]==i:
+		grip_side[p] = -grip_side[other]
+	players[p].add_collision_exception_with(b)
+	held_exceptions[p] = i
+	if bay[i]>=0:
+		bay[i] = FREE
+		b.freeze = false
+		b.linear_velocity = Vector3.ZERO
+		b.angular_velocity = Vector3.ZERO
+		b.sleeping = false
+		if packed_count()==0:
+			straps_on = false
+	b.sleeping = false
+
+func act(p: int, key: String) -> void:
+	if job!=Job.BIG_MOVE:
+		super.act(p,key)
+		return
+	if key=="reset":
+		vote(p,job)
+		return
+	if key=="recover":
+		recover(p)
+		return
+	if key=="strap" and near_truck(p) and absf(speed)<0.3 and packed_count()>0 and belt_timer<=0:
+		straps_on = not straps_on
+		belt_timer = 0.45
+		truck_risk = 0
+		return
+	if not seat[p] and key=="grab" and hit[p]<0.22:
+		cargo_grab(p)
+		return
+	if grabbing[p]>=0 and key not in ["jump"]:
+		return
+	if key=="jump" and not seat[p] and hit[p]<=0.22 and players[p].position.y<0.08:
+		impulses[p].y = 5.51
+		pulling[1-p] = false
+		return
+	if key=="punch" and not seat[p] and punch[p]<=0 and hit[p]<=0.22:
+		route.hit_glass(players[p].position,1.43)
+	super.act(p,key)
+	if hit[1-p]>0.22 or pulling[p]:
+		unhold(1-p)
+
+func clear_pose(body: CollisionObject3D, pose: Transform3D) -> bool:
+	var space := get_world_3d().direct_space_state
+	for child in body.get_children():
+		if child is CollisionShape3D:
+			var query := PhysicsShapeQueryParameters3D.new()
+			query.shape = child.shape
+			query.transform = pose*child.transform
+			query.collision_mask = 1|2|8|CARGO_LAYER
+			query.exclude = [body.get_rid()]
+			if not space.intersect_shape(query,1).is_empty():
+				return false
+	return true
+
+func recover(p: int) -> void:
+	if warped>0:
+		return
+	if seat[p]:
+		if absf(speed)>0.02 or driver!=p:
+			return
+		# A short nudge at the same road position. Never skip a section.
+		var angle := 0.0 if truck.basis.z.z>=0 else PI
+		var pos := truck.position
+		for offset in [0.0,-0.52,0.52,-1.0,1.0]:
+			var fresh := Transform3D(Basis(Vector3.UP,angle),pos+Vector3.RIGHT*offset)
+			if clear_pose(truck,fresh):
+				truck.transform = fresh
+				last_truck_z = truck.position.z
+				warped = 2.0
+				return
+		return
+	var i: int = grabbing[p] if grabbing[p]>=0 else nearest(p,2.15)
+	if i>=0 and i!=grabbing[1-p] and bay[i]==FREE:
+		var b := loads[i]
+		var pos := b.position
+		pos.y = Catalog.DATA[i][2].y*0.5+0.12
+		for angle in [b.rotation.y,0.0,PI/2]:
+			var pose := Transform3D(Basis(Vector3.UP,angle),pos)
+			if clear_pose(b,pose):
+				unhold(p)
+				b.transform = pose
+				b.linear_velocity = Vector3.ZERO
+				b.angular_velocity = Vector3.ZERO
+				b.sleeping = false
+				warped = 0.8
+				return
+
+func walk_speed(p: int) -> float:
+	if job==Job.BIG_MOVE and grabbing[p]>=0:
+		var i: int = grabbing[p]
+		if Catalog.heavy(i):
+			return 2.83-Catalog.DATA[i][1]*0.012 if grabbing[1-p]==i else 1.48-Catalog.DATA[i][1]*0.013
+		return 3.82-Catalog.DATA[i][1]*0.032
+	return super.walk_speed(p)
+
+func carrying_heavy(p: int) -> bool:
+	return grabbing[p]>=0 if job==Job.BIG_MOVE else super.carrying_heavy(p)
+
+func hand_task(p: int,k: int) -> Vector3:
+	if job==Job.BIG_MOVE and grabbing[p]>=0:
+		var i: int = grabbing[p]
+		if Catalog.heavy(i):
+			return grip_world(i,grip_side[p])+loads[i].basis.z*SIDES[k]*0.22
+		return loads[i].position+players[p].basis.x*SIDES[k]*0.29
+	return super.hand_task(p,k)
+
+func adjust_step(p: int, step: Vector3) -> Vector3:
+	var i: int = grabbing[p]
+	if job!=Job.BIG_MOVE or i==FREE:
+		return step
+	var player := players[p]
+	if not Catalog.heavy(i):
+		return step
+	var gap := grip_world(i,grip_side[p])-player.position
+	gap.y = 0
+	player.rotation.y = lerp_angle(player.rotation.y,atan2(gap.x,gap.z),0.45)
+	var dist := gap.length()
+	if dist>1.01:
+		step += gap.normalized()*minf(4,(dist-1.01)*9)
+	elif dist<0.59:
+		step -= gap.normalized()*(0.59-dist)*8
+	return step
+
+func lift_piece(i: int, dt: float) -> void:
+	var b := loads[i]
+	var pair: bool = grabbing[0]==i and grabbing[1]==i
+	var heavy := Catalog.heavy(i)
+	var half_h: float = Catalog.DATA[i][2].y*0.5
+	var enough := pair or not heavy
+	b.axis_lock_angular_x = enough
+	b.axis_lock_angular_z = enough
+	if enough:
+		b.rotation = Vector3(0,b.rotation.y,0)
+	for p in 2:
+		if grabbing[p]!=i:
+			continue
+		var body := players[p]
+		var grip := grip_world(i,grip_side[p]) if heavy else b.position
+		var arm := grip-b.position
+		var goal := body.position
+		if heavy:
+			goal -= b.basis.x*grip_side[p]*0.69
+		else:
+			goal += body.basis.z*1.15
+			b.angular_velocity.y = clampf(wrapf(body.rotation.y-b.rotation.y,-PI,PI)*8,-5,5)
+		var near := near_truck(p)
+		goal.y += half_h + (1.35 if near and enough else 0.54 if enough else 0.77)
+		var velocity := b.linear_velocity+b.angular_velocity.cross(arm)
+		var portion := b.mass*(0.5 if pair else 1.0)
+		var force := ((goal-grip)*49-velocity*11.7+Vector3.UP*9.8)*portion
+		var up := (326.0 if enough else b.mass*6.75)
+		force.y = clampf(force.y,-310,up)
+		b.apply_force(force.limit_length(510),arm)
+		var horizontal := Vector2(goal.x-grip.x,goal.z-grip.z).length()
+		stalled[p] = stalled[p]+dt if horizontal>1.47 else 0.0
+		if stalled[p]>0.52:
+			unhold(p)
+
+func load_motion(i: int, local_accel: Vector2, dt: float) -> void:
+	var b := loads[i]
+	var s := slot_at(i,bay[i])
+	var broad := Catalog.long_load(i)
+	var resistance := 0.38 if straps_on else (1.34 if i in [3,7,11,15,18,19] else 0.98)
+	var k := 130.0 if straps_on else 19.0
+	var damp := 18.0 if straps_on else 4.2
+	var displacement: Vector2 = wobble[i]
+	var v: Vector2 = cargo_motion[i]
+	v += (-local_accel*resistance-k*displacement-damp*v)*dt
+	displacement = (displacement+v*dt).limit_length(0.045 if straps_on else 0.32)
+	wobble[i] = displacement
+	cargo_motion[i] = v
+	var up := truck_rock*resistance
+	var rot := Basis.from_euler(Vector3(-displacement.y*0.37,0,displacement.x*0.38))
+	b.transform = truck.transform*Transform3D(rot,s+Vector3(displacement.x,up,displacement.y))
+	if not straps_on and truck_risk>0.98 and absf(speed)>2:
+		var dir := 1.0 if (b.position-truck.position).dot(truck.basis.x)>=0 else -1.0
+		if broad:
+			dir = 0.0
+		bay[i] = FREE
+		b.freeze = false
+		b.sleeping = false
+		b.linear_velocity = -truck.basis.z*speed*0.23 + Vector3.UP*3.4+truck.basis.x*dir*2.5
+		b.angular_velocity = Vector3(dir*0.8,0.48,1.25)
+		truck_risk = 0.22
+
+func move_tick(dt: float) -> void:
+	var v0 := -truck.basis.z*speed
+	steer_truck(dt)
+	if absf(v0.length()-absf(speed))>2.5:
+		for k in SIDES:
+			route.hit_glass(truck.to_global(Vector3(0,0,k*2.5)),1.58)
+	var accel := truck.basis.inverse()*(-truck.basis.z*speed-v0)/dt
+	var force2 := Vector2(accel.x,accel.z).limit_length(20)
+	truck_rock = move_toward(truck_rock,0,dt*1.7)
+	warped = maxf(0,warped-dt)
+	belt_timer = maxf(0,belt_timer-dt)
+	for z in [-21,-32,-41]:
+		if (last_truck_z-z)*(truck.position.z-z)<0:
+			truck_rock = absf(speed)*0.045
+			if absf(speed)>5.4:
+				truck_risk += 0.59
+	last_truck_z = truck.position.z
+	if straps_on or packed_count()==0:
+		truck_risk = 0
+	else:
+		truck_risk = clampf(truck_risk+(force2.length()-7.2)*dt*0.23,0,1.1) if force2.length()>7.2 else maxf(0,truck_risk-dt*0.066)
+	for p in 2:
+		grip_cooldown[p] = maxf(0,grip_cooldown[p]-dt)
+		walk(p,dt)
+	for i in loads.size():
+		var b := loads[i]
+		if bay[i]==FREE and b.linear_velocity.length()>1.7:
+			for k in SIDES:
+				route.hit_glass(grip_world(i,k),0.48)
+		if bay[i]==DONE:
+			continue
+		if bay[i]>=0:
+			load_motion(i,force2,dt)
+		elif grabbing.has(i):
+			settled[i] = 0.0
+			lift_piece(i,dt)
+		else:
+			b.axis_lock_angular_x = false
+			b.axis_lock_angular_z = false
+			var rel: Vector3 = b.position-route.target_map[i]
+			if absf(rel.x)<1.06 and absf(rel.z)<1.08 and b.position.y<Catalog.DATA[i][2].y*0.5+0.32 and b.linear_velocity.length()<0.46 and b.basis.y.y>0.7:
+				settled[i] += dt
+				if settled[i]>0.41:
+					bay[i] = DONE
+					b.freeze = true
+					b.position = route.target_map[i]+Vector3.UP*(Catalog.DATA[i][2].y*0.5+0.055)
+					b.rotation = Vector3.ZERO
+					work_done += 1
+			else:
+				settled[i] = 0.0
+			if b.position.y< -3 or not bounds.grow(0.25).has_point(Vector2(b.position.x,b.position.z)):
+				place_at_start(i)
+	belted = straps_on
+	if work_done==loads.size() and not finished:
+		pay_work(completed_by)
+
+func tick(dt: float) -> void:
+	if not finished:
+		elapsed += dt
+	if job==Job.BIG_MOVE:
+		move_tick(dt)
+	else:
+		super.tick(dt)
+
+func move_visuals(me: int) -> void:
+	if job!=Job.BIG_MOVE:
+		return
+	var mask := used_mask()
+	for k in 4:
+		bay_markers[k].visible = not (mask&(1<<k))
+	for i in loads.size():
+		route.receiver[i].visible = bay[i]!=DONE
+		cargo_name[i].visible = bay[i]!=DONE and not seat[me] and not grabbing.has(i) and players[me].position.distance_to(loads[i].position)<4.1
+		cargo_bands[i].visible = bay[i]>=0 and straps_on

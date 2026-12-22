@@ -84,6 +84,12 @@ def effects():
         s = blank(.26)
         mix(s,0,.26,lambda t,u:sin(T*t*(base+slide*u/2))*sin(math.pi*u)**.5*math.exp(-2*u))
         write(name,s)
+    glass = blank(.7)
+    for i in range(19):
+        at = (i/19)**2*.34
+        f = rng.uniform(1100,3650)
+        mix(glass,at,.28,lambda t,u:.065*math.exp(-5*u)*(sin(T*t*f)+sin(T*t*f*1.42)) + rng.uniform(-.08,.08)*math.exp(-22*u))
+    write("glass",glass)
     hum = blank(1)
     mix(hum,0,1,lambda t,u:(.33*sin(T*t*56)+.27*sin(T*t*112)+.11*sin(T*t*167))*(1+.34*sin(T*t*12)))
     write("motor",hum)

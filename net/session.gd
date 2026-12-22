@@ -1,4 +1,4 @@
-extends "res://work.gd"
+extends "res://festival.gd"
 
 const RoomLink := preload("res://net/room_link.gd")
 signal invitation_ready
@@ -38,7 +38,9 @@ func open_room(is_host: bool, text: String) -> void:
 	if is_host:
 		book.load_book()
 	round_id = 0
-	configure_work(0,true)
+	var args := OS.get_cmdline_user_args()
+	var practice := "--smoke" in args and not "--scenario=move20" in args
+	configure_work(Job.BIG_MOVE if is_host and not practice else Job.MOVE,true)
 	sofa.freeze = true
 	save_error = false
 	decorate()
@@ -77,6 +79,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			guest_rows.clear()
 			if my == 0:
 				sofa.freeze = belted or finished or job!=Job.MOVE
+				physics_pause(false)
 				if job==Job.CLEAN:
 					for j in items.size():
 						items[j].freeze = disposed[j] or j in held
@@ -92,6 +95,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				sofa.freeze = true
 				pulling = [false,false]
 				acting = [false,false]
+				physics_pause(true)
 				for obj in items:
 					obj.freeze = true
 				quality = ""
@@ -175,7 +179,7 @@ func request(key: String) -> void:
 		link.send("A",key.to_ascii_buffer())
 
 func decide(i: int,key: String) -> void:
-	if key in ["vote0","vote1","vote2"]:
+	if key in ["vote0","vote1","vote2","vote3","vote4","vote5"]:
 		vote(i,int(key.right(1)))
 	elif key in ["buy0","buy1","buy2"]:
 		var id := int(key.right(1))
@@ -183,7 +187,7 @@ func decide(i: int,key: String) -> void:
 			sync_book()
 		elif not book.writable or (id not in book.data.owned and book.data.cash >= Wallet.COST[id]):
 			save_error = true
-	elif key in ["grab","punch","pull","ride","jump","reset"]:
+	elif key in ["grab","punch","pull","ride","jump","reset","strap","recover"]:
 		act(i,key)
 
 # The wire format is numerical only. Never deserialize a remote object or resource.
@@ -196,7 +200,7 @@ func encode_state() -> PackedByteArray:
 	fields.append_array([carried[0],carried[1],int(seat[0]),int(seat[1]),driver,
 		int(belted),int(finished),speed,motion[0].x,motion[0].y,hit[0],hit[1],
 		punch[0],punch[1],int(pulling[0]),int(pulling[1]),int(save_error),int(parked)])
-	fields.append_array([job,round_id,votes[0],votes[1],int(acting[0]),int(acting[1]),work_done,horn])
+	fields.append_array([job,round_id,votes[0],votes[1],int(acting[0]),int(acting[1]),work_done,horn,elapsed])
 	if job==Job.WASH:
 		fields.append_array([int(foam_mode[0]),int(foam_mode[1]),aiming[0],aiming[1]])
 		for mark in spots:
@@ -207,17 +211,33 @@ func encode_state() -> PackedByteArray:
 			var p := items[j].position
 			var q := items[j].quaternion
 			fields.append_array([int(disposed[j]),p.x,p.y,p.z,q.x,q.y,q.z,q.w])
+	elif job==Job.BIG_MOVE:
+		fields.append_array([grabbing[0],grabbing[1],grip_side[0],grip_side[1],int(straps_on),truck_risk,truck_rock,route.shattered])
+		for i in loads.size():
+			var p := loads[i].position
+			var q := loads[i].quaternion
+			fields.append_array([bay[i],p.x,p.y,p.z,q.x,q.y,q.z,q.w])
+	elif job==Job.BIG_WASH:
+		fields.append_array([fleet_index,nozzle[0],nozzle[1],aiming[0],aiming[1],water_level[0],water_level[1]])
+		for mark in spots:
+			fields.append(mark.value)
+	elif job==Job.BIG_CLEAN:
+		fields.append_array([held[0],held[1],int(mopping[0]),int(mopping[1]),route.shattered])
+		var packed := fields.to_byte_array()
+		packed.append_array(pack_sweep())
+		return packed
 	return fields.to_byte_array()
 
 func receive_state(payload: PackedByteArray) -> void:
-	if payload.size()<54*4 or payload.size()%4 != 0:
+	if payload.size()<55*4 or payload.size()%4 != 0:
 		return
-	var f := payload.to_float32_array()
+	var sweep := payload.size()==240+SWEEP_SIZE and payload.decode_float(46*4)==Job.BIG_CLEAN
+	var f := payload.slice(0,240).to_float32_array() if sweep else payload.to_float32_array()
 	for value in f:
 		if not is_finite(value) or absf(value)>1000000:
 			return
 	var new_job := int(f[46])
-	var expected := [54,58+spots.size(),56+8*items.size()]
+	var expected := [55,59+spots.size(),57+8*items.size(),63+8*Catalog.DATA.size(),62+spots.size(),60 if sweep else -1]
 	if new_job<0 or new_job>=expected.size() or f.size()!=expected[new_job]:
 		return
 	if new_job!=job or int(f[47])!=round_id:
@@ -228,20 +248,56 @@ func receive_state(payload: PackedByteArray) -> void:
 	acting[0] = bool(f[50])
 	work_done = int(f[52])
 	horn = f[53]
+	elapsed = f[54]
 	if new_job==Job.WASH:
-		foam_mode = [bool(f[54]),bool(f[55])]
-		aiming = [clampi(int(f[56]),-1,spots.size()-1),clampi(int(f[57]),-1,spots.size()-1)]
+		foam_mode = [bool(f[55]),bool(f[56])]
+		aiming = [clampi(int(f[57]),-1,spots.size()-1),clampi(int(f[58]),-1,spots.size()-1)]
 		for j in spots.size():
-			spots[j].value = clampf(f[58+j],0,2)
+			spots[j].value = clampf(f[59+j],0,2)
 	elif new_job==Job.CLEAN:
-		held = [clampi(int(f[54]),-1,items.size()-1),clampi(int(f[55]),-1,items.size()-1)]
+		held = [clampi(int(f[55]),-1,items.size()-1),clampi(int(f[56]),-1,items.size()-1)]
 		for j in items.size():
-			var m := 56+j*8
+			var m := 57+j*8
 			disposed[j] = bool(f[m])
 			items[j].position = Vector3(f[m+1],f[m+2],f[m+3])
 			var rot := Quaternion(f[m+4],f[m+5],f[m+6],f[m+7])
 			if is_equal_approx(rot.length_squared(),1.0):
 				items[j].quaternion = rot.normalized()
+	elif new_job==Job.BIG_MOVE:
+		grabbing = [clampi(int(f[55]),-1,19),clampi(int(f[56]),-1,19)]
+		grip_side = [clampi(int(f[57]),-1,1),clampi(int(f[58]),-1,1)]
+		straps_on = bool(f[59])
+		truck_risk = f[60]
+		truck_rock = f[61]
+		if route.shattered!=int(f[62]):
+			route.set_glass(int(f[62]),not target.is_empty())
+		for i in loads.size():
+			var t := 63+i*8
+			bay[i] = clampi(int(f[t]),-2,3)
+			var location := Vector3(f[t+1],f[t+2],f[t+3])
+			var rotation_q := Quaternion(f[t+4],f[t+5],f[t+6],f[t+7])
+			if is_equal_approx(rotation_q.length_squared(),1.0):
+				loads[i].transform = Transform3D(Basis(rotation_q.normalized()),location)
+	elif new_job==Job.BIG_WASH:
+		var next_vehicle := clampi(int(f[55]),0,FLEET.size()-1)
+		if fleet_index!=next_vehicle:
+			fleet_index = next_vehicle
+			target.clear()
+			decorate()
+		for p in 2:
+			nozzle[p] = clampi(int(f[56+p]),0,2)
+			foam_mode[p] = nozzle[p]==0
+			aiming[p] = clampi(int(f[58+p]),-1,spots.size()-1)
+			water_level[p] = clampf(f[60+p],0,1)
+		for i in spots.size():
+			spots[i].value = clampf(f[62+i],0,3)
+	elif new_job==Job.BIG_CLEAN:
+		for p in 2:
+			held[p] = clampi(int(f[55+p]),-1,SCRAPS-1)
+			mopping[p] = bool(f[57+p])
+		if route.shattered!=int(f[59]):
+			route.set_glass(int(f[59]),not target.is_empty())
+		unpack_sweep(payload.slice(240))
 	var poses := []
 	for k in range(0,28,7):
 		var q := Quaternion(f[k+3],f[k+4],f[k+5],f[k+6])

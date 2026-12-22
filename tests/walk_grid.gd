@@ -1,0 +1,63 @@
+extends RefCounted
+
+# Build a test-only walking grid from solid geometry. Used by control replays.
+var grid := AStarGrid2D.new()
+const STEP := 0.25
+var static_mask := []
+
+func at(p: Vector3) -> Vector2i:
+	return Vector2i((Vector2(p.x,p.z)/STEP).round())
+
+func world(cell: Vector2i) -> Vector3:
+	return Vector3(cell.x*STEP,0,cell.y*STEP)
+
+func open(cell: Vector2i) -> bool:
+	return grid.is_in_boundsv(cell) and not grid.is_point_solid(cell)
+
+func closest(cell: Vector2i) -> Vector2i:
+	if open(cell):
+		return cell
+	for r in range(1,12):
+		for k in range(-r,r+1):
+			for s in [-1,1]:
+				for d in [Vector2i(k,r*s),Vector2i(r*s,k)]:
+					if open(cell+d):
+						return cell+d
+	return cell
+
+func path(start: Vector3, dest: Vector3) -> Array:
+	var a := closest(at(start))
+	var b := closest(at(dest))
+	var route := grid.get_id_path(a,b)
+	var result := []
+	for i in range(1,route.size()):
+		if i+1<route.size() and route[i]-route[i-1]==route[i+1]-route[i]:
+			continue
+		result.append(world(route[i]))
+	return result
+
+func block(body: CollisionObject3D, padding: float) -> void:
+	for shape in body.get_children():
+		if not shape is CollisionShape3D:
+			continue
+		var v: Vector3 = shape.shape.size*0.5
+		var pos: Vector3 = shape.global_position
+		if pos.y+v.y<0.1 or pos.y-v.y>1.52:
+			continue
+		var ext := v+Vector3(padding,0,padding)
+		var low := at(pos-ext)
+		var high := at(pos+ext)
+		grid.fill_solid_region(Rect2i(low,high-low+Vector2i.ONE).intersection(grid.region),true)
+
+func init(g, margin := 0.39):
+	var start := Vector2i((g.bounds.position/STEP).ceil())
+	grid.region = Rect2i(start,Vector2i(g.bounds.size/STEP)+Vector2i.ONE)
+	grid.cell_size = Vector2.ONE*STEP
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.update()
+	block(g.route.ground,margin)
+	block(g.truck,margin)
+	if g.job==5:
+		block(g.receptacles,margin)
