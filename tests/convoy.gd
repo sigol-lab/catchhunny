@@ -114,6 +114,9 @@ func run():
 	g.create_game(false)
 	g.setup_work()
 	g.book.path = "res://.tests/convoy_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
+	if "--annex" in OS.get_cmdline_user_args():
+		# Pre-expansion layout with a player-owned lamp on the new square.
+		g.book.data.village = {"last":1,"rev":1,"night":false,"rows":[[1,0,136,4,0,0,1,1]]}
 	g.started = true
 	g.online = true
 	g.configure_work(41,true)
@@ -123,8 +126,15 @@ func run():
 	var list := [14,28,48]
 	if "--all" in OS.get_cmdline_user_args():
 		list = R.LOTS.keys().filter(func(k):return not R.vehicles(k).is_empty())
-	elif OS.get_cmdline_user_args():
-		list = Array(OS.get_cmdline_user_args()).map(func(k):return int(k))
+	else:
+		var picks := Array(OS.get_cmdline_user_args()).filter(func(k):return k.is_valid_int())
+		if picks:
+			list = picks.map(func(k):return int(k))
+	var depot := R.ANNEX if "--annex" in OS.get_cmdline_user_args() else R.OFFICE
+	if s.art.belt.depot_at!=depot:
+		print("FAIL wrong depot")
+		quit(1)
+		return
 	var issue := ""
 	for id in list:
 		issue = await outing(id)
@@ -136,5 +146,5 @@ func run():
 	g.free()
 	await process_frame
 	if not issue:
-		print("PASS route steering, loads, parking bays and transfer on ",list," for %.1f and %.1f m"%distances)
+		print("PASS route steering from ",depot,", loads, parking bays and transfer on ",list," for %.1f and %.1f m"%distances)
 	quit(int(not issue.is_empty()))

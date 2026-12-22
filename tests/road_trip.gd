@@ -50,6 +50,43 @@ func reboot():
 	g = Session.new()
 	await init_host()
 
+func rejoin_on_road():
+	# Rebuild the guest in its own world from the actual village snapshot,
+	# before any site can supply equipment or place a replacement vehicle.
+	var s = g.site
+	var car = s.rigs[10]
+	var stop: Transform3D = car.transform
+	var miles: float = s.amount[5]
+	g.on_packet("-",PackedByteArray())
+	check(not g.online and is_zero_approx(car.speed) and g.motion==[Vector2.ZERO,Vector2.ZERO],"disconnect coasts to a stop")
+	check(g.book.data.has("outbound"),"disconnect saved trip")
+	var viewport := SubViewport.new()
+	viewport.own_world_3d = true
+	root.add_child(viewport)
+	var peer := Session.new()
+	viewport.add_child(peer)
+	peer.my = 1
+	peer.create_game(false)
+	peer.setup_work()
+	peer.book.path = filename+".guest"
+	peer.started = true
+	peer.configure_work(41,true)
+	g.on_packet("+",PackedByteArray())
+	peer.on_packet("+",PackedByteArray())
+	peer.on_packet("F",g.live_frame())
+	peer.animate(DT)
+	var other = peer.site
+	if check(other.ticket==0 and other.rigs.size()==11,"late guest loaded manifest"):
+		var copy = other.rigs[10]
+		check(other.owner_id[5]==10 and other.drivers[0]==10 and absf(other.amount[5]-miles)<0.08,"guest mileage and attachment")
+		check(peer.seat==[true,true] and copy.pilot==0 and copy.rider==1,"late guest seats")
+		check(copy.position.distance_to(stop.origin)<0.025 and absf(copy.speed)<0.0001,"late guest joins at same position")
+		check(other.goods[5].position.distance_to(s.goods[5].position)<0.15,"late guest mounted case pose")
+	check(car.position.distance_to(stop.origin)<0.001 and s.amount[5]==miles,"no progress while waiting")
+	peer.online = false
+	peer.started = false
+	viewport.free()
+
 func test():
 	await init_host()
 	check(g.book.record(0,-1,3),"seed wallet")
@@ -65,6 +102,7 @@ func test():
 		g.decide(i,"ride")
 	check(g.seat==[true,true] and s.rigs[10].pilot==0,"boarded")
 	var restored := false
+	var rejoined := false
 	for k in 2600:
 		g.motion[0] = Vector2.ZERO
 		pilot.drive(g,truck)
@@ -82,9 +120,12 @@ func test():
 			check(g.seat==[true,true] and truck.pilot==0 and truck.rider==1 and is_zero_approx(truck.speed),"restored stopped")
 			check(g.book.data.cash==2100 and s.owner_id[5]==10 and s.issued[0],"persistent ownership")
 			restored = true
+		if restored and not rejoined and truck.position.x>154:
+			rejoin_on_road()
+			rejoined = true
 		if s.parked_at_gate(0) and pilot.way==5:
 			break
-	if not check(restored and s.travelled(0) and s.parked_at_gate(0),"arrive at gate "+str(truck.position)):
+	if not check(restored and rejoined and s.travelled(0) and s.parked_at_gate(0),"arrive at gate "+str(truck.position)):
 		return
 	g.decide(1,"ride")
 	g.decide(0,"ride")
@@ -143,5 +184,5 @@ func run():
 	g.free()
 	await process_frame
 	if errors==0:
-		print("PASS invited trip, actual driving and both seats across a host restart, joint arrival, two-vehicle reload, cancellation, stale and broken saves")
+		print("PASS invited trip, actual driving and both seats across a host restart and fresh guest mid-trip, joint arrival, two-vehicle reload, cancellation, stale and broken saves")
 	quit(int(errors>0))
