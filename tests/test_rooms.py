@@ -1,9 +1,11 @@
 """Game IPC + QUIC integration. Set CATCH_TEST_INTERNET=1 to use a real public relay."""
 import asyncio
+import gc
 import os
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from net.room import Invite, RoomError, Room, frame, read_frame, RELAYS, valid_game
@@ -32,6 +34,45 @@ class Invitations(unittest.TestCase):
                 Invite(os.urandom(12), ip=ip).code()
 
 
+class InputRace(unittest.IsolatedAsyncioTestCase):
+    async def test_last_frame_does_not_end_room(self):
+        """A disconnected guest can disappear between a game tick and send."""
+        class Lost(Exception):
+            pass
+
+        class Peer:
+            closed = False
+
+            def send_datagram(self, data):
+                raise Lost()
+
+            def close(self, code, reason):
+                self.closed = True
+
+        source = asyncio.StreamReader()
+        room = Room(source, None)
+        room.host = True
+        room.peer = peer = Peer()
+        with patch("net.room.iroh.IrohError", Lost):
+            consumer = asyncio.create_task(room.local_inputs())
+            # Before admission the reliable queue is still missing.
+            source.feed_data(frame(b"Lold ledger"))
+            await asyncio.sleep(0)
+            self.assertFalse(consumer.done())
+            room.reliable = asyncio.Queue(maxsize=32)
+            source.feed_data(frame(b"Ffinal position"))
+            await asyncio.sleep(0)
+            self.assertTrue(peer.closed)
+            self.assertFalse(consumer.done())
+            room.peer = Peer()
+            room.reliable = asyncio.Queue(maxsize=32)
+            source.feed_data(frame(b"Lnew ledger"))
+            self.assertEqual(await asyncio.wait_for(room.reliable.get(), 1), b"Lnew ledger")
+            source.feed_eof()
+            with self.assertRaises(asyncio.IncompleteReadError):
+                await consumer
+
+
 class FakeGame:
     def __init__(self, reader, writer):
         self.reader = reader
@@ -52,6 +93,8 @@ class FakeGame:
                     self.path = msg[1:].decode()
                     if prefix != b"P":
                         continue
+                if msg.startswith(b"!") and prefix != b"!":
+                    raise RoomError(msg[1:].decode("ascii", errors="replace"))
                 if not msg.startswith(prefix):
                     raise ValueError(f"Expected {prefix!r}, got {msg[:1]!r}")
                 return msg[1:]
@@ -108,6 +151,12 @@ class TwoPC(unittest.IsolatedAsyncioTestCase):
             await game.stop()
         await self.listener.wait_closed()
         await asyncio.wait_for(asyncio.gather(*self.tasks), timeout=8)
+        # The game starts a new helper process for every new room. Here
+        # back-to-back cases share an interpreter, so release the native
+        # endpoint handles retained by cancelled tasks and their tracebacks.
+        self.tasks.clear()
+        self.clients.clear()
+        gc.collect()
 
     async def test_typo(self):
         guest = await self.client(b"Jwrong-code")
@@ -141,6 +190,24 @@ class TwoPC(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await rejoin.read(b"L"), b"resync")
         await host.stop()
         await rejoin.read(b"-")
+
+    async def test_rejoin_while_host_is_moving(self):
+        host = await self.client(b"H127.0.0.1")
+        code = await host.read(b"C")
+        for turn in range(6):
+            guest = await self.client(b"J" + code)
+            await host.read(b"+")
+            await guest.read(b"+")
+            value = b"Fposition" + bytes([turn])
+            await host.send(value)
+            self.assertEqual(await guest.read(b"F"), value[1:])
+            await guest.stop()
+            # The game is still running while its local helper processes
+            # the guest's close. Freeze the world once '-' arrives.
+            for _ in range(8):
+                await host.send(value)
+                await asyncio.sleep(.002)
+            await host.read(b"-")
 
     async def test_direct(self):
         await self.play(b"H127.0.0.1")

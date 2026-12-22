@@ -153,14 +153,23 @@ class Room:
     async def local_inputs(self):
         while True:
             msg = await read_frame(self.reader.readexactly)
-            if not self.peer:
+            peer = self.peer
+            if peer is None or self.reliable is None:
+                # Reservation is not admission. Wait for play() to create the stream queue.
                 continue
             if valid_game(msg, self.host):
                 self.sequence += 1
-                self.peer.send_datagram(U32.pack(self.sequence) + msg)
+                try:
+                    peer.send_datagram(U32.pack(self.sequence) + msg)
+                except iroh.IrohError:
+                    # A final physics frame can race with conn.closed(). End
+                    # this connection only. The host must keep listening with
+                    # its existing invitation for the next guest.
+                    with contextlib.suppress(iroh.IrohError):
+                        peer.close(0, b"left")
             elif valid_reliable(msg, self.host):
                 if self.reliable.full():
-                    self.peer.close(7, b"busy")
+                    peer.close(7, b"busy")
                 else:
                     self.reliable.put_nowait(msg)
 
@@ -284,10 +293,21 @@ class Room:
             self.ticket = Invite.parse(value)
         else:
             raise RoomError("code")
-        try:
-            self.ep = await bind(self.host, self.ticket)
-        except iroh.IrohError as exc:
-            raise RoomError("port") from exc
+        # When a direct room is immediately reopened, the previous helper
+        # may still be shutting down its UDP endpoint. Only that mode binds
+        # a fixed port. Keep the normal busy-port message after a short grace.
+        retry = iter((.08, .18, .36, .72))
+        while True:
+            try:
+                self.ep = await bind(self.host, self.ticket)
+                break
+            except iroh.IrohError as exc:
+                if not self.host or not self.ticket.ip:
+                    raise RoomError("relay" if self.host else "offline") from exc
+                delay = next(retry, None)
+                if delay is None:
+                    raise RoomError("port") from exc
+                await asyncio.sleep(delay)
         try:
             if self.host:
                 if not self.ticket.ip:
@@ -297,7 +317,10 @@ class Room:
             else:
                 await self.visit()
         finally:
-            await self.ep.close()
+            try:
+                await self.ep.close()
+            finally:
+                self.ep = None
 
     async def run(self):
         try:
