@@ -97,11 +97,11 @@ func open_room(is_host: bool, text: String) -> void:
 	var args := OS.get_cmdline_user_args()
 	var practice := "--smoke" in args and not "--scenario=move20" in args
 	var start := Job.VILLAGE
-	legacy_test = "--smoke" in args and not "--scenario=village" in args
+	legacy_test = "--smoke" in args and not ("--scenario=village" in args or "--scenario=pool" in args)
 	if "--scenario=machines" in args and "--smoke" in args:
 		start = Job.MACHINES
 		practice = false
-	if "--scenario=village" in args:
+	if "--scenario=village" in args or "--scenario=pool" in args:
 		practice = false
 	if "--scenario=move20" in args or "--scenario=home" in args:
 		start = Job.HOME if "--scenario=home" in args else Job.BIG_MOVE
@@ -384,6 +384,9 @@ func decide(i: int,key: String) -> void:
 			pulling = [false,false]
 	elif key.begins_with("play/"):
 		fair.command(self,i,key)
+	elif key.begins_with("garage/"):
+		if job==Job.VILLAGE and site:
+			site.order(i,key)
 	elif key.begins_with("town/"):
 		village.command(i,key)
 	elif key.begins_with("vote"):

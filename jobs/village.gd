@@ -1,4 +1,9 @@
-extends "res://jobs/field.gd"
+extends "res://jobs/free_drive.gd"
+const Fleet = preload("res://village/fleet.gd")
+var purchases := Fleet.BONUS
+var revisions := [0,0]
+var cooldown_until := [0.0,0.0]
+var bay_nodes := [[],[]]
 const Art = preload("res://village/landscape.gd")
 const District = preload("res://village/district.gd")
 const Resident = preload("res://village/resident.gd")
@@ -34,8 +39,28 @@ func setup():
 		if memo:
 			car.transform = memo.cars[car.machine_id]
 			car.target_pose = car.transform
+	var fleet: Array = game.book.data.get("garage",Fleet.INITIAL) if game.my==0 else Fleet.INITIAL
+	purchases = fleet[0]
+	for bay in 2:
+		bring_out(bay,fleet[bay+1])
+		var motor := rigs[Fleet.FIRST+bay]
+		if memo and motor.machine_id<memo.cars.size():
+			motor.transform = memo.cars[motor.machine_id]
+			motor.target_pose = motor.transform
+			if motor.kind==Rig.TRACTOR:
+				motor.trailer_yaw = motor.rotation.y
+				motor.trail.position = motor.trailer_center()
+				motor.trail.rotation.y = motor.trailer_yaw
 	for j in 3:
 		item(at(8.51+j*0.994,5.456),Vector3(0.727,0.713,0.692),7+j*2,PALETTE[j],"",RACK)
+	# Two identifiable loads for the yard and the village lanes.
+	var pl := item(at(-114,120.76),Vector3(1.61,0.48,1.45),46,"","",RACK)
+	for n in range(-2,3):
+		box(skin[pl],at(n*0.331,0,0.162),Vector3(0.275,0.116,1.45),PLANK)
+		if n%2==0:
+			box(skin[pl],at(n*0.331,0,-0.053),Vector3(0.153,0.28,1.45),PLANK)
+	box(skin[pl],at(0,0,0.489),Vector3(1.46,0.57,1.22),GOLD)
+	item(at(-103,120.76),Vector3(0.86,0.73,0.87),26,IRON,"",RACK)
 	pair_start(D.PLAZA,0.964)
 	if memo and game.my==0:
 		for i in 2:
@@ -197,6 +222,8 @@ func tally(pn: int) -> String:
 	var j := nearby_resident(pn)
 	if j>=0:
 		return D.FOLK[j][0]+"  ·  좌클릭으로 대화"
+	if near_desk(pn):
+		return "공동 차고  ·  좌클릭"
 	if near_arcade(pn):
 		return "별밤 오락실  ·  좌클릭"
 	if nearest_rig(pn):
@@ -205,18 +232,149 @@ func tally(pn: int) -> String:
 		return "좌클릭  앉기"
 	return D.district(here(pn))
 
+func bring_out(bay: int,kind: int):
+	# Some cranes and tractors have free-standing parts outside the chassis.
+	# Track those siblings as a group, so a swap leaves no cable or collision.
+	var id := Fleet.FIRST+bay
+	for n in bay_nodes[bay]:
+		if n is CollisionObject3D:
+			n.collision_layer = 0
+			n.collision_mask = 0
+		n.hide()
+		n.queue_free()
+	bay_nodes[bay].clear()
+	var first := get_child_count()
+	var r := Rig.new()
+	add_child(r)
+	r.start(self,kind,id,D.point(Fleet.PADS[bay]),PI)
+	if rigs.size()==id:
+		rigs.append(r)
+	else:
+		rigs[id] = r
+	for j in range(first,get_child_count()):
+		bay_nodes[bay].append(get_child(j))
+	r.force_update_transform()
+
+func near_desk(pn: int) -> bool:
+	if vehicle(pn) or hand[pn]>=0 or seated[pn]>=0 or pushing[pn]>=0 or game.hit[pn]>0.1 or game.playtime.passenger(pn):
+		return false
+	var gap := here(pn)-D.point(Fleet.DESK)
+	return gap.z>0.52 and gap.length()<3.48 and clear_path(here(pn),D.point(Fleet.DESK)+Vector3.BACK*0.94)
+
+func quote(kind: int) -> int:
+	return 0 if purchases&(1<<kind) else Fleet.PRICES[kind]
+
+func obstruction(bay: int) -> String:
+	var index := Fleet.FIRST+bay
+	var r := rigs[index]
+	if r.pilot>=0 or r.rider>=0 or r.pusher>=0:
+		return "차를 세우고 둘 다 내려야 해요"
+	if r.operating or r.snare>=0 or r.pinned or absf(r.speed)>0.1 or (r.tool and r.tool.raised()) or r.controls_cab.raised:
+		return "장치를 접고 정차해 주세요"
+	if owner_id.has(index):
+		return "실린 짐을 먼저 내려 주세요"
+	var pad: Vector2 = Fleet.PADS[bay]
+	var lot := Rect2(pad-Vector2(2.55,6.64),Vector2(5.1,11.23))
+	for p in 2:
+		if lot.has_point(flat(here(p))):
+			return "출차 칸에서 한 발짝 비켜 주세요"
+	for other in rigs:
+		if other.machine_id==index:
+			continue
+		if lot.grow(other.spec[1]*0.53).has_point(flat(other.position)):
+			return "다른 차가 출차 칸을 막고 있어요"
+		if other.trail and lot.grow(1.67).has_point(flat(other.trail.position)):
+			return "트레일러가 출차 칸을 막고 있어요"
+	for j in goods.size():
+		if lot.grow(dims[j].length()*0.5).has_point(flat(goods[j].position)):
+			return "출차 칸의 짐을 먼저 치워 주세요"
+	return ""
+
+func order(pn: int,key: String):
+	if game.my!=0 or key.length()>62:
+		return
+	var words := key.split("/")
+	if words.size()!=6 or words[1]!=str(game.round_id):
+		return
+	for j in range(2,6):
+		if not words[j].is_valid_int() or words[j].length()>9:
+			return
+	var bay := int(words[2])
+	var k := int(words[3])
+	if bay not in [0,1] or not Fleet.legal(k):
+		return
+	var price := quote(k)
+	if not near_desk(pn):
+		game.village.offer(pn,"공동 차고 접수대 앞에서 골라 주세요")
+		return
+	if int(words[4])!=price or int(words[5])!=revisions[bay]:
+		game.village.offer(pn,"차고가 바뀌었어요. 새 차량과 가격을 확인해 주세요")
+		return
+	var why := obstruction(bay)
+	if not why.is_empty() or game.elapsed<cooldown_until[bay]:
+		game.village.offer(pn,why if why else "차고를 정리하는 중이에요")
+		return
+	var book = game.book
+	if price>book.data.cash:
+		game.village.offer(pn,"공용 코인이 부족해요")
+		return
+	var kinds := [purchases|(1<<k),rigs[Fleet.FIRST].kind,rigs[Fleet.FIRST+1].kind]
+	kinds[1+bay] = k
+	var nameplate: String = Rig.NAMES[k]
+	if price or kinds!=book.data.get("garage",Fleet.INITIAL):
+		var next: Dictionary = book.data.duplicate(true)
+		next.garage = kinds
+		if price:
+			next.cash -= price
+			next.rows.push_front([Time.get_datetime_string_from_system(false,true),pn,"차고 · "+nameplate,-price,next.cash])
+		if not book.save(next):
+			game.save_error = true
+			game.village.offer(pn,"저장하지 못해 주문을 취소했어요")
+			return
+	purchases = kinds[0]
+	revisions[bay] = (revisions[bay]+1)%1000000
+	cooldown_until[bay] = game.elapsed+0.78
+	bring_out(bay,k)
+	if price:
+		game.sync_book(1)
+	latch(pn)
+	game.village.offer(pn,("A" if bay==0 else "B")+"칸에 "+nameplate+" 준비 완료",true)
+
 func pack_extra(f: PackedFloat32Array):
+	# A walking resident stays within 1.4 m of the doorstep. Two signed
+	# offsets at 1/256 m use 19 bits, inside the state receiver's limit.
+	f.append_array([rigs[Fleet.FIRST].kind+32*rigs[Fleet.FIRST+1].kind,revisions[0],revisions[1],purchases&65535,purchases>>16])
 	for r in residents:
-		f.append_array([r.position.x,r.position.z])
+		var d := r.position-r.origin
+		f.append(clampi(roundi(d.x*256)+512,0,1023)+1024*clampi(roundi(d.z*256)+256,0,511))
 	for j in 2:
 		f.append_array([seated[j]%100000,seated[j]/100000,seat_index[j]])
 
+func unpack(f: PackedFloat32Array):
+	# Choose the matching machinery before interpreting the rig-specific fields.
+	var k := FIRST+HEADER+rigs.size()*Rig.SIZE+goods.size()*GOODS_SIZE
+	var codeword := int(f[k])
+	var saved := Fleet.clean([int(f[k+3])+65536*int(f[k+4]),codeword&31,(codeword>>5)&31])
+	if saved.is_empty():
+		return
+	purchases = saved[0]
+	for bay in 2:
+		var model: int = saved[bay+1]
+		var serial := int(f[k+1+bay])
+		if rigs[Fleet.FIRST+bay].kind!=model or revisions[bay]!=serial:
+			bring_out(bay,model)
+			snap = true
+			revisions[bay] = serial
+	super.unpack(f)
+
 func restore_extra(f: PackedFloat32Array,k: int):
+	k += 5
 	for r in residents:
-		var target := at(f[k],f[k+1])
+		var raw := int(f[k])
+		var target := r.origin+at(((raw&1023)-512)/256.0,(((raw>>10)&511)-256)/256.0)
 		if distance(target,r.origin)<2.1:
 			r.position = target
-		k += 2
+		k += 1
 	for j in 2:
 		seated[j] = int(f[k])+int(f[k+1])*100000
 		seat_index[j] = clampi(int(f[k+2]),-1,1)

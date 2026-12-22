@@ -68,6 +68,26 @@ func start():
 				g.arcade.elapsed = 3.2
 				await shot("arcade%d"%mode)
 			g.arcade.close()
+			g.players[0].position = Vector3(-108.6,0.05,105.8)
+			g.players[1].position = Vector3(-110.25,0.05,105.9)
+			g.cam.follow(g,0.99)
+			await shot("dealer")
+			g.book.data.cash = 5135
+			g.talk_here()
+			for spec in g.motor_desk.ORDER:
+				g.motor_desk.select(spec)
+				await shot("spec%d"%spec)
+				if spec==4:
+					g.motor_desk.submit()
+				elif spec==13:
+					g.motor_desk.select_bay(1)
+					g.motor_desk.submit()
+			g.motor_desk.close()
+			g.players[0].position = Vector3(-108.1,0.04,118.8)
+			g.players[1].position = Vector3(-109.2,0.04,119.2)
+			g.cam.follow(g,1)
+			await shot("village_fleet")
+			g.players[1].position = Vector3(0.956,0.04,5.8)
 			g.players[0].position = player_pos
 			g.village.layout.night = true
 			g.site.avenue.evening = true

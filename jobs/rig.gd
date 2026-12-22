@@ -218,7 +218,7 @@ func action(pn: int,key: String) -> bool:
 					speed = 0
 					open = operating
 			TRACTOR:
-				if site.code=="snow" or (site.code=="yard" and not attached):
+				if site.code=="snow" or (site.code in ["yard","village"] and not attached):
 					blade_down = not blade_down
 				elif absf(speed)<0.41:
 					hitch()
@@ -233,7 +233,7 @@ func action(pn: int,key: String) -> bool:
 	elif key=="punch":
 		if kind==CRANE and operating and snare<0:
 			magnetic = not magnetic
-		elif kind==TRACTOR and site.code=="yard" and absf(speed)<0.41:
+		elif kind==TRACTOR and site.code in ["yard","village"] and absf(speed)<0.41:
 			hitch()
 		elif kind==TOW and operating:
 			reach = minf(reach+1.5,11.5)
@@ -516,7 +516,7 @@ func animate(dt: float):
 	chip.visible = not mounted(site.game.my) and (site.code!="village" or site.distance(position,site.here(site.game.my))<3.45)
 	chip.text = tag() if pilot>=0 or rider>=0 or pusher>=0 else NAMES[kind]
 	chip.outline_modulate = Color(RED if operating or pinned else INK)
-	mode_light.visible = site.distance(position,site.game.players[site.game.my].position)<(18 if site.code=="yard" else 9)
+	mode_light.visible = site.distance(position,site.game.players[site.game.my].position)<(18 if site.code in ["yard","village"] else 9)
 
 func pack(f: PackedFloat32Array):
 	var flags := int(operating)+int(open)*2+int(light)*4+int(magnetic)*8+int(attached)*16+int(pinned)*32+int(blade_down)*64+int(brake)*128+broken*256

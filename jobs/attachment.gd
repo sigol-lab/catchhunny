@@ -132,7 +132,7 @@ func key(pn: int,action: String) -> bool:
 			site.latch()
 			return true
 		if action=="grab" and r.operating:
-			if site.code=="yard" and not r.magnetic and r.snare>=0:
+			if site.code in ["yard","village"] and not r.magnetic and r.snare>=0:
 				release_load()
 				r.busy = 0.48
 			return true
@@ -408,7 +408,7 @@ func position_parts():
 
 func physics(dt: float):
 	if r.kind in [V.FORK,V.DIGGER]:
-		if r.kind==V.DIGGER and site.code=="yard" and r.operating and r.busy<=0:
+		if r.kind==V.DIGGER and site.code in ["yard","village"] and r.operating and r.busy<=0:
 			if r.snare>=0 and r.tilt< -0.68:
 				release_load()
 			elif r.snare<0 and r.height<1.06 and r.tilt>0.26:

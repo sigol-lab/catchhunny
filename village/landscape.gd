@@ -8,6 +8,7 @@ const SOIL := "e4ba80"
 const ROAD := "868985"
 const ROAD2 := "928c83"
 const WATER := "59bec6"
+const Fleet = preload("res://village/fleet.gd")
 const STALL := Vector2(-8,19)
 const PARK := [
 	[7,6.6,4.5,0.0],[9,-5.0,4.1,0.0],[1,-11,6.3,PI/2],
@@ -284,6 +285,36 @@ func wheel():
 		dot(p+Z,0.747,GLOW,true)
 	dot(Vector3.ZERO,1.432,HONEY)
 
+func motor_pool():
+	# Keep stalls, sightlines and tractor trailers clear of scenery.
+	var lot := Vector2(-108.5,115.4)
+	var footprint := Vector2(21.75,19.7)
+	site.game.village.index.reserve(lot,footprint,"공동 차고의 출차 공간이에요",true)
+	zones.append(Rect2(lot-footprint/2,footprint))
+	b(T.point(lot)-Y*0.014,footprint.x,0.062,footprint.y,"b5a58b",Vector3.ZERO,CUBE)
+	for i in 2:
+		var q := T.point(Fleet.PADS[i])
+		b(q+Y*0.019,6.76,0.026,12.43,"7b898e",Vector3.ZERO,CUBE)
+		for s in [-1,1]:
+			b(q+Y*0.043+X*3.32*s,0.14,0.02,12.45,CREAM)
+			b(q+Y*0.043+X*s*0.44+Z*5.01,0.199,0.02,1.42,CREAM,Y*(s*0.817))
+		b(q+Y*0.043-Z*6.18,6.7,0.02,0.15,HONEY)
+		site.sign_at(site.land,q+pt(0,-6.2,1.32),"A" if i==0 else "B",INK,0.010)
+	var desk := T.point(Fleet.DESK)
+	block(Fleet.DESK,Vector2(2.77,1.53),1.53,"공동 차고의 접수대예요")
+	b(desk+Y*0.571,2.74,1.148,1.469,MINT)
+	b(desk+Y*1.146,3.058,0.152,1.677,CREAM)
+	b(desk+Y*1.397,0.643,0.405,0.13,INK)
+	for s in [-1,1]:
+		c(desk+pt(s*1.263,-0.362,1.789),0.131,1.876,WOOD)
+		for j in 3:
+			c(desk+pt(s*1.728,-0.124,0.17+j*0.334),0.928,0.322,INK)
+	for j in 9:
+		b(desk+pt((j-4)*0.411,0,2.726),0.419,0.26,2.238,HONEY if j%2 else CREAM,X*0.123)
+	b(desk+pt(0,0.72,2.356),2.78,0.594,0.068,CREAM)
+	site.sign_at(site.land,desk+pt(0,0.789,2.36),"공동 차고",INK,0.0061)
+	site.sign_at(site.land,desk+Y*3.89,"공동 차고  ·  차량 구입",INK,0.0068)
+
 func plaza():
 	b(pt(0.0,0.1,-0.009),29,0.028,14.489,"eac38e",Vector3.ZERO,CUBE)
 	for i in 4:
@@ -386,6 +417,7 @@ func build(field):
 	corners()
 	homes()
 	plaza()
+	motor_pool()
 	meadows()
 	static_counts = pieces.size()
 	compile(site.land,true)

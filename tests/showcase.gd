@@ -9,6 +9,7 @@ const CUT := [
 	["carry",165,"같이 걷기     ·     업어주기"],
 	["plan",211,""],
 	["ladder",222,""],["wheel",222,""],["dice",222,""],
+	["garage",274,""],
 	["dash",155,""],
 	["fork",257,"지게차     ·     팔레트 들어 올리기"],
 	["digger",245,"굴삭기     ·     버킷 말기와 선회"],
@@ -132,6 +133,13 @@ func shot(key: String):
 			g.arcade.select_game(1 if key=="wheel" else 2)
 			g.arcade.select_option(1)
 			g.arcade.start_round()
+		"garage":
+			scene(41)
+			place(-108.72,105.84,1.31)
+			for i in 2:
+				g.players[i].rotation.y = PI
+			check(g.talk_here() and g.motor_desk.menu.visible,"garage")
+			g.motor_desk.select(4)
 		"dash":
 			scene(0)
 			g.hud.show()
@@ -210,6 +218,15 @@ func input(key: String):
 		"ladder","wheel","dice":
 			if frame==170:
 				check(g.arcade.recent.get("mode",-1)==["ladder","wheel","dice"].find(key),key)
+		"garage":
+			if frame==157:
+				g.motor_desk.submit()
+				g.sound.cue("buckle")
+			if frame==193:
+				check(g.site.rigs[8].kind==4 and g.book.data.cash>=500,"digger purchase")
+				g.motor_desk.close()
+				place(-109.44,117.95,1.29)
+			g.motor_desk.update(1.0/60)
 		"dash":
 			if frame==12: g.dashboard.select("door1")
 			if frame==38: g.dashboard.select("glass0")
@@ -285,6 +302,11 @@ func frame_camera(key: String,t: float):
 			view(aim,orbit)
 		"ladder","wheel","dice":
 			view(g.site.stall+Vector3.DOWN*0.23,Vector3(2.32,4.63,-6))
+		"garage":
+			if frame<193:
+				view(Vector3(-108.72,1.53,104.24),Vector3(1.56,3.65,7.67))
+			else:
+				view(Vector3(-109.94,1.4,115.45),Vector3(-4.64+t*7.86,5.03,10.427))
 		"dash":
 			view(g.truck.position+Vector3(1.66,1.01,-1.21),Vector3(5.39-t*2.233,1.339,-6.489))
 		"fork":

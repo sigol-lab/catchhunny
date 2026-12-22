@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Fleet = preload("res://village/fleet.gd")
 const Village = preload("res://village/layout.gd")
 const Layout = preload("res://home/layout.gd")
 
@@ -39,6 +40,11 @@ func load_book() -> void:
 		if not valid_book(value):
 			writable = false
 			continue
+		if value.has("garage"):
+			value.garage = Fleet.clean(value.garage)
+			if value.garage.is_empty():
+				writable = false
+				continue
 		if value.has("plot"):
 			value.plot = Layout.clean(value.plot)
 			if value.plot.is_empty():

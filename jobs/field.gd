@@ -371,7 +371,7 @@ func keys(pn: int) -> String:
 				if r.operating:
 					return "W·S 길이    A·D 방향    좌클릭 고리·꾹 감기    G 풀기    Q 주행    E 하차"
 				basic += "Q 윈치·데크"
-			Rig.TRACTOR: basic += "G 트레일러    Q 제설날" if code=="yard" and not r.attached else "Q 트레일러"
+			Rig.TRACTOR: basic += "G 트레일러    Q 제설날" if code in ["yard","village"] and not r.attached else "Q 트레일러"
 			Rig.SKATE: return basic+"좌클릭 깃발    E 하차    R 복구    N 지도"
 			Rig.TROLLEY: return "A·D 조향    Q 발 구르기    E 하차    R 복구"
 			Rig.MOWER: basic += "Q 회전날"

@@ -42,6 +42,14 @@ def run(godot, project, internet=False, scenario="move", render=False):
                 if time.monotonic() > limit:
                     raise RuntimeError("Playthrough timed out")
                 time.sleep(.2)
+            if scenario == "pool":
+                [save_file] = Path(temp).glob("test_*.json")
+                saved = json.loads(save_file.read_text(encoding="utf-8"))
+                entries = {r[2]: (r[1], r[3]) for r in saved["rows"]}
+                if (saved.get("garage") != [10 | (1 << 4) | (1 << 13), 4, 13] or saved["cash"] != 900
+                        or len(saved["rows"]) != 4 or entries.get("차고 · 사다리차") != (0, -1950)
+                        or entries.get("차고 · 굴삭기") != (1, -1400)):
+                    raise RuntimeError("Garage ownership, balance or purchaser mismatch")
             if scenario == "village":
                 [save_file] = Path(temp).glob("test_*.json")
                 saved = json.loads(save_file.read_text(encoding="utf-8"))

@@ -40,7 +40,7 @@ func start():
 	site = g.site
 	data = g.village
 	check(g.bounds.size==Vector2(368,304),"full extent")
-	check(site.residents.size()==21 and site.rigs.size()==8,"residents and rides")
+	check(site.residents.size()==21 and site.rigs.size()==10,"residents and rides")
 	check(g.live_frame().size()==1076,"wire budget")
 	guest.on_packet("F",g.live_frame())
 	check(guest.job==41,"guest visit")

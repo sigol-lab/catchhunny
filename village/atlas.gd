@@ -80,7 +80,7 @@ func render(view,game):
 		if rect.has_point(map.get_local_mouse_position()):
 			map.draw_rect(rect,Color("f2e4c8"))
 		slug(line,label,shade)
-		caption(line+Vector2(21,6),folk[0]+"  ·  "+folk[1],16)
+		caption(line+Vector2(21,6),folk[0]+"  ·  "+("장비·차고·도로" if i==20 else folk[1]),16)
 		marks.append([rect,pt,folk[2]])
 	for i in 2:
 		var p := Vector2(703+99*i,568)
