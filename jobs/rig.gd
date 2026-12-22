@@ -2,6 +2,8 @@ extends "res://jobs/vehicle_art.gd"
 ## One independent vehicle per body. Pilot, rider and trolley pusher are crew
 ## roles, never peer IDs. All collisions and tool contacts run on the host.
 const SIZE := 14
+const Attachment = preload("res://jobs/attachment.gd")
+var tool: Attachment
 var pilot := -1
 var rider := -1
 var pusher := -1
@@ -63,6 +65,9 @@ func start(where,id: int,index: int,pos: Vector3,angle: float):
 			trail.position = trailer_center()
 		_:
 			height = 0.0
+	if kind in [FORK,DIGGER] or kind>=LADDER:
+		tool = Attachment.new()
+		tool.setup(self)
 	update_gear()
 
 func tag() -> String:
@@ -70,6 +75,8 @@ func tag() -> String:
 		return "기울어짐   R"
 	if brake:
 		return "정차"
+	if kind>=LADDER:
+		return tool.label()
 	match kind:
 		FORK:
 			return ("포크  %.1fm"%height) if operating else "후륜 조향"
@@ -99,6 +106,8 @@ func mounted(pn: int) -> bool:
 	return pn==pilot or pn==rider
 
 func seat_frame(pn: int) -> Transform3D:
+	if tool and tool.platform and (operating or tool.raised()) and pn==rider:
+		return tool.platform.global_transform.translated_local(Vector3.UP*0.105)
 	var pos := p(offset(pn==pilot),spec[6],spec[5])
 	var space := shell.global_transform
 	if kind==DIGGER:
@@ -107,7 +116,7 @@ func seat_frame(pn: int) -> Transform3D:
 	return space*Transform3D(Basis(Vector3.UP,PI),pos)
 
 func board(pn: int) -> bool:
-	if pinned or absf(speed)>0.63:
+	if pinned or absf(speed)>0.63 or (tool and tool.raised()):
 		return false
 	if pilot<0 and kind!=TROLLEY:
 		pilot = pn
@@ -159,6 +168,8 @@ func recover() -> void:
 		tilt = 0.0
 	if kind==TRACTOR and attached:
 		trailer_yaw = rotation.y
+	if tool:
+		tool.defaults()
 	update_gear()
 
 func steer_clear():
@@ -185,6 +196,8 @@ func action(pn: int,key: String) -> bool:
 			speed *= 0.45
 		return true
 	if pinned:
+		return true
+	if tool and tool.key(pn,key):
 		return true
 	if site.vehicle_action(self,pn,key):
 		return true
@@ -220,7 +233,7 @@ func action(pn: int,key: String) -> bool:
 			site.game.punch[pn] = 0.51
 		else:
 			light = not light
-	elif key=="pull" and pn==pilot and absf(speed)<0.52:
+	elif key=="pull" and pn==pilot and absf(speed)<0.52 and (not tool or not tool.raised()):
 		if rider>=0:
 			var old := pilot
 			pilot = rider
@@ -244,6 +257,12 @@ func trailer_center() -> Vector3:
 	return position+basis.z*1.76+Vector3.BACK.rotated(Vector3.UP,trailer_yaw)*2.13
 
 func cycle_tool(dt: float,ctrl: Vector2):
+	if kind>=LADDER:
+		tool.controls(dt,ctrl)
+		return
+	if kind==DIGGER and magnetic:
+		tool.manual_dig(dt,ctrl)
+		return
 	match kind:
 		FORK:
 			height = clampf(height-ctrl.y*dt*1.14,0.116,2.69)
@@ -261,6 +280,7 @@ func cycle_tool(dt: float,ctrl: Vector2):
 			else:
 				reach = clampf(reach-ctrl.y*dt*1.81,2.25,5.39)
 				height = move_toward(height,0.43 if lift else 2.03,dt*3.8)
+				tilt = move_toward(tilt,0.58 if lift else 0.0,dt*2.45)
 		TOW:
 			if pilot>=0 and site.game.acting[pilot]:
 				reach = maxf(0.12,reach-dt*1.42)
@@ -368,6 +388,8 @@ func tick(dt: float):
 		controls = site.game.motion[pusher]
 	elif pilot>=0:
 		controls = site.game.motion[pilot]
+	if not operating and tool and tool.raised():
+		controls = Vector2.ZERO
 	if operating:
 		cycle_tool(dt,controls)
 		steer(dt,Vector2.ZERO)
@@ -383,6 +405,8 @@ func tick(dt: float):
 	if kind==SKATE and absf(speed)>4.5 and int(absf(position.z)/6.0)!=int(absf(position.z+speed*basis.z.z*dt)/6.0):
 		bounce = 0.26
 	update_gear()
+	if tool:
+		tool.physics(dt)
 	site.vehicle_tick(self,dt)
 
 func update_gear():
@@ -398,7 +422,7 @@ func update_gear():
 			var elbow := acos(clampf((3.3*3.3+hyp*hyp-2.49*2.49)/(6.6*hyp),-1,1))
 			column.rotation.x = atan2(dy,reach)+elbow
 			beam.rotation.x = -acos(clampf((hyp*hyp-3.3*3.3-2.49*2.49)/(2*3.3*2.49),-1,1))
-			bucket.rotation.x = -column.rotation.x-beam.rotation.x-0.23
+			bucket.rotation.x = -column.rotation.x-beam.rotation.x-0.23+tilt
 		CRANE:
 			head.rotation.y = yaw_arm
 			column.rotation.x = 0.68
@@ -434,6 +458,9 @@ func update_gear():
 			bucket.rotation.y = site.game.elapsed*21 if blade_down else 0.0
 			plate.scale.x = clampf(height,0.01,1.0)
 
+	if tool:
+		tool.position_parts()
+
 func animate(dt: float):
 	if site.game.guest_view and not initial:
 		var ratio := 1.0-exp(-dt*28)
@@ -463,6 +490,8 @@ func animate(dt: float):
 	shell.rotation.z = lerpf(shell.rotation.z,roll,1.0-exp(-dt*7))
 	shell.position.y = rise
 	shell.rotation.x = lerpf(shell.rotation.x,clampf(surge*0.0029,-0.043,0.043),1.0-exp(-dt*8))
+	if tool:
+		tool.visual(dt)
 	chip.visible = site.code!="village" or mounted(site.game.my) or site.distance(position,site.here(site.game.my))<3.45
 	chip.text = tag() if pilot>=0 or rider>=0 or pusher>=0 else NAMES[kind]
 	chip.outline_modulate = Color(RED if operating or pinned else INK)

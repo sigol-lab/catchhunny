@@ -1,7 +1,9 @@
 extends CharacterBody3D
 ## Local forward is -Z. The seat, forks and tow hook share the wheelbase frame.
-enum { MINI, PICKUP, VAN, FORK, DIGGER, CRANE, TOW, CART, TRACTOR, SKATE, TROLLEY, MOWER, BOAT }
-const NAMES := ["경차","픽업트럭","이삿짐 트럭","지게차","굴착기","이동식 크레인","견인차","골프 카트","트랙터","전동 킥보드","쇼핑 카트","잔디깎이","보트"]
+enum { MINI, PICKUP, VAN, FORK, DIGGER, CRANE, TOW, CART, TRACTOR, SKATE, TROLLEY, MOWER, BOAT,
+	LADDER, SKYLIFT, LOADER, TIPPER, MIXER, FIRE, SWEEPER, ROLLER, DOZER, LOGGER, AUGER, REFUSE }
+const NAMES := ["경차","픽업트럭","이삿짐 트럭","지게차","굴삭기","이동식 크레인","견인차","골프 카트","트랙터","전동 킥보드","쇼핑 카트","잔디깎이","보트",
+	"사다리차","고소작업차","휠로더","덤프트럭","레미콘","소방 펌프차","노면 청소차","진동 롤러","불도저","집게차","천공기","압축 수거차"]
 # width, length, speed, acceleration, steering, seat z, seat floor, cargo count
 const DATA := [
 	[2.10,3.36,8.8,5.8,0.64,-0.24,0.52,3],
@@ -16,14 +18,27 @@ const DATA := [
 	[0.68,1.68,9.1,6.0,0.95,0.05,0.24,0],
 	[1.12,1.73,5.4,3.5,1.13,0.19,0.42,2],
 	[1.62,2.43,4.05,4.8,0.79,0.42,0.56,0],
-	[2.51,5.25,6.4,2.7,0.35,0.41,0.54,4]]
+	[2.51,5.25,6.4,2.7,0.35,0.41,0.54,4],
+	[2.76,6.61,6.8,4.1,0.41,-2.08,0.89,0],
+	[2.33,3.87,4.3,4,0.61,-1.05,0.67,0],
+	[2.67,4.02,5.5,4.1,0.57,0.47,0.84,0],
+	[2.92,6.31,6.24,4.21,0.42,-1.93,0.936,4],
+	[2.84,6.94,5.79,3.95,0.47,-2.13,0.939,0],
+	[2.87,6.37,7.9,5.17,0.49,-1.97,0.917,0],
+	[2.34,4.28,5.31,4.52,0.56,-0.946,0.771,0],
+	[2.38,3.89,3.98,3.97,0.51,0.644,0.856,0],
+	[2.81,4.12,4.62,3.81,0.54,0.35,0.95,0],
+	[2.76,5.72,5.91,4.52,0.49,-1.659,0.883,0],
+	[2.62,4.98,4.92,3.92,0.44,-1.316,0.889,0],
+	[2.83,6.62,6.3,4.48,0.435,-2.083,0.912,0]]
 const CREAM := "ffedc2"
 const INK := "403740"
 const STEEL := "61757d"
 const LIGHT := "bddee0"
 const GOLD := "ffc258"
 const RED := "e95848"
-const TONES := ["ed6757","209685","70affa","efad31","f39837","eab12f","347cac","df746f","cf5147","65c9bf","47aa93","77ad48","3199b5"]
+const TONES := ["ed6757","209685","70affa","efad31","f39837","eab12f","347cac","df746f","cf5147","65c9bf","47aa93","77ad48","3199b5",
+	"df6552","3bb899","e9ac39","e68041","528fc0","d53e3b","67aa5f","e8b031","ed9d2f","3e977c","8488ca","32a18d"]
 var site
 var kind := 0
 var tone := ""
@@ -104,7 +119,7 @@ func pilot_seat(n: Node3D,x: float,z: float,h: float,driver: bool):
 		dot(steering,Vector3.ZERO,Vector3.ONE*0.143,CREAM)
 
 func two_seats() -> bool:
-	return kind in [MINI,PICKUP,VAN,CRANE,TOW,CART,BOAT]
+	return kind in [MINI,PICKUP,VAN,CRANE,TOW,CART,BOAT] or (kind>=LADDER and kind not in [DOZER,ROLLER,LOADER])
 
 func offset(driver: bool) -> float:
 	if not two_seats():
@@ -173,11 +188,11 @@ func road_body():
 	piece(shell,p(0,h+0.301,-l/2+0.29),p(w,0.61,0.71),tone,0.24)
 	cabin(shell,z,h,w*0.96,1.48 if compact or buggy else 1.94,true,not buggy)
 	plate_lights(w,-l/2,h+0.156)
-	if kind in [VAN,TOW,CRANE]:
+	if kind in [VAN,TOW,CRANE] or kind>=LADDER:
 		for k in [-1,1]:
 			dot(shell,p(k*0.61,h+1.72,z),p(0.26,0.27,0.26),GOLD)
 			piece(shell,p(k*0.61,h+1.596,z),p(0.3,0.081,0.29),INK)
-	if kind==CRANE:
+	if kind==CRANE or kind>=LADDER:
 		return
 	var length := 0.92 if buggy else 1.11 if compact else 3.63 if kind==VAN else 4.06 if kind==TOW else 2.9
 	var box_center := l/2-length/2
@@ -417,9 +432,11 @@ func build(where,model: int,origin: Vector3,yaw: float):
 			light_body()
 		BOAT:
 			skiff()
+		SKYLIFT,LOADER,ROLLER,DOZER:
+			pass
 		_:
 			road_body()
 	mode_light = site.group(p(0,2.21 if kind==SKATE else 2.94,0),shell)
 	chip = site.sign_at(mode_light,Vector3.ZERO,NAMES[kind],INK,0.0066)
-	if kind in [FORK,DIGGER,CRANE,TOW,TRACTOR]:
+	if kind in [FORK,DIGGER,CRANE,TOW,TRACTOR] or kind>=LADDER:
 		dot(mode_light,p(0,-0.21,0),p(0.22,0.147,0.22),GOLD)

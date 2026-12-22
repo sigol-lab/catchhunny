@@ -21,13 +21,14 @@ func sync():
 	check(msg.size()<1080,"over limit "+str(msg.size()))
 	peer.on_packet("F",msg)
 	check(peer.job==g.job and peer.seat==g.seat,"seat snapshot")
-	if g.job==40 and peer.site:
+	if g.job in [40,42] and peer.site:
 		for i in yard.rigs.size():
 			var r: Rig = yard.rigs[i]
 			var other: Rig = peer.site.rigs[i]
 			check(other.pilot==r.pilot and other.rider==r.rider and other.target_pose.origin.distance_to(r.position)<0.001,"vehicle state "+str(i))
 			check(absf(other.reach-r.reach)<0.01 and absf(other.height-r.height)<0.01 and r.open==other.open,"attachment drift")
 		check(peer.site.hand==yard.hand,"grips")
+		check(peer.site.state==yard.state and peer.site.owner_id==yard.owner_id,"cargo owners")
 
 func advance(n: int):
 	for j in n:

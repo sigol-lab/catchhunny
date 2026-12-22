@@ -56,6 +56,7 @@ SUITE = {
     "demo": (),
     "demo_b": ("--alt",),
     "fleet": (),
+    "machines": (),
     "tow": (),
     "tow_b": ("--alt",),
     "removal": ("--overnight",),

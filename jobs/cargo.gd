@@ -90,6 +90,20 @@ func item(where: Vector3,sz: Vector3,kg: float,color: String,label:="",mode:=LOO
 	physical(j)
 	return j
 
+func can_grip(r: Rig,j: int) -> bool:
+	return r.kind!=Rig.REFUSE or (amount[j]<0.95 and goods[j].mass<32.0)
+
+func compact_load(j: int,fraction: float):
+	var b := goods[j]
+	var crushed := fraction>0.95
+	amount[j] = fraction
+	var shape: BoxShape3D = b.get_child(0).shape
+	if crushed!=(shape.size.y<dims[j].y*0.7):
+		shape.size = dims[j]*Vector3(1,0.41 if crushed else 1.0,1)
+		b.get_child(0).position.y = -dims[j].y*0.295 if crushed else 0.0
+	skin[j].scale.y = 0.41 if crushed else 1.0
+	skin[j].position.y = -dims[j].y*0.295 if crushed else 0.0
+
 func physical(j: int):
 	var b := goods[j]
 	var loose := state[j]==LOOSE
@@ -288,6 +302,8 @@ func traction(_r: Rig) -> float:
 	return 1.0
 
 func slot_pose(r: Rig,idx: int,j: int) -> Transform3D:
+	if r.kind==Rig.DIGGER or r.kind>=Rig.LADDER:
+		return r.tool.slot_at(idx,j)
 	var base := r.global_transform
 	var y := dims[j].y*0.5
 	var off := Vector3.ZERO
@@ -316,6 +332,8 @@ func slot_pose(r: Rig,idx: int,j: int) -> Transform3D:
 	return base.translated_local(off)
 
 func fit_slot(r: Rig,j: int) -> int:
+	if r.kind==Rig.TIPPER and r.height>0.144:
+		return -1
 	var capacity: int = r.spec[7]
 	match r.kind:
 		Rig.MINI:
@@ -368,7 +386,9 @@ func try_cargo(pn: int,j: int) -> bool:
 			continue
 		var ref := r.trail if r.kind==Rig.TRACTOR else r.plate if r.plate else r
 		var local: Vector3 = ref.to_local(goods[j].position)
-		var length := 2.79 if r.kind==Rig.VAN else 1.81 if r.kind in [Rig.PICKUP,Rig.TRACTOR] else 1.22
+		if r.kind==Rig.TIPPER:
+			local.z += 1.788
+		var length := 2.79 if r.kind==Rig.VAN else 2.344 if r.kind==Rig.TIPPER else 1.81 if r.kind in [Rig.PICKUP,Rig.TRACTOR] else 1.22
 		if absf(local.x)>r.spec[0]*0.5+0.45 or absf(local.z)>length or goods[j].position.y<0.59:
 			continue
 		if r.kind==Rig.VAN and not (r.open and local.z>1.36) and not high[pn]:

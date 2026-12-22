@@ -94,6 +94,34 @@ func start():
 			await shot("farm_rigs")
 			aim(Vector3(-10.5,0.98,-12.4),Vector3(-4,5.2,14))
 			await shot("trucks")
+		if id==42:
+			for r in g.site.rigs:
+				var n: int = r.kind-13
+				r.pilot = 0
+				r.rider = 1 if r.two_seats() else -1
+				r.operating = n not in [6,7,8]
+				r.blade_down = n in [4,5,6,7,8]
+				r.open = n==3
+				if n in [0,1,2,3,5,9,11]:
+					r.height = [0.615,3.51,2.253,0.78,0,0.514,0,0,0,1.69,0,1.289][n]
+				if n in [0,9,10]:
+					r.yaw_arm = -0.4
+				r.update_gear()
+				g.site.reseat()
+				g.site.follow_cargo()
+				if n in [0,1,2,4,5,9,10]:
+					g.hud.show()
+					g.cam.follow(g,2.0)
+					g._process(0.0167)
+					await shot("operating%d"%n)
+					g.hud.hide()
+				var view := Vector3(7.31,3.25,-6.734) if n in [2,6,7,8] else Vector3(8.12,3.724,6.42)
+				if n==0 or n==5:
+					view = Vector3(10.296,4.137,5.84)
+				aim(r.to_global(Vector3(0,2.0 if n in [0,1,3,9,10] else 1.57,0.54 if n in [0,9,10] else 0.1)),r.basis*view)
+				await shot("machine%d"%n)
+				r.pilot = -1
+				r.rider = -1
 		g.hud.show()
 		g.room_ui.show()
 		g.online = true

@@ -153,11 +153,17 @@ func ride(pn: int):
 	reseat()
 	latch(pn)
 
-func can_exit(_pn: int,_r: Rig) -> bool:
-	return true
+func can_exit(_pn: int,r: Rig) -> bool:
+	return not r.tool or not r.tool.raised()
 
 func can_enter(_pn: int,_r: Rig) -> bool:
 	return true
+
+func attachment_action(_rig: Rig,_pn: int) -> bool:
+	return false
+
+func attachment_step(_rig: Rig,_dt: float):
+	pass
 
 func vehicle_action(_r: Rig,_pn: int,_key: String) -> bool:
 	return false
@@ -325,7 +331,7 @@ func seat_pose(pn: int,d: Dictionary):
 	var r := vehicle(pn)
 	if not r:
 		return
-	var standing := r.kind==Rig.SKATE
+	var standing := r.kind==Rig.SKATE or (r.kind in [Rig.LADDER,Rig.SKYLIFT] and (r.operating or r.tool.raised()) and r.rider==pn)
 	d.root.global_transform = r.seat_frame(pn).scaled_local(Vector3.ONE*(0.91 if standing else 0.757))
 	d.head.rotation = Vector3(0.056*sin(game.clock_time*7),0.16*r.wheel_input,0.0)
 	for k in 2:
@@ -337,6 +343,12 @@ func seat_pose(pn: int,d: Dictionary):
 
 func keys(pn: int) -> String:
 	var r := vehicle(pn)
+	if r and r.tool and (r.operating or r.kind>=Rig.LADDER):
+		if r.tool.platform and r.rider==pn and r.operating:
+			return ("W·S 신축" if r.kind==Rig.LADDER else "A·D 돌출")+"    좌클릭 작업    Q 접기    우클릭 시점"
+		if r.tool.raised() and not r.operating:
+			return "장치 접는 중    완전히 접힌 뒤 E 하차"
+		return r.tool.keys()+("    Q 접기" if r.tool.raised() else "    E 하차")+"    R 복구"
 	if r:
 		return "WASD  조작     Q  장치    F  작동    G  보조    E  하차    H  교대·정차    Space  경적    R  복구    N  지도"
 	return "WASD 이동    "+controls+"    우클릭 시점"

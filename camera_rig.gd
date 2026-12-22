@@ -8,6 +8,8 @@ var focus := Vector3.ZERO
 var fresh := true
 var looking := false
 var relative_yaw := 0.0
+var work_orbit := 0.0
+var work_zoom := 0.0
 var seated := false
 var vehicle_yaw := 0.0
 var obstruction := 0.0
@@ -81,6 +83,8 @@ func follow(game, dt: float) -> void:
 	var arm := distance
 	var angle := yaw
 	var tilt := pitch
+	var work_angle := 0.0
+	var work_distance := 0.0
 	if game.field_job() and game.site.fixed_view(me):
 		angle = 0.0
 		tilt = 0.157
@@ -105,6 +109,27 @@ func follow(game, dt: float) -> void:
 				tilt = maxf(tilt,0.91)
 				if mount.bucket:
 					aim = mount.global_position.lerp(mount.bucket.global_position,0.5)+Vector3.UP*0.4
+				if mount.tool:
+					var target: Vector3 = mount.tool.contact
+					if mount.tool.platform:
+						work_angle = 1.29
+						tilt = maxf(pitch,0.386)
+						var platform: Vector3 = mount.bucket.global_position+Vector3.UP
+						if mount.rider==me:
+							aim = platform.lerp(mount.global_position,0.145)
+							arm = maxf(distance,7.21)
+						else:
+							aim = mount.global_position.lerp(platform,0.57)
+							work_distance = maxf(0,platform.distance_to(mount.global_position)*0.6-2.4)
+					elif mount.tool.aim_mark:
+						work_angle = 0.34 if mount.kind==mount.MIXER else 0.0
+						aim = mount.global_position.lerp(target,0.564)+Vector3.UP*0.64
+						work_distance = maxf(0.0,target.distance_to(mount.global_position)-6.0)
+					elif mount.kind in [mount.DIGGER,mount.FORK,mount.LOGGER,mount.LOADER,mount.AUGER,mount.TIPPER,mount.REFUSE]:
+						tilt = maxf(pitch,0.574)
+						work_angle = 1.059
+						if mount.kind==mount.TIPPER:
+							aim = mount.global_position+Vector3.UP*1.31+mount.basis.z*1.0
 	elif game.job==6:
 		var indoors := smoothstep(0.0,2.0,-aim.z)
 		tilt = maxf(tilt,lerpf(0.34,0.85,indoors))
@@ -119,6 +144,9 @@ func follow(game, dt: float) -> void:
 	elif game.site:
 		tilt = maxf(tilt,0.66)
 		arm = maxf(arm,8.4)
+		if game.job==game.Job.MACHINES:
+			tilt = maxf(pitch,0.47)
+			arm = maxf(arm,9.81)
 		if game.field_job() and game.site.code=="park" and not looking and not elevated:
 			var panorama: float = 1.0 if game.site.driver==me else (1.0-smoothstep(0.0,4.7,game.elapsed))
 			if panorama>0.0:
@@ -142,6 +170,11 @@ func follow(game, dt: float) -> void:
 		tilt = maxf(tilt,0.48)
 	elif body.global_position.distance_to(game.sofa.global_position)<3 and not game.belted:
 		aim = aim.lerp(game.sofa.global_position,0.24)
+	work_orbit = lerpf(work_orbit,work_angle,1-exp(-7.1*dt))
+	work_zoom = lerpf(work_zoom,work_distance,1-exp(-6.4*dt))
+	if rider:
+		angle += work_orbit
+		arm += work_zoom
 	if elevated:
 		angle = 0.0
 		tilt = 0.98
