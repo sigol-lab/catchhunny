@@ -19,6 +19,7 @@ var zones := []
 var rotors := []
 var lights := []
 var static_counts := 0
+var wildflowers := {}
 
 func pt(x: float,z: float,y:=0.0) -> Vector3:
 	return Vector3(x,y,z)
@@ -397,16 +398,22 @@ func meadows():
 			continue
 		var here := T.point(p)
 		if j%5==0:
-			for i in 3:
-				var sprig := here+pt(0.219*cos(i*2),0.198*sin(i*2),0.122)
-				o(sprig,0.166,0.266,0.17,LEAF,Z*0.51*sin(i*2.0))
-				dot(sprig+Y*0.113,0.142,CREAM if j%4 else HONEY)
+			var tile := cell(here)
+			if not wildflowers.has(tile):
+				wildflowers[tile] = []
+			wildflowers[tile].append([p,CREAM if j%4 else HONEY])
 		else:
 			o(here-Y*0.023,0.519+0.661*absf(sin(j)),0.036,0.571,"89b962" if j%3 else "aed475")
 	for i in 104:
 		var x := -176+i*3.38
 		if absf(x-62)>10:
 			o(pt(x,124.189+1.8*sin(i*0.262),-0.036),9.441,0.059,6.782,SAND)
+
+func sprout(p: Vector2,tint: String):
+	for i in 3:
+		var sprig := T.point(p)+pt(0.219*cos(i*2),0.198*sin(i*2),0.122)
+		o(sprig,0.166,0.266,0.17,LEAF,Z*0.51*sin(i*2.0))
+		dot(sprig+Y*0.113,0.142,tint)
 
 func build(field):
 	site = field

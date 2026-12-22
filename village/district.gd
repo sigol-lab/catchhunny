@@ -9,6 +9,7 @@ var art: Art
 var scene
 var game
 var blocks := {}
+var bloom := {}
 var spinning := {}
 var light_points := {}
 var lamps := []
@@ -65,8 +66,43 @@ func rebuild(before: Array,after: Array):
 			dirty[art.cell(L.pose(row).origin)] = true
 	for tile in dirty:
 		bake(tile)
+	replant(before,after)
 	evening = game.village.layout.night
 	next_check = -1
+
+# Ground and parking can both cover wildflowers. Re-evaluate from the final
+# layout, including the adjoining cell when a long rotated piece crosses a seam.
+func replant(before: Array,after: Array):
+	var dirty := {}
+	if not before and not after:
+		for tile in art.wildflowers:
+			dirty[tile] = true
+	for row in [before,after]:
+		if not row or not row[L.OUT]:
+			continue
+		var center := L.pose(row).origin
+		var margin := Vector3.ONE*(L.extent(row).length()+0.34)
+		var low := art.cell(center-margin)
+		var high := art.cell(center+margin)
+		for x in range(low.x,high.x+1):
+			for z in range(low.y,high.y+1):
+				var tile := Vector2i(x,z)
+				if art.wildflowers.has(tile):
+					dirty[tile] = true
+	for tile in dirty:
+		if bloom.has(tile):
+			bloom[tile].free()
+		var batch := Node3D.new()
+		add_child(batch)
+		bloom[tile] = batch
+		for patch in art.wildflowers[tile]:
+			if not game.village.index.covered(patch[0]):
+				art.sprout(patch[0],patch[1])
+		art.compile(batch)
+		for child in batch.get_children():
+			child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			child.visibility_range_end = 62
+			child.visibility_range_end_margin = 6
 
 func bake(tile: Vector2i):
 	if blocks.has(tile):

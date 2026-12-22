@@ -97,6 +97,13 @@ static func find(rows: Array,id: int) -> Array:
 			return row
 	return []
 
+func covered(p: Vector2) -> bool:
+	for a in nearby(p):
+		var d := (p-point(a)).rotated(yaw(a)).abs()-extent(a)
+		if d.x<0.34 and d.y<0.34:
+			return true
+	return false
+
 func pick(where: Vector2,layer: int=-1) -> Array:
 	var best := []
 	var weight := -1

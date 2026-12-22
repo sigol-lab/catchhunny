@@ -52,6 +52,7 @@ func start():
 		await physics_frame
 	explore()
 	decoration()
+	ground_cover()
 	await physics_frame
 	resume()
 	await physics_frame
@@ -168,6 +169,34 @@ func decoration():
 	check(data.layout.rev==before and data.layout.night,"atomic save failure")
 	g.book.writable = true
 	g.save_error = false
+
+func flowers(tile: Vector2i) -> int:
+	var count := 0
+	for group in site.avenue.bloom[tile].get_children():
+		count += group.multimesh.instance_count
+	return count
+
+func ground_cover():
+	# The corner of a rotated stall can extend into a different render cell.
+	for tile in site.art.wildflowers:
+		for patch in site.art.wildflowers[tile]:
+			var p: Vector2 = patch[0]
+			if absf(p.x)<35 or absf(p.y)>127 or fposmod(p.x,32.0)>1.1:
+				continue
+			var center := (p-Vector2(1.5,0)).snappedf(0.25)
+			if not data.index.problem([0,16,roundi(center.x*4),roundi(center.y*4),5,0,1,0],site).is_empty():
+				continue
+			var before := flowers(tile)
+			var parking := place(16,center.x,center.y,1,0,5)
+			check(parking and data.index.covered(p) and flowers(tile)<before,"parking suppresses flowers across cells")
+			var path := place(24,p.x,p.y)
+			check(not path.is_empty(),"path under parking")
+			g.decide(1,"town/undo")
+			check(data.index.covered(p) and flowers(tile)<before,"still covered by path")
+			g.decide(0,"town/undo")
+			check(not data.index.covered(p) and flowers(tile)==before,"reveal flowers after storing both layers")
+			return
+	check(false,"need a parking spot across the tile boundary")
 
 func resume():
 	var b := g.Wallet.new()
