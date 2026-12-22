@@ -126,7 +126,7 @@ func reseat():
 				game.driver = pn
 				game.speed = r.speed
 		else:
-			actor(pn).collision_layer = 8
+			actor(pn).collision_layer = 0 if game.playtime.passenger(pn) or game.playtime.seated(game,pn) else 8
 
 func ride(pn: int):
 	var r := vehicle(pn)

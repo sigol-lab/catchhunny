@@ -18,6 +18,7 @@ var mouse_hand := false
 var compact := false
 var ledger: Panel
 var board: Panel
+var gestures := preload("res://jobs/gestures.gd").new()
 var arcade := preload("res://village/arcade.gd").new()
 var dialogue := preload("res://village/dialogue.gd").new()
 var task_button: Button
@@ -172,6 +173,7 @@ func _ready() -> void:
 	planner.setup(self)
 	town_editor.setup(self)
 	arcade.setup(self)
+	gestures.setup(self)
 	round_started.connect(show_work)
 	if "--capture" in args:
 		book.path = "res://.tests/demo_%d.json"%OS.get_process_id()
@@ -258,7 +260,7 @@ func _ready() -> void:
 		connecting(false,FileAccess.get_file_as_string(test_path))
 
 func open_design():
-	if board.visible or arcade.menu.visible:
+	if board.visible or arcade.menu.visible or gestures.menu.visible:
 		return
 	if job==Job.HOME:
 		planner.open()
@@ -282,6 +284,7 @@ func show_work() -> void:
 	planner.close()
 	town_editor.close()
 	arcade.reset()
+	gestures.close()
 	album.screen.hide()
 	dialogue.reset()
 	ledger.hide()
@@ -478,6 +481,7 @@ func copy_code() -> void:
 
 func show_again() -> void:
 	arcade.reset()
+	gestures.close()
 	town_editor.close()
 	planner.close()
 	cam.release_cursor()
@@ -503,6 +507,7 @@ func enter() -> void:
 
 func show_menu(reason: String) -> void:
 	arcade.reset()
+	gestures.close()
 	town_editor.close()
 	planner.close()
 	var messages := {
@@ -543,7 +548,7 @@ func change_page(d: int) -> void:
 	refresh_book()
 
 func toggle_book() -> void:
-	if board.visible or arcade.menu.visible:
+	if board.visible or arcade.menu.visible or gestures.menu.visible:
 		return
 	album.screen.hide()
 	cam.release_cursor()
@@ -567,7 +572,7 @@ func buy(id: int) -> void:
 	request("buy"+str(id))
 
 func hand_available() -> bool:
-	return hud and hud.visible and not (planner.active or town_editor.active or arcade.menu.visible or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (job==Job.VILLAGE and minimap.enlarged))
+	return hud and hud.visible and not (planner.active or town_editor.active or gestures.menu.visible or arcade.menu.visible or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (job==Job.VILLAGE and minimap.enlarged))
 
 func _unhandled_input(e: InputEvent) -> void:
 	# Only the 3D view receives a press. Releases are handled globally, even
@@ -591,7 +596,7 @@ func _input(e: InputEvent) -> void:
 	if planner.active:
 		planner.input(e)
 		return
-	if hud and hud.visible and not ledger.visible and not board.visible and not arcade.menu.visible and not album.screen.visible and not (job==Job.VILLAGE and minimap.enlarged):
+	if hud and hud.visible and not ledger.visible and not board.visible and not gestures.menu.visible and not arcade.menu.visible and not album.screen.visible and not (job==Job.VILLAGE and minimap.enlarged):
 		cam.control(e)
 		if e is InputEventMouseMotion and not cam.looking and (e.position.y<113 or e.position.y>618):
 			panel_hold = maxf(panel_hold,3.2)
@@ -620,6 +625,10 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		return
 	if not e.pressed or e.echo or not hud.visible:
 		return
+	if gestures.menu.visible:
+		if e.keycode in [KEY_ESCAPE,KEY_X]:
+			gestures.close()
+		return
 	if arcade.menu.visible:
 		if e.keycode==KEY_ESCAPE:
 			arcade.close()
@@ -647,6 +656,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode == KEY_B or (ledger.visible and e.keycode == KEY_ESCAPE):
 		toggle_book()
 	elif not ledger.visible and not board.visible:
+		if e.keycode==KEY_X:
+			gestures.open()
+			return
 		if e.keycode==KEY_U:
 			open_design()
 			return
@@ -754,7 +766,7 @@ func field_ui(dt: float) -> void:
 		if not quiet:
 			hud.size = Vector2(1240,82)
 	room_ui.visible = not quiet
-	if arcade.menu.visible:
+	if arcade.menu.visible or gestures.menu.visible:
 		room_ui.hide()
 		album.panel_buttons.hide()
 	if quiet:
@@ -780,9 +792,12 @@ func _process(dt: float) -> void:
 		for tag in tags:
 			tag.hide()
 		return
+	gestures.update()
 	work_ui()
 	hint.text = button_names(prompt())
 	keys_label.text = button_names(keys_label.text)
+	if not seat[my] and keys_label.text.length()<77:
+		keys_label.text += "    X 동작"
 	field_ui(dt)
 	timer_hint.text = "마을 산책" if job==Job.VILLAGE else "우리 집" if job==Job.HOME else "%02d분 %02d초"%[int(elapsed)/60,int(elapsed)%60]
 	room_status.text = quality

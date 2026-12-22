@@ -22,6 +22,7 @@ SUITE = {
     "catalog": (),
     "village_board": (),
     "fair": (),
+    "poses": (),
     "expansion": (),
     "dividers": (),
     "latency": (),

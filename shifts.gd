@@ -115,6 +115,10 @@ func activate(g) -> void:
 	g.horn = 0.0
 	g.motion = [Vector2.ZERO,Vector2.ZERO]
 	g.acting = [false,false]
+	for pn in 2:
+		if g.playtime.passenger(pn):
+			g.playtime.finish(g,pn)
+	g.playtime.reset()
 	g.hit = [0.0,0.0]
 	g.punch = [0.0,0.0]
 	g.pulling = [false,false]

@@ -23,6 +23,7 @@ var last_sent := 0
 var guest_rows := []
 var syncing := false
 const Residents = preload("res://village/directory.gd")
+var playtime := preload("res://jobs/playful.gd").new()
 var fair := preload("res://village/fair.gd").new()
 var village := preload("res://village/controller.gd").new()
 var legacy_test := false
@@ -31,21 +32,39 @@ var allowance := 8.0
 const Shifts = preload("res://shifts.gd")
 var shifts := Shifts.new()
 
+func doll(body: Node3D,idx: int) -> Dictionary:
+	var d := super.doll(body,idx)
+	d.rig = preload("res://jobs/pose_rig.gd").new()
+	d.rig.bind(self,d,idx)
+	return d
+
 func configure_work(next: int, view_only: bool) -> void:
+	playtime.reset()
 	super.configure_work(next,view_only)
 	home.enter(self)
 	fair.ready_at = [0.0,0.0]
 
 func tick(dt: float) -> void:
+	playtime.before(self,dt)
 	if job==Job.HOME:
 		home.tick(dt)
 	else:
 		super.tick(dt)
+	playtime.after(self)
+
+func walk(i: int,dt: float) -> void:
+	if not playtime.passenger(i):
+		super.walk(i,dt)
+
+func adjust_step(i: int,step: Vector3) -> Vector3:
+	return playtime.steer(self,i,super.adjust_step(i,step)) if playtime.kind[i] else super.adjust_step(i,step)
 
 func animate(dt: float) -> void:
 	super.animate(dt)
 	if job==Job.HOME:
 		home.animate()
+	for d in dolls:
+		d.rig.animate(self,d,dt)
 
 func init_link() -> void:
 	link.problem.connect(leave_room)
@@ -289,6 +308,14 @@ func vote(i: int, choice: int) -> void:
 func decide(i: int,key: String) -> void:
 	if key=="decline":
 		votes = [-1,-1]
+	elif key.begins_with("pose/"):
+		var which := key.trim_prefix("pose/")
+		if which.is_valid_int() and which.length()<3:
+			playtime.do_action(self,i,int(which))
+	elif key=="gentle":
+		playtime.gentle[i] = not playtime.gentle[i]
+		if playtime.gentle[i]:
+			pulling = [false,false]
 	elif key.begins_with("play/"):
 		fair.command(self,i,key)
 	elif key.begins_with("town/"):
@@ -297,6 +324,8 @@ func decide(i: int,key: String) -> void:
 		var name_id := key.trim_prefix("vote")
 		if name_id.length()<=3 and name_id.is_valid_int():
 			vote(i,int(name_id))
+	elif key in ["grab","punch","pull","ride","jump","strap","recover"] and playtime.interrupt(self,i,key):
+		return
 	elif job==Job.HOME and home.consume(i,key):
 		return
 	elif key in ["buy0","buy1","buy2"]:
@@ -317,7 +346,7 @@ func encode_state() -> PackedByteArray:
 		fields.append_array([v.x,v.y,v.z,q.x,q.y,q.z,q.w])
 	fields.append_array([carried[0],carried[1],int(seat[0]),int(seat[1]),driver,
 		int(belted),int(finished),speed,motion[0].x,motion[0].y,hit[0],hit[1],
-		punch[0],punch[1],int(pulling[0]),int(pulling[1]),int(save_error),int(parked)|(cab_damage<<1)])
+		punch[0],punch[1],playtime.packing(0,pulling[0]),playtime.packing(1,pulling[1]),int(save_error),int(parked)|(cab_damage<<1)])
 	fields.append_array([job,round_id,votes[0],votes[1],int(acting[0]),int(acting[1]),work_done,horn,elapsed])
 	if site:
 		site.pack(fields)
@@ -455,7 +484,9 @@ func receive_state(payload: PackedByteArray) -> void:
 	motion[0] = Vector2(f[36],f[37])
 	hit = [f[38],f[39]]
 	punch = [f[40],f[41]]
-	pulling = [bool(f[42]),bool(f[43])]
+	pulling = [bool(int(f[42])&1),bool(int(f[43])&1)]
+	for i in 2:
+		playtime.unpack(i,int(f[42+i]))
 	save_error = bool(f[44])
 	parked = bool(int(f[45])&1)
 	cab_damage = (int(f[45])>>1)&15
