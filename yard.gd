@@ -15,6 +15,9 @@ var ledger: Panel
 var board: Panel
 var job_buttons := []
 var resume_buttons := {}
+var job_cards := {}
+var practice := false
+var tier_button: Button
 var board_note: Label
 var task_button: Button
 var keys_label: Label
@@ -179,7 +182,7 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png("res://.tests/game.png")
 		album.folder = "res://.tests/album"
 		await album.capture("우리 둘의 하루")
-		for j in [1,2,3,4,5,6]:
+		for j in [1,2,3,4,5,7,8,9,6]:
 			configure_work(j,false)
 			cam.follow(self,1)
 			await get_tree().process_frame
@@ -241,28 +244,52 @@ func build_board() -> void:
 	label_at(board,"오늘은 어떤 일을 할까요?",30,20,29)
 	label_at(board,"본편은 의뢰마다 자동 저장돼요. 둘이 ‘새로’를 고르면 그 의뢰의 이전 진행을 지워요.",30,74,16,"785548")
 	btn(board,"닫기",858,21,102,toggle_board)
+	tier_button = btn(board,"연습 의뢰",506,21,152,swap_tier)
 	var descriptions := ["한 번 싣고 함께 하역해요","거품과 물을 바꾸며 씻어요","같은 색 통에 던져 넣어요",
-		"살림 20개 · 두 채의 집 · 시골길","손님 차 6대 · 세척부터 출고까지","쓰레기 60개 · 얼룩 24곳 · 저택"]
-	for j in 6:
-		var x := 31+315*(j%3)
-		var y := 116 if j>=3 else 301
+		"살림 20개 · 두 채의 집 · 시골길","손님 차 6대 · 세척부터 출고까지","쓰레기 60개 · 얼룩 24곳 · 저택","",
+		"차 6대 · 해체 · 분류 · 압축기","부품 72개 · 조립 · 도장 · 시운전","네 방 · 벽과 창틀 28곳 · 누수 4곳"]
+	for j in Wallet.JOBS.size():
+		if j==Job.HOME:
+			job_buttons.append(btn(board,"우리 집",669,21,175,select_job.bind(Job.HOME)))
+			continue
+		var slot := j if j<3 else j-3 if j<6 else j-4
+		var x := 31+315*(slot%3)
+		var y := 116 if slot<3 else 301
+		var card := Control.new()
+		card.position = Vector2(x,y)
+		card.size = Vector2(285,161)
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		board.add_child(card)
+		job_cards[j] = card
 		var tier := "본편" if j>=3 else "연습"
-		label_at(board,"%s   /   %d꿀"%[tier,Wallet.PAY[j]],x,y,16,"b35a32")
-		label_at(board,Wallet.JOBS[j],x,y+28,22)
-		label_at(board,descriptions[j],x,y+68,15)
-		var b := btn(board,"고르기",x,y+105,285,select_job.bind(j))
+		label_at(card,"%s   /   %d꿀"%[tier,Wallet.PAY[j]],0,0,16,"b35a32")
+		label_at(card,Wallet.JOBS[j],0,28,22)
+		label_at(card,descriptions[j],0,68,15)
+		var b := btn(card,"고르기",0,105,285,select_job.bind(j))
 		job_buttons.append(b)
 		if j in Shifts.JOBS:
-			resume_buttons[j] = btn(board,"이어서",x+104,y+105,181,select_job.bind(Shifts.RESUME+j))
+			resume_buttons[j] = btn(card,"이어서",104,105,181,select_job.bind(Shifts.RESUME+j))
 			resume_buttons[j].hide()
-	job_buttons.append(btn(board,"우리 집",669,21,175,select_job.bind(Job.HOME)))
 	board_note = label_at(board,"",32,476,17,"24645e")
+	update_tier()
+
+func swap_tier():
+	practice = not practice
+	update_tier()
+
+func update_tier():
+	tier_button.text = "본편 의뢰" if practice else "연습 의뢰"
+	for id in job_cards:
+		job_cards[id].visible = (id<3)==practice
 
 func toggle_board() -> void:
 	album.screen.hide()
 	cam.release_cursor()
 	ledger.hide()
 	board.visible = not board.visible
+	if board.visible and votes[1-my]>=0:
+		practice = votes[1-my]<3
+		update_tier()
 
 func select_job(index: int) -> void:
 	request("vote"+str(index))
@@ -305,7 +332,12 @@ func work_ui() -> void:
 	else:
 		task_button.text = "의뢰 선택  Tab"
 	home_button.visible = job==Job.HOME
-	if job==Job.HOME:
+	if job==Job.REMODEL:
+		keys_label.text = "WASD  이동    F  잡기·놓기·칠하기    G  철거·수리    Q  롤러    E  던지기·도구 넣기    우클릭  시점    V  전환"
+	elif site:
+		var action := "Q  분사기" if job==Job.RESTORE else "Q  압축기"
+		keys_label.text = "WASD  이동     F  잡기·놓기·작업     G  정비     E  던지기·탑승     "+action+"     우클릭  시점     V  전환"
+	elif job==Job.HOME:
 		keys_label.text = "WASD  이동     F  앉기·일어나기     E  승하차     Q  낮·저녁     G·H  장난     우클릭  시점"
 	elif job==Job.BIG_MOVE:
 		keys_label.text = "WASD  이동     F  잡기·놓기     E  탑승     Q  벨트     G·H  장난     우클릭  시점     V  전환     N  지도"
@@ -331,6 +363,8 @@ func move_hint() -> String:
 	return title
 
 func work_hint() -> String:
+	if site:
+		return site.info(my)
 	if job==Job.HOME:
 		return "우리 집   ·   "+("노을 지는 저녁" if home.layout.night else "햇살 좋은 낮")
 	if job==Job.BIG_MOVE:
@@ -396,7 +430,7 @@ func build_menu() -> void:
 	info.size.x = 440
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
-	label_at(menu,"온라인 2인   /   v0.7",302,521,15,"946849")
+	label_at(menu,"온라인 2인   /   v0.8",302,521,15,"946849")
 	manual = panel(50,130,498,446)
 	manual.hide()
 	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)
@@ -615,7 +649,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			minimap.enlarged = not minimap.enlarged
 			return
 		if e.keycode==KEY_R:
-			if job==Job.BIG_MOVE:
+			if job==Job.BIG_MOVE or site:
 				request("recover")
 				return
 			toggle_board()
@@ -712,6 +746,8 @@ func _process(dt: float) -> void:
 	cam.follow(self,dt)
 	if job==Job.HOME:
 		home.space.see_inside(cam,players)
+	elif site:
+		site.sightline(cam,dt)
 	elif job in [Job.BIG_MOVE,Job.BIG_CLEAN] and route:
 		route.sightline(cam)
 	for i in 2:
@@ -733,6 +769,20 @@ func smoke(dt: float) -> void:
 			pilot = load("res://tests/live_home.gd").new()
 		if pilot.step(self,my,dt,request):
 			print("PASS 2PC building, guest payment, stale edit, lamp, leave and return")
+			get_tree().quit(0)
+		return
+	if "--scenario=inn" in args:
+		if not pilot:
+			pilot = load("res://tests/live_inn.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC break walls, clean debris, resume the inn and share paint tools")
+			get_tree().quit(0)
+		return
+	if "--scenario=garage" in args:
+		if not pilot:
+			pilot = load("res://tests/live_garage.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC unbolt, carry and throw, sprayer, two votes, restored passenger grip")
 			get_tree().quit(0)
 		return
 	if trades_test:

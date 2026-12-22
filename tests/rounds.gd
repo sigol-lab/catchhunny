@@ -90,7 +90,7 @@ func run():
 	frames += 1
 	if test_id<0:
 		if frames==1:
-			for job in [0,1,2,3,4,5]:
+			for job in [0,1,2,7,8,9,6,3,4,5]:
 				change(job)
 			g.route.hit_glass(g.route.panels[0].position,1.1)
 			copy_state()
@@ -109,7 +109,7 @@ func run():
 			g.spots[10].value = 2.5
 			g.spots[20].value = 1.3
 			copy_state()
-			print("Six jobs, votes, state replication ",errors)
+			print("Nine jobs and home, votes, state replication ",errors)
 			test_id = 0
 			frames = 0
 		return

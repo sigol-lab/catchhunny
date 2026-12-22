@@ -1,0 +1,61 @@
+"""Run isolated fixed-timestep Godot playthroughs from the source tree."""
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+BASE = Path(__file__).resolve().parents[1]
+SUITE = {
+    "physics": (),
+    "vehicle": (),
+    "wallet": (),
+    "rounds": (),
+    "shifts": (),
+    "home": (),
+    "site_rules": (),
+    "removal": ("--overnight",),
+    "wash": (),
+    "cleanup": (),
+    "garage": ("--overnight",),
+    "restore": ("--restore", "--overnight"),
+    "inn": ("--overnight",),
+}
+
+
+def run(godot: Path, names):
+    (BASE / ".tests").mkdir(exist_ok=True)
+    failed = []
+    for name in names or SUITE:
+        program = "garage" if name == "restore" else name
+        log = BASE / ".tests" / ("verify_" + name + ".log")
+        start = time.monotonic()
+        command = [str(godot), "--headless", "--path", str(BASE),
+                   "--log-file", str(log), "--fixed-fps", "60",
+                   "--quit-after", "120000", "--script", f"res://tests/{program}.gd",
+                   "--", *SUITE[name]]
+        try:
+            result = subprocess.run(command, cwd=BASE, capture_output=True, timeout=230)
+            output = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+            success = re.findall(r"^PASS .+$", output, flags=re.MULTILINE)
+            if result.returncode or not success or re.search(r"ERROR:|^FAIL|^WARNING:", output, re.M):
+                failed.append(name)
+                print("FAIL", name, result.returncode, file=sys.stderr)
+                print(output[-1100:] or result.stderr[-1100:].decode("utf-8", "replace"), file=sys.stderr)
+            else:
+                print(f"{name:12s} {time.monotonic()-start:5.1f}s   {success[-1]}", flush=True)
+        except subprocess.TimeoutExpired:
+            failed.append(name)
+            print("Timed out", name, file=sys.stderr)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("godot", type=Path)
+    parser.add_argument("tests", nargs="*", metavar="TEST")
+    opt = parser.parse_args()
+    if not opt.godot.is_file() or any(name not in SUITE for name in opt.tests):
+        parser.error("Supply a Godot executable and optional test names from " + ", ".join(SUITE))
+    sys.exit(run(opt.godot.resolve(), opt.tests))

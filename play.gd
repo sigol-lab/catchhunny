@@ -217,6 +217,9 @@ func act(i: int, key: String) -> void:
 				driver = j if seat[j] else -1
 				speed = 0
 		elif not seat[i] and (not parked or finished) and near_truck(i) and absf(speed)<0.45:
+			var line := PhysicsRayQueryParameters3D.create(p.position+Vector3.UP,truck.position+Vector3.UP,1)
+			if not get_world_3d().direct_space_state.intersect_ray(line).is_empty():
+				return
 			seat[i] = true
 			p.collision_layer = 0
 			pulling = [false,false]
@@ -273,13 +276,16 @@ func adjust_step(_i: int, step: Vector3) -> Vector3:
 func walk_speed(i: int) -> float:
 	return 2.45 if carried[i] or pulling[i] else 4.7
 
+func seat_z() -> float:
+	return -1.16
+
 func walk(i: int, dt: float) -> void:
 	var p := players[i]
 	var j := 1-i
 	hit[i] = maxf(0,hit[i]-dt)
 	punch[i] = maxf(0,punch[i]-dt)
 	if seat[i]:
-		p.position = truck.to_global(Vector3(-0.59 if driver==i else 0.59,1.1,-1.16))
+		p.position = truck.to_global(Vector3(-0.59 if driver==i else 0.59,1.1,seat_z()))
 		return
 	var dir := Vector3(motion[i].x,0,motion[i].y)
 	var pace := walk_speed(i)
@@ -446,7 +452,7 @@ func wave_out(_p: int) -> bool:
 func seated_pose(i: int, d: Dictionary) -> void:
 	var side := -1 if driver==i else 1
 	var wave := wave_out(i)
-	var pos := Vector3(side*(1.28 if wave else 0.59),0.86+sin(clock_time*17)*absf(speed)*0.002,-1.16)
+	var pos := Vector3(side*(1.28 if wave else 0.59),0.86+sin(clock_time*17)*absf(speed)*0.002,seat_z())
 	var rot := Vector3(-0.13 if not wave else 0.0,side*1.31 if wave else PI,-0.17*cab_turn)
 	d.root.global_transform = truck.global_transform*Transform3D(Basis.from_euler(rot).scaled(Vector3.ONE*0.717),pos)
 	d.head.rotation = Vector3(0.06*sin(clock_time*7),sin(clock_time*2)*0.16+cab_turn*0.26,0)

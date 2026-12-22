@@ -1,4 +1,4 @@
-extends "res://festival.gd"
+extends "res://jobs/dispatch.gd"
 
 const RoomLink := preload("res://net/room_link.gd")
 signal invitation_ready
@@ -260,7 +260,9 @@ func encode_state() -> PackedByteArray:
 		int(belted),int(finished),speed,motion[0].x,motion[0].y,hit[0],hit[1],
 		punch[0],punch[1],int(pulling[0]),int(pulling[1]),int(save_error),int(parked)|(cab_damage<<1)])
 	fields.append_array([job,round_id,votes[0],votes[1],int(acting[0]),int(acting[1]),work_done,horn,elapsed])
-	if job==Job.WASH:
+	if site:
+		site.pack(fields)
+	elif job==Job.WASH:
 		fields.append_array([int(foam_mode[0]),int(foam_mode[1]),aiming[0],aiming[1]])
 		for mark in spots:
 			fields.append(mark.value)
@@ -298,7 +300,7 @@ func receive_state(payload: PackedByteArray) -> void:
 		if not is_finite(value) or absf(value)>1000000:
 			return
 	var new_job := int(f[46])
-	var expected := [55,59+spots.size(),57+8*items.size(),63+8*Catalog.DATA.size(),62+spots.size(),60 if sweep else -1,59]
+	var expected := [55,59+spots.size(),57+8*items.size(),63+8*Catalog.DATA.size(),62+spots.size(),60 if sweep else -1,59,55+Garage.WIRE_SIZE,55+Garage.WIRE_SIZE,55+Inn.WIRE_SIZE]
 	if new_job<0 or new_job>=expected.size() or f.size()!=expected[new_job]:
 		return
 	if new_job!=job or int(f[47])!=round_id:
@@ -310,7 +312,9 @@ func receive_state(payload: PackedByteArray) -> void:
 	work_done = int(f[52])
 	horn = f[53]
 	elapsed = f[54]
-	if new_job==Job.WASH:
+	if site:
+		site.unpack(f)
+	elif new_job==Job.WASH:
 		foam_mode = [bool(f[55]),bool(f[56])]
 		aiming = [clampi(int(f[57]),-1,spots.size()-1),clampi(int(f[58]),-1,spots.size()-1)]
 		for j in spots.size():

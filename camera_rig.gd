@@ -100,6 +100,9 @@ func follow(game, dt: float) -> void:
 			arm = minf(distance,5.28)
 			if game.home.seated[1-me]==game.home.seated[me]:
 				aim = aim.lerp(game.players[1-me].global_position+Vector3.UP*1.04,0.48)
+	elif game.site:
+		tilt = maxf(tilt,0.66)
+		arm = maxf(arm,8.4)
 	elif game.job==5 and absf(aim.x)>3.4:
 		tilt = maxf(tilt,0.73)
 	elif game.job==3 and game.grabbing[me]>=0:

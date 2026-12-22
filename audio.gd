@@ -9,6 +9,7 @@ var state := 0
 var previous := {}
 var last_clean := 0
 var last_glass := 0
+var last_latch := 0
 
 func setup() -> void:
 	for key in SOUNDS:
@@ -58,6 +59,14 @@ func hear(g) -> void:
 	motor.volume_db = -30 if audible and g.driver>=0 else -80
 	motor.pitch_scale = 0.81+minf(absf(g.speed),9)*0.11
 	water.volume_db = -26 if audible and g.job in [1,4] and g.acting.has(true) else -80
+	if audible and g.site:
+		if g.site.spray[0]>=0 or g.site.spray[1]>=0:
+			water.volume_db = -28
+		if g.site.last_latch!=last_latch:
+			cue("buckle",-19)
+		last_latch = g.site.last_latch
+		rising("grip_part",g.site.hand.max()>=0,"grab")
+		rising("press",g.site.machine>0,"bonk")
 	if not audible:
 		previous.clear()
 		return

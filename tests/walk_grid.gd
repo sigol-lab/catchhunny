@@ -40,7 +40,12 @@ func block(body: CollisionObject3D, padding: float) -> void:
 	for shape in body.get_children():
 		if not shape is CollisionShape3D:
 			continue
-		var v: Vector3 = shape.shape.size*0.5
+		var v: Vector3
+		if shape.shape is BoxShape3D and absf(shape.global_basis.x.x)>0.999:
+			v = shape.shape.size*0.5
+		else:
+			var aabb: AABB = shape.global_transform*shape.shape.get_debug_mesh().get_aabb()
+			v = aabb.size*0.5
 		var pos: Vector3 = shape.global_position
 		if pos.y+v.y<0.1 or pos.y-v.y>1.52:
 			continue
@@ -57,7 +62,11 @@ func init(g, margin := 0.39):
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
-	block(g.route.ground,margin)
+	block(g.site.ground if g.site else g.route.ground,margin)
 	block(g.truck,margin)
 	if g.job==5:
 		block(g.receptacles,margin)
+	if g.job==9:
+		for body in g.inn.edges+g.inn.panel_bodies:
+			if body.collision_layer!=0:
+				block(body,margin)
