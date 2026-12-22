@@ -2,19 +2,33 @@
 
 > 시골에서 둘이 심부름센터를 열었습니다. 첫 의뢰는 소파 하나. 작은 현관에 걸린 이걸 어떻게 돌려서 빼낼까요?
 
-**0.11 시험판 · 3D 물리 협동 · Windows x64 PC 두 대 · 온라인 2인**
+**0.12 시험판 · 3D 물리 협동 · Windows x64 PC 두 대 · 온라인 2인**
 
-[Windows 실행 파일](https://github.com/sigol-lab/catchhunny/releases/download/v0.11.0/Catch-hunny-0.11.exe)　·　[게임 영상 56초](https://github.com/sigol-lab/catchhunny/releases/download/v0.11.0/Catch-hunny-Village.mp4)　·　[ZIP과 릴리즈 노트](https://github.com/sigol-lab/catchhunny/releases/tag/v0.11.0)　·　[조작과 초대 안내](PLAY.md)
+[Windows 실행 파일](https://github.com/sigol-lab/catchhunny/releases/download/v0.12.0/Catch-hunny-0.12.exe)　·　[출동 플레이 영상](https://github.com/sigol-lab/catchhunny/releases/download/v0.12.0/Catch-hunny-On-the-Road.mp4)　·　[ZIP과 릴리즈 노트](https://github.com/sigol-lab/catchhunny/releases/tag/v0.12.0)　·　[조작과 초대 안내](PLAY.md)
 
-![꿀바람 광장에 도착한 두 사람](docs/plaza.png)
+![장비를 싣고 나무다리를 건너 이삿집으로](docs/bridge.png)
 
 ## 먼저 놀러 오세요
 
-1. 두 사람 모두 같은 버전의 `Catch-hunny-0.11.exe`를 실행한다. Godot과 Python 통신 도우미가 포함된 서명 전 시험판이다. ZIP으로 받았다면 각각 새 폴더에 풀어 **Play.cmd**를 실행한다.
+1. 두 사람 모두 같은 버전의 `Catch-hunny-0.12.exe`를 실행한다. Godot과 Python 통신 도우미가 포함된 서명 전 시험판이다. ZIP으로 받았다면 각각 새 폴더에 풀어 **Play.cmd**를 실행한다.
 2. 1P가 **온라인 방 만들기**를 누르고 상대에게만 코드를 보낸다. 2P는 **붙여넣기 → 참가하기**를 누른다. 자동 모드에서는 IP 입력이 필요 없다. 개발용 공개 중계의 상태에 따라 연결이 지연될 수 있다. [직접 연결과 복구](PLAY.md#방-만들기와-참가)도 지원한다.
-3. 꿀바람 광장에서 가까운 주민에게 다가가 **좌클릭**한다. **다른 이야기**로 의뢰를 바꾸고 **동행 신청**을 누른다. 상대가 수락하면 함께 출발한다. 마을로 돌아올 때는 Esc를 누른다. N과 Tab은 지도다.
+3. 꿀바람 광장의 토끼 **보리** 옆에서 좌클릭한다. **다른 이야기**로 짧은 **빵집 소파 배송**을 골라 **의뢰 제안**을 누른다. 멀리 있던 친구도 **함께 수락**을 누르면 같은 출동표를 받는다. 각자 서 있던 곳에서 준비를 시작한다.
+4. **N**으로 출동 창고를 찾는다. 접수대 앞에서 좌클릭으로 픽업트럭을 무료로 빌리고 **소파 벨트** 상자를 집어 차량 옆에서 다시 좌클릭해 고정한다. E로 같이 타고 동쪽 나무다리를 건넌다.
+5. **빵나무로 01번지**의 주차 칸에 세운다. 한 사람이 상자를 직접 내려 입구 발판에 놓고 둘이 모이면 차단기가 열린다. 일한 뒤에는 함께 출구로 걸어 나가거나 작업에 쓴 트럭을 몰고 다시 도로로 나간다.
 
-마을은 368×304m 크기로 연결되어 있다. 보행과 운전으로 세 다리를 건너 해변, 톱니 골목, 목장과 놀이공원을 오간다. 주민 21명의 집과 가게에서 본편 43곳, 첫 연습 3곳, 시승장 2곳과 두 사람의 집으로 이어진다. 마을 안에서는 각자 자유롭게 돌아다니고 일할 때는 같은 현장으로 이동한다.
+## 마을 한 바퀴
+
+꿀바람 마을은 **1,384 × 940m**다. 일곱 다리 너머로 목장, 눈 덮인 산장, 세차장, 부두와 놀이공원이 이어진다. 본편 43곳과 짧은 연습 3곳, 시승장 두 곳에 모두 번지가 있다. 집은 도토와 대화해서 들어간다.
+
+![광장과 외곽 48곳이 이어진 지도](docs/road-map.png)
+
+**N / Tab**으로 광장과 마을 전체 지도를 전환할 수 있다. 번지에 마우스를 올리면 차량과 장비가 나온다. 클릭은 내 화면에만 길을 표시한다. **Esc**로 출동을 함께 취소할 수 있다. 현장에 도착한 뒤에는 입구에 둘이 모여야 마을길로 나갈 수 있다.
+
+|창고에서 장비 챙기기|주차장에서 장비 인계하기|
+|---|---|
+|![출동 창고에서 운반 벨트를 든 모습](docs/pickup.png)|![운반 벨트와 보호 담요를 내려놓고 들어간 현장](docs/check-in.png)|
+
+차량은 출동 창고에서 빌리거나 같은 차종의 보유차를 쓴다. 굴삭기와 지게차를 따로 끌고 가거나 두 대의 펌프차에 서로 다른 장비를 챙기는 의뢰도 있다. [번지별 출동 수첩](ROADBOOK.md)과 [출동·취소·복귀 방법](PLAY.md#산책과-의뢰)을 참고한다.
 
 |지금 하고 싶은 일|찾아갈 곳|
 |---|---|
@@ -80,19 +94,23 @@ P는 사진, J는 앨범이다. 실제 촬영 날짜가 들어간 햇살·꽃길
 1. Python 3.10 이상에서 `python tools/runtime.py`를 실행한다. 공식 내장 Python 3.14.11과 iroh 2.0.0 Windows 휠을 프로젝트의 무시된 runtime 폴더에 준비한다. 로컬 Python 환경을 수정하지 않는다.
 2. Godot 4.5.1에서 `project.godot`을 열고 F5를 누른다. 게임 물리는 호스트에서 60Hz로 계산한다. 두 게임은 각자 루프백으로 자기 Python 도우미에만 연결한다. 도우미는 iroh QUIC으로 연결하고 최신 위치는 데이터그램, 명령과 장부는 신뢰 스트림으로 교환한다. 초대 코드는 매 방마다 바뀌며 오타 검사가 포함된다. 호스트가 처리한 이동 입력 번호를 알려 준다. 2P 화면은 아직 반영되지 않은 보행과 조향을 최대 16프레임까지 미리 계산한다. 차량과 적재함을 같은 기준으로 표시하며 충돌, 파손, 하역과 정산은 호스트가 확정한다. 이 번호는 통신 때만 붙여 저장한 의뢰와 분리했다.
 3. `runtime\python.exe tests/test_rooms.py`로 직접 연결을 확인한다. 환경 변수 `CATCH_TEST_INTERNET=1`로 실제 공개 중계 검사를 추가한다. `python tests/two_pcs.py "Godot 실행 파일 경로" --internet`은 별도 장부로 게임 두 개를 실행한다. 옵션을 빼면 127.0.0.1 직접 연결을 시험한다. `--scenario work`를 추가하면 세차와 분리수거를 이어서 플레이하고 620코인 지급을 확인한다. 음악과 효과음은 `python tools/soundtrack.py`로 다시 만들 수 있다.
-4. `python tools/portable.py "Godot 실행 파일 경로" "../Catch-hunny-0.11-Windows"`로 빈 출력 폴더와 ZIP을 만든다. 정식 내보내기 템플릿 대신 로컬 엔진 실행 파일과 소스·고지문을 묶는다. 자동 모드는 [iroh 개발용 중계](https://docs.iroh.computer/about/faq)를 사용한다. 상용 배포 전에 별도 중계 운영 구성이 필요하다.
+4. `python tools/portable.py "Godot 실행 파일 경로" "../Catch-hunny-0.12-Windows"`로 빈 출력 폴더와 ZIP을 만든다. 정식 내보내기 템플릿 대신 로컬 엔진 실행 파일과 소스·고지문을 묶는다. 자동 모드는 [iroh 개발용 중계](https://docs.iroh.computer/about/faq)를 사용한다. 상용 배포 전에 별도 중계 운영 구성이 필요하다.
 
-5. `python tools/windows.py "../Catch-hunny-0.11-Windows.zip" --verify`로 Windows x64 단일 실행 파일을 만든다. 앞 단계에서 출력 폴더 이름을 `Catch-hunny-0.11-Windows`로 지정한다. 처음 푼 폴더와 모든 파일의 해시를 검사한다. .NET Framework 4.x의 C# 컴파일러를 사용한다.
+5. `python tools/windows.py "../Catch-hunny-0.12-Windows.zip" --verify`로 Windows x64 단일 실행 파일을 만든다. 앞 단계에서 출력 폴더 이름을 `Catch-hunny-0.12-Windows`로 지정한다. 처음 푼 폴더와 모든 파일의 해시를 검사한다. .NET Framework 4.x의 C# 컴파일러를 사용한다.
 
 ### 시뮬레이션과 연결 검사
 
-`python tools/verify.py "Godot 콘솔 실행 파일 경로"`로 71개 검사를 실행한다. 실행 파일 경로 뒤에 `balance removal ivy hill garage restore inn`처럼 검사 이름을 지정할 수도 있다. 개별 실행은 저장소 루트에 `.tests` 폴더를 만든 다음 Godot 콘솔 실행 파일에 `--headless --path . --fixed-fps 60 --script res://tests/physics.gd`를 전달한다. 같은 방법으로 아래 스크립트도 실행한다. 프레임을 빠르게 넘기므로 출력하는 게임 시간과 벽시계 시간은 다르다. 개인 저장 데이터는 사용하지 않는다.
+`python tools/verify.py "Godot 콘솔 실행 파일 경로"`로 78개 검사를 실행한다. 실행 파일 경로 뒤에 `balance removal ivy hill garage restore inn`처럼 검사 이름을 지정할 수도 있다. 개별 실행은 저장소 루트에 `.tests` 폴더를 만든 다음 Godot 콘솔 실행 파일에 `--headless --path . --fixed-fps 60 --script res://tests/physics.gd`를 전달한다. 같은 방법으로 아래 스크립트도 실행한다. 프레임을 빠르게 넘기므로 출력하는 게임 시간과 벽시계 시간은 다르다. 개인 저장 데이터는 사용하지 않는다.
 
 <details>
 <summary>검사별 확인 항목</summary>
 
 |스크립트|확인하는 것|
 |---|---|
+|`addresses.gd` · `road_clearance.gd`|48개 주소의 준비물과 현장 진입, 2P 메시지 도착 순서, 191개 도로·주차 구간과 96개 경로의 통행 공간|
+|`road_trip.gd` · `motor_gates.gd`|운전 중 호스트 재시작과 취소, 두 대 적재 상태, 현장 작업에 쓰는 36대의 직접 진입과 후진 출차|
+|`convoy.gd` · `manifest.gd`|지도 경로의 굴삭기·지게차, 목장과 소방차 출동, 오적재와 미운송 거부, 개인 보유차, 기존 시설이 있는 저장의 남쪽 창고|
+|`road_return.gd`|광장 대화부터 창고, 다리, 주차, 소파 적재와 인도, 360코인 단일 정산, 마을길 복귀까지 연속 입력|
 |`village_board.gd` · `catalog.gd`|주민별 의뢰, 마을 면적, 다리, 시설 96종, 배치 충돌과 저장, 동시 편집|
 |`click.gd` · `dashboard.gd`|실제 마우스 입력의 잡기·도구·대화 구분, 짧게와 길게 E, 창문, 운전 권한, 주유, 수리와 이전 차량 저장|
 |`fair.gd` · `long_save.gd`|3종 36,000회 추첨, 지출·지급·실패와 중복 요청. 설치물 1,536개 및 거래 12,960건 이상인 저장과 가계부 전송 중 새 거래|
@@ -128,11 +146,17 @@ P는 사진, J는 앨범이다. 실제 촬영 날짜가 들어간 햇살·꽃길
 
 추가 특장차 현장에서는 시장 수거 11분 47초, 야적장 반출 9분 49초, 별등 수리 9분, 도로 공사 10분 52초와 11분 27초, 소방 8분 47초와 9분 8초가 걸렸다. 14개 직업의 28개 현장은 약 8~12분이다. 작업별 수량과 입력은 [현장 안내](PLAY.md#현장별-입력-참고)에 정리했다.
 
+`python tests/two_pcs.py "Godot 실행 파일 경로" --internet --scenario drive --rejoin`으로 광장에서의 대화부터 창고, 두 사람의 승차와 운전, 장비 인계, 현장 재접속과 출구까지 시험한다. `--deliver`를 추가하면 재접속 후 소파를 운반하고 공동 가계부를 검사한다. `--internet`을 빼면 직접 연결한다. `tools/roadbook.gd`는 게임이 읽는 실제 번지와 가격으로 출동 수첩을 생성한다. `-- --check`를 붙이면 문서가 최신인지 비교한다.
+
 `tests/two_pcs.py`에서 `--scenario village`는 마을에서의 직접 대화, 하이파이브, 마우스 운반, 게스트 구매와 3종 게임을 시험한다. `--scenario village --rejoin`은 그 뒤 게스트 게임을 완전히 닫고 같은 코드로 입장해 조명, 설치 내역, 가계부와 추가 결제를 확인한다. `--scenario pool`은 두 사람이 차고에서 동시에 구입한 뒤 굴삭기와 사다리차를 조작한다. `--scenario machines`는 게스트 운전과 동승자 작업, 상승 중 하차 제한, 작업등과 자리 교대를 확인한다.
 
 `tests/two_pcs.py`의 `--scenario move20`, `--scenario ivy`, `--scenario hill`은 각각 다른 이삿집의 첫 소파를 새집에 인도할 때까지, `--scenario trades`는 본편 세차와 청소의 현장 전환, 운전, 물 분사, 유리 파괴, 던지기와 각각 이어하기까지 시험한다. `--scenario home`은 게스트 구매와 충돌하는 수정 요청, 조명 변경과 현장 복귀, 2P의 부지 구매와 증축을 확인한다. `--scenario garage`는 게스트가 부품을 떼어 던지고 복원 공장으로 이동한 후 다시 폐차장을 여는 과정을, `--scenario inn`은 철거·폐기·자재 운반과 이어하기를 다룬다. `--internet`을 주면 공개 중계로 접속을 시작한다. 같은 컴퓨터의 별도 두 프로세스를 사용한다.
 
-`tests/showcase.gd`는 릴리즈의 마을·장비 영상을 생성한다. 매 장면 시작 시 캐릭터와 차량을 배치하고 게임 입력을 재생한다. `tests/film.gd`는 Godot의 `--write-movie .tests/drive.avi --fixed-fps 30 --script res://tests/film.gd`로 첫 가구를 인도하는 실제 플레이 영상을 만든다. `-- --ivy`를 끝에 붙이면 담쟁이집에서 두 사람의 시점을 번갈아 녹화한다. `-- --hill`은 양쪽 손 높이를 바꾸고 비탈길을 내려온다. 모든 영상은 자동 입력을 사용한다.
+`tests/convoy.gd`에 `-- --all`을 붙이면 유료 의뢰 46개 전부를 운전한다. 창고와 현장에서 짐을 집으러 걸어가는 부분만 단축한다. 지도 경로를 따라 가속, 조향, 제동하고 주차 후 장비와 작업차를 인계한다. 전체 운행은 12만 프레임을 넘으므로 이 검사에는 `--quit-after 600000`을 사용한다.
+
+`tests/road_showcase.gd`는 0.12의 출동 영상을 만든다. 대화부터 트럭을 몰고 도착해 둘이 소파를 들기까지 연속으로 입력을 재생하며 촬영 시점을 바꾼다. `tests/scene_budget.gd`는 화면을 그리는 환경에서 광장과 세 현장의 그리기 호출, 기본 도형 수와 소요 시간을 측정한다.
+
+`tests/showcase.gd`는 이전 버전의 마을·장비 영상을 생성한다. 매 장면 시작 시 캐릭터와 차량을 배치하고 게임 입력을 재생한다. `tests/film.gd`는 Godot의 `--write-movie .tests/drive.avi --fixed-fps 30 --script res://tests/film.gd`로 첫 가구를 인도하는 실제 플레이 영상을 만든다. `-- --ivy`를 끝에 붙이면 담쟁이집에서 두 사람의 시점을 번갈아 녹화한다. `-- --hill`은 양쪽 손 높이를 바꾸고 비탈길을 내려온다. 모든 영상은 자동 입력을 사용한다.
 
 ## 기획서 읽는 순서
 
