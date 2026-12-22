@@ -1,0 +1,274 @@
+extends RefCounted
+## The controls belong to a vehicle. The shared dashboard never owns the game.
+## 19 bits fit in the existing full-precision numeric snapshot slot.
+enum { AUTO, PARK, REVERSE, NEUTRAL, DRIVE }
+const GEARS := ["자동","P","R","N","D"]
+const TRACKS := ["기본 음악","아침 산책","오솔길","반딧불"]
+const WIPERS := ["끔","간헐","연속"]
+var vehicle: Node3D
+var rig
+var doors := []
+var windows := []
+var wipers := []
+var hood: Node3D
+var jack: Node3D
+var beam: SpotLight3D
+var hinge := 0
+var down := 0
+var ignition := true
+var brake := false
+var gear := AUTO
+var lights := true
+var wipe := 0
+var channel := 0
+var level := 2
+var service := false
+var raised := false
+var flat := false
+var fuel := 100.0
+var timer := 0.0
+var motorized := true
+
+func reset():
+	unpack((1<<5)|(2<<14),1001)
+	timer = 0.0
+
+func bits() -> int:
+	return gear|(int(not ignition)<<3)|(int(brake)<<4)|(int(lights)<<5)|(wipe<<6)|(hinge<<8)|(down<<10)|(channel<<12)|(level<<14)|(int(service)<<16)|(int(raised)<<17)|(int(flat)<<18)
+
+func unpack(n: int,tenths: int):
+	if tenths==0:
+		# Pre-dashboard saved shifts have no fuel field or accessory bits.
+		reset()
+		return
+	gear = clampi(n&7,AUTO,DRIVE)
+	ignition = (n&8)==0
+	brake = (n&16)!=0
+	lights = (n&32)!=0
+	wipe = mini((n>>6)&3,2)
+	hinge = (n>>8)&3
+	down = (n>>10)&3
+	channel = (n>>12)&3
+	level = (n>>14)&3
+	service = bool(n&(1<<16))
+	raised = bool(n&(1<<17))
+	flat = bool(n&(1<<18))
+	fuel = clampf((tenths-1)/10.0,0,100)
+
+func reserve() -> int:
+	return ceili(fuel*10.0)+1
+
+func running() -> bool:
+	return not motorized or (ignition and fuel>0 and not service and not raised)
+
+func locked() -> bool:
+	return brake or gear==PARK or raised or service or (not running() and gear!=NEUTRAL)
+
+func throttle(y: float) -> float:
+	if locked() or gear==NEUTRAL:
+		return 0.0
+	if gear==DRIVE:
+		y = minf(y,0)
+	if gear==REVERSE:
+		y = maxf(y,0)
+	return y*(0.56 if flat else 1.0)
+
+func advance(speed: float,dt: float):
+	if not motorized:
+		return
+	if absf(speed)>1.21:
+		hinge = 0
+	if ignition and absf(speed)>0.001:
+		fuel = maxf(0.0,fuel-dt*absf(speed)*0.014)
+		if fuel<=0:
+			ignition = false
+
+func impact(speed: float):
+	if jack and absf(speed)>7.52:
+		flat = true
+
+func label() -> String:
+	if raised:
+		return "잭 사용 중"
+	if service:
+		return "보닛 열림"
+	if fuel<=0:
+		return "연료 부족"
+	if not ignition:
+		return "시동 꺼짐"
+	if brake or (rig and rig.brake):
+		return "주차 브레이크"
+	if flat:
+		return "타이어 손상"
+	return GEARS[gear] if gear!=AUTO else ""
+
+func pilot(g) -> int:
+	return rig.pilot if rig else g.driver
+
+func id() -> int:
+	return rig.machine_id if rig else -1
+
+func speed_now(g) -> float:
+	return rig.speed if rig else g.speed
+
+func damage(g) -> int:
+	return rig.broken if rig else g.cab_damage
+
+func has_tail() -> bool:
+	return rig and rig.kind in [rig.MINI,rig.PICKUP,rig.VAN,rig.CART]
+
+func door_side(g,i: int) -> int:
+	if g.seat[i]:
+		return 0 if pilot(g)==i else 1
+	return 0 if vehicle.to_local(g.players[i].position).x<0 else 1
+
+func allow(g,i: int,op: String) -> bool:
+	var inside: bool = g.seat[i]
+	var driver := inside and pilot(g)==i
+	var still := absf(speed_now(g))<0.24
+	var free: bool = still and pilot(g)<0 and (not rig or (not rig.operating and rig.snare<0 and not rig.pinned))
+	var at_side := door_side(g,i)
+	match op:
+		"start":
+			return driver and still and not service and not raised and fuel>0 and (not ignition or not rig or (not rig.operating and rig.snare<0))
+		"brake","auto","p","r","n","d":
+			return driver and still
+		"volume":
+			return inside and channel>0
+		"lights","station","horn":
+			return inside
+		"wipe":
+			return inside and not wipers.is_empty()
+		"door0","door1":
+			return still and not doors.is_empty() and (driver or at_side==int(op.right(1)))
+		"glass0","glass1":
+			var k := int(op.right(1))
+			return inside and not windows.is_empty() and (driver or k==at_side) and not (damage(g)&(1<<k))
+		"switch":
+			return driver and still and g.seat[1-i] and (not rig or (rig.rider==1-i and not rig.operating and (not rig.tool or not rig.tool.raised())))
+		"tail":
+			return has_tail() and still and (driver or free)
+		"hood":
+			return free and hood!=null
+		"refill":
+			return still and pilot(g)<0 and fuel<99.99
+		"repair":
+			return free and damage(g)!=0
+		"jack":
+			return free and jack!=null
+		"wheel":
+			return free and raised and flat
+		"push":
+			return free and gear==NEUTRAL and not brake and not raised and not service and (not rig or (not rig.brake and not rig.attached)) and not g.parked
+	return false
+
+func command(g,i: int,op: String) -> bool:
+	if not allow(g,i,op):
+		return false
+	match op:
+		"start": ignition = not ignition
+		"brake":
+			brake = not (brake or (rig and rig.brake))
+			if rig:
+				rig.brake = false
+		"auto","p","r","n","d":
+			gear = ["auto","p","r","n","d"].find(op)
+		"lights":
+			lights = not (lights and (not rig or rig.light))
+			if rig:
+				rig.light = true
+		"station": channel = (channel+1)%4
+		"volume": level = (level+1)%4
+		"wipe": wipe = (wipe+1)%3
+		"horn": g.horn = 0.49
+		"switch":
+			if rig:
+				rig.pilot = 1-i
+				rig.rider = i
+				g.site.reseat()
+			else:
+				g.driver = 1-i
+		"door0","door1": hinge ^= 1<<int(op.right(1))
+		"glass0","glass1": down ^= 1<<int(op.right(1))
+		"tail": rig.action(i,"strap")
+		"hood": service = not service
+		"refill": fuel = 100.0
+		"jack": raised = not raised
+		"wheel": flat = false
+		"repair":
+			if rig:
+				rig.broken = 0
+			else:
+				g.cab_damage = 0
+		"push":
+			# Push along the wheelbase, away from the player. Move in the
+			# physics tick, with normal vehicle collision and inertia.
+			var kick := 1.48 if vehicle.to_local(g.players[i].position).z>=0 else -1.48
+			if rig:
+				rig.speed = kick
+			else:
+				g.speed = kick
+	return true
+
+func fit(g,body: Node3D,model,root: Node3D,width: float,length: float,h: float,tone: String):
+	vehicle = body
+	rig = model
+	if rig and rig.kind in [rig.SKATE,rig.TROLLEY]:
+		motorized = false
+		return
+	beam = SpotLight3D.new()
+	root.add_child(beam)
+	beam.position = Vector3(0,h+0.26,-length/2-0.08)
+	beam.rotation.x = -0.208
+	beam.light_color = Color("ffecc6")
+	beam.light_energy = 3.3
+	beam.spot_range = 13.0
+	beam.spot_angle = 33
+	beam.spot_attenuation = 1.36
+	beam.hide()
+	if doors.is_empty():
+		return
+	hood = g.group(root,Vector3(0,h+0.65,-length*0.5+0.661))
+	var lid = g.box(hood,Vector3(0,0,-0.298),Vector3(width*0.74,0.089,0.61),tone,0.042)
+	if not rig:
+		g.truck_parts.append(lid)
+	for j in 3:
+		g.box(hood,Vector3(width*0.21,0.045,-0.214-j*0.095),Vector3(0.33,0.023,0.051),"55606a",0.01)
+	jack = g.group(root,Vector3(-width/2-0.11,0,0))
+	g.box(jack,Vector3(0,0.07,0),Vector3(0.52,0.111,0.68),"503746")
+	for s in [-1,1]:
+		g.box(jack,Vector3(0,0.36,0),Vector3(0.14,0.75,0.103),"ffaf39").rotation.x = s*0.65
+	g.box(jack,Vector3(0.07,0.67,0),Vector3(0.39,0.084,0.39),"503746")
+	jack.hide()
+
+func door(g,root: Node3D,s: int,width: float,depth: float,mid: float,h: float,tone: String,starter:=false) -> Node3D:
+	var pivot = g.group(root,Vector3(width*0.5*s,h,mid-depth*0.5))
+	doors.append(pivot)
+	var panel = g.box(pivot,Vector3(0,0.325,depth*0.5),Vector3(0.094,0.534,depth-0.04),tone,0.046)
+	if starter:
+		g.truck_parts.append(panel)
+	g.box(pivot,Vector3(s*0.06,0.446,depth*0.79),Vector3(0.065,0.091,0.28),"ffedc2")
+	g.box(pivot,Vector3(0,0.587,depth*0.5),Vector3(0.081,0.051,depth-0.054),"503746")
+	return pivot
+
+func animate(dt: float,occupied: bool,on: bool,horn: float):
+	if not motorized or not beam:
+		return
+	timer += dt
+	beam.visible = lights and on and occupied
+	for k in doors.size():
+		var s := -1 if k==0 else 1
+		var pivot: Node3D = doors[k]
+		pivot.rotation.y = move_toward(pivot.rotation.y,1.143*s if hinge&(1<<k) else 0.0,dt*3.69)
+		var pane: Node3D = windows[k]
+		pane.scale.y = move_toward(pane.scale.y,0.021 if down&(1<<k) else 1.0,dt*1.76)
+		pane.position.y = 0.592+0.405*pane.scale.y
+	for arm in wipers:
+		var phase := fmod(timer,3.51) if wipe==1 else timer
+		var arc := absf(sin(phase*3.22)) if wipe==2 or (wipe==1 and phase<PI/3.22) else 0.0
+		if horn>0:
+			arc = maxf(arc,absf(sin(horn*5.61)))
+		arm.rotation.z = -1.114*arc
+	if hood:
+		hood.rotation.x = move_toward(hood.rotation.x,1.24 if service else 0.0,dt*3.4)
+		jack.visible = raised

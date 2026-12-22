@@ -23,6 +23,7 @@ SUITE = {
     "village_board": (),
     "fair": (),
     "click": (),
+    "dashboard": (),
     "poses": (),
     "expansion": (),
     "dividers": (),

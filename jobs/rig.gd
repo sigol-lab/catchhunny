@@ -68,6 +68,7 @@ func start(where,id: int,index: int,pos: Vector3,angle: float):
 	if kind in [FORK,DIGGER] or kind>=LADDER:
 		tool = Attachment.new()
 		tool.setup(self)
+	controls_cab.fit(site.game,self,self,shell,spec[0],spec[1],spec[6],tone)
 	update_gear()
 
 func tag() -> String:
@@ -197,6 +198,8 @@ func action(pn: int,key: String) -> bool:
 		return true
 	if pinned:
 		return true
+	if not controls_cab.running() and key in ["strap","grab","punch"]:
+		return true
 	if tool and tool.key(pn,key):
 		return true
 	if site.vehicle_action(self,pn,key):
@@ -229,7 +232,7 @@ func action(pn: int,key: String) -> bool:
 		elif kind==TOW and operating:
 			reach = minf(reach+1.5,11.5)
 		elif not glass.is_empty():
-			broken |= 1<<(0 if pn==pilot else 1)
+			broken |= (1<<(0 if pn==pilot else 1)) & ~controls_cab.down
 			site.game.punch[pn] = 0.51
 		else:
 			light = not light
@@ -300,6 +303,10 @@ func turn_rate() -> float:
 
 func steer(dt: float,stick: Vector2):
 	var previous := speed
+	stick.y = controls_cab.throttle(stick.y)
+	if controls_cab.locked() or not controls_cab.running():
+		stick.x = 0
+		wheel_input = 0
 	var inertia: float = site.inertia(self)
 	var factor: float = site.traction(self)
 	var limit: float = spec[2]*factor
@@ -322,10 +329,13 @@ func steer(dt: float,stick: Vector2):
 			wheel_input = site.game.motion[rider].x
 	else:
 		wheel_input = move_toward(wheel_input,stick.x,dt*4.74)
-	if brake or pinned:
+	if controls_cab.gear==controls_cab.NEUTRAL:
+		acceleration = 1.63
+	if brake or pinned or controls_cab.locked():
 		acceleration = 18.0
 		desired = 0.0
 	speed = move_toward(speed,desired,dt*acceleration/inertia)
+	controls_cab.advance(speed,dt)
 	var rate := turn_rate()
 	if kind==TROLLEY:
 		rate += sin(site.game.elapsed*17.0)*speed*0.045
@@ -349,6 +359,7 @@ func steer(dt: float,stick: Vector2):
 	if not vector.is_zero_approx():
 		var bump := move_and_collide(vector)
 		if bump:
+			controls_cab.impact(speed)
 			if absf(speed)>5.2 and glass.size()>=4:
 				broken |= 4 if speed>0 else 8
 			bounce = minf(0.29,absf(speed)*0.051)
@@ -391,7 +402,8 @@ func tick(dt: float):
 	if not operating and tool and tool.raised():
 		controls = Vector2.ZERO
 	if operating:
-		cycle_tool(dt,controls)
+		if controls_cab.running():
+			cycle_tool(dt,controls)
 		steer(dt,Vector2.ZERO)
 	else:
 		steer(dt,controls)
@@ -469,13 +481,16 @@ func animate(dt: float):
 	if kind==TRACTOR and attached:
 		trail.position = trailer_center()
 		trail.rotation.y = trailer_yaw
+	controls_cab.animate(dt,pilot>=0,light,site.game.horn if pilot>=0 else 0.0)
+	if controls_cab.jack and not wheels.is_empty():
+		wheels[0][0].scale.y = 0.68 if controls_cab.flat else 1.0
 	for w in wheels:
 		w[0].rotation.y = -wheel_input*0.45*(-1 if kind==FORK else 1) if w[3] else 0.0
 		w[1].rotate_x(-speed*dt/w[2])
 	for index in glass.size():
 		glass[index].visible = (broken&(1<<index))==0
 	for lamp in lights:
-		lamp.material_override = site.game.paint("fffbe0" if light and pilot>=0 else CREAM)
+		lamp.material_override = site.game.paint("fffbe0" if light and controls_cab.lights and pilot>=0 else CREAM)
 	for lamp in blinkers:
 		lamp.material_override = site.game.paint("ffeebf" if speed< -0.01 else "ff2626" if surge< -0.3 or brake else RED)
 	if steering:
@@ -501,7 +516,11 @@ func pack(f: PackedFloat32Array):
 	var flags := int(operating)+int(open)*2+int(light)*4+int(magnetic)*8+int(attached)*16+int(pinned)*32+int(blade_down)*64+int(brake)*128+broken*256
 	var crew := pilot+1+3*(rider+1)+9*(pusher+1)+27*(helper+1)+81*(snare+1)
 	var a: Vector2 = site.flat(trail.position) if kind==TRACTOR else site.flat(tow_pos) if kind==TOW else sway
-	f.append_array([position.x,position.z,rotation.y,speed,wheel_input,flags,crew,height,yaw_arm,reach,tilt,a.x,a.y,trailer_yaw])
+	# Each integer remains exact in a float32. Only the tractor needs a trailer
+	# angle, and it has no rotating arm. Preserve the original packet size.
+	flags |= (ceili(controls_cab.fuel*2)+1)<<12
+	var n := controls_cab.bits()
+	f.append_array([position.x,position.z,rotation.y,speed,wheel_input,flags,crew,height,n if kind==TRACTOR else yaw_arm,reach,tilt,a.x,a.y,trailer_yaw if kind==TRACTOR else n])
 
 func unpack(f: PackedFloat32Array,k: int,snap: bool):
 	var pos := Vector3(f[k],0,f[k+1])
@@ -534,8 +553,10 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool):
 	yaw_arm = f[k+8]
 	reach = f[k+9]
 	tilt = f[k+10]
-	trailer_yaw = f[k+13]
+	controls_cab.unpack(int(f[k+8] if kind==TRACTOR else f[k+13]),maxi((flags>>12)*5-4,0))
 	if kind==TRACTOR:
+		yaw_arm = 0.0
+		trailer_yaw = f[k+13]
 		trail.position = p(f[k+11],0,f[k+12])
 		trail.rotation.y = trailer_yaw
 	elif kind==TOW:

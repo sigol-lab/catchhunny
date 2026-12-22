@@ -64,13 +64,18 @@ func hear(g) -> void:
 	var theme := 0
 	if g.online:
 		theme = 2 if g.job==g.Job.HOME and g.home.layout.night else 1
+	var loudness := -24.0
+	var car = g.cockpit(g.my) if g.online and g.seat[g.my] else null
+	if car and car.channel>0:
+		theme = car.channel-1
+		loudness = [-80.0,-33.0,-24.0,-17.0][car.level]
 	for i in music.size():
 		var channel := music[i]
-		var volume := db_to_linear(-24.0 if i==theme else -80.0)
+		var volume := db_to_linear(loudness if i==theme else -80.0)
 		channel.volume_linear = lerpf(channel.volume_linear,volume,1-exp(-dt*2.8))
 	var audible: bool = g.online and state!=2
-	motor.volume_db = -30 if audible and g.driver>=0 else -80
-	motor.pitch_scale = 0.81+minf(absf(g.speed),9)*0.11
+	motor.volume_db = -30 if audible and (car.running() if car else g.driver>=0) else -80
+	motor.pitch_scale = 0.81+minf(absf(car.speed_now(g) if car else g.speed),9)*0.11
 	water.volume_db = -26 if audible and g.job in [1,4] and g.acting.has(true) else -80
 	if audible and g.site:
 		if g.site.spray[0]>=0 or g.site.spray[1]>=0:

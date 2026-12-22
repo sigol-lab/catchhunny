@@ -18,6 +18,7 @@ var mouse_hand := false
 var compact := false
 var ledger: Panel
 var board: Panel
+var dashboard := preload("res://jobs/dashboard.gd").new()
 var gestures := preload("res://jobs/gestures.gd").new()
 var arcade := preload("res://village/arcade.gd").new()
 var dialogue := preload("res://village/dialogue.gd").new()
@@ -174,6 +175,7 @@ func _ready() -> void:
 	town_editor.setup(self)
 	arcade.setup(self)
 	gestures.setup(self)
+	dashboard.setup(self)
 	round_started.connect(show_work)
 	if "--capture" in args:
 		book.path = "res://.tests/demo_%d.json"%OS.get_process_id()
@@ -260,7 +262,7 @@ func _ready() -> void:
 		connecting(false,FileAccess.get_file_as_string(test_path))
 
 func open_design():
-	if board.visible or arcade.menu.visible or gestures.menu.visible:
+	if board.visible or arcade.menu.visible or gestures.menu.visible or dashboard.menu.visible:
 		return
 	if job==Job.HOME:
 		planner.open()
@@ -285,6 +287,7 @@ func show_work() -> void:
 	town_editor.close()
 	arcade.reset()
 	gestures.close()
+	dashboard.close()
 	album.screen.hide()
 	dialogue.reset()
 	ledger.hide()
@@ -482,6 +485,7 @@ func copy_code() -> void:
 func show_again() -> void:
 	arcade.reset()
 	gestures.close()
+	dashboard.close()
 	town_editor.close()
 	planner.close()
 	cam.release_cursor()
@@ -508,6 +512,7 @@ func enter() -> void:
 func show_menu(reason: String) -> void:
 	arcade.reset()
 	gestures.close()
+	dashboard.close()
 	town_editor.close()
 	planner.close()
 	var messages := {
@@ -548,7 +553,7 @@ func change_page(d: int) -> void:
 	refresh_book()
 
 func toggle_book() -> void:
-	if board.visible or arcade.menu.visible or gestures.menu.visible:
+	if board.visible or arcade.menu.visible or gestures.menu.visible or dashboard.menu.visible:
 		return
 	album.screen.hide()
 	cam.release_cursor()
@@ -572,7 +577,7 @@ func buy(id: int) -> void:
 	request("buy"+str(id))
 
 func hand_available() -> bool:
-	return hud and hud.visible and not (planner.active or town_editor.active or gestures.menu.visible or arcade.menu.visible or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (job==Job.VILLAGE and minimap.enlarged))
+	return hud and hud.visible and not (planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or arcade.menu.visible or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (job==Job.VILLAGE and minimap.enlarged))
 
 func _unhandled_input(e: InputEvent) -> void:
 	# Only the 3D view receives a press. Releases are handled globally, even
@@ -596,7 +601,7 @@ func _input(e: InputEvent) -> void:
 	if planner.active:
 		planner.input(e)
 		return
-	if hud and hud.visible and not ledger.visible and not board.visible and not gestures.menu.visible and not arcade.menu.visible and not album.screen.visible and not (job==Job.VILLAGE and minimap.enlarged):
+	if hud and hud.visible and not ledger.visible and not board.visible and not gestures.menu.visible and not dashboard.menu.visible and not arcade.menu.visible and not album.screen.visible and not (job==Job.VILLAGE and minimap.enlarged):
 		cam.control(e)
 		if e is InputEventMouseMotion and not cam.looking and (e.position.y<113 or e.position.y>618):
 			panel_hold = maxf(panel_hold,3.2)
@@ -616,6 +621,7 @@ func _notification(what: int) -> void:
 		close_game()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and cam:
 		mouse_hand = false
+		dashboard.held = false
 		town_editor.painting = false
 		cam.release_cursor()
 
@@ -623,7 +629,14 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.pressed and not e.echo and e.keycode==KEY_ESCAPE and waiting_ui.visible:
 		leave_room()
 		return
+	if e.keycode==KEY_E and not e.pressed:
+		dashboard.end()
+		return
 	if not e.pressed or e.echo or not hud.visible:
+		return
+	if dashboard.menu.visible:
+		if e.keycode in [KEY_ESCAPE,KEY_E]:
+			dashboard.close()
 		return
 	if gestures.menu.visible:
 		if e.keycode in [KEY_ESCAPE,KEY_X]:
@@ -676,6 +689,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			return
 		if e.keycode in [KEY_F,KEY_E] and talk_here():
 			return
+		if e.keycode==KEY_E and dashboard.begin():
+			return
 		var keys := {KEY_Q:"strap",KEY_F:"grab",KEY_G:"punch",KEY_H:"pull",KEY_E:"ride",KEY_SPACE:"jump",KEY_R:"reset"}
 		if keys.has(e.keycode):
 			request(keys[e.keycode])
@@ -684,6 +699,7 @@ func _physics_process(dt: float) -> void:
 	if closing:
 		return
 	link.poll()
+	dashboard.advance(dt)
 	if test:
 		smoke(dt)
 	if not hud.visible and not planner.active and not town_editor.active:
@@ -780,7 +796,7 @@ func field_ui(dt: float) -> void:
 		if not quiet:
 			hud.size = Vector2(1240,82)
 	room_ui.visible = not quiet
-	if arcade.menu.visible or gestures.menu.visible:
+	if arcade.menu.visible or gestures.menu.visible or dashboard.menu.visible:
 		room_ui.hide()
 		album.panel_buttons.hide()
 	if not quiet:
@@ -812,10 +828,17 @@ func _process(dt: float) -> void:
 			tag.hide()
 		return
 	gestures.update()
+	dashboard.update()
 	work_ui()
 	hint.text = button_names(prompt())
 	keys_label.text = button_names(keys_label.text)
-	if not seat[my] and keys_label.text.length()<77:
+	if seat[my]:
+		var car = cockpit(my)
+		if car:
+			keys_label.text += "    E 꾹 차량"
+			if not car.label().is_empty():
+				hint.text += "   ·   "+car.label()+"   E 꾹"
+	elif keys_label.text.length()<77:
 		keys_label.text += "    X 동작"
 	field_ui(dt)
 	timer_hint.text = "마을 산책" if job==Job.VILLAGE else "우리 집" if job==Job.HOME else "%02d분 %02d초"%[int(elapsed)/60,int(elapsed)%60]
@@ -842,6 +865,13 @@ func smoke(dt: float) -> void:
 	if not online and test_phase != 10 and not (pilot and pilot.phase==16):
 		return
 	test_clock += dt
+	if "--scenario=machines" in args:
+		if not pilot:
+			pilot = load("res://tests/live_machines.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC guest pilot, synchronized dash, passenger extension, lamp contact, interlock and seat swap")
+			get_tree().quit(0)
+		return
 	if "--scenario=village" in args:
 		if not pilot:
 			pilot = load("res://tests/live_village.gd").new()

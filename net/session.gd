@@ -94,6 +94,9 @@ func open_room(is_host: bool, text: String) -> void:
 	var practice := "--smoke" in args and not "--scenario=move20" in args
 	var start := Job.VILLAGE
 	legacy_test = "--smoke" in args and not "--scenario=village" in args
+	if "--scenario=machines" in args and "--smoke" in args:
+		start = Job.MACHINES
+		practice = false
 	if "--scenario=village" in args:
 		practice = false
 	if "--scenario=move20" in args or "--scenario=home" in args:
@@ -305,9 +308,42 @@ func vote(i: int, choice: int) -> void:
 	if votes[0]>=0 and votes[0]==votes[1]:
 		shifts.agree(self,choice)
 
+func cockpit(i: int):
+	if hit[i]>0.22 or (not seat[i] and (not playtime.free_hands(self,i) or playtime.kind[i])):
+		return null
+	if field_job():
+		if not site:
+			return null
+		var r = site.vehicle(i) if seat[i] else site.nearest_rig(i)
+		return r.controls_cab if r and r.controls_cab.motorized else null
+	if not moving_job() and job not in [Job.HOME,Job.MOVE,Job.BIG_WASH,Job.RESTORE]:
+		return null
+	if job==Job.RESTORE and not garage.finished_paint():
+		return null
+	if seat[i]:
+		return controls_cab
+	if not near_truck(i):
+		return null
+	var line := PhysicsRayQueryParameters3D.create(players[i].position+Vector3.UP,truck.position+Vector3.UP,1)
+	if not get_world_3d().direct_space_state.intersect_ray(line).is_empty():
+		return null
+	return controls_cab
+
+func dashboard_action(i: int,key: String):
+	if key.length()>42:
+		return
+	var parts := key.split("/")
+	if parts.size()!=5 or parts[1]!=str(round_id) or parts[3]!=str(int(seat[i])):
+		return
+	var car = cockpit(i)
+	if car and parts[2]==str(car.id()):
+		car.command(self,i,parts[4])
+
 func decide(i: int,key: String) -> void:
 	if key=="decline":
 		votes = [-1,-1]
+	elif key.begins_with("dash/"):
+		dashboard_action(i,key)
 	elif key.begins_with("pose/"):
 		var which := key.trim_prefix("pose/")
 		if which.is_valid_int() and which.length()<3:
@@ -346,7 +382,8 @@ func encode_state() -> PackedByteArray:
 		fields.append_array([v.x,v.y,v.z,q.x,q.y,q.z,q.w])
 	fields.append_array([carried[0],carried[1],int(seat[0]),int(seat[1]),driver,
 		int(belted),int(finished),speed,motion[0].x,motion[0].y,hit[0],hit[1],
-		punch[0],punch[1],playtime.packing(0,pulling[0]),playtime.packing(1,pulling[1]),int(save_error),int(parked)|(cab_damage<<1)])
+		punch[0],punch[1],playtime.packing(0,pulling[0]),playtime.packing(1,pulling[1]),int(save_error)|(controls_cab.reserve()<<1)|((controls_cab.bits()>>14)<<11),
+		int(parked)|(cab_damage<<1)|((controls_cab.bits()&16383)<<5)])
 	fields.append_array([job,round_id,votes[0],votes[1],int(acting[0]),int(acting[1]),work_done,horn,elapsed])
 	if site:
 		site.pack(fields)
@@ -487,7 +524,8 @@ func receive_state(payload: PackedByteArray) -> void:
 	pulling = [bool(int(f[42])&1),bool(int(f[43])&1)]
 	for i in 2:
 		playtime.unpack(i,int(f[42+i]))
-	save_error = bool(f[44])
+	save_error = bool(int(f[44])&1)
+	controls_cab.unpack((int(f[45])>>5)|((int(f[44])>>11)<<14),(int(f[44])>>1)&1023)
 	parked = bool(int(f[45])&1)
 	cab_damage = (int(f[45])>>1)&15
 	view.capture_truck(self)

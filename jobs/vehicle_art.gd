@@ -46,6 +46,7 @@ var spec: Array
 var shell := Node3D.new()
 var under := Node3D.new()
 var glass := []
+var controls_cab := preload("res://jobs/cabin.gd").new()
 var wheels := []
 var lights := []
 var steering: Node3D
@@ -142,11 +143,14 @@ func cabin(n: Node3D,mid: float,h: float,width: float,depth: float,roof:=true,wi
 				var pt := p(s*(width*0.5-0.08),h+0.79,mid+t*(depth*0.5-0.075))
 				piece(n,pt,p(0.1,1.34,0.12),CREAM,0.043)
 		if windows:
-			var pane := piece(n,p((width/2-0.07)*s,h+0.984,mid),p(0.045,0.82,depth-0.22),"55a2ae",0.022)
+			var pivot := controls_cab.door(site.game,n,s,width*1.042,depth-0.052,mid,h,tone)
+			var pane := piece(pivot,p(-s*0.09,0.997,depth*0.5-0.026),p(0.045,0.82,depth-0.22),"55a2ae",0.022)
+			controls_cab.windows.append(pane)
 			transparent(pane,0.22)
 			glass.append(pane)
-			piece(n,p(width*0.51*s,h+0.36,mid),p(0.076,0.47,depth-0.06),tone)
-			piece(n,p(width*0.525*s,h+0.525,mid+depth*0.26),p(0.066,0.089,0.29),CREAM)
+			var wiper = site.group(p(width*s*0.205,h+0.636,mid-depth*0.5+0.03),n)
+			controls_cab.wipers.append(wiper)
+			piece(wiper,p(-0.143,0.039,0),p(width*0.286,0.044,0.041),INK,0.016).rotation.z = -0.22
 			piece(n,p((width/2+0.075)*s,h+0.79,mid-0.53),p(0.21,0.25,0.18),INK)
 			piece(n,p((width/2+0.075)*s,h+0.79,mid-0.46),p(0.18,0.21,0.078),LIGHT)
 	if roof:

@@ -59,7 +59,7 @@ func cab_breakable() -> bool:
 	return moving_job() or job in [Job.HOME,Job.MOVE]
 
 func wave_out(i: int) -> bool:
-	return acting[i] and cab_breakable() and bool(cab_damage & (1<<(0 if driver==i else 1)))
+	return acting[i] and cab_breakable() and bool((cab_damage|controls_cab.down) & (1<<(0 if driver==i else 1)))
 
 func job_uses_tires() -> bool:
 	return moving_job() or job in [Job.BIG_WASH,Job.HOME,Job.SCRAP,Job.RESTORE]

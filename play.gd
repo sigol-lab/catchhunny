@@ -126,6 +126,7 @@ func decorate() -> void:
 		h.visible = 2 in book.data.owned
 
 func reset_yard() -> void:
+	controls_cab.reset()
 	cab_damage = 0
 	last_cab = 0
 	cab_turn = 0
@@ -243,7 +244,7 @@ func act(i: int, key: String) -> void:
 				driver = i
 		return
 	if seat[i]:
-		if key=="punch" and cab_breakable() and punch[i]<=0:
+		if key=="punch" and cab_breakable() and punch[i]<=0 and not (controls_cab.down & (1<<(0 if driver==i else 1))):
 			cab_damage |= 1<<(0 if driver==i else 1)
 			punch[i] = 0.6
 		if key=="jump" and horn<=0.0:
@@ -267,7 +268,7 @@ func act(i: int, key: String) -> void:
 		punch[i] = 0.55
 		if cab_breakable():
 			var off := truck.to_local(p.position)
-			if absf(off.z+1.18)<0.95 and absf(off.x)<2.69:
+			if absf(off.z+1.18)<0.95 and absf(off.x)<2.69 and not (controls_cab.down & (1<<(0 if off.x<0 else 1))):
 				cab_damage |= 1<<(0 if off.x<0 else 1)
 			elif absf(off.x)<1.34 and off.z< -2.6 and off.z> -3.48:
 				cab_damage |= 4
@@ -410,7 +411,12 @@ func truck_inertia() -> float:
 
 func drive_speed(previous: float, control: Vector2, dt: float, inertia: float) -> float:
 	var braking := 14.75 if fitted(29) and job_uses_tires() else 12.0
-	return move_toward(previous,-control.y*8,dt*(braking if absf(control.y)<0.05 else 5)/inertia)
+	var y := controls_cab.throttle(control.y)
+	if controls_cab.locked():
+		braking = 19.0
+	elif controls_cab.gear==controls_cab.NEUTRAL:
+		braking = 1.66
+	return move_toward(previous,-y*8,dt*(braking if absf(y)<0.05 else 5)/inertia)
 
 func drive_turn(velocity: float, control: Vector2, dt: float) -> float:
 	return -control.x*clampf(velocity*0.45,-1.45,1.45)*dt
@@ -419,6 +425,7 @@ func steer_truck(dt: float) -> void:
 	horn = maxf(0,horn-dt)
 	var control: Vector2 = motion[driver] if driver>=0 and (not parked or finished) else Vector2.ZERO
 	speed = drive_speed(speed,control,dt,truck_inertia())
+	controls_cab.advance(speed,dt)
 	var angle := drive_turn(speed,control,dt)
 	truck.rotate_y(angle)
 	if truck.test_move(truck.transform,Vector3.ZERO,null,0.001,true):
@@ -426,6 +433,7 @@ func steer_truck(dt: float) -> void:
 	var collision := truck.move_and_collide(-truck.basis.z*speed*dt)
 	if collision:
 		if absf(speed)>=5.7 and cab_breakable():
+			controls_cab.impact(speed)
 			cab_damage |= 4 if speed>0 else 8
 		speed = 0
 	else:
@@ -504,6 +512,7 @@ func seated_pose(i: int, d: Dictionary) -> void:
 		d.boots[k].position = Vector3(SIDES[k]*0.21,0.34,0.34)
 
 func vehicle_visuals(dt: float) -> void:
+	controls_cab.animate(dt,driver>=0,true,horn)
 	for i in panes.size():
 		var broken := bool(cab_damage & (1<<i))
 		var pane: Node3D = panes[i]
@@ -532,9 +541,9 @@ func vehicle_visuals(dt: float) -> void:
 	for lamp in stop_lights:
 		lamp.material_override = paint("ffebca" if speed< -0.05 else "ff281c" if last_speed>speed+0.01 else RED)
 	for lamp in lamps:
-		lamp.material_override = paint("fffbd4" if driver>=0 else MILK)
-	for arm in wipers:
-		arm.rotation.z = -absf(sin(horn*5.61))*1.11
+		lamp.material_override = paint("fffbd4" if driver>=0 and controls_cab.lights else MILK)
+	for k in tires.size():
+		tires[k].scale.y = 0.68 if controls_cab.flat and k==0 else 1.0
 	last_speed = speed
 
 func animate(dt: float) -> void:

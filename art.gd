@@ -190,7 +190,7 @@ func couch_model(n: Node3D) -> void:
 var panes := []
 var helm: Node3D
 var stop_lights := []
-var wipers := []
+var controls_cab := preload("res://jobs/cabin.gd").new()
 var lamps := []
 var glass_fx := []
 
@@ -202,9 +202,14 @@ func cab(n: Node3D) -> void:
 	glass.roughness = 0.19
 	for i in 4:
 		var side := -1 if i%2==0 else 1
-		var panel := group(n,Vector3(side*1.22 if i<2 else 0,1.79,-1.18 if i<2 else -1.19+side*0.69))
+		var panel: Node3D
 		if i<2:
+			var door := controls_cab.door(self,n,side,2.764,1.34,-1.18,0.80,TEAL,true)
+			panel = group(door,Vector3(-side*0.142,0.997,0.67))
 			panel.rotation.y = -side*PI/2
+			controls_cab.windows.append(panel)
+		else:
+			panel = group(n,Vector3(0,1.79,-1.19+side*0.69))
 		var width := 1.27 if i<2 else 2.4
 		var pane := box(panel,Vector3.ZERO,Vector3(width,0.84,0.036),MILK,0.018)
 		pane.material_override = glass
@@ -218,9 +223,8 @@ func cab(n: Node3D) -> void:
 		box(n,Vector3(0.61*side,1.39,-0.75),Vector3(0.85,0.57,0.2),"98553e",0.097)
 		box(n,Vector3(0.61*side,1.56,-0.71),Vector3(0.56,0.25,0.22),"c76c44",0.1)
 		box(n,Vector3(side*1.307,1.7,-1.65),Vector3(0.29,0.05,0.065),DARK)
-		box(n,Vector3(side*1.384,1.21,-0.75),Vector3(0.05,0.084,0.26),MILK)
 		var arm := group(n,Vector3(side*0.54,1.43,-1.921))
-		wipers.append(arm)
+		controls_cab.wipers.append(arm)
 		box(arm,Vector3(-0.17,0.046,0),Vector3(0.74,0.045,0.037),DARK).rotation.z = -0.2
 		lamps.append(box(n,Vector3(side*1.03,1.08,-2.59),Vector3(0.48,0.28,0.14),MILK,0.06))
 	helm = group(n,Vector3(-0.59,1.44,-1.63))
@@ -252,6 +256,7 @@ func truck_model(n: Node3D) -> Array:
 		box(n,Vector3((i-4)*0.3,0.916,1.04),Vector3(0.283,0.045,2.95), "dda66c" if i%2 else "d3975c",0.01)
 	box(n,Vector3(0,1.07,-1.48),Vector3(2.76,0.72,2.19),TEAL,0.16)
 	cab(n)
+	controls_cab.fit(self,n,null,n,2.76,5.2,0.82,TEAL)
 	box(n,Vector3(0,2.29,-1.18),Vector3(2.73,0.24,1.8),MILK,0.11)
 	box(n,Vector3(0,0.53,2.61),Vector3(2.86,0.21,0.14),MILK)
 	for s in [-1,1]:
