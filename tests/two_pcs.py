@@ -1,0 +1,68 @@
+"""Run an isolated real Godot pair, exchanging the invite without printing it."""
+from pathlib import Path
+import argparse
+import os
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(godot, project, internet=False, scenario="move", render=False):
+    with tempfile.TemporaryDirectory(prefix="ch-room-") as temp:
+        ticket = Path(temp) / "invite"
+        procs = []
+        logs = []
+        def start(role):
+            log = Path(temp) / (role + ".log")
+            cmd = [str(godot), "--path", str(project), "--log-file", str(log)]
+            if not render:
+                cmd += ["--headless"]
+            cmd += ["--", "--smoke", "--" + role, "--scenario=" + scenario]
+            if internet:
+                cmd.append("--internet")
+            procs.append(subprocess.Popen(cmd, cwd=project,
+                env=dict(os.environ, CH_TEST_INVITE=str(ticket)),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
+            logs.append(log)
+        try:
+            start("host")
+            limit = time.monotonic() + 32
+            while not ticket.exists() or ticket.stat().st_size < 29:
+                if procs[0].poll() is not None or time.monotonic() > limit:
+                    raise RuntimeError("Could not create invitation")
+                time.sleep(.08)
+            start("guest")
+            limit = time.monotonic() + 74
+            while any(p.poll() is None for p in procs):
+                if any(p.poll() not in (None, 0) for p in procs):
+                    raise RuntimeError("Child failed")
+                if time.monotonic() > limit:
+                    raise RuntimeError("Playthrough timed out")
+                time.sleep(.2)
+            for log in logs:
+                data = log.read_text(encoding="utf-8", errors="replace")
+                if "PASS 2PC" not in data or "ERROR:" in data or "FAIL" in data:
+                    raise RuntimeError("Playthrough failed")
+            print("PASS 2PC", scenario, "automatic" if internet else "manual")
+        finally:
+            for p in procs:
+                if p.poll() is None:
+                    p.terminate()
+                    p.wait(timeout=5)
+            for path in logs:
+                if path.exists():
+                    data = path.read_text(encoding="utf-8", errors="replace").splitlines()
+                    print(path.name, *data[:6], *data[-4:], sep="\n")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("godot", type=Path)
+    p.add_argument("--project", type=Path, default=ROOT)
+    p.add_argument("--internet", action="store_true")
+    p.add_argument("--scenario", default="move")
+    p.add_argument("--render", action="store_true")
+    a = p.parse_args()
+    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render)

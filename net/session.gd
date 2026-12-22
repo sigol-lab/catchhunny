@@ -1,0 +1,232 @@
+extends "res://play.gd"
+
+const RoomLink := preload("res://net/room_link.gd")
+signal invitation_ready
+signal joined
+signal waiting_again
+signal left(reason: String)
+signal book_changed
+var link := RoomLink.new()
+var my := 0
+var started := false
+var online := false
+var room_code := ""
+var quality := ""
+var target := []
+var last_move := 0
+var last_frame := 0
+var last_action := 0
+var last_direction := Vector2.ZERO
+var last_sent := 0
+var guest_rows := []
+var syncing := false
+
+func init_link() -> void:
+	link.problem.connect(leave_room)
+	link.packet.connect(on_packet)
+
+func open_room(is_host: bool, text: String) -> void:
+	if started:
+		return
+	my = 0 if is_host else 1
+	online = false
+	started = true
+	room_code = ""
+	book = Wallet.new()
+	if "--smoke" in OS.get_cmdline_user_args():
+		book.path = "user://test_"+str(OS.get_process_id())+".json"
+	if is_host:
+		book.load_book()
+	reset_yard()
+	sofa.freeze = true
+	save_error = false
+	decorate()
+	link.start(is_host,text)
+
+func leave_room(reason := "") -> void:
+	link.close()
+	online = false
+	started = false
+	my = 0
+	quality = ""
+	room_code = ""
+	target.clear()
+	motion = [Vector2.ZERO,Vector2.ZERO]
+	reset_yard()
+	sofa.freeze = true
+	left.emit(reason)
+
+func _exit_tree() -> void:
+	link.close()
+
+func on_packet(kind: String, body: PackedByteArray) -> void:
+	match kind:
+		"C":
+			if my == 0:
+				room_code = body.get_string_from_ascii()
+				invitation_ready.emit()
+		"+":
+			online = true
+			last_frame = Time.get_ticks_msec()
+			last_move = last_frame
+			last_sent = 0
+			target.clear()
+			syncing = false
+			guest_rows.clear()
+			if my == 0:
+				sofa.freeze = belted
+				sync_book()
+			joined.emit()
+		"-":
+			if my == 1:
+				leave_room("lost")
+			else:
+				online = false
+				speed = 0
+				motion = [Vector2.ZERO,Vector2.ZERO]
+				sofa.freeze = true
+				pulling = [false,false]
+				quality = ""
+				waiting_again.emit()
+		"P":
+			var parts := body.get_string_from_ascii().split(" ")
+			quality = ("중계" if parts[0]=="relay" else "직접")+"  "+parts[1]+" ms"
+		"M":
+			if my == 0 and online and body.size()==8:
+				var dir := Vector2(body.decode_float(0),body.decode_float(4))
+				if dir.is_finite() and dir.length_squared()<=1.1:
+					motion[1] = dir.limit_length()
+					last_move = Time.get_ticks_msec()
+		"A":
+			if my == 0 and online:
+				var now := Time.get_ticks_msec()
+				if now-last_action >= 30:
+					decide(1,body.get_string_from_ascii())
+					last_action = now
+		"F":
+			if my == 1 and online:
+				receive_state(body)
+		"L":
+			if my == 1 and online:
+				receive_book(body)
+		"W":
+			if my == 1 and online:
+				receive_world(body)
+
+func sync_book() -> void:
+	decorate()
+	book_changed.emit()
+	if online and my == 0:
+		# History is sent in bounded pages so a long-running save cannot
+		# exceed one stream message. A new transfer replaces the previous one.
+		for start in range(0,maxi(book.data.rows.size(),1),128):
+			var data := {"cash":book.data.cash,"owned":book.data.owned,
+				"rows":book.data.rows.slice(start,start+128),"start":start,
+				"last":start+128>=book.data.rows.size()}
+			link.send("L",JSON.stringify(data).to_utf8_buffer())
+
+func receive_book(payload: PackedByteArray) -> void:
+	var d = JSON.parse_string(payload.get_string_from_utf8())
+	if not d is Dictionary or not d.has_all(["cash","owned","rows","start","last"]):
+		return
+	if not d.rows is Array or d.rows.size()>128 or not d.owned is Array or d.owned.size()>Wallet.ITEMS.size():
+		return
+	if not d.cash is float or d.cash < 0 or not d.start is float or not d.last is bool:
+		return
+	if d.start == 0:
+		guest_rows.clear()
+		syncing = true
+	if not syncing or d.start != guest_rows.size() or d.start > 100000:
+		return
+	for r in d.rows:
+		if not r is Array or r.size()!=5 or not r[0] is String or not r[2] is String:
+			return
+		if not r[1] is float or not r[3] is float or not r[4] is float:
+			return
+	for i in d.owned.size():
+		if not d.owned[i] is float or d.owned[i] < 0 or d.owned[i]>=Wallet.ITEMS.size():
+			return
+		d.owned[i] = int(d.owned[i])
+	guest_rows.append_array(d.rows)
+	if d.last:
+		book.data = {"cash":int(d.cash),"owned":d.owned,"rows":guest_rows.duplicate()}
+		syncing = false
+		decorate()
+		book_changed.emit()
+
+func receive_world(_body: PackedByteArray) -> void:
+	pass
+
+func request(key: String) -> void:
+	if not online:
+		return
+	if my == 0:
+		decide(0,key)
+	else:
+		link.send("A",key.to_ascii_buffer())
+
+func decide(i: int,key: String) -> void:
+	if key in ["buy0","buy1","buy2"]:
+		var id := int(key.right(1))
+		if book.record(i,id):
+			sync_book()
+		elif not book.writable or (id not in book.data.owned and book.data.cash >= Wallet.COST[id]):
+			save_error = true
+	elif key in ["grab","punch","pull","ride","jump","reset"]:
+		act(i,key)
+
+# The wire format is numerical only. Never deserialize a remote object or resource.
+func encode_state() -> PackedByteArray:
+	var fields := PackedFloat32Array()
+	for n in [players[0],players[1],truck,sofa]:
+		var v: Vector3 = n.position
+		var q: Quaternion = n.quaternion
+		fields.append_array([v.x,v.y,v.z,q.x,q.y,q.z,q.w])
+	fields.append_array([carried[0],carried[1],int(seat[0]),int(seat[1]),driver,
+		int(belted),int(finished),speed,motion[0].x,motion[0].y,hit[0],hit[1],
+		punch[0],punch[1],int(pulling[0]),int(pulling[1]),int(save_error)])
+	return fields.to_byte_array()
+
+func receive_state(payload: PackedByteArray) -> void:
+	if payload.size()!=45*4:
+		return
+	var f := payload.to_float32_array()
+	for value in f:
+		if not is_finite(value) or absf(value)>1000:
+			return
+	var poses := []
+	for k in range(0,28,7):
+		var q := Quaternion(f[k+3],f[k+4],f[k+5],f[k+6])
+		if not is_equal_approx(q.length_squared(),1.0):
+			return
+		poses.append(Transform3D(Basis(q.normalized()),Vector3(f[k],f[k+1],f[k+2])))
+	if target.is_empty():
+		var nodes := [players[0],players[1],truck,sofa]
+		for i in 4:
+			nodes[i].transform = poses[i]
+	target = poses
+	carried = [clampi(int(f[28]),-1,1),clampi(int(f[29]),-1,1)]
+	seat = [bool(f[30]),bool(f[31])]
+	driver = clampi(int(f[32]),-1,1)
+	belted = bool(f[33])
+	finished = bool(f[34])
+	speed = f[35]
+	motion[0] = Vector2(f[36],f[37])
+	hit = [f[38],f[39]]
+	punch = [f[40],f[41]]
+	pulling = [bool(f[42]),bool(f[43])]
+	save_error = bool(f[44])
+	last_frame = Time.get_ticks_msec()
+
+func simulate(dt: float) -> void:
+	var now := Time.get_ticks_msec()
+	if my == 0:
+		if now-last_move>450:
+			motion[1] = Vector2.ZERO
+		tick(dt)
+		if online and Engine.get_physics_frames()%2==0:
+			link.send("F",encode_state())
+	elif motion[1] != last_direction or now-last_sent>=33:
+		last_direction = motion[1]
+		last_sent = now
+		link.send("M",PackedFloat32Array([motion[1].x,motion[1].y]).to_byte_array())

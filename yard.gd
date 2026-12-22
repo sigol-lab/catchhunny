@@ -1,6 +1,4 @@
-extends "res://play.gd"
-
-const PORT := 27561
+extends "res://net/session.gd"
 var cam := Camera3D.new()
 var ui := CanvasLayer.new()
 var font := SystemFont.new()
@@ -13,21 +11,30 @@ var hint: Label
 var info: Label
 var ip: LineEdit
 var tags := []
-var my := 0
-var guest := 0
-var started := false
-var online := false
-var target := []
-var last_move := 0
+var code_field: LineEdit
+var host_button: Button
+var paste_button: Button
+var join_button: Button
+var manual_button: Button
+var manual: Panel
+var manual_note: Label
+var waiting_ui: Panel
+var wait_title: Label
+var wait_text: Label
+var code_label: Label
+var copy_button: Button
+var room_ui: Panel
+var room_status: Label
+var leave: Button
+var leave_until := 0
 var page := 0
-var last_action := 0
+var test_path := OS.get_environment("CH_TEST_INVITE")
 var args := OS.get_cmdline_user_args()
 var test := "--smoke" in args
 var test_phase := 0
 var test_clock := 0.0
 var test_age := 0.0
-var port := PORT
-var host_ips := ""
+
 
 func panel(x: int,y: int,w: int,h: int) -> Panel:
 	var box_ui := Panel.new()
@@ -81,7 +88,7 @@ func _ready() -> void:
 	create_game(false)
 	if test:
 		book.path = "user://test_"+str(OS.get_process_id())+".json"
-		port = 27562
+
 		players[0].position = players[1].position+Vector3.RIGHT
 		act(0,"pull")
 		var ok: bool = pulling[0]
@@ -94,21 +101,17 @@ func _ready() -> void:
 		reset_yard()
 		print("PASS pull, escape, punch")
 	sofa.freeze = true
-	menu = panel(55,108,464,490)
-	label_at(menu,"CATCH   /   HUNNY     •     01    빵집 이사",32,28,16,"a3542e")
-	label_at(menu,"Catch hunny",30,65,49)
-	label_at(menu,"소파 양쪽을 잡고, 함께 트럭까지!",32,147,20)
-	btn(menu,"우리 집 열기    ·    1P",32,204,400,host_game)
-	label_at(menu,"같은 네트워크에서 방을 연 PC의 IPv4 주소",32,279,16)
-	ip = LineEdit.new()
-	ip.position = Vector2(32,317)
-	ip.size = Vector2(242,46)
-	ip.placeholder_text = "192.168.0.12"
-	ip.add_theme_font_size_override("font_size",18)
-	menu.add_child(ip)
-	btn(menu,"접속   ·   2P",285,317,147,join_game)
-	info = label_at(menu,"각자 PC 한 대와 키보드가 필요해요.",32,394,16,"7b553d")
-	ip.text_submitted.connect(func(_s): join_game())
+	init_link()
+	invitation_ready.connect(show_invite)
+	joined.connect(enter)
+	waiting_again.connect(show_again)
+	left.connect(show_menu)
+	book_changed.connect(refresh_book)
+	build_menu()
+	room_ui = panel(965,648,295,58)
+	room_status = label_at(room_ui,"",18,17,16,"24645e")
+	leave = btn(room_ui,"방 나가기",155,6,128,leave_button)
+	room_ui.hide()
 	hud = panel(20,18,1240,82)
 	hud.hide()
 	hint = label_at(hud,"",22,11,20)
@@ -132,98 +135,171 @@ func _ready() -> void:
 	label_at(ledger,"공동 상점    ·    구매 즉시 두 사람에게 적용",28,420,19)
 	for i in 3:
 		btn(ledger,Wallet.ITEMS[i]+"  "+str(Wallet.COST[i]),28+237*i,471,228,buy.bind(i))
-	multiplayer.peer_connected.connect(connected)
-	multiplayer.peer_disconnected.connect(disconnected)
-	multiplayer.connection_failed.connect(failed)
-	multiplayer.server_disconnected.connect(lost)
 	if "--capture" in args:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://preview.png")
 		get_tree().quit()
-	if "--host" in args:
-		host_game()
-	if "--guest" in args:
-		ip.text = "127.0.0.1"
-		join_game()
+	if test and "--host" in args:
+		connecting(true,"" if "--internet" in args else "127.0.0.1")
+	if test and "--guest" in args:
+		connecting(false,FileAccess.get_file_as_string(test_path))
+
+func build_menu() -> void:
+	menu = panel(50,68,498,584)
+	label_at(menu,"CATCH   /   HUNNY      •      01    빵집 이사",32,29,16,"a3542e")
+	label_at(menu,"Catch hunny",28,60,52)
+	label_at(menu,"둘이 드는 소파 하나, 같이 꾸미는 우리 집.",32,148,19)
+	host_button = btn(menu,"온라인 방 만들기     ·     1P",32,203,434,host_game)
+	label_at(menu,"초대받았다면",32,279,17,"765240")
+	code_field = LineEdit.new()
+	code_field.placeholder_text = "초대 코드 붙여넣기"
+	code_field.max_length = 64
+	code_field.position = Vector2(32,313)
+	code_field.size = Vector2(434,46)
+	code_field.add_theme_font_override("font",font)
+	code_field.add_theme_font_size_override("font_size",16)
+	code_field.text_submitted.connect(func(_s): join_game())
+	menu.add_child(code_field)
+	paste_button = btn(menu,"붙여넣기",32,372,130,paste_code)
+	join_button = btn(menu,"참가하기     ·     2P",174,372,292,join_game)
+	info = label_at(menu,"방을 만든 사람의 PC에 가계부가 저장돼요.",32,445,16,"7b553d")
+	info.size.x = 440
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
+	label_at(menu,"온라인 2인   /   v0.3",302,521,15,"946849")
+	manual = panel(50,130,498,446)
+	manual.hide()
+	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)
+	label_at(manual,"자동 연결이 안 될 때만 사용하세요.\n다른 집이라면 호스트 쪽 UDP 27561을 전달한 뒤\n공인 IPv4를 입력하세요. 같은 집은 내부 IP면 돼요.",30,91,17)
+	ip = LineEdit.new()
+	ip.position = Vector2(30,204)
+	ip.size = Vector2(436,44)
+	ip.placeholder_text = "IPv4"
+	manual.add_child(ip)
+	manual_note = label_at(manual,"직접 연결 초대 코드에는 주소가 포함돼요.\n함께할 사람에게만 보내세요.",30,266,16,"9f4b31")
+	btn(manual,"돌아가기",30,357,135,func(): manual.hide(); menu.show())
+	btn(manual,"직접 연결 방 만들기",178,357,288,host_direct)
+	waiting_ui = panel(50,141,534,437)
+	waiting_ui.hide()
+	label_at(waiting_ui,"CATCH   /   HUNNY       •       ONLINE",30,32,15,"a3542e")
+	wait_title = label_at(waiting_ui,"둘만의 방을 준비하고 있어요",28,80,27)
+	wait_text = label_at(waiting_ui,"",31,149,17,"785743")
+	code_label = label_at(waiting_ui,"",31,223,19,"15685e")
+	copy_button = btn(waiting_ui,"초대 코드 복사",30,286,465,copy_code)
+	btn(waiting_ui,"처음으로",30,362,137,func(): leave_room())
+	label_at(waiting_ui,"코드는 함께할 사람에게만 보내세요",225,375,14,"805648")
+
+func paste_code() -> void:
+	code_field.text = DisplayServer.clipboard_get().strip_edges().left(64)
+	code_field.grab_focus()
+	code_field.caret_column = code_field.text.length()
+
+func show_direct() -> void:
+	menu.hide()
+	manual.show()
+	if ip.text.is_empty():
+		for addr in IP.get_local_addresses():
+			if addr.begins_with("192.168.") or addr.begins_with("10."):
+				ip.text = addr
+				break
+
+func host_direct() -> void:
+	if not ip.text.strip_edges().is_valid_ip_address() or ip.text.contains(":"):
+		manual_note.text = "올바른 IPv4 주소를 입력하세요."
+		return
+	connecting(true,ip.text.strip_edges())
 
 func host_game() -> void:
-	if started:
+	connecting(true,"")
+
+func join_game() -> void:
+	var text := code_field.text.strip_edges()
+	if text.is_empty():
+		info.text = "상대가 보내 준 코드를 먼저 붙여넣어 주세요."
+		code_field.grab_focus()
 		return
-	var peer := ENetMultiplayerPeer.new()
-	if test:
-		peer.set_bind_ip("127.0.0.1")
-	var status := peer.create_server(port,1)
-	if test: print('Host ',error_string(status))
-	if status != OK:
-		info.text = "방을 열지 못했어요. 중복 실행을 확인하세요."
-		return
-	multiplayer.multiplayer_peer = peer
-	host_ips = local_ip()
-	book.load_book()
-	decorate()
-	sofa.freeze = false
-	started = true
-	enter()
+	connecting(false,text)
+
+func connecting(host: bool, text: String) -> void:
+	code_field.release_focus()
+	ip.release_focus()
+	menu.hide()
+	manual.hide()
+	waiting_ui.show()
+	wait_title.text = "두 사람의 방을 만들고 있어요" if host else "초대장을 확인하고 있어요"
+	wait_text.text = "연결에 잠시 시간이 걸릴 수 있어요."
+	copy_button.hide()
+	code_label.text = ""
+	open_room(host,text)
+
+func show_invite() -> void:
+	wait_title.text = "같이할 사람을 초대하세요"
+	wait_text.text = "상대가 초대 코드를 붙여넣으면 바로 시작해요.\n이 화면을 닫으면 방도 사라져요."
+	copy_button.text = "초대 코드 복사"
+	code_label.text = room_code
+	copy_button.show()
+	if test and not test_path.is_empty():
+		var f := FileAccess.open(test_path,FileAccess.WRITE)
+		f.store_string(room_code)
+		f.close()
+
+func copy_code() -> void:
+	DisplayServer.clipboard_set(room_code)
+	copy_button.text = "복사했어요!  상대에게 보내 주세요"
+
+func show_again() -> void:
+	hud.hide()
+	ledger.hide()
+	room_ui.hide()
+	waiting_ui.show()
+	show_invite()
+	wait_title.text = "잠깐, 친구의 연결이 끊겼어요"
+	wait_text.text = "같은 코드를 쓰면 하던 곳에서 다시 시작해요."
 
 func enter() -> void:
 	menu.hide()
+	manual.hide()
+	waiting_ui.hide()
 	hud.show()
+	room_ui.show()
 	cam.size = 18
 	cam.position = Vector3(0,15,14)
+	page = 0
 	refresh_book()
 
-func join_game() -> void:
-	if started:
-		return
-	var addr := ip.text.strip_edges()
-	if not addr.is_valid_ip_address():
-		info.text = "방을 연 PC의 IP를 입력해 주세요."
-		return
-	var peer := ENetMultiplayerPeer.new()
-	var status := peer.create_client(addr,port)
-	if test: print('Guest ',error_string(status))
-	if status != OK:
-		failed()
-		return
-	sofa.freeze = true
-	my = 1
-	started = true
-	multiplayer.multiplayer_peer = peer
-	info.text = "연결하는 중…"
-	ip.release_focus()
-
-func connected(id: int) -> void:
-	if my == 0:
-		guest = id
-		online = true
-		sync_book()
-	else:
-		online = true
-		enter()
-
-func failed() -> void:
-	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	my = 0
-	started = false
-	info.text = "연결 실패. IP와 방 상태를 확인해 주세요."
-
-func disconnected(id: int) -> void:
-	if my == 0 and guest == id:
-		online = false
-		guest = 0
-		motion[1] = Vector2.ZERO
-		carried[1] = 0
-		pulling = [false,false]
-		speed = 0
-
-func lost() -> void:
-	online = false
-	target = []
+func show_menu(reason: String) -> void:
+	var messages := {
+		"code":"초대 코드가 맞지 않아요. 복사한 코드를 확인하세요.",
+		"version":"서로 같은 버전의 게임을 사용해 주세요.",
+		"full":"이미 두 명이 함께하고 있는 방이에요.",
+		"lost":"연결이 끊겼어요. 같은 코드로 다시 참가할 수 있어요.",
+		"address":"직접 연결 주소가 올바르지 않아요.",
+		"runtime":"실행 파일이 빠졌어요. ZIP 전체를 다시 풀어 주세요.",
+		"helper":"연결 도우미를 실행할 수 없어요. 실행 폴더를 확인하세요.",
+		"relay":"온라인 방 생성 실패. 잠시 뒤 다시 시도하거나 직접 연결을 사용하세요.",
+		"offline":"방이 닫혔거나 연결되지 않아요. 호스트에게 새 코드를 요청하세요.",
+		"port":"UDP 27561 사용 중입니다. 기존 방을 닫은 뒤 다시 시도하세요.",
+		"region":"지원하지 않는 중계 지역이에요. 직접 연결도 가능해요.",
+		"packet":"연결 데이터 오류. 같은 버전으로 다시 실행해 주세요."}
+	if test and reason and test_phase < 10:
+		print("FAIL connection: ",reason)
+		get_tree().quit(1)
 	hud.hide()
 	ledger.hide()
+	room_ui.hide()
+	manual.hide()
+	waiting_ui.hide()
 	menu.show()
-	failed()
-	info.text = "호스트 연결이 끊겼어요. 다시 접속할 수 있어요."
+	cam.size = 19
+	cam.position = Vector3(-4,14,12.4)
+	info.text = messages.get(reason,"방을 만든 사람의 PC에 가계부가 저장돼요.")
+
+func leave_button() -> void:
+	if Time.get_ticks_msec() < leave_until:
+		leave_until = 0
+		leave_room()
+	else:
+		leave_until = Time.get_ticks_msec()+3000
 
 func change_page(d: int) -> void:
 	page = clampi(page+d,0,maxi(0,ceili(book.data.rows.size()/7.0)-1))
@@ -248,66 +324,10 @@ func refresh_book() -> void:
 func buy(id: int) -> void:
 	request("buy"+str(id))
 
-func sync_book() -> void:
-	decorate()
-	refresh_book()
-	if guest:
-		receive_book.rpc_id(guest,book.data)
-
-@rpc("authority","call_remote","reliable")
-func receive_book(data: Dictionary) -> void:
-	book.data = data
-	page = 0
-	decorate()
-	refresh_book()
-
-func request(key: String) -> void:
-	if my == 0:
-		decide(0,key)
-	elif online:
-		command.rpc_id(1,key)
-
-func decide(i: int,key: String) -> void:
-	if key in ["buy0","buy1","buy2"]:
-		var id := int(key.right(1))
-		if book.record(i,id):
-			sync_book()
-		elif not book.writable or (id not in book.data.owned and book.data.cash >= Wallet.COST[id]):
-			save_error = true
-	else:
-		act(i,key)
-
-@rpc("any_peer","call_remote","reliable")
-func command(key: String) -> void:
-	if my != 0 or multiplayer.get_remote_sender_id()!=guest:
-		return
-	var now := Time.get_ticks_msec()
-	if now-last_action >= 50:
-		decide(1,key)
-		last_action = now
-
-@rpc("any_peer","call_remote","unreliable_ordered",1)
-func steer(dir: Vector2) -> void:
-	if my == 0 and multiplayer.get_remote_sender_id()==guest and dir.is_finite():
-		motion[1] = dir.limit_length()
-		last_move = Time.get_ticks_msec()
-
-@rpc("authority","call_remote","unreliable_ordered",2)
-func snapshot(s: Array) -> void:
-	target = s
-	carried = s[4]
-	seat = s[5]
-	driver = s[6]
-	belted = s[7]
-	finished = s[8]
-	speed = s[9]
-	motion[0] = s[10]
-	hit = s[11]
-	punch = s[12]
-	pulling = s[13]
-	save_error = s[14]
-
 func _unhandled_key_input(e: InputEvent) -> void:
+	if e.pressed and not e.echo and e.keycode==KEY_ESCAPE and waiting_ui.visible:
+		leave_room()
+		return
 	if not e.pressed or e.echo or not hud.visible:
 		return
 	if e.keycode == KEY_B or (ledger.visible and e.keycode == KEY_ESCAPE):
@@ -318,6 +338,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			request(keys[e.keycode])
 
 func _physics_process(dt: float) -> void:
+	link.poll()
 	if test:
 		smoke(dt)
 	if not hud.visible:
@@ -326,28 +347,14 @@ func _physics_process(dt: float) -> void:
 		motion[my] = Vector2.ZERO if ledger.visible else Vector2(
 			int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
 			int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).limit_length()
-	if my == 0:
-		if Time.get_ticks_msec()-last_move>350:
-			motion[1] = Vector2.ZERO
-		tick(dt)
-		if online and Engine.get_physics_frames()%2 == 0:
-			snapshot.rpc_id(guest,[players[0].transform,players[1].transform,truck.transform,sofa.transform,
-				carried,seat,driver,belted,finished,speed,motion[0],hit,punch,pulling,save_error])
-	elif online:
-		steer.rpc_id(1,motion[1])
-
-func local_ip() -> String:
-	var ips := []
-	for addr in IP.get_local_addresses():
-		if addr.begins_with("192.168.") or addr.begins_with("10.") or addr.begins_with("172."):
-			ips.append(addr)
-	return "  /  ".join(ips.slice(0,3))
+	if online:
+		simulate(dt)
 
 func prompt() -> String:
 	if save_error or not book.writable:
 		return "가계부 저장 오류  ·  호스트의 저장 폴더를 확인하세요"
-	if not online:
-		return "2P를 기다리는 중    •    내 IP   "+host_ips
+	if my==1 and Time.get_ticks_msec()-last_frame > 950:
+		return "상대의 신호를 기다리고 있어요…"
 	if finished:
 		return "빵집 도착!   +360꿀    •    B로 쇼핑하거나 R로 한 번 더 배송해요"
 	if seat[my]:
@@ -378,6 +385,8 @@ func _process(dt: float) -> void:
 			tag.hide()
 		return
 	hint.text = prompt()
+	room_status.text = quality
+	leave.text = "정말 나가기?" if Time.get_ticks_msec()<leave_until else "방 나가기"
 	var focus := players[my].position
 	if seat[my]:
 		focus = truck.position - truck.basis.z*2
@@ -391,7 +400,7 @@ func _process(dt: float) -> void:
 
 func smoke(dt: float) -> void:
 	test_age += dt
-	if test_age>23:
+	if test_age>65:
 		print("FAIL phase ",test_phase," ",sofa.position, " truck ",truck.position," wallet ",book.data)
 		get_tree().quit(1)
 		return

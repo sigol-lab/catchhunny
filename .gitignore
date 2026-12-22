@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 *.log
 *.png.import
+runtime/
+.packages/
+*.uid
+.tests/
+*.zip
