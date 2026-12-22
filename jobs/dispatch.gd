@@ -25,6 +25,7 @@ const FIELDS := {
 	"village":preload("res://jobs/village.gd"),
 	"machines":preload("res://jobs/machines.gd"),
 	"recycle":preload("res://jobs/recycle.gd"),
+	"depot":preload("res://jobs/depot.gd"),
 	"yard":preload("res://jobs/test_track.gd")}
 
 func configure_work(next: int, view_only: bool) -> void:

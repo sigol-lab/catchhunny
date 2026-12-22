@@ -30,6 +30,7 @@ SUITE = {
     "lag_hill": ("--hill", "--guest-driver", "--frames=7"),
     "site_rules": (),
     "recycle": (),
+    "depot": (),
     "repair": (),
     "repair_b": ("--alt",),
     "polish": (),
