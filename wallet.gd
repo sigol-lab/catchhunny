@@ -2,6 +2,8 @@ extends RefCounted
 
 const ITEMS := ["트럭 살구색 도장", "소파 민트색 커버", "커플 빨간 베레모"]
 const COST := [120, 90, 160]
+const JOBS := ["빵집 소파 배송","목장 트럭 세차","창고 앞 분리수거"]
+const PAY := [360,300,320]
 var path := "user://farm_v1.json"
 var data := {"cash":0, "owned":[], "rows":[]}
 var writable := true
@@ -19,10 +21,12 @@ func load_book() -> void:
 			return
 		writable = false
 
-func record(who: int, item: int) -> bool:
+func record(who: int, item: int, job := 0) -> bool:
 	if not writable or item < -1 or item >= ITEMS.size():
 		return false
-	var change: int = 360 if item == -1 else -COST[item]
+	if job < 0 or job >= JOBS.size():
+		return false
+	var change: int = PAY[job] if item == -1 else -COST[item]
 	if item >= 0 and (item in data.owned or data.cash + change < 0):
 		return false
 	var next := data.duplicate(true)
@@ -30,7 +34,7 @@ func record(who: int, item: int) -> bool:
 		next.owned.append(item)
 	next.cash += change
 	next.rows.push_front([Time.get_datetime_string_from_system(false,true),who,
-		"빵집 소파 배송" if item < 0 else ITEMS[item],change,next.cash])
+		JOBS[job] if item < 0 else ITEMS[item],change,next.cash])
 	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not file:
 		return false

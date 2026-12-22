@@ -1,0 +1,360 @@
+extends "res://play.gd"
+
+# Jobs share the same village, two characters and cashbook.
+enum Job { MOVE, WASH, CLEAN }
+const BIN_POSITIONS := [Vector3(-3.8,0,1.1), Vector3(3.8,0,1.1)]
+const LITTER_POINTS := [Vector2(-1,4),Vector2(1,4),Vector2(3,2.9),Vector2(-3,2.9),
+	Vector2(-1,-1.9),Vector2(1,-1.9),Vector2(-5.3,4.7),Vector2(5.3,4.7),
+	Vector2(4.2,-4.0),Vector2(-2.5,-3.6),Vector2(1.6,6.4),Vector2(-1.6,6.4)]
+const BIN_COLORS := ["3d956a","4486c8"]
+var job := Job.MOVE
+var votes := [-1,-1]
+var round_id := 0
+var guest_view := false
+var acting := [false,false]
+var wash_root: Node3D
+var spots := []
+var foam_mode := [true,false]
+var aiming := [-1,-1]
+var sprayers := []
+var jets := []
+var sprayed := [0.0,0.0]
+var wash_ground: Node3D
+var bins: Node3D
+var items: Array[RigidBody3D] = []
+var disposed := []
+var held := [-1,-1]
+var particle_time := 0.0
+var work_done := 0
+var bin_labels := []
+var retarget := [0.0,0.0]
+signal round_started
+
+func setup_work() -> void:
+	wash_root = group(truck)
+	wash_ground = group(self)
+	bins = group(self)
+	for side in SIDES:
+		for z in [-1.9,-0.8,0.09,1.18,2.03]:
+			var y := 1.04 if z<0 else 0.62
+			add_spot(Vector3(side*1.431,y,z),Vector3(side,0,0))
+		for z in [-1.31,1.18]:
+			add_spot(Vector3(side*(1.265 if z<0 else 1.415),1.8 if z<0 else 1.03,z),Vector3(side,0,0))
+		for x in [-0.98,-0.31,0.31,0.98]:
+			add_spot(Vector3(x,1.12 if side<0 else 0.65,side*2.618),Vector3(0,0,side))
+		add_spot(Vector3(side*0.5,1.79,-1.977),Vector3.FORWARD)
+		box(wash_ground,Vector3(side*2,0.02,-1.2),Vector3(0.18,0.025,7.7),MILK,0.0)
+		box(wash_ground,Vector3(0,0.02,-1.2+side*3.86),Vector3(4.18,0.025,0.14),MILK,0.0)
+		for i in 4:
+			ball(wash_ground,Vector3(side*(1.54+0.55*i),0.019,0.88-i*1.36),Vector3(3.1,0.023,2.56),"7cc4c8")
+	for i in 2:
+		var spray := group(self)
+		sprayers.append(spray)
+		box(spray,Vector3(0,-0.07,0),Vector3(0.15,0.35,0.19),DARK)
+		box(spray,Vector3(0,0.1,0.1),Vector3(0.28,0.26,0.52),"ebb443" if i==0 else "4798c9",0.09)
+		box(spray,Vector3(0,0.1,0.45),Vector3(0.12,0.12,0.44),DARK)
+		var particles := []
+		for j in 13:
+			particles.append(ball(self,Vector3.ZERO,Vector3.ONE*0.11,MILK))
+		jets.append(particles)
+		var bin := group(bins,BIN_POSITIONS[i])
+		box(bin,Vector3(0,0.58,0),Vector3(1.12,1.18,1.07),BIN_COLORS[i],0.135)
+		box(bin,Vector3(0,1.19,0),Vector3(1.23,0.14,1.16),MILK)
+		box(bin,Vector3(0,1.26,0),Vector3(0.99,0.06,0.88),DARK)
+		for side in SIDES:
+			ball(bin,Vector3(side*0.48,0.15,0),Vector3(0.23,0.38,0.39),DARK)
+		var signboard := Label3D.new()
+		bin.add_child(signboard)
+		bin_labels.append(signboard)
+		signboard.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		signboard.text = "종이" if i==0 else "캔"
+		signboard.position.y = 1.63
+		signboard.pixel_size = 0.008
+		signboard.font_size = 38
+		signboard.outline_size = 12
+		signboard.outline_modulate = Color(BIN_COLORS[i])
+		var label_font := SystemFont.new()
+		label_font.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
+		signboard.font = label_font
+	for j in LITTER_POINTS.size():
+		var obj := RigidBody3D.new()
+		add_child(obj)
+		items.append(obj)
+		obj.mass = 1.3
+		obj.angular_damp = 2
+		obj.linear_damp = 0.45
+		obj.continuous_cd = true
+		obj.collision_mask = 1|2|16
+		solid(obj,Vector3.ZERO,Vector3(0.45,0.57,0.45))
+		if j%2 == 0:
+			box(obj,Vector3.ZERO,Vector3(0.54,0.55,0.48),"e2b061",0.05)
+			box(obj,Vector3.ZERO,Vector3(0.16,0.568,0.50),BIN_COLORS[0])
+			box(obj,Vector3(0,0.07,0.255),Vector3(0.37,0.18,0.024),MILK)
+		else:
+			cylinder(obj,Vector3.ZERO,0.22,0.55,BIN_COLORS[1])
+			for side in SIDES:
+				cylinder(obj,Vector3(0,side*0.258,0),0.229,0.065,"b6c5cd")
+			cylinder(obj,Vector3.ZERO,0.222,0.13,MILK)
+		disposed.append(false)
+	configure_work(0,false)
+
+func cylinder(n: Node3D, p: Vector3, radius: float, height: float, color: String) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 24
+	return piece(n,mesh,p,color)
+
+func add_spot(p: Vector3, normal: Vector3) -> void:
+	var mark := group(wash_root,p)
+	mark.rotation.y = atan2(normal.x,normal.z)
+	var mud := group(mark)
+	var bubble := group(mark)
+	for j in 5:
+		var a := j*TAU/5
+		var size := 0.22+0.071*(j%3)
+		ball(mud,Vector3(sin(a)*0.14,cos(a)*0.11,0),Vector3(size,size*0.94,0.08),"76422d" if j%2 else "995735")
+		ball(bubble,Vector3(sin(a)*0.17,cos(a)*0.13,0.065),Vector3(size,size,0.19),"b5e4fa" if j%2 else "ffffff")
+	spots.append({"p":p,"normal":normal,"mud":mud,"bubble":bubble,"value":0.0})
+
+func configure_work(next: int, view_only: bool) -> void:
+	guest_view = view_only
+	job = next
+	votes = [-1,-1]
+	work_done = 0
+	acting = [false,false]
+	aiming = [-1,-1]
+	sprayed = [0.0,0.0]
+	foam_mode = [true,false]
+	held = [-1,-1]
+	reset_yard()
+	wash_root.visible = job==Job.WASH
+	wash_ground.visible = job==Job.WASH
+	bins.visible = job==Job.CLEAN
+	sofa.visible = job==Job.MOVE
+	sofa.freeze = view_only or job!=Job.MOVE
+	sofa.collision_layer = 4 if job==Job.MOVE else 0
+	if job!=Job.MOVE:
+		sofa.position = Vector3(0,-20,0)
+		truck.position.z = -1.2 if job==Job.WASH else -10
+	for k in 2:
+		if job==Job.WASH:
+			players[k].position = Vector3(SIDES[k]*2.56,0.08,1.5)
+	for spot in spots:
+		spot.value = 0.0
+	for j in items.size():
+		var obj := items[j]
+		disposed[j] = false
+		obj.freeze = true
+		obj.visible = job==Job.CLEAN
+		obj.collision_layer = 16 if job==Job.CLEAN else 0
+		obj.position = Vector3(LITTER_POINTS[j].x,0.45,LITTER_POINTS[j].y)
+		obj.rotation = Vector3(0,j*1.2,0)
+		obj.linear_velocity = Vector3.ZERO
+		obj.angular_velocity = Vector3.ZERO
+		obj.freeze = view_only or job!=Job.CLEAN
+		obj.sleeping = false
+	round_started.emit()
+
+func vote(i: int, next: int) -> void:
+	if next<0 or next>=Wallet.JOBS.size():
+		return
+	votes[i] = -1 if votes[i]==next else next
+	if votes[0] >= 0 and votes[0]==votes[1]:
+		round_id += 1
+		configure_work(next,false)
+
+func act(i: int, key: String) -> void:
+	if key=="reset":
+		vote(i,job)
+		return
+	if job==Job.MOVE:
+		super.act(i,key)
+		return
+	if hit[i]>0.22:
+		return
+	if job==Job.WASH and key=="ride":
+		foam_mode[i] = not foam_mode[i]
+		return
+	if job==Job.CLEAN and key in ["grab","ride"]:
+		clean_action(i,key=="ride")
+		return
+	if key in ["punch","jump","pull"]:
+		super.act(i,key)
+
+func pay_work(i: int) -> void:
+	if finished or save_error:
+		return
+	finished = book.record(i,-1,job)
+	save_error = not finished
+	if finished:
+		sync_book()
+
+func tick(dt: float) -> void:
+	if job==Job.MOVE:
+		super.tick(dt)
+		return
+	for i in 2:
+		walk(i,dt)
+	if job==Job.WASH:
+		wash_tick(dt)
+	elif job==Job.CLEAN:
+		clean_tick()
+
+func washer_target(i: int) -> int:
+	var from := truck.to_local(players[i].position+Vector3.UP*1.05)
+	var best := 3.95
+	var index := -1
+	for k in spots.size():
+		var entry: Dictionary = spots[k]
+		if (foam_mode[i] and entry.value>=1.0) or (not foam_mode[i] and (entry.value<1.0 or entry.value>=2)):
+			continue
+		var vector: Vector3 = from - entry.p
+		if vector.dot(entry.normal)<0.04:
+			continue
+		var cost := vector.length() - (0.36 if aiming[i]==k else 0.0)
+		if cost<best:
+			best = cost
+			index = k
+	return index
+
+func wash_tick(dt: float) -> void:
+	for i in 2:
+		sprayed[i] = maxf(0,sprayed[i]-dt)
+		aiming[i] = washer_target(i)
+		if not acting[i] or hit[i]>0.25 or pulling[i]:
+			continue
+		var p := players[i]
+		var idx: int = aiming[i]
+		var direction := p.basis.z
+		if idx>=0:
+			var entry: Dictionary = spots[idx]
+			direction = p.position.direction_to(truck.to_global(entry.p))
+			p.rotation.y = atan2(direction.x,direction.z)
+			var threshold := 1.0 if foam_mode[i] else 2.0
+			entry.value = minf(threshold,entry.value+dt*2.15)
+			if entry.value>=2.0:
+				work_done += 1
+				if work_done==spots.size():
+					pay_work(i)
+		impulses[i] -= p.basis.z*dt*1.25
+		var other := 1-i
+		var gap := players[other].position-p.position
+		if gap.length()<3.6 and gap.normalized().dot(p.basis.z)>0.89 and (idx<0 or gap.length()<p.position.distance_to(truck.to_global(spots[idx].p))):
+			impulses[other] += p.basis.z*dt*14
+			sprayed[other] = 0.65
+
+func closest_item(i: int) -> int:
+	var dist := 1.66
+	var best := -1
+	for j in items.size():
+		if disposed[j] or held.has(j):
+			continue
+		var d := (players[i].position+Vector3.UP*0.56).distance_to(items[j].position)
+		if d < dist:
+			best = j
+			dist = d
+	return best
+
+func clean_action(i: int, throwing: bool) -> void:
+	var p := players[i]
+	var j: int = held[i]
+	if j<0:
+		j = closest_item(i)
+		if j>=0:
+			held[i] = j
+			items[j].freeze = true
+			items[j].collision_layer = 0
+		return
+	var dest: Vector3 = BIN_POSITIONS[j%2]
+	var obj := items[j]
+	var dist := p.position.distance_to(dest)
+	held[i] = -1
+	if dist<1.72:
+		disposed[j] = true
+		obj.visible = false
+		work_done += 1
+		if work_done==items.size():
+			pay_work(i)
+		return
+	obj.freeze = false
+	obj.collision_layer = 16
+	obj.sleeping = false
+	if throwing and dist<5.6:
+		var t := 0.75
+		var aim := dest+Vector3.UP*1.39
+		obj.linear_velocity = (aim-obj.position)/t+Vector3.UP*(4.9*t)
+		obj.linear_damp = 0
+	else:
+		obj.linear_velocity = p.basis.z*(4.8 if throwing else 0.5)+Vector3.UP*(2.7 if throwing else 0.1)
+	obj.angular_velocity = Vector3(0,1.5,2.8)
+	collector = i
+
+func clean_tick() -> void:
+	for i in 2:
+		if held[i]>=0:
+			var p := players[i]
+			items[held[i]].position = p.position+Vector3.UP*0.94+p.basis.z*0.65
+			if hit[i]>0.4 or pulling[1-i]:
+				clean_action(i,false)
+	for j in items.size():
+		var obj := items[j]
+		if disposed[j] or held.has(j):
+			continue
+		var d := obj.position-Vector3(BIN_POSITIONS[j%2])
+		if Vector2(d.x,d.z).length()<0.78 and d.y<1.66 and obj.linear_velocity.y<0:
+			disposed[j] = true
+			work_done += 1
+			obj.freeze = true
+			obj.visible = false
+			obj.collision_layer = 0
+			if work_done==items.size():
+				pay_work(maxi(collector,0))
+		elif absf(obj.position.x)>7.72 or obj.position.z>9.5 or obj.position.z < -14 or obj.position.y < -1:
+			obj.position = Vector3(LITTER_POINTS[j].x,0.68,LITTER_POINTS[j].y)
+			obj.linear_velocity = Vector3.ZERO
+			obj.angular_velocity = Vector3.ZERO
+
+func animate(dt: float) -> void:
+	super.animate(dt)
+	particle_time += dt
+	for i in 2:
+		var gun: Node3D = sprayers[i]
+		gun.visible = job==Job.WASH
+		var p := players[i]
+		if gun.visible:
+			gun.transform = p.transform
+			gun.position += Vector3.UP*0.83+p.basis.z*0.43+p.basis.x*0.31
+			var destination := gun.position+p.basis.z*4.0
+			if aiming[i] >=0:
+				destination = truck.to_global(spots[aiming[i]].p)
+			gun.look_at(destination,Vector3.UP,true)
+		for k in jets[i].size():
+			var drop: MeshInstance3D = jets[i][k]
+			drop.visible = gun.visible and acting[i] and hit[i]<0.25 and not pulling[i]
+			if drop.visible:
+				var end := gun.position+gun.basis.z*4.3
+				if aiming[i]>=0:
+					end = truck.to_global(spots[aiming[i]].p)
+				var t := fposmod(particle_time*2.7+k/13.0,1)
+				drop.position = (gun.position+gun.basis.z*0.5).lerp(end,t)
+				drop.position += Vector3(sin(k*3.0),cos(k*4.0),sin(k*7.0))*t*0.14
+				drop.scale = Vector3.ONE*(0.09+0.08*t if foam_mode[i] else 0.087)
+				drop.material_override = paint("f5ffff" if foam_mode[i] else "51c9ee")
+	if job==Job.WASH:
+		for mark in spots:
+			mark.mud.visible = mark.value<1.0
+			mark.bubble.visible = mark.value>=1.0 and mark.value<2
+			mark.mud.scale = Vector3.ONE * maxf(0.05,1.0-mark.value*0.5)
+			mark.bubble.scale = Vector3.ONE * maxf(0.05,2.0-mark.value)
+	if job==Job.CLEAN:
+		for j in items.size():
+			items[j].visible = not disposed[j]
+
+func hand_task(i: int,k: int) -> Vector3:
+	if job==Job.CLEAN and held[i]>=0:
+		return items[held[i]].position+players[i].basis.x*SIDES[k]*0.27
+	if job==Job.WASH and not pulling[i] and punch[i]<0.31:
+		return sprayers[i].position+sprayers[i].basis.z*(0.32 if k==0 else 0.03)
+	return Vector3.INF

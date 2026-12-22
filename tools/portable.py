@@ -13,7 +13,8 @@ def build(godot: Path, out: Path, cache: Path):
     out.mkdir(parents=True, exist_ok=True)
     files = ["yard.gd", "yard.tscn", "play.gd", "wallet.gd", "art.gd",
              "town.gd", "project.godot", "PLAY.md", "net/room_link.gd",
-             "net/session.gd", "net/room.py"]
+             "net/session.gd", "net/room.py", "camera_rig.gd", "work.gd", "album.gd", "audio.gd"]
+    files += [p.relative_to(root).as_posix() for p in sorted((root / "sounds").glob("*.wav"))]
     for name in files:
         (out / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(root / name, out / name)

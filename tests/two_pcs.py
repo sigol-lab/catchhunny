@@ -34,7 +34,7 @@ def run(godot, project, internet=False, scenario="move", render=False):
                     raise RuntimeError("Could not create invitation")
                 time.sleep(.08)
             start("guest")
-            limit = time.monotonic() + 74
+            limit = time.monotonic() + 112
             while any(p.poll() is None for p in procs):
                 if any(p.poll() not in (None, 0) for p in procs):
                     raise RuntimeError("Child failed")

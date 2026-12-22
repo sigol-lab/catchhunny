@@ -1,10 +1,17 @@
 extends "res://net/session.gd"
-var cam := Camera3D.new()
+var cam := preload("res://camera_rig.gd").new()
 var ui := CanvasLayer.new()
+var sound := preload("res://audio.gd").new()
+var album := preload("res://album.gd").new()
 var font := SystemFont.new()
 var menu: Panel
 var hud: Panel
 var ledger: Panel
+var board: Panel
+var job_buttons := []
+var board_note: Label
+var task_button: Button
+var keys_label: Label
 var rows: Label
 var cash: Label
 var hint: Label
@@ -34,6 +41,9 @@ var test := "--smoke" in args
 var test_phase := 0
 var test_clock := 0.0
 var test_age := 0.0
+var step_index := 0
+var since_action := 0.0
+var work_test := "--scenario=work" in args
 
 
 func panel(x: int,y: int,w: int,h: int) -> Panel:
@@ -72,20 +82,20 @@ func btn(base: Node, s: String, x: int,y: int,w: int, fn: Callable) -> Button:
 		style.bg_color = Color("226b64" if key == "normal" else "bd5834")
 		style.set_corner_radius_all(11)
 		b.add_theme_stylebox_override(key,style)
+	b.pressed.connect(sound.cue.bind("click",-25.0))
 	b.pressed.connect(fn)
 	base.add_child(b)
 	return b
 
 func _ready() -> void:
 	font.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
+	add_child(sound)
+	sound.setup()
 	add_child(ui)
 	add_child(cam)
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	cam.size = 19
-	cam.position = Vector3(-4,14,12.4)
-	cam.rotation_degrees.x = -46
+	cam.menu_pose()
 	create_game(false)
+	setup_work()
 	if test:
 		book.path = "user://test_"+str(OS.get_process_id())+".json"
 
@@ -108,14 +118,15 @@ func _ready() -> void:
 	left.connect(show_menu)
 	book_changed.connect(refresh_book)
 	build_menu()
-	room_ui = panel(965,648,295,58)
-	room_status = label_at(room_ui,"",18,17,16,"24645e")
-	leave = btn(room_ui,"방 나가기",155,6,128,leave_button)
+	room_ui = panel(789,648,471,58)
+	task_button = btn(room_ui,"의뢰 선택  Tab",12,6,151,toggle_board)
+	room_status = label_at(room_ui,"",180,17,16,"24645e")
+	leave = btn(room_ui,"방 나가기",331,6,128,leave_button)
 	room_ui.hide()
 	hud = panel(20,18,1240,82)
 	hud.hide()
 	hint = label_at(hud,"",22,11,20)
-	label_at(hud,"WASD  이동·운전     F  잡기/놓기     E  탑승/하차     G  펀치     H  머리채     Space  점프     R  재시작",22,48,15,"725749")
+	keys_label = label_at(hud,"WASD  이동·운전     F  잡기/놓기     E  탑승/하차     G  펀치     H  머리채     Space  점프     R  재시작",22,48,15,"725749")
 	cash = label_at(hud,"",940,25,20,"17635b")
 	btn(hud,"가계부  B",1101,18,120,toggle_book)
 	for i in 2:
@@ -135,23 +146,132 @@ func _ready() -> void:
 	label_at(ledger,"공동 상점    ·    구매 즉시 두 사람에게 적용",28,420,19)
 	for i in 3:
 		btn(ledger,Wallet.ITEMS[i]+"  "+str(Wallet.COST[i]),28+237*i,471,228,buy.bind(i))
+	build_board()
+	add_child(album)
+	album.setup(self)
+	round_started.connect(show_work)
 	if "--capture" in args:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://preview.png")
+		online = true
+		quality = "시점 미리보기"
+		enter()
+		cam.follow(self,1.0)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://.tests/game.png")
+		album.folder = "res://.tests/album"
+		await album.capture("우리 둘의 하루")
+		for j in [1,2]:
+			configure_work(j,false)
+			cam.follow(self,1)
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("res://.tests/job%d.png"%j)
+		board.show()
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://.tests/board.png")
 		get_tree().quit()
 	if test and "--host" in args:
 		connecting(true,"" if "--internet" in args else "127.0.0.1")
 	if test and "--guest" in args:
 		connecting(false,FileAccess.get_file_as_string(test_path))
 
+func build_board() -> void:
+	board = panel(169,124,942,495)
+	board.hide()
+	label_at(board,"오늘은 어떤 일을 할까요?",32,24,31)
+	label_at(board,"두 사람의 선택이 같으면 현장이 바뀌어요. 진행 중이던 작업은 처음부터 시작해요.",34,83,16,"785548")
+	btn(board,"닫기",810,24,99,toggle_board)
+	var descriptions := [
+		"소파 양끝을 들고 트럭에 실어요.\n빵집의 러그 위에 내려놓으세요.",
+		"진흙 위에 하얀 거품을 내고\n두 사람이 함께 헹궈요.",
+		"초록색 종이와 파란색 캔을\n같은 색 통에 던져 넣어요."]
+	for j in Wallet.JOBS.size():
+		var x := 34+300*j
+		label_at(board,"0%d     /     %d 꿀"%[j+1,Wallet.PAY[j]],x,147,18,"b35a32")
+		label_at(board,Wallet.JOBS[j],x,194,24)
+		label_at(board,descriptions[j],x,250,16)
+		var b := btn(board,"고르기",x,337,267,select_job.bind(j))
+		job_buttons.append(b)
+	board_note = label_at(board,"",34,424,18,"24645e")
+
+func toggle_board() -> void:
+	album.screen.hide()
+	cam.release_cursor()
+	ledger.hide()
+	board.visible = not board.visible
+
+func select_job(index: int) -> void:
+	request("vote"+str(index))
+
+func show_work() -> void:
+	album.screen.hide()
+	board.hide()
+	ledger.hide()
+	cam.center()
+	cam.fresh = true
+
+func work_ui() -> void:
+	if votes[1-my]>=0 and votes[1-my]<Wallet.JOBS.size():
+		board_note.text = "상대가 고른 일    ·    "+Wallet.JOBS[votes[1-my]]
+	elif votes[my]>=0:
+		board_note.text = "상대가 선택할 때까지 기다려요.   선택한 버튼을 다시 누르면 취소돼요."
+	else:
+		board_note.text = "둘 다 같은 일을 선택하면 시작합니다."
+	for i in job_buttons.size():
+		job_buttons[i].text = "선택 취소" if votes[my]==i else ("같이 시작" if votes[1-my]==i else ("다시 하기" if i==job else "고르기"))
+	if votes[1-my]>=0:
+		task_button.text = "의뢰 도착!  Tab"
+	else:
+		task_button.text = "의뢰 선택  Tab"
+	if job==Job.WASH:
+		keys_label.text = "F 꾹  분사     E  거품·물 전환      WASD  이동      우클릭 드래그  시점      V  내려다보기      C  시점 복원"
+	elif job==Job.CLEAN:
+		keys_label.text = "F  집기·놓기     E  던지기     WASD  이동      우클릭 드래그  시점      V  내려다보기      C  시점 복원"
+	else:
+		keys_label.text = "WASD  이동·운전     F  잡기     E  탑승     G·H  장난     Space  점프     우클릭  시점     V  전환     C  복원"
+
+func work_hint() -> String:
+	if job==Job.WASH:
+		var mode := "거품" if foam_mode[my] else "맑은 물"
+		var tip := "가까운 진흙에 F를 꾹 눌러요" if foam_mode[my] else "하얀 거품을 F로 헹궈요"
+		if aiming[my]<0:
+			tip = "다른 쪽으로 이동하거나 E로 분사를 바꿔요"
+		return "%d / %d    세차    •    %s    %s"%[work_done,spots.size(),mode,tip]
+	if job==Job.CLEAN:
+		var item: int = held[my]
+		var tip := "물건 옆에서 F로 집으세요"
+		if item>=0:
+			tip = ("초록 종이통" if item%2==0 else "파란 캔 수거함")+" 앞에서 F로 넣거나 E로 던져요"
+		return "%d / %d    분리수거    •    %s"%[work_done,items.size(),tip]
+	return ""
+
+func style_input(field: LineEdit) -> void:
+	var style := StyleBoxFlat.new()
+	style.set_corner_radius_all(11)
+	style.set_border_width_all(2)
+	style.border_color = Color("dfccab")
+	style.bg_color = Color("fffdf7")
+	style.content_margin_left = 14
+	style.content_margin_right = 12
+	field.add_theme_stylebox_override("normal",style)
+	var active := style.duplicate() as StyleBoxFlat
+	active.border_color = Color(TEAL)
+	field.add_theme_stylebox_override("focus",active)
+	field.add_theme_color_override("font_color",Color(DARK))
+	field.add_theme_color_override("font_placeholder_color",Color("846c5d"))
+	field.add_theme_color_override("caret_color",Color(TEAL))
+	field.add_theme_font_override("font",font)
+
 func build_menu() -> void:
 	menu = panel(50,68,498,584)
-	label_at(menu,"CATCH   /   HUNNY      •      01    빵집 이사",32,29,16,"a3542e")
+	label_at(menu,"CATCH   /   HUNNY      •      우리 동네 심부름센터",32,29,16,"a3542e")
 	label_at(menu,"Catch hunny",28,60,52)
 	label_at(menu,"둘이 드는 소파 하나, 같이 꾸미는 우리 집.",32,148,19)
 	host_button = btn(menu,"온라인 방 만들기     ·     1P",32,203,434,host_game)
 	label_at(menu,"초대받았다면",32,279,17,"765240")
 	code_field = LineEdit.new()
+	style_input(code_field)
 	code_field.placeholder_text = "초대 코드 붙여넣기"
 	code_field.max_length = 64
 	code_field.position = Vector2(32,313)
@@ -166,12 +286,13 @@ func build_menu() -> void:
 	info.size.x = 440
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
-	label_at(menu,"온라인 2인   /   v0.3",302,521,15,"946849")
+	label_at(menu,"온라인 2인   /   v0.4",302,521,15,"946849")
 	manual = panel(50,130,498,446)
 	manual.hide()
 	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)
 	label_at(manual,"자동 연결이 안 될 때만 사용하세요.\n다른 집이라면 호스트 쪽 UDP 27561을 전달한 뒤\n공인 IPv4를 입력하세요. 같은 집은 내부 IP면 돼요.",30,91,17)
 	ip = LineEdit.new()
+	style_input(ip)
 	ip.position = Vector2(30,204)
 	ip.size = Vector2(436,44)
 	ip.placeholder_text = "IPv4"
@@ -248,8 +369,10 @@ func copy_code() -> void:
 	copy_button.text = "복사했어요!  상대에게 보내 주세요"
 
 func show_again() -> void:
+	cam.release_cursor()
 	hud.hide()
 	ledger.hide()
+	board.hide()
 	room_ui.hide()
 	waiting_ui.show()
 	show_invite()
@@ -262,8 +385,7 @@ func enter() -> void:
 	waiting_ui.hide()
 	hud.show()
 	room_ui.show()
-	cam.size = 18
-	cam.position = Vector3(0,15,14)
+	cam.start_view()
 	page = 0
 	refresh_book()
 
@@ -286,12 +408,12 @@ func show_menu(reason: String) -> void:
 		get_tree().quit(1)
 	hud.hide()
 	ledger.hide()
+	board.hide()
 	room_ui.hide()
 	manual.hide()
 	waiting_ui.hide()
 	menu.show()
-	cam.size = 19
-	cam.position = Vector3(-4,14,12.4)
+	cam.menu_pose()
 	info.text = messages.get(reason,"방을 만든 사람의 PC에 가계부가 저장돼요.")
 
 func leave_button() -> void:
@@ -306,6 +428,9 @@ func change_page(d: int) -> void:
 	refresh_book()
 
 func toggle_book() -> void:
+	album.screen.hide()
+	board.hide()
+	cam.release_cursor()
 	ledger.visible = not ledger.visible
 	page = 0
 	refresh_book()
@@ -324,15 +449,41 @@ func refresh_book() -> void:
 func buy(id: int) -> void:
 	request("buy"+str(id))
 
+func _input(e: InputEvent) -> void:
+	if hud and hud.visible and not ledger.visible and not board.visible and not album.screen.visible:
+		cam.control(e)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and cam:
+		cam.release_cursor()
+
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e.pressed and not e.echo and e.keycode==KEY_ESCAPE and waiting_ui.visible:
 		leave_room()
 		return
 	if not e.pressed or e.echo or not hud.visible:
 		return
+	if e.keycode==KEY_M:
+		album.announce(sound.cycle())
+		return
+	if e.keycode == KEY_J or (album.screen.visible and e.keycode==KEY_ESCAPE):
+		album.toggle()
+		return
+	if album.screen.visible:
+		return
+	if e.keycode == KEY_P:
+		album.manual()
+		return
+	if e.keycode == KEY_TAB or (board.visible and e.keycode == KEY_ESCAPE):
+		toggle_board()
+		return
 	if e.keycode == KEY_B or (ledger.visible and e.keycode == KEY_ESCAPE):
 		toggle_book()
-	elif not ledger.visible:
+	elif not ledger.visible and not board.visible:
+		if e.keycode==KEY_R:
+			toggle_board()
+			select_job(job)
+			return
 		var keys := {KEY_F:"grab",KEY_G:"punch",KEY_H:"pull",KEY_E:"ride",KEY_SPACE:"jump",KEY_R:"reset"}
 		if keys.has(e.keycode):
 			request(keys[e.keycode])
@@ -344,9 +495,11 @@ func _physics_process(dt: float) -> void:
 	if not hud.visible:
 		return
 	if not test:
-		motion[my] = Vector2.ZERO if ledger.visible else Vector2(
+		acting[my] = not ledger.visible and not board.visible and not album.screen.visible and Input.is_key_pressed(KEY_F)
+		var stick := Vector2.ZERO if ledger.visible or board.visible or album.screen.visible else Vector2(
 			int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
 			int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).limit_length()
+		motion[my] = cam.movement(stick,seat[my])
 	if online:
 		simulate(dt)
 
@@ -356,11 +509,28 @@ func prompt() -> String:
 	if my==1 and Time.get_ticks_msec()-last_frame > 950:
 		return "상대의 신호를 기다리고 있어요…"
 	if finished:
-		return "빵집 도착!   +360꿀    •    B로 쇼핑하거나 R로 한 번 더 배송해요"
+		return "%s 완료!   +%d꿀    •    B로 쇼핑하거나 Tab으로 다음 일을 골라요"%[Wallet.JOBS[job],Wallet.PAY[job]]
+	if job!=Job.MOVE:
+		return work_hint()
+	if parked:
+		if seat[my]:
+			return "주차 완료!    •    E로 내려서 트럭 양쪽에 서세요"
+		if belted:
+			return "두 사람이 모두 내리면 고정 벨트가 풀려요"
+		if not carried[my]:
+			return "F로 소파를 다시 잡고 트럭 뒤 주황색 러그로 옮겨요"
+		if not carried[1-my]:
+			return "상대가 반대쪽을 잡을 때까지 기다려요"
+		var offset := RUG-sofa.position
+		if absf(offset.x)<1.1 and absf(offset.z)<0.95:
+			return "러그 위예요!  둘 다 멈추고 F로 살짝 내려놓으세요"
+		var stick := Vector2(offset.x,offset.z).rotated(0 if cam.elevated else cam.yaw)
+		var direction := ("D" if stick.x>0 else "A") if absf(stick.x)>absf(stick.y) else ("W" if stick.y<0 else "S")
+		return "함께 %s 방향으로    •    주황색 러그까지 %.1f m"%[direction,stick.length()]
 	if seat[my]:
 		if my != driver:
 			return "조수석    •    정차 후 E로 내려요"
-		return "운전석    •    W 가속   S 후진   A/D 조향    |    초록 깃발 사이에 정차하세요" if belted else "정차 후 E로 내려서 먼저 소파를 실어 주세요"
+		return "W 가속   S 후진   A/D 조향   Space 경적   •   초록 깃발 사이에 정차하세요" if belted else "정차 후 E로 내려서 먼저 소파를 실어 주세요"
 	if belted:
 		return "고정 완료!    •    트럭 옆에서 E로 탑승하세요. 먼저 탄 사람이 운전해요"
 	if carried[my]:
@@ -370,7 +540,8 @@ func prompt() -> String:
 		if absf(dz)<0.65:
 			return "지금!   이동을 멈추고 둘 다 F로 내려놓으세요"
 		var toward := truck.global_position - sofa.global_position + truck.basis.z*1.05
-		var key := ("D" if toward.x>0 else "A") if absf(toward.x)>absf(toward.z) else ("W" if toward.z<0 else "S")
+		var relative := Vector2(toward.x,toward.z).rotated(0 if cam.elevated else cam.yaw)
+		var key := ("D" if relative.x>0 else "A") if absf(relative.x)>absf(relative.y) else ("W" if relative.y<0 else "S")
 		return "함께 %s로 트럭 양옆을 따라 걸어요    •    적재함 중심까지 %.1f m"%[key,Vector2(toward.x,toward.z).length()]
 	return "소파 양끝의 노란 점 옆에서 각자 F를 눌러요    •    첫 배송  360꿀"
 
@@ -380,33 +551,34 @@ func _process(dt: float) -> void:
 		for i in 4:
 			nodes[i].transform = nodes[i].transform.interpolate_with(target[i],1-exp(-24*dt))
 	animate(dt)
+	album.react(self)
+	sound.hear(self)
 	if not hud.visible:
 		for tag in tags:
 			tag.hide()
 		return
+	work_ui()
 	hint.text = prompt()
 	room_status.text = quality
 	leave.text = "정말 나가기?" if Time.get_ticks_msec()<leave_until else "방 나가기"
-	var focus := players[my].position
-	if seat[my]:
-		focus = truck.position - truck.basis.z*2
-	elif not belted:
-		focus = focus.lerp(sofa.position,0.32) + Vector3(0,0,-1.55)
-	cam.position = cam.position.lerp(focus+Vector3(0,15,14),1-exp(-6*dt))
+	cam.follow(self,dt)
 	for i in 2:
-		tags[i].visible = not ledger.visible and (i == my or online)
+		tags[i].visible = not ledger.visible and not board.visible and not album.screen.visible and not cam.is_position_behind(players[i].position) and (i==my or online)
 		tags[i].text = str(i+1)+"P"+("  나" if i==my else "")
 		tags[i].position = cam.unproject_position(players[i].position+Vector3.UP*2.17)-Vector2(16,12)
 
 func smoke(dt: float) -> void:
 	test_age += dt
-	if test_age>65:
+	if test_age>100:
 		print("FAIL phase ",test_phase," ",sofa.position, " truck ",truck.position," wallet ",book.data)
 		get_tree().quit(1)
 		return
-	if not online and test_phase < 10:
+	if not online and test_phase != 10:
 		return
 	test_clock += dt
+	if work_test:
+		work_smoke(dt)
+		return
 	if my == 0 and Engine.get_physics_frames()%45 == 0:
 		print(test_phase," ",players[0].position," ",players[1].position," sofa ",sofa.position," ",carried," truck ",truck.position," belts ",belted)
 	match test_phase:
@@ -445,6 +617,28 @@ func smoke(dt: float) -> void:
 				motion[my] = Vector2.ZERO
 				test_phase = 8
 		8:
+			if parked:
+				request("ride")
+				test_clock = 0
+				test_phase = 81
+		81:
+			if not belted and test_clock > 0.46+my*0.22:
+				request("grab")
+				test_phase = 82
+		82:
+			if carried[0] and carried[1] and sofa.position.y>1.59:
+				motion[my] = Vector2.DOWN
+				test_phase = 83
+		83:
+			if players[my].position.z>RUG.z-0.12:
+				motion[my] = Vector2.ZERO
+				test_clock = 0
+				test_phase = 84
+		84:
+			if test_clock>0.46+0.25*my:
+				request("grab")
+				test_phase = 85
+		85:
 			if finished and book.data.cash>=240:
 				request("buy"+str(my))
 				test_phase = 9
@@ -462,4 +656,77 @@ func smoke(dt: float) -> void:
 						get_tree().quit(1)
 						return
 				print("PASS 2PC delivery and ledger ",book.data)
+				get_tree().quit(0)
+
+func work_smoke(dt: float) -> void:
+	since_action += dt
+	var p := players[my].position
+	var pos := Vector2(p.x,p.z)
+	if my==0 and Engine.get_physics_frames()%120==0:
+		print("test ",test_phase," job ",job, " done ",work_done," p ",pos," focus ",aiming," carry ",held," cash ",book.data.cash)
+	match test_phase:
+		0:
+			if test_clock>0.3:
+				request("vote1")
+				test_phase = 1
+		1:
+			if job==Job.WASH:
+				test_phase = 2
+				test_clock = 0
+		2:
+			var stops := [2.6,-1.1,-4.96,-1.1,2.6]
+			var goal := Vector2(SIDES[my]*2.55,stops[step_index%5])
+			motion[my] = (goal-pos).limit_length()
+			acting[my] = true
+			if aiming[my]>=0:
+				motion[my] = Vector2.ZERO
+				test_clock = 0
+			elif test_clock>0.18 and since_action>0.49:
+				request("ride")
+				since_action = 0
+			if test_clock>1.8 or (test_clock>0.95 and goal.distance_to(pos)<0.25):
+				step_index += 1
+				test_clock = 0
+			if finished and book.data.cash==300:
+				acting[my] = false
+				motion[my] = Vector2.ZERO
+				test_phase = 3
+				test_clock = 0
+		3:
+			if test_clock>0.8:
+				request("vote2")
+				test_phase = 4
+		4:
+			if job==Job.CLEAN:
+				test_phase = 5
+		5:
+			motion[my] = Vector2.ZERO
+			var aim := Vector2.ZERO
+			var pickup: bool = held[my]==-1
+			if pickup:
+				var shortest := 1e6
+				for j in items.size():
+					if disposed[j] or j in held:
+						continue
+					var coord := Vector2(items[j].position.x,items[j].position.z)
+					var distance := pos.distance_to(coord)
+					if distance<shortest:
+						aim = coord
+						shortest = distance
+				if shortest==1e6:
+					aim = pos
+			else:
+				var bin_pos: Vector3 = BIN_POSITIONS[held[my]%2]
+				aim = Vector2(bin_pos.x,bin_pos.z)
+			if aim.distance_to(pos)> (1.02 if pickup else 4.35):
+				motion[my] = (aim-pos).limit_length()
+			elif since_action>0.46:
+				request("grab" if pickup else "ride")
+				since_action = 0
+			if finished and book.data.cash==620:
+				test_clock = 0
+				test_phase = 10
+		10:
+			if test_clock>0.85-my*0.42:
+				print("PASS 2PC wash and clean, earned ",book.data.cash)
 				get_tree().quit(0)

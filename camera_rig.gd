@@ -1,0 +1,125 @@
+extends Camera3D
+## Independent per-PC orbit. The world and steering stay host authoritative.
+var yaw := 0.0
+var pitch := 0.34
+var distance := 6.7
+var elevated := false
+var focus := Vector3.ZERO
+var fresh := true
+var looking := false
+var relative_yaw := 0.0
+var seated := false
+var vehicle_yaw := 0.0
+var obstruction := 0.0
+var cursor := Vector2.ZERO
+
+func menu_pose() -> void:
+	release_cursor()
+	projection = PROJECTION_PERSPECTIVE
+	keep_aspect = KEEP_HEIGHT
+	fov = 44
+	position = Vector3(-3.75,2.93,9.45)
+	look_at(Vector3(-2.12,1.43,2.86))
+	fresh = true
+
+func start_view() -> void:
+	projection = PROJECTION_PERSPECTIVE
+	keep_aspect = KEEP_HEIGHT
+	fov = 53
+	fresh = true
+	center()
+
+func center() -> void:
+	yaw = 0
+	relative_yaw = 0
+	pitch = 0.34
+	distance = 6.7
+
+func release_cursor() -> void:
+	if looking:
+		looking = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Input.warp_mouse(cursor)
+
+func control(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index==MOUSE_BUTTON_RIGHT:
+			if event.pressed:
+				looking = true
+				cursor = event.position
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			else:
+				release_cursor()
+		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_UP:
+			distance = maxf(3.0,distance-0.55)
+		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
+			distance = minf(11.5,distance+0.55)
+	elif event is InputEventMouseMotion and looking:
+		elevated = false
+		if seated:
+			relative_yaw -= event.relative.x*0.005
+		else:
+			yaw -= event.relative.x*0.005
+		pitch = clampf(pitch+event.relative.y*0.004,0.065,1.32)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_V:
+			elevated = not elevated
+		elif event.keycode==KEY_C:
+			center()
+			elevated = false
+
+func movement(stick: Vector2, driving: bool) -> Vector2:
+	if driving or elevated:
+		return stick
+	return stick.rotated(-yaw)
+
+func follow(game, dt: float) -> void:
+	var me: int = game.my
+	var rider: bool = game.seat[me]
+	var body: Node3D = game.players[me]
+	var aim := body.global_position + Vector3.UP*1.13
+	var arm := distance
+	var angle := yaw
+	var tilt := pitch
+	if rider:
+		aim = game.truck.global_position + Vector3.UP*1.23 - game.truck.basis.z*1.35
+		if not seated:
+			relative_yaw = 0.0
+			vehicle_yaw = game.truck.rotation.y
+		if not looking and me == game.driver:
+			relative_yaw = lerp_angle(relative_yaw,0.0,1-exp(-3.5*dt))
+		vehicle_yaw = lerp_angle(vehicle_yaw,game.truck.rotation.y,1-exp(-8*dt))
+		angle = vehicle_yaw+relative_yaw
+		arm += 3.7
+		tilt = maxf(tilt,0.38)
+	elif game.carried[me]:
+		aim = aim.lerp(game.sofa.global_position,0.43)
+		arm = maxf(arm,7.2)
+		tilt = maxf(tilt,0.48)
+	elif body.global_position.distance_to(game.sofa.global_position)<3 and not game.belted:
+		aim = aim.lerp(game.sofa.global_position,0.24)
+	if elevated:
+		angle = 0.0
+		tilt = 0.98
+		arm = maxf(arm,11.8)
+	seated = rider
+	if fresh or focus.distance_to(aim)>9:
+		focus = aim
+		fresh = false
+	focus = focus.lerp(aim,1-exp(-11*dt))
+	var back := Vector3(sin(angle),0,cos(angle))
+	# Raise the orbit over fences and over the truck if it hides a player.
+	var want := tilt
+	var projection_pos := focus+back*arm*cos(tilt)+Vector3.UP*arm*sin(tilt)
+	var q := PhysicsRayQueryParameters3D.create(focus,projection_pos,1 if rider else 3)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit:
+		var clearance := maxf(0.4,focus.distance_to(hit.position)-0.4)
+		want = maxf(tilt,atan2(2.3,clearance))
+	var margin := minf(8.45-absf(focus.x),20.4-absf(focus.z+10))
+	if absf(projection_pos.x)>8.35 or absf(projection_pos.z+10)>20.3:
+		want = maxf(want,atan2(4.4,maxf(0.8,margin)))
+	obstruction = lerpf(obstruction,maxf(0,want-tilt),1-exp(-12*dt))
+	tilt = minf(1.43,tilt+obstruction)
+	position = focus + (back*cos(tilt)+Vector3.UP*sin(tilt))*arm
+	look_at(focus)

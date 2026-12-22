@@ -1,4 +1,4 @@
-extends "res://play.gd"
+extends "res://work.gd"
 
 const RoomLink := preload("res://net/room_link.gd")
 signal invitation_ready
@@ -37,7 +37,8 @@ func open_room(is_host: bool, text: String) -> void:
 		book.path = "user://test_"+str(OS.get_process_id())+".json"
 	if is_host:
 		book.load_book()
-	reset_yard()
+	round_id = 0
+	configure_work(0,true)
 	sofa.freeze = true
 	save_error = false
 	decorate()
@@ -52,7 +53,8 @@ func leave_room(reason := "") -> void:
 	room_code = ""
 	target.clear()
 	motion = [Vector2.ZERO,Vector2.ZERO]
-	reset_yard()
+	round_id = 0
+	configure_work(0,true)
 	sofa.freeze = true
 	left.emit(reason)
 
@@ -74,7 +76,10 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			syncing = false
 			guest_rows.clear()
 			if my == 0:
-				sofa.freeze = belted
+				sofa.freeze = belted or finished or job!=Job.MOVE
+				if job==Job.CLEAN:
+					for j in items.size():
+						items[j].freeze = disposed[j] or j in held
 				sync_book()
 			joined.emit()
 		"-":
@@ -86,16 +91,20 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				motion = [Vector2.ZERO,Vector2.ZERO]
 				sofa.freeze = true
 				pulling = [false,false]
+				acting = [false,false]
+				for obj in items:
+					obj.freeze = true
 				quality = ""
 				waiting_again.emit()
 		"P":
 			var parts := body.get_string_from_ascii().split(" ")
 			quality = ("중계" if parts[0]=="relay" else "직접")+"  "+parts[1]+" ms"
 		"M":
-			if my == 0 and online and body.size()==8:
+			if my == 0 and online and body.size()==12:
 				var dir := Vector2(body.decode_float(0),body.decode_float(4))
 				if dir.is_finite() and dir.length_squared()<=1.1:
 					motion[1] = dir.limit_length()
+					acting[1] = body.decode_float(8)==1.0
 					last_move = Time.get_ticks_msec()
 		"A":
 			if my == 0 and online:
@@ -166,7 +175,9 @@ func request(key: String) -> void:
 		link.send("A",key.to_ascii_buffer())
 
 func decide(i: int,key: String) -> void:
-	if key in ["buy0","buy1","buy2"]:
+	if key in ["vote0","vote1","vote2"]:
+		vote(i,int(key.right(1)))
+	elif key in ["buy0","buy1","buy2"]:
 		var id := int(key.right(1))
 		if book.record(i,id):
 			sync_book()
@@ -184,16 +195,53 @@ func encode_state() -> PackedByteArray:
 		fields.append_array([v.x,v.y,v.z,q.x,q.y,q.z,q.w])
 	fields.append_array([carried[0],carried[1],int(seat[0]),int(seat[1]),driver,
 		int(belted),int(finished),speed,motion[0].x,motion[0].y,hit[0],hit[1],
-		punch[0],punch[1],int(pulling[0]),int(pulling[1]),int(save_error)])
+		punch[0],punch[1],int(pulling[0]),int(pulling[1]),int(save_error),int(parked)])
+	fields.append_array([job,round_id,votes[0],votes[1],int(acting[0]),int(acting[1]),work_done,horn])
+	if job==Job.WASH:
+		fields.append_array([int(foam_mode[0]),int(foam_mode[1]),aiming[0],aiming[1]])
+		for mark in spots:
+			fields.append(mark.value)
+	elif job==Job.CLEAN:
+		fields.append_array([held[0],held[1]])
+		for j in items.size():
+			var p := items[j].position
+			var q := items[j].quaternion
+			fields.append_array([int(disposed[j]),p.x,p.y,p.z,q.x,q.y,q.z,q.w])
 	return fields.to_byte_array()
 
 func receive_state(payload: PackedByteArray) -> void:
-	if payload.size()!=45*4:
+	if payload.size()<54*4 or payload.size()%4 != 0:
 		return
 	var f := payload.to_float32_array()
 	for value in f:
-		if not is_finite(value) or absf(value)>1000:
+		if not is_finite(value) or absf(value)>1000000:
 			return
+	var new_job := int(f[46])
+	var expected := [54,58+spots.size(),56+8*items.size()]
+	if new_job<0 or new_job>=expected.size() or f.size()!=expected[new_job]:
+		return
+	if new_job!=job or int(f[47])!=round_id:
+		round_id = int(f[47])
+		configure_work(new_job,true)
+		target.clear()
+	votes = [int(f[48]),int(f[49])]
+	acting[0] = bool(f[50])
+	work_done = int(f[52])
+	horn = f[53]
+	if new_job==Job.WASH:
+		foam_mode = [bool(f[54]),bool(f[55])]
+		aiming = [clampi(int(f[56]),-1,spots.size()-1),clampi(int(f[57]),-1,spots.size()-1)]
+		for j in spots.size():
+			spots[j].value = clampf(f[58+j],0,2)
+	elif new_job==Job.CLEAN:
+		held = [clampi(int(f[54]),-1,items.size()-1),clampi(int(f[55]),-1,items.size()-1)]
+		for j in items.size():
+			var m := 56+j*8
+			disposed[j] = bool(f[m])
+			items[j].position = Vector3(f[m+1],f[m+2],f[m+3])
+			var rot := Quaternion(f[m+4],f[m+5],f[m+6],f[m+7])
+			if is_equal_approx(rot.length_squared(),1.0):
+				items[j].quaternion = rot.normalized()
 	var poses := []
 	for k in range(0,28,7):
 		var q := Quaternion(f[k+3],f[k+4],f[k+5],f[k+6])
@@ -216,6 +264,7 @@ func receive_state(payload: PackedByteArray) -> void:
 	punch = [f[40],f[41]]
 	pulling = [bool(f[42]),bool(f[43])]
 	save_error = bool(f[44])
+	parked = bool(f[45])
 	last_frame = Time.get_ticks_msec()
 
 func simulate(dt: float) -> void:
@@ -223,10 +272,11 @@ func simulate(dt: float) -> void:
 	if my == 0:
 		if now-last_move>450:
 			motion[1] = Vector2.ZERO
+			acting[1] = false
 		tick(dt)
 		if online and Engine.get_physics_frames()%2==0:
 			link.send("F",encode_state())
 	elif motion[1] != last_direction or now-last_sent>=33:
 		last_direction = motion[1]
 		last_sent = now
-		link.send("M",PackedFloat32Array([motion[1].x,motion[1].y]).to_byte_array())
+		link.send("M",PackedFloat32Array([motion[1].x,motion[1].y,int(acting[1])]).to_byte_array())
