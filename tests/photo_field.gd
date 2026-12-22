@@ -94,6 +94,24 @@ func start():
 			await shot("farm_rigs")
 			aim(Vector3(-10.5,0.98,-12.4),Vector3(-4,5.2,14))
 			await shot("trucks")
+		if id in [48,49]:
+			g.hud.show()
+			g.site.flowing = 1
+			for lane in 2:
+				var r = g.site.rigs[lane]
+				r.pilot = lane
+				r.operating = true
+				r.blade_down = true
+				r.yaw_arm = [-0.555,0.555][lane]
+				r.height = 0.225
+				r.update_gear()
+				g.site.hit_by[lane] = g.site.nozzle(r)
+			g.site.reseat()
+			g.panel_hold = 4.0
+			g.cam.follow(g,2.0)
+			g._process(0.0167)
+			await shot("fire%d"%id)
+			g.hud.hide()
 		if id==45:
 			g.hud.show()
 			for lane in 2:

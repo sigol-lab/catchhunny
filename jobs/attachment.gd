@@ -8,7 +8,7 @@ const LIQUID := [V.MIXER,V.FIRE]
 const PRESSURE := 9.81
 var contact := Vector3.ZERO
 var aim_mark: Node3D
-
+var spray_span := 0.0
 
 func setup(vehicle):
 	init(vehicle)
@@ -143,7 +143,7 @@ func key(pn: int,action: String) -> bool:
 	if action=="punch":
 		match r.kind:
 			V.MIXER,V.FIRE:
-				if absf(r.speed)<0.26 and not r.blade_down:
+				if absf(r.speed)<0.26 and not r.blade_down and site.can_refill(r):
 					r.sway.x = 1.0
 			V.LOGGER,V.AUGER:
 				r.magnetic = not r.magnetic
@@ -391,8 +391,14 @@ func position_parts():
 				site.skin[r.snare].position.y = -site.dims[r.snare].y*0.295*stroke
 	hydraulics()
 	if r.kind in LIQUID:
-		contact = liquid_point(range_time())
-		contact.y = 0.057
+		var duration := range_time()
+		spray_span = site.stream_span(r,duration)
+		contact = liquid_point(spray_span)
+		if spray_span<duration-0.0001:
+			aim_mark.rotation = v(PI/2,r.rotation.y+r.yaw_arm,0)
+		else:
+			aim_mark.rotation = Vector3.ZERO
+			contact.y = 0.057
 		aim_mark.position = contact
 		aim_mark.visible = r.operating and r.mounted(site.game.my)
 	elif r.bucket:
@@ -479,7 +485,7 @@ func visual(dt: float):
 	if spray:
 		spray.visible = r.operating and r.blade_down
 		if spray.visible:
-			var span := range_time()
+			var span := spray_span
 			for i in particles.size():
 				var d := fposmod(i/28.0+clock/(span+0.023),1)
 				var p := liquid_point(span*d)

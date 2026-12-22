@@ -159,6 +159,12 @@ func can_exit(_pn: int,r: Rig) -> bool:
 func can_enter(_pn: int,_r: Rig) -> bool:
 	return true
 
+func stream_span(_rig: Rig,t: float) -> float:
+	return t
+
+func can_refill(_rig: Rig) -> bool:
+	return true
+
 func attachment_action(_rig: Rig,_pn: int) -> bool:
 	return false
 

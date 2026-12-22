@@ -492,7 +492,7 @@ func animate(dt: float):
 	shell.rotation.x = lerpf(shell.rotation.x,clampf(surge*0.0029,-0.043,0.043),1.0-exp(-dt*8))
 	if tool:
 		tool.visual(dt)
-	chip.visible = site.code!="village" or mounted(site.game.my) or site.distance(position,site.here(site.game.my))<3.45
+	chip.visible = not mounted(site.game.my) and (site.code!="village" or site.distance(position,site.here(site.game.my))<3.45)
 	chip.text = tag() if pilot>=0 or rider>=0 or pusher>=0 else NAMES[kind]
 	chip.outline_modulate = Color(RED if operating or pinned else INK)
 	mode_light.visible = site.distance(position,site.game.players[site.game.my].position)<(18 if site.code=="yard" else 9)

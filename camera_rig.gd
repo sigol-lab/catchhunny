@@ -133,6 +133,10 @@ func follow(game, dt: float) -> void:
 						work_angle = 0.34 if mount.kind==mount.MIXER else 0.0
 						aim = mount.global_position.lerp(target,0.564)+Vector3.UP*0.64
 						work_distance = maxf(0.0,target.distance_to(mount.global_position)-6.0)
+						if game.job in [game.Job.BRIGADE,game.Job.BRIGADE_B]:
+							work_distance = 5.436
+							aim.y = 1.841
+							tilt = maxf(pitch,0.697)
 					elif mount.kind in [mount.DIGGER,mount.FORK,mount.LOGGER,mount.LOADER,mount.AUGER,mount.TIPPER,mount.REFUSE]:
 						tilt = maxf(pitch,0.574)
 						work_angle = 1.059
@@ -152,7 +156,7 @@ func follow(game, dt: float) -> void:
 	elif game.site:
 		tilt = maxf(tilt,0.66)
 		arm = maxf(arm,8.4)
-		if game.job==game.Job.LIGHTS:
+		if game.job in [game.Job.LIGHTS,game.Job.BRIGADE,game.Job.BRIGADE_B]:
 			tilt = 0.267 if not looking else pitch
 			arm += 3.425
 			aim.y += 1.45
