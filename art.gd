@@ -150,11 +150,13 @@ func doll(body: Node3D, index: int) -> Dictionary:
 	var boots := []
 	var eyes := []
 	var ears := []
+	var cheeks := []
+	var smile := []
 	for s in [-1,1]:
 		var eye := ball(head,Vector3(0.17*s,0.015,0.51),Vector3(0.075,0.113,0.057),DARK)
 		eyes.append(eye)
 		ball(eye,Vector3(0.052,0.20,0.44),Vector3(0.24,0.17,0.2),MILK)
-		ball(head,Vector3(0.28*s,-0.065,0.46),Vector3(0.134,0.068,0.046),"ff8c75")
+		cheeks.append(ball(head,Vector3(0.28*s,-0.065,0.46),Vector3(0.134,0.068,0.046),"ff8c75"))
 		var ear := group(head,Vector3(0.32*s,0.32,0))
 		ears.append(ear)
 		ball(ear,Vector3(0,0.05,0),Vector3(0.24,0.25 if index == 0 else 0.48,0.23),color)
@@ -167,14 +169,15 @@ func doll(body: Node3D, index: int) -> Dictionary:
 		boots.append(box(root,Vector3(0.2*s,0.17,0.035),Vector3(0.32,0.34,0.46),trim,0.14))
 	ball(head,Vector3(0,-0.065,0.538),Vector3(0.079,0.052,0.03),DARK)
 	for s in [-1,1]:
-		ball(head, Vector3(0.025*s,-0.122,0.533),Vector3(0.07,0.014,0.014),DARK).rotation.z = 0.33*s
+		smile.append(ball(head, Vector3(0.025*s,-0.122,0.533),Vector3(0.07,0.014,0.014),DARK))
+		smile.back().rotation.z = 0.33*s
 		ball(root,Vector3(s*0.25,0.78,0.255),Vector3.ONE*0.083,MILK)
 		box(root,Vector3(s*0.152,0.6,-0.284),Vector3(0.078,0.39,0.15),trim)
 	box(root,Vector3(0,0.59,-0.308),Vector3(0.48,0.38,0.16),trim,0.074)
 	box(root,Vector3(0,0.66,-0.39),Vector3(0.409,0.17,0.075),MILK,0.035)
 	ball(root,Vector3(0,0.6,-0.438),Vector3.ONE*0.08,"e6a12d")
 	box(root,Vector3(0,0.64,0.38),Vector3(0.24,0.085,0.022),MILK,0.01)
-	return {"root":root,"head":head,"hands":hands,"sleeves":sleeves,"boots":boots,"eyes":eyes,"ears":ears}
+	return {"root":root,"head":head,"hands":hands,"sleeves":sleeves,"boots":boots,"eyes":eyes,"ears":ears,"smile":smile,"cheeks":cheeks}
 
 func couch_model(n: Node3D) -> void:
 	box(n,Vector3(0,-0.22,0),Vector3(2.34,0.34,1.05),"ac4838",0.12)

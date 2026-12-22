@@ -58,6 +58,8 @@ func start():
 		if id in Play.PAIR:
 			check(pose.kind[1]==id,"paired")
 		var frames: int = 31
+		if id==14:
+			frames = 48
 		if id in [9,10,11]:
 			frames = 23
 		for j in frames:
@@ -74,20 +76,27 @@ func start():
 			check(rig.skeleton.get_bone_count()==20,"bone count")
 			for k in 20:
 				check(rig.skeleton.get_bone_global_pose(k).is_finite(),"finite")
+		if id==14:
+			var left: Vector3 = g.dolls[0].root.to_global(g.dolls[0].rig.local[15].origin)
+			var right: Vector3 = g.dolls[1].root.to_global(g.dolls[1].rig.local[7].origin)
+			check(left.distance_to(right)<0.287 and left.y>1.32,"high five hand contact")
 		if render:
 			var aim: Vector3 = g.players[0].position.lerp(g.players[1].position,0.5)+Vector3.UP*0.943
 			g.cam.position = aim+Vector3(1.48 if id in Play.PAIR else 0.379,0.688,4.372)
 			g.cam.look_at(aim)
+			g.animate(dt)
 			await RenderingServer.frame_post_draw
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png("res://.tests/pose%d.png"%id)
+			# move_and_slide reads the engine physics step, not the render delta.
+			await physics_frame
 		if id in Play.HELD:
 			check(g.players[1].collision_layer==0,"attached")
 			var from: float = g.players[1].position.x
 			g.motion[0] = Vector2.RIGHT
 			for j in 45:
 				g.tick(dt)
-			check(g.players[1].position.x>from+1.18 and g.players[1].position.distance_to(g.players[0].position)<1.22,"follow the carrier")
+			check(g.players[1].position.x>from+1.18 and g.players[1].position.distance_to(g.players[0].position)<1.22,"follow the carrier     %s - %s   vs %s   %s"%[g.players[1].position,from,g.players[0].position,pose.kind])
 			g.decide(1,"jump")
 			check(pose.kind==[0,0] and g.players[1].collision_layer==8,"passenger release")
 		else:

@@ -23,10 +23,15 @@ var callsign := ""
 var coat := ""
 var trim := ""
 var motion := [Vector3.ZERO,Vector3.ZERO]
-var weight := 0.0
-var notify := 0
+var joyful := 0.0
+var ear_lag := [Vector2.ZERO,Vector2.ZERO]
+var ear_rate := [Vector2.ZERO,Vector2.ZERO]
+var lids := []
+var open_mouth: Node3D
+var tongue: Node3D
+var sweat: Node3D
+var heart_sign: Node3D
 var last_kind := 0
-var sway := Vector3.ZERO
 
 func bone(label: String,parent: int,p: Vector3) -> int:
 	var n := skeleton.add_bone(label)
@@ -108,6 +113,7 @@ func bind(g,d: Dictionary,i: int):
 			part.hide()
 		d.boots[k].rotation = Vector3.ZERO
 		g.ball(d.boots[k],Vector3(0,-0.105,0.011),Vector3(0.327,0.138,0.458),"994e2c" if i==0 else "24406b")
+	details(g,d)
 	for n in 5:
 		var star: Node3D = g.group(root)
 		spikes.append(star)
@@ -129,6 +135,68 @@ func bind(g,d: Dictionary,i: int):
 		var dot: Node3D = g.ball(root,Vector3.ZERO,Vector3(0.079,0.079,0.155),"73d9e9")
 		drops.append(dot)
 		dot.hide()
+
+func details(g,d: Dictionary):
+	for side in [-1,1]:
+		var eyelid = g.group(d.head)
+		lids.append(eyelid)
+		for k in [-1,0,1]:
+			var x: float = side*0.17+k*0.032
+			var y := 0.032-0.017*absf(k)
+			var z := 0.213+0.325*sqrt(1.0-pow(x/0.455,2)-pow((y+0.06)/0.375,2))
+			var line = g.ball(eyelid,Vector3(x,y,z),Vector3(0.057 if k else 0.045,0.023,0.024),g.DARK)
+			line.rotation = Vector3(0,side*0.25,-0.62*k)
+		eyelid.hide()
+	open_mouth = g.ball(d.head,Vector3(0,-0.139,0.534),Vector3(0.126,0.101,0.037),"713848")
+	tongue = g.ball(d.head,Vector3(0,-0.162,0.55),Vector3(0.076,0.039,0.014),"ff8a83")
+	sweat = g.group(d.head)
+	g.ball(sweat,Vector3.ZERO,Vector3(0.083,0.114,0.077),"61c3da")
+	g.ball(sweat,Vector3(0.015,0.016,0.034),Vector3(0.021,0.037,0.018),"fefdf1")
+	heart_sign = g.group(root,Vector3(0,1.174,0.875))
+	for s in [-1,1]:
+		g.ball(heart_sign,Vector3(s*0.067,0,0),Vector3(0.204,0.307,0.144),"eb4567").rotation.z = -s*0.681
+	g.ball(heart_sign,Vector3(0.112,0.063,0.062),Vector3(0.04,0.066,0.028),"ffb7ad").rotation.z = -0.53
+	for part in [open_mouth,tongue,sweat,heart_sign]:
+		part.hide()
+
+func expression(g,d: Dictionary,n: int,u: float,a: float,dt: float):
+	var p := index
+	var lifted: bool = not g.seat[p] and (g.carrying_heavy(p) or g.pulling[p])
+	var startled: bool = g.hit[p]>0.135 or g.pulling[1-p]
+	var happy := n in [A.HEART,A.WAVE,A.HUG,A.CHEER,A.DANCE,A.FIVE,A.PAT,A.BACK,A.CRADLE,A.TOGETHER,A.SPIN]
+	joyful = lerpf(joyful,a if happy else 0.0,1.0-exp(-dt*14.0))
+	var blink := joyful>0.56 and n in [A.HEART,A.HUG,A.CHEER,A.PAT,A.CRADLE,A.FIVE]
+	var laugh := joyful>0.48 and n not in [A.HUG,A.PAT,A.CRADLE]
+	var dt_spring := minf(0.033,dt)
+	for k in 2:
+		var side := 2*k-1
+		d.eyes[k].visible = not blink
+		lids[k].visible = blink
+		d.smile[k].visible = not (startled or laugh or lifted)
+		d.smile[k].scale.x = 0.07+0.033*joyful
+		d.smile[k].position.x = side*(0.025+0.014*joyful)
+		d.cheeks[k].scale = Vector3(0.134,0.068,0.046)*(1.0+0.24*joyful)
+		var ear: Node3D = d.ears[k]
+		var target := Vector2(ear.rotation.x,ear.rotation.z)
+		if lifted:
+			target.x -= 0.326
+		if n in [A.DANCE,A.TOGETHER,A.SPIN,A.CHEER]:
+			target.y += a*0.36*cos(u*TAU*6+k*0.53)
+		ear_rate[k] += ((target-ear_lag[k])*(217.0 if p==0 else 147.0)-ear_rate[k]*13.81)*dt_spring
+		ear_lag[k] += ear_rate[k]*dt_spring
+		ear.rotation = Vector3(ear_lag[k].x,0.0,ear_lag[k].y)
+	open_mouth.visible = startled or laugh or lifted
+	open_mouth.scale = Vector3(0.073,0.077,0.035) if startled else Vector3(0.069,0.048,0.033) if lifted else Vector3(0.148,0.088+0.014*sin(g.clock_time*11.4),0.038)
+	tongue.visible = laugh and not (lifted or startled)
+	sweat.visible = lifted
+	if lifted:
+		var cycle := fposmod(float(g.clock_time)*0.78,1.0)
+		sweat.position = Vector3(0.426+cycle*0.032,0.197-cycle*0.228,0.33)
+		sweat.scale = Vector3.ONE*maxf(0.013,sin(PI*cycle))
+	heart_sign.visible = n==A.HEART and a>0.38
+	if heart_sign.visible:
+		heart_sign.scale = Vector3.ONE*maxf(0.01,a*(1.13+0.16*cos(u*TAU*4)))
+		heart_sign.position.y = 1.17+0.048*cos(u*TAU*2)
 
 func axis(toward: Vector3) -> Basis:
 	if toward.length_squared()<0.0000003:
@@ -186,7 +254,7 @@ func pose_body(g,d: Dictionary,n: int,t: float,a: float,primary: bool):
 			lean.x = -0.169
 		A.FLOP:
 			lean.x = -1.461
-			shift.y = 0.359
+			shift.y = 0.29
 			glance.z = 0.216
 		A.TUMBLE:
 			root.rotation.x = wrapf(root.rotation.x+freq,-PI,PI)
@@ -205,7 +273,7 @@ func pose_body(g,d: Dictionary,n: int,t: float,a: float,primary: bool):
 			shift.x = 0.164
 			glance.z = -0.289
 		A.FIVE:
-			lean.z = -0.116
+			lean.z = -0.116 if primary else 0.116
 			shift.y = 0.102*pulse
 		A.PAT:
 			lean.x = 0.11
@@ -274,11 +342,15 @@ func pose_hand(g,p: int,k: int,n: int,phase: float,primary: bool,idle: Vector3) 
 		A.SQUIRT:
 			return Vector3(0.218 if k else 0.057,0.803,0.576 if k else 0.826)
 		A.HUG:
-			return root.to_local(other.to_global(Vector3(-s*0.359,0.817+s*0.124,-0.044)))
+			return root.to_local(other.to_global(Vector3(-s*0.401,0.754+s*0.135,-0.194)))
 		A.FIVE:
-			if k==1:
-				var point := mid+Y*(1.382+0.191*sin(phase*PI))
-				return root.to_local(point.lerp(player.position+Y*0.584,0.078+0.576*absf(cos(PI*phase))))
+			if k==(1 if primary else 0):
+				# Opposite hands meet beside the cheeks at the same world point.
+				var outward := player.basis.x*s
+				var point := mid+outward*0.507+Y*(1.174+0.302*sin(phase*PI))
+				var stretch := 0.3+0.7*smoothstep(0.07,0.405,phase)*(1.0-smoothstep(0.59,0.973,phase))
+				var rest := player.position+outward*0.638+Y*0.786
+				return root.to_local(rest.lerp(point-player.basis.z*0.111,stretch))
 		A.PAT:
 			if k and primary:
 				return root.to_local(other.position+Y*(1.591+0.058*cos(t*5))+X*0.094*sin(t*3))
@@ -312,7 +384,7 @@ func feet(g,d: Dictionary,k: int,phase: float,n: int,a: float,primary: bool,sitt
 		if n==A.BACK:
 			target = Vector3(side*0.469,0.201,0.768)
 		if n==A.CRADLE:
-			target = Vector3(side*0.198,0.178,0.281)
+			target = Vector3(side*0.224,-0.12,0.272)
 		turn = -0.566
 	elif n==A.KICK and k==1:
 		var kick := smoothstep(0,0.411,phase)*(1-smoothstep(0.551,1,phase))
@@ -348,8 +420,12 @@ func effects(g,n: int,t: float,a: float):
 		if star.visible:
 			var center := Y*1.92
 			if n==A.FIVE:
-				center = root.to_local((g.players[0].position+g.players[1].position)*0.5+Y*1.546)
-			star.position = center+Vector3(0.566,0.086*sin(j+g.clock_time*5),0).rotated(Y,j*TAU/5+g.clock_time*6)
+				star.visible = g.playtime.first[index]
+				center = local[15].origin+Z*0.111
+				var angle := (j-2.0)*0.61
+				star.position = center+Vector3(sin(angle),cos(angle),0)*0.464
+			else:
+				star.position = center+Vector3(0.566,0.086*sin(j+g.clock_time*5),0).rotated(Y,j*TAU/5+g.clock_time*6)
 			star.rotation = Vector3(0,g.clock_time*1.4,g.clock_time*3.472)
 	for j in 3:
 		var heart: Node3D = hearts[j]
@@ -377,6 +453,8 @@ func animate(g,d: Dictionary,dt: float):
 	var social = g.playtime
 	var n: int = social.kind[p]
 	var t: float = social.time[p]
+	if g.my==1 and g.online and n and g.last_frame>0:
+		t += clampf((Time.get_ticks_msec()-g.last_frame)*0.001,0.0,0.073)
 	var primary: bool = social.first[p]
 	var u := clampf(t/maxf(0.011,Play.TIMES[n]),0,1)
 	var a := smoothstep(0,0.198,t)
@@ -421,11 +499,24 @@ func animate(g,d: Dictionary,dt: float):
 			motion[k] = wrist
 		else:
 			motion[k] = Vector3.ZERO
+		if g.seat[p]:
+			var vehicle = g.site.vehicle(p) if g.field_job() else null
+			if g.mounted_driver(p):
+				var rim: Node3D = vehicle.steering if vehicle else g.helm
+				if rim and (vehicle or not g.wave_out(p)):
+					wrist = root.to_local(rim.to_global(Vector3(-s*0.223,0.018,0)))
+			elif vehicle and vehicle.tool and vehicle.tool.platform and (vehicle.operating or vehicle.tool.raised()):
+				wrist = Vector3(s*0.373,0.948,0.588)
+				if g.acting[p]:
+					wrist += Vector3(s*0.107,0.412,0.218)
 		if not g.seat[p]:
 			shoulder += (wrist-shoulder).limit_length(1.06)*0.085
 		write(base,Transform3D(chest.basis,shoulder-X*s*0.191))
-		limb(base+1,shoulder,wrist,pole,0.221)
+		if n==A.HUG:
+			pole = Vector3(s,0,-0.12)
+		limb(base+1,shoulder,wrist,pole,lerpf(0.221,0.672,a) if n==A.HUG else 0.221)
 		for num in range(base+1,base+4):
 			attachments[num].visible = not curved
 	last_kind = n
+	expression(g,d,n,u,a,dt)
 	effects(g,n,u,a)

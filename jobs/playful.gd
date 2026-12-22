@@ -174,7 +174,8 @@ func before(g,dt: float):
 			continue
 		if time[p]>=TIMES[n]:
 			if n in LOOP:
-				time[p] = 0.0
+				# Stay past the initial blend while holding a partner or sitting.
+				time[p] = 1.0+time[p]-TIMES[n]
 			else:
 				finish(g,p)
 				continue
