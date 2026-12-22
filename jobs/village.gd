@@ -1,23 +1,20 @@
-extends "res://jobs/free_drive.gd"
+extends "res://village/freight.gd"
 const Fleet = preload("res://village/fleet.gd")
 var purchases := Fleet.BONUS
 var revisions := [0,0]
 var cooldown_until := [0.0,0.0]
 var bay_nodes := [[],[]]
-const Art = preload("res://village/landscape.gd")
 const District = preload("res://village/district.gd")
 const Resident = preload("res://village/resident.gd")
 const L = preload("res://village/layout.gd")
 const D = L.Town
 const C = L.C
-var art := Art.new()
 var avenue := District.new()
 var residents: Array[Resident] = []
 var seated := [-1,-1]
 var seat_index := [0,0]
 var supports := [[],[]]
 var stall := D.point(Art.STALL)
-var goal := Vector3.INF
 var compass: Label3D
 
 func setup():
@@ -36,7 +33,7 @@ func setup():
 	var memo: Dictionary = game.village.parking
 	for p in Art.PARK:
 		var car := spawn(p[0],at(p[1],p[2]),p[3])
-		if memo:
+		if memo and car.machine_id<memo.cars.size():
 			car.transform = memo.cars[car.machine_id]
 			car.target_pose = car.transform
 	var fleet: Array = game.book.data.get("garage",Fleet.INITIAL) if game.my==0 else Fleet.INITIAL
@@ -61,6 +58,7 @@ func setup():
 			box(skin[pl],at(n*0.331,0,-0.053),Vector3(0.153,0.28,1.45),PLANK)
 	box(skin[pl],at(0,0,0.489),Vector3(1.46,0.57,1.22),GOLD)
 	item(at(-103,120.76),Vector3(0.86,0.73,0.87),26,IRON,"",RACK)
+	setup_freight()
 	pair_start(D.PLAZA,0.964)
 	if memo and game.my==0:
 		for i in 2:
@@ -87,6 +85,8 @@ func leave():
 
 func redraw_area(before: Array,after: Array):
 	avenue.rebuild(before,after)
+	if not before and not after:
+		art.belt.choose_depot()
 
 func occupied(id: int) -> bool:
 	return id in seated
@@ -167,6 +167,8 @@ func custom(pn: int,key: String) -> bool:
 		if key in ["grab","ride","jump"]:
 			stand(pn)
 		return true
+	if freight_action(pn,key):
+		return true
 	if key=="grab" and hand[pn]<0:
 		var seat := find_seat(pn)
 		if not seat.is_empty():
@@ -190,10 +192,11 @@ func walk_override(pn: int,_dt: float) -> bool:
 	return true
 
 func step(dt: float):
+	travel_tick(dt)
 	for r in residents:
 		r.live(game.elapsed,dt)
 	for pn in 2:
-		if game.votes[pn]>=0 and nearby_resident(pn)!=D.resident(game.votes[pn]%100):
+		if game.votes[pn]>=0 and game.votes[pn]!=game.Job.VILLAGE and nearby_resident(pn)!=D.resident(game.votes[pn]%100):
 			game.votes[pn] = -1
 
 func animate(dt: float):
@@ -203,24 +206,26 @@ func animate(dt: float):
 	if game.guest_view and game.my==1:
 		for r in residents:
 			r.live(game.elapsed,dt)
-	compass.visible = goal.is_finite()
+	art.belt.distant()
+	update_street()
+	var dest := D.point(path.step)
+	var gap := distance(here(me),dest)
+	compass.visible = not path.route.is_empty() and gap>10.0
 	if compass.visible:
-		var gap := goal-here(me)
-		if gap.length()<2.1:
-			goal = Vector3.INF
-			compass.hide()
-		else:
-			compass.position = goal+Vector3.UP*4.26
-			compass.text = "◆ %d m"%roundi(gap.length())
-			compass.pixel_size = clampf(gap.length()*0.00079,0.0073,0.28)
+		compass.position = dest+Vector3.UP*4.26
+		compass.text = ("◆ " if path.step==path.destination else "◇ ")+"%d m"%roundi(gap)
+		compass.pixel_size = clampf(gap*0.00072,0.0073,0.54)
 
 func tally(pn: int) -> String:
 	if vehicle(pn):
 		return "%s · %d km/h"%[D.district(here(pn)),roundi(absf(vehicle(pn).speed)*3.6)]
 	if seated[pn]>=0:
 		return "잠깐 쉬어 가기"
+	var freight := dispatch_hint(pn)
+	if freight:
+		return freight
 	var j := nearby_resident(pn)
-	if j>=0:
+	if j>=0 and ticket<0:
 		return D.FOLK[j][0]+"  ·  좌클릭으로 대화"
 	if near_desk(pn):
 		return "공동 차고  ·  좌클릭"
@@ -253,6 +258,7 @@ func bring_out(bay: int,kind: int):
 		rigs[id] = r
 	for j in range(first,get_child_count()):
 		bay_nodes[bay].append(get_child(j))
+	vehicle_parts[id] = bay_nodes[bay]
 	r.force_update_transform()
 
 func near_desk(pn: int) -> bool:
@@ -271,7 +277,7 @@ func obstruction(bay: int) -> String:
 		return "차를 세우고 둘 다 내려야 해요"
 	if r.operating or r.snare>=0 or r.pinned or absf(r.speed)>0.1 or (r.tool and r.tool.raised()) or r.controls_cab.raised:
 		return "장치를 접고 정차해 주세요"
-	if owner_id.has(index):
+	if owner_id.has(index) or drivers.has(index):
 		return "실린 짐을 먼저 내려 주세요"
 	var pad: Vector2 = Fleet.PADS[bay]
 	var lot := Rect2(pad-Vector2(2.55,6.64),Vector2(5.1,11.23))
@@ -286,7 +292,7 @@ func obstruction(bay: int) -> String:
 		if other.trail and lot.grow(1.67).has_point(flat(other.trail.position)):
 			return "트레일러가 출차 칸을 막고 있어요"
 	for j in goods.size():
-		if lot.grow(dims[j].length()*0.5).has_point(flat(goods[j].position)):
+		if state[j]!=STOWED and lot.grow(dims[j].length()*0.5).has_point(flat(goods[j].position)):
 			return "출차 칸의 짐을 먼저 치워 주세요"
 	return ""
 
@@ -349,10 +355,11 @@ func pack_extra(f: PackedFloat32Array):
 		f.append(clampi(roundi(d.x*256)+512,0,1023)+1024*clampi(roundi(d.z*256)+256,0,511))
 	for j in 2:
 		f.append_array([seated[j]%100000,seated[j]/100000,seat_index[j]])
+	pack_freight(f)
 
 func unpack(f: PackedFloat32Array):
 	# Choose the matching machinery before interpreting the rig-specific fields.
-	var k := FIRST+HEADER+rigs.size()*Rig.SIZE+goods.size()*GOODS_SIZE
+	var k := TRADE_OFFSET
 	var codeword := int(f[k])
 	var saved := Fleet.clean([int(f[k+3])+65536*int(f[k+4]),codeword&31,(codeword>>5)&31])
 	if saved.is_empty():
@@ -365,6 +372,7 @@ func unpack(f: PackedFloat32Array):
 			bring_out(bay,model)
 			snap = true
 			revisions[bay] = serial
+	unpack_freight(f)
 	super.unpack(f)
 
 func restore_extra(f: PackedFloat32Array,k: int):

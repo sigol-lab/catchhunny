@@ -110,8 +110,8 @@ if __name__ == "__main__":
     p.add_argument("--internet", action="store_true")
     p.add_argument("--scenario", default="move")
     p.add_argument("--render", action="store_true")
-    p.add_argument("--rejoin", action="store_true", help="restart the village guest after returning from delivery")
+    p.add_argument("--rejoin", action="store_true", help="restart a village or active work-site guest on the same invitation")
     a = p.parse_args()
-    if a.rejoin and a.scenario != "village":
-        p.error("--rejoin needs --scenario village")
+    if a.rejoin and a.scenario not in ("village", "drive"):
+        p.error("--rejoin needs --scenario village or drive")
     run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin)

@@ -2,6 +2,7 @@ extends "res://village/models.gd"
 ## The island is a continuous physics space. All ground markings fit below
 ## the player's paving layer. Only the river banks and perimeter are impassable.
 const T = preload("res://village/directory.gd")
+const Roads = T.Roads
 const GREEN := "98c875"
 const SAND := "f1ce91"
 const SOIL := "e4ba80"
@@ -14,6 +15,7 @@ const PARK := [
 	[7,6.6,4.5,0.0],[9,-5.0,4.1,0.0],[1,-11,6.3,PI/2],
 	[0,-46,6.6,PI*0.5],[9,79,65,PI],[1,-101,-65,0.0],[0,117,-51,PI],[7,23,-86,PI]]
 var site
+var belt := preload("res://village/outskirts.gd").new()
 var rng := RandomNumberGenerator.new()
 var zones := []
 var rotors := []
@@ -31,19 +33,19 @@ func block(where: Vector2,size: Vector2,h: float,caption: String,allowed:=false)
 	zones.append(Rect2(where-size*0.5,size))
 
 func ring_hills():
-	for j in 76:
-		var a := TAU*j/76
+	for j in 136:
+		var a := TAU*j/136
 		var x := cos(a)
 		var z := sin(a)
-		var s := minf(227/maxf(absf(x),0.001),195/maxf(absf(z),0.001))
+		var s := minf((T.LIMIT.x+41)/maxf(absf(x),0.001),(T.LIMIT.y+41)/maxf(absf(z),0.001))
 		var h := rng.randf_range(21,58)
 		var p := pt(s*x,s*z,-3)
-		if p.z<147:
+		if p.z<T.LIMIT.y:
 			o(p,74,h,71,["77a57c","87adb3","558c86","87ac87"][j%4])
 			if h>47:
 				o(p+Y*(h*0.372),40,h*0.301,48,"f3f6da")
 			if j%3==2:
-				o(p*0.898,29,18,29,"83b875")
+				o(p*0.968,29,18,29,"83b875")
 		elif j%4==1:
 			o(p+Z*30,45,17,42,"95b6a9")
 		if j%4==1:
@@ -58,33 +60,40 @@ func terrain():
 	site.add_child(site.land)
 	site.add_child(site.ground)
 	site.ground.collision_layer = 1
-	site.game.solid(site.ground,Vector3.DOWN*0.51,Vector3(369,1.02,305))
-	b(Y*(-0.321),710,0.42,650,WATER,Vector3.ZERO,CUBE)
-	b(pt(-65,0,-0.22),238,0.4,304,GREEN,Vector3.ZERO,CUBE)
-	b(pt(127,0,-0.22),114,0.4,304,GREEN,Vector3.ZERO,CUBE)
+	var w := T.LIMIT.x
+	var d := T.LIMIT.y
+	site.game.solid(site.ground,Vector3.DOWN*0.51,Vector3(2*w+1,1.02,2*d+1))
+	b(Y*(-0.321),2*w+520,0.42,2*d+520,WATER,Vector3.ZERO,CUBE)
+	for side in [-1,1]:
+		var width: float = w-8-62*side
+		var mid: float = (62+side*(w+8))*0.5
+		b(pt(mid,0,-0.22),width,0.4,d*2,GREEN,Vector3.ZERO,CUBE)
+		b(pt(mid,d-11,-0.106),width,0.19,22,SAND,Vector3.ZERO,CUBE)
+		b(pt(mid,d-4.6,-0.082),width,0.136,9,"f5dba6",Vector3.ZERO,CUBE)
+		site.game.solid(site.ground,pt((w+0.23)*side,0,2),Vector3(0.46,6,d*2+1))
+		site.game.solid(site.ground,pt(0,(d+0.23)*side,2),Vector3(w*2+1,6,0.46))
+	# Retain the original beach as a little sandy park beyond the arcade.
 	for x in [-65,127]:
 		b(pt(x,138,-0.106),238 if x<0 else 114,0.19,28,SAND,Vector3.ZERO,CUBE)
-		b(pt(x,147,-0.082),238 if x<0 else 114,0.136,9,"f5dba6",Vector3.ZERO,CUBE)
-	for side in [-1,1]:
-		site.game.solid(site.ground,pt(184.23*side,0,2),Vector3(0.46,6,305))
-		site.game.solid(site.ground,pt(0,152.23*side,2),Vector3(369,6,0.46))
-		for j in 62:
-			add(model(14 if j%3 else 13),shift(side*(186+rng.randf_range(0.2,3)),0,(j-31)*4.627))
-			if side<0:
-				add(model(14),shift((j-31)*6,0,-154-rng.randf_range(0.2,4)))
-	for i in 148:
-		var x := i*2.5-184
+	for i in int(w*0.8):
+		var x := i*2.5-w
 		if x<54 or x>70:
-			var p := pt(x,152.012,-0.26)
+			var p := pt(x,d+0.012,-0.26)
 			o(p,3.53,0.894+cos(i*0.831)*0.523,1.56,"fbe5af")
 			o(p+Z*(1.31+0.514*sin(i*0.453)),3.76,0.348,1.024,"bbebdf")
-		b(pt(x,153.549+sin(i*0.44)*1.47,0.072),1.853,0.033,0.248,"e1fbf5")
-	for i in 163:
-		var z := (i-81)*2.034
+		b(pt(x,d+1.549+sin(i*0.44)*1.47,0.072),1.853,0.033,0.248,"e1fbf5")
+	for i in int(d):
+		var z := i*2.0-d
 		b(pt(62+6.32*sin(i*3.765),z,-0.064),0.33+rng.randf()*1.875,0.016,0.216,"a1e0dc")
+	var bands := []
+	var low := -d
+	for z in Roads.CROSSINGS:
+		bands.append([low,z-5.25])
+		low = z+5.25
+	bands.append([low,d])
 	for side in [-1,1]:
 		var x: float = 62+8.05*side
-		for band in [[-152,-111.25],[-100.75,-17.25],[-6.75,80.75],[91.25,152]]:
+		for band in bands:
 			var center: float = (band[0]+band[1])*0.5
 			var length: float = band[1]-band[0]
 			site.game.solid(site.ground,pt(x,center,0.89),Vector3(0.38,2.04,length))
@@ -94,27 +103,36 @@ func terrain():
 				o(p,0.741,0.88+sin(j)*0.46,1.985,"adb092" if j%3 else "95a584")
 				if j%3==0:
 					o(p+X*0.25*side,0.754,1.015,1.234,LEAF)
-	site.game.village.index.reserve(Vector2(62,0),Vector2(16.78,306),"강과 다리는 비워 두세요")
+	site.game.village.index.reserve(Vector2(62,0),Vector2(16.78,2*d+2),"강과 다리는 비워 두세요")
 	ring_hills()
 
 func roadbed():
-	for x in T.AVENUES:
-		b(pt(x,0,-0.062),T.WIDE+1.46,0.099,273,SOIL,Vector3.ZERO,CUBE)
-		b(pt(x,0,-0.054),T.WIDE,0.094,272,ROAD2,Vector3.ZERO,CUBE)
-		for j in range(-30,31):
-			var z := j*4.46
-			if absf(z+106)>6 and absf(z+12)>6 and absf(z-86)>6:
+	var index = site.game.village.index
+	for x in Roads.MERIDIANS+T.AVENUES:
+		var low: int = Roads.STREETS[0] if x in Roads.MERIDIANS else Roads.STREETS[1]
+		var high: int = Roads.STREETS[-1] if x in Roads.MERIDIANS else Roads.STREETS[-2]
+		var mid := (low+high)*0.5
+		var w := 11.5 if x in Roads.MERIDIANS else T.WIDE
+		b(pt(x,mid,-0.062),w+1.46,0.099,high-low+7,SOIL,Vector3.ZERO,CUBE)
+		b(pt(x,mid,-0.054),w,0.094,high-low+6,ROAD2,Vector3.ZERO,CUBE)
+		index.reserve(Vector2(x,mid),Vector2(w-1,high-low),"차가 다니는 큰길이에요",true)
+		for z in range(low+8,high-7,5):
+			if not Roads.crossroad(x,z):
 				b(pt(x,z,-0.002),0.149,0.013,2.51,CREAM,Vector3.ZERO,CUBE)
+		if x not in T.AVENUES:
+			continue
 		for side in [-1,1]:
 			for z in [-111,-7,91]:
 				for j in 6:
 					b(pt(x+1.342*(j-2.5),z+side*0.13,0.002),0.674,0.018,1.63,"eee1c9",Vector3.ZERO,CUBE)
-	for z in T.BRIDGES:
-		b(pt(0,z,-0.054),351,0.089,T.WIDE+1.33,SOIL,Vector3.ZERO,CUBE)
-		b(pt(0,z,-0.046),350,0.087,T.WIDE,ROAD,Vector3.ZERO,CUBE)
-		for j in range(-39,40):
-			var x := j*4.46
-			if absf(x+124)>6 and absf(x+20)>6 and absf(x-100)>6 and absf(x-158)>6 and absf(x-62)>11:
+	for z in Roads.CROSSINGS:
+		var span: float = 195 if z in Roads.LINKS else 670
+		var w := T.WIDE if z in T.BRIDGES else 11.5
+		b(pt(0,z,-0.054),span*2+11,0.089,w+1.33,SOIL,Vector3.ZERO,CUBE)
+		b(pt(0,z,-0.046),span*2+10,0.087,w,ROAD,Vector3.ZERO,CUBE)
+		index.reserve(Vector2(0,z),Vector2(span*2,w-1),"다리와 큰길은 비워 두세요",true)
+		for x in range(-int(span)+8,int(span)-7,5):
+			if absf(x-62)>11 and not Roads.intersection(x,z):
 				b(pt(x,z,0.001),2.513,0.013,0.146,CREAM,Vector3.ZERO,CUBE)
 		b(pt(62,z,-0.076),17.6,0.161,10.491,"bb885e",Vector3.ZERO,CUBE)
 		for j in 20:
@@ -385,7 +403,7 @@ func meadows():
 				o(pt(p.x+0.646*cos(m*2),p.y+0.812*sin(m*2),0.186),1.049,0.868,1.221,LEAF)
 	for j in 3200:
 		var p := Vector2(rng.randf_range(-181,181),rng.randf_range(-145,120))
-		if absf(p.x-62)<9 or p.length()<17:
+		if absf(p.x-62)<9 or p.length()<17 or Rect2(Roads.OFFICE-Roads.HUB*0.5,Roads.HUB).grow(0.38).has_point(p):
 			continue
 		var centre := false
 		for x in T.AVENUES:
@@ -425,6 +443,8 @@ func build(field):
 	homes()
 	plaza()
 	motor_pool()
+	zones.append(Rect2(Roads.OFFICE-Roads.HUB*0.5,Roads.HUB))
 	meadows()
+	belt.build(site,self)
 	static_counts = pieces.size()
-	compile(site.land,true)
+	compile(site.land,true,null,66.0)

@@ -129,22 +129,23 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				g.dialogue.accept()
 				advance(10)
 		10:
-			if g.job==0 and not g.board.visible and age>0.823+p*0.419:
-				visit = g.round_id
-				click(g)
+			if g.job==41 and g.site.ticket==0 and not g.board.visible and age>0.602:
+				visit = g.site.version
+				if g.site.state[5]!=g.site.RACK or g.site.kits().size()!=1 or g.players[p].position.length()>37:
+					g.get_tree().quit(1)
+					return false
 				advance(11)
 		11:
-			if g.carried[0] and g.carried[1] and g.sofa.position.y>1.4:
-				if p==1 and age>0.98 and not sent:
-					g.dialogue.task()
-					g.dialogue.accept()
-					sent = true
-					advance(12)
-				elif p==0 and g.dialogue.from_partner and g.dialogue.job==41:
-					g.dialogue.accept()
-					advance(12)
+			if p==1 and age>0.98 and not sent:
+				g.dialogue.task()
+				g.dialogue.accept()
+				sent = true
+				advance(12)
+			elif p==0 and g.dialogue.from_partner and g.dialogue.job==41:
+				g.dialogue.accept()
+				advance(12)
 		12:
-			if g.job==41 and g.round_id!=visit and g.village.layout.rev==6 and rounds(g)==3 and g.village.layout.night:
+			if g.job==41 and g.site.ticket== -1 and g.site.version!=visit and g.village.layout.rev==6 and rounds(g)==3 and g.village.layout.night:
 				print("Village confirmed on ",p," rev ",g.village.layout.rev," cash ",g.book.data.cash," rows ",g.book.data.rows.size()," ",g.quality)
 				if rejoin and p==0:
 					advance(14)

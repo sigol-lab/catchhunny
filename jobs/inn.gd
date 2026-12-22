@@ -178,12 +178,18 @@ func build(g):
 	game = g
 	ink.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	add_child(ground)
-	g.solid(ground,Vector3(0,-0.5,0),Vector3(140,1,140))
-	g.box(self,Vector3(0,-0.54,0),Vector3(165,1.08,165),"83b869",0)
+	g.solid(ground,Vector3(0,-0.5,0),Vector3(32,1,32))
+	g.box(self,Vector3(0,-0.54,0),Vector3(32,1.08,32) if g.street_plot else Vector3(165,1.08,165),"83b869",0)
 	g.box(self,Vector3(0,0,0),Vector3(31.98,0.016,31.98),"dab083",0)
 	g.box(self,Vector3(0,0.013,0),Vector3(7.71,0.017,31.98),"bb9277",0)
 	for s in [-1,1]:
 		for v in [Vector3(1,0,0),Vector3(0,0,1)]:
+			if s>0 and v.z>0 and g.street_plot:
+				for wing in [-1,1]:
+					var near := Vector3(wing*11.5,0.59,16.18)
+					g.solid(ground,near,Vector3(9,2.8,0.39))
+					g.box(self,near,Vector3(9,1.19,0.39),WOOD)
+				continue
 			var p: Vector3 = v*16.18*s
 			var span: Vector3 = Vector3(32,0.84,32)-v*31.64
 			g.solid(ground,p+Vector3.UP*1.62,span+Vector3.UP*2.4)
@@ -193,7 +199,7 @@ func build(g):
 				var direction := Vector3(v.z,0,v.x)
 				g.box(self,p+direction*j+Vector3.UP*0.64,Vector3(0.44,1.31,0.44),OAK)
 				g.tree(p*1.22+direction*j,self)
-				if j%2==0:
+				if j%2==0 and not g.street_plot:
 					g.ball(self,p*2.3+direction*j*2.1,Vector3(0.1,0.1,0.1)+Vector3(37,17+5*cos(j),33),"8db287")
 	for id in 4:
 		room(id)

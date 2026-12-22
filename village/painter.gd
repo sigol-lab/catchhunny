@@ -19,6 +19,7 @@ const X := Vector3.RIGHT
 const Z := Vector3.BACK
 enum { CUBE, ROUND, SOFT, BALL, DRUM, CONE, WEDGE, RING }
 var shapes := []
+var flower_mesh := SphereMesh.new()
 var palette := {}
 var pieces := []
 var base := Transform3D.IDENTITY
@@ -28,14 +29,16 @@ var lamp := StandardMaterial3D.new()
 var models := {}
 
 func init(game):
-	shapes = [game.rounded(Vector3.ONE,0),game.rounded(Vector3.ONE,0.065),game.rounded(Vector3.ONE,0.205)]
+	shapes = [game.rounded(Vector3.ONE,0),game.rounded(Vector3.ONE,0.065,1),game.rounded(Vector3.ONE,0.205,1)]
 	var ball := SphereMesh.new()
-	ball.radial_segments = 16
-	ball.rings = 9
+	ball.radial_segments = 12
+	ball.rings = 6
 	shapes.append(ball)
+	flower_mesh.radial_segments = 8
+	flower_mesh.rings = 4
 	for n in 3:
 		var cylinder := CylinderMesh.new()
-		cylinder.radial_segments = 18
+		cylinder.radial_segments = 14
 		cylinder.rings = 1
 		cylinder.height = 1.0
 		cylinder.bottom_radius = 0.5
@@ -103,18 +106,20 @@ func decor(_k: int,_tint: String):
 func cell(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x/TILE),floori(p.z/TILE))
 
-func compile(parent: Node3D,chunk:=false,override: Material=null) -> int:
+func compile(parent: Node3D,chunk:=false,override: Material=null,span:=TILE,small:=false) -> int:
 	var groups := {}
 	for row in pieces:
 		var bin: int = row[0]
 		var pose: Transform3D = row[1]
 		var bucket := Vector3i(0,0,bin)
 		if chunk:
-			var tile := cell(pose.origin)
+			var tile := Vector2i(floori(pose.origin.x/span),floori(pose.origin.z/span))
 			bucket.x = tile.x
 			bucket.y = tile.y
-			if pose.basis.get_scale().length_squared()<0.58:
+			if pose.basis.get_scale().length_squared()<1.04:
 				bucket.z += 16
+		elif small:
+			bucket.z += 16
 		if not groups.has(bucket):
 			groups[bucket] = []
 		groups[bucket].append(row)
@@ -123,7 +128,7 @@ func compile(parent: Node3D,chunk:=false,override: Material=null) -> int:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = shapes[key.z%8]
+		mm.mesh = flower_mesh if key.z>=16 and key.z%8==BALL else shapes[key.z%8]
 		var group: Array = groups[key]
 		mm.instance_count = group.size()
 		for i in group.size():
@@ -135,7 +140,19 @@ func compile(parent: Node3D,chunk:=false,override: Material=null) -> int:
 			batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if key.z>=16:
 			batch.visibility_range_end = 62.0
-			batch.visibility_range_end_margin = 6.0
+			batch.visibility_range_end_margin = 6
+		elif chunk and span>TILE and key.z%8!=CUBE:
+			# Never cull the large ground or road strips by their midpoint.
+			# Lighter silhouettes keep the skyline; the bulky street furniture
+			# is visible for at least two of the largest blocks.
+			var distance_limit := 156.0
+			for p in group:
+				var dims: Vector3 = p[1].basis.get_scale()
+				if dims.length_squared()>440 and key.z%8 in [ROUND,SOFT,DRUM]:
+					distance_limit = 1200.0
+					break
+			batch.visibility_range_end = distance_limit
+			batch.visibility_range_end_margin = 13.0
 		parent.add_child(batch)
 	pieces = []
 	base = Transform3D.IDENTITY

@@ -34,6 +34,8 @@ var home := preload("res://home/controller.gd").new()
 var allowance := 8.0
 const Shifts = preload("res://shifts.gd")
 var shifts := Shifts.new()
+const Visit = preload("res://village/visit.gd")
+var visit := Visit.new()
 
 func doll(body: Node3D,idx: int) -> Dictionary:
 	var d := super.doll(body,idx)
@@ -42,9 +44,11 @@ func doll(body: Node3D,idx: int) -> Dictionary:
 	return d
 
 func configure_work(next: int, view_only: bool) -> void:
+	visit.before(self,next)
 	playtime.reset()
 	super.configure_work(next,view_only)
 	home.enter(self)
+	visit.after(self)
 	fair.ready_at = [0.0,0.0]
 
 func tick(dt: float) -> void:
@@ -54,6 +58,8 @@ func tick(dt: float) -> void:
 	else:
 		super.tick(dt)
 	playtime.after(self)
+	if my==0 and online and not legacy_test:
+		visit.advance(self,dt)
 
 func walk(i: int,dt: float) -> void:
 	if not playtime.passenger(i):
@@ -63,6 +69,7 @@ func adjust_step(i: int,step: Vector3) -> Vector3:
 	return playtime.steer(self,i,super.adjust_step(i,step)) if playtime.kind[i] else super.adjust_step(i,step)
 
 func animate(dt: float) -> void:
+	visit.update(self,dt)
 	super.animate(dt)
 	if job==Job.HOME:
 		home.animate()
@@ -82,6 +89,7 @@ func open_room(is_host: bool, text: String) -> void:
 	room_code = ""
 	book = Wallet.new()
 	shifts = Shifts.new()
+	visit.clear(self)
 	home.reset()
 	village.reset()
 	fair.reset()
@@ -97,11 +105,11 @@ func open_room(is_host: bool, text: String) -> void:
 	var args := OS.get_cmdline_user_args()
 	var practice := "--smoke" in args and not "--scenario=move20" in args
 	var start := Job.VILLAGE
-	legacy_test = "--smoke" in args and not ("--scenario=village" in args or "--scenario=pool" in args)
+	legacy_test = "--smoke" in args and not ("--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args)
 	if "--scenario=machines" in args and "--smoke" in args:
 		start = Job.MACHINES
 		practice = false
-	if "--scenario=village" in args or "--scenario=pool" in args:
+	if "--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args:
 		practice = false
 	if "--scenario=move20" in args or "--scenario=home" in args:
 		start = Job.HOME if "--scenario=home" in args else Job.BIG_MOVE
@@ -110,6 +118,8 @@ func open_room(is_host: bool, text: String) -> void:
 		start = Job.IVY_MOVE if "--scenario=ivy" in args else Job.HILL_MOVE
 		practice = false
 	configure_work(start if is_host and not practice else Job.MOVE,true)
+	if is_host and job==Job.VILLAGE:
+		shifts.restore_outbound(self)
 	sofa.freeze = true
 	save_error = false
 	decorate()
@@ -127,6 +137,7 @@ func leave_room(reason := "") -> void:
 	target.clear()
 	motion = [Vector2.ZERO,Vector2.ZERO]
 	round_id = 0
+	visit.clear(self)
 	configure_work(0,true)
 	sofa.freeze = true
 	left.emit(reason)
@@ -163,6 +174,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				sync_book()
 				home.transmit()
 				village.transmit()
+				visit.transmit(self)
 			joined.emit()
 		"-":
 			if my == 1:
@@ -295,6 +307,9 @@ func receive_world(body: PackedByteArray) -> void:
 		if d is Dictionary and d.get("type")=="shifts":
 			shifts.receive(d)
 			return
+		if d is Dictionary and d.get("type")=="street":
+			visit.receive(self,d)
+			return
 		if d is Dictionary and d.get("type")=="fair":
 			fair.receive(d)
 			return
@@ -322,8 +337,13 @@ func vote(i: int, choice: int) -> void:
 		# A travelling companion may reply to an invitation from anywhere.
 		# Only a player standing by the right resident can create one.
 		if choice==Job.VILLAGE:
-			if job==Job.VILLAGE:
+			if job==Job.VILLAGE and site.ticket<0:
 				return
+			if votes[1-i]>=0 and votes[1-i]!=choice:
+				return
+		elif job==Job.VILLAGE and site.ticket>=0:
+			village.offer(i,"먼저 출동 중인 의뢰를 마치거나 Esc로 취소해 주세요")
+			return
 		elif job!=Job.VILLAGE:
 			return
 		elif votes[1-i]>=0:
@@ -336,6 +356,26 @@ func vote(i: int, choice: int) -> void:
 				return
 	votes[i] = -1 if votes[i]==choice else choice
 	if votes[0]>=0 and votes[0]==votes[1]:
+		if online and not legacy_test:
+			if job==Job.VILLAGE and choice==Job.VILLAGE and site.ticket>=0:
+				votes = [-1,-1]
+				var reason: String = site.cancel_reason()
+				if reason:
+					for pn in 2:
+						village.offer(pn,reason)
+				else:
+					site.end_trip()
+				return
+			if job==Job.VILLAGE and Visit.R.LOTS.has(choice%Shifts.RESUME):
+				votes = [-1,-1]
+				site.assign(choice)
+				return
+			if street_plot and choice==Job.VILLAGE and not visit.gate_ready(self):
+				votes = [-1,-1]
+				visit.mark_exit(self)
+				for pn in 2:
+					village.offer(pn,"두 사람 모두 짐을 내려놓고 현장 입구로 나와 주세요")
+				return
 		shifts.agree(self,choice)
 
 func cockpit(i: int):
@@ -415,7 +455,7 @@ func encode_state() -> PackedByteArray:
 		fields.append_array([v.x,v.y,v.z,q.x,q.y,q.z,q.w])
 	fields.append_array([carried[0],carried[1],int(seat[0]),int(seat[1]),driver,
 		int(belted),int(finished),speed,motion[0].x,motion[0].y,hit[0],hit[1],
-		punch[0],punch[1],playtime.packing(0,pulling[0]),playtime.packing(1,pulling[1]),int(save_error)|(controls_cab.reserve()<<1)|((controls_cab.bits()>>14)<<11),
+		punch[0],punch[1],playtime.packing(0,pulling[0]),playtime.packing(1,pulling[1]),int(save_error)|(Visit.STREET_BIT if street_plot else 0)|(controls_cab.reserve()<<1)|((controls_cab.bits()>>14)<<11),
 		int(parked)|(cab_damage<<1)|((controls_cab.bits()&16383)<<5)])
 	fields.append_array([job,round_id,votes[0],votes[1],int(acting[0]),int(acting[1]),work_done,horn,elapsed])
 	if site:
@@ -468,6 +508,7 @@ func receive_state(payload: PackedByteArray) -> void:
 		return
 	if new_job!=job or int(f[47])!=round_id:
 		round_id = int(f[47])
+		visit.incoming = bool(int(f[44])&Visit.STREET_BIT)
 		configure_work(new_job,true)
 		target.clear()
 	votes = [int(f[48]),int(f[49])]
@@ -558,7 +599,7 @@ func receive_state(payload: PackedByteArray) -> void:
 	for i in 2:
 		playtime.unpack(i,int(f[42+i]))
 	save_error = bool(int(f[44])&1)
-	controls_cab.unpack((int(f[45])>>5)|((int(f[44])>>11)<<14),(int(f[44])>>1)&1023)
+	controls_cab.unpack((int(f[45])>>5)|(((int(f[44])>>11)&31)<<14),(int(f[44])>>1)&1023)
 	parked = bool(int(f[45])&1)
 	cab_damage = (int(f[45])>>1)&15
 	view.capture_truck(self)

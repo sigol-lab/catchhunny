@@ -11,6 +11,7 @@ const HOOK := 5
 const RESTING := 6
 const GOODS_SIZE := 6
 var rigs: Array[Rig] = []
+var vehicle_parts := {}
 var goods: Array[RigidBody3D] = []
 var dims: Array[Vector3] = []
 var start_pose: Array[Transform3D] = []
@@ -47,7 +48,9 @@ func latch(pn := -1):
 func spawn(model: int,where: Vector3,angle:=0.0) -> Rig:
 	var machine := Rig.new()
 	add_child(machine)
+	var first := get_child_count()-1
 	machine.start(self,model,rigs.size(),where,angle)
+	vehicle_parts[machine.machine_id] = get_children().slice(first)
 	rigs.append(machine)
 	return machine
 
@@ -89,6 +92,9 @@ func item(where: Vector3,sz: Vector3,kg: float,color: String,label:="",mode:=LOO
 	start_pose.append(body.transform)
 	physical(j)
 	return j
+
+func tool_load(_j: int) -> bool:
+	return true
 
 func can_grip(r: Rig,j: int) -> bool:
 	return r.kind!=Rig.REFUSE or (amount[j]<0.95 and goods[j].mass<32.0)
@@ -420,7 +426,7 @@ func tool_action(r: Rig,pn: int) -> bool:
 		var best := 1.45
 		var found := -1
 		for i in goods.size():
-			if state[i] not in [LOOSE,RACK,RESTING] or hand.has(i):
+			if state[i] not in [LOOSE,RACK,RESTING] or hand.has(i) or not can_grip(r,i):
 				continue
 			var diff := r.bucket.to_local(goods[i].position)
 			if r.kind==Rig.FORK:

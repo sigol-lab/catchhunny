@@ -1,5 +1,11 @@
 extends "res://art.gd"
 
+# True while the active address is joined to the main road network.
+var street_plot := false
+var rehearsal := false
+var training_horizon: Node3D
+var training_gate: Node3D
+var training_stop: CollisionShape3D
 var training_area: Node3D
 var training_ground: StaticBody3D
 var day_sun: DirectionalLight3D
@@ -27,25 +33,30 @@ func landscape() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("fffbff")
 	env.ambient_light_energy = 0.46
-	var sky := WorldEnvironment.new()
-	add_child(sky)
-	sky.environment = env
+	if not rehearsal:
+		var sky := WorldEnvironment.new()
+		add_child(sky)
+		sky.environment = env
 	var sun := DirectionalLight3D.new()
 	day_sun = sun
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-52,-32,0)
+	sun.visible = not rehearsal
 	sun.shadow_enabled = true
 	sun.light_energy = 0.30
 	sun.directional_shadow_max_distance = 52
 	sun.light_angular_distance = 2.0
 	training_area = group(self)
-	scenic_hills()
+	training_horizon = group(training_area)
+	training_gate = group(training_area)
+	if not rehearsal:
+		scenic_hills()
 	var ground := StaticBody3D.new()
 	training_area.add_child(ground)
 	training_ground = ground
-	solid(ground,Vector3(0,-0.5,-10),Vector3(100,1,100))
-	box(training_area,Vector3(0,-0.105,-10),Vector3(128,0.2,128),"81b368",0)
-	box(training_area,Vector3(0,-0.06,-9),Vector3(9,0.13,65),"bf9668",0)
+	solid(ground,Vector3(0,-0.5,-10),Vector3(16,1,40))
+	box(training_horizon,Vector3(0,-0.105,-10),Vector3(128,0.2,128),"81b368",0)
+	box(training_area,Vector3(0,-0.06,-9),Vector3(9,0.13,41),"bf9668",0)
 	for z in [1,-21]:
 		box(training_area,Vector3(0,-0.075,z),Vector3(16,0.18,13),"dcb48b",0.08)
 	for i in range(-28,10,2):
@@ -53,16 +64,18 @@ func landscape() -> void:
 			box(training_area,Vector3(4.14*s,0.02,i),Vector3(0.1,0.025,1.22),MILK,0)
 	for s in [-1,1]:
 		solid(ground,Vector3(s*8.25,1,-10),Vector3(0.5,5,43))
-		solid(ground,Vector3(0,1,-10+s*20),Vector3(18,5,0.5))
+		var stop := solid(ground,Vector3(0,1,-10+s*20),Vector3(18,5,0.5))
+		if s>0:
+			training_stop = stop
 		for z in range(-30,11,2):
 			box(training_area,Vector3(s*8,0.55,z),Vector3(0.24,1.2,0.24),MILK)
 			box(training_area,Vector3(s*8,0.67,z),Vector3(0.16,0.22,2.04),"ffe0ab")
 			if z%4 == 0 and not ((s<0 and abs(z)<5) or (s>0 and abs(z+22)<5)):
 				tree(Vector3(s*10.3,0,z))
 		for z in [9.7,-29.7]:
-			box(training_area,Vector3(4*s,0.53,z),Vector3(8,0.23,0.2),MILK)
+			box(training_gate if z>0 else training_area,Vector3(4*s,0.53,z),Vector3(8,0.23,0.2),MILK)
 			for i in 4:
-				box(training_area,Vector3((i*2+1)*s,0.51,z),Vector3(0.23,1.07,0.23),MILK)
+				box(training_gate if z>0 else training_area,Vector3((i*2+1)*s,0.51,z),Vector3(0.23,1.07,0.23),MILK)
 	for z in [-22,0]:
 		var h := group(training_area,Vector3(0,0,z))
 		h.position.x = -12.3 if z == 0 else 12.3
@@ -108,7 +121,7 @@ func tree(pos: Vector3, parent: Node3D=null) -> void:
 func scenic_hills() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 194
-	var props := group(training_area)
+	var props := group(training_horizon)
 	for i in 24:
 		var a := TAU*i/24
 		var ray := Vector3(cos(a),0,sin(a))

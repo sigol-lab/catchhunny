@@ -154,15 +154,29 @@ func build_land(half_x: float,half_z: float,tone: String,edge: String="meadow") 
 	var cold := edge=="snow"
 	var yard := edge=="town"
 	var grass := "dceef6" if cold else "60bdc4" if sea_site else "95bf71"
-	box(land,Vector3.DOWN*0.28,Vector3(260,0.28,260),grass,0)
+	if not game.street_plot:
+		box(land,Vector3.DOWN*0.28,Vector3(260,0.28,260),grass,0)
 	box(land,Vector3.DOWN*0.094,Vector3(half_x*2+0.28,0.18,half_z*2+0.28),tone,0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 843+game.job
-	distant_hills(half_x,half_z,cold,rng)
+	if not game.street_plot:
+		distant_hills(half_x,half_z,cold,rng)
 	for side in [-1,1]:
 		game.solid(ground,at(side*(half_x+0.23),0,2),Vector3(0.46,4.4,2*half_z+1))
-		game.solid(ground,at(0,side*(half_z+0.23),2),Vector3(2*half_x+1,4.4,0.46))
+		var entrance: bool = game.street_plot and side>0
+		if entrance:
+			# A real opening in the south wall. Keep a generous turning radius
+			# for two parallel trucks, but no trees across the access road.
+			for wing in [-1,1]:
+				var width := half_x-9.8
+				var x: float = (half_x-width*0.5)*wing
+				game.solid(ground,at(x,half_z+0.23,2),Vector3(width,4.4,0.46))
+				fence(at(wing*9.8,half_z),at(wing*half_x,half_z),PLANK,false)
+		else:
+			game.solid(ground,at(0,side*(half_z+0.23),2),Vector3(2*half_x+1,4.4,0.46))
 		for axis in 2:
+			if entrance and axis==1:
+				continue
 			var start := at(side*half_x,-half_z) if axis==0 else at(-half_x,side*half_z)
 			var end := at(side*half_x,half_z) if axis==0 else at(half_x,side*half_z)
 			if not sea_site:

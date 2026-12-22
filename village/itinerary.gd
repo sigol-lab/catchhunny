@@ -1,0 +1,130 @@
+extends RefCounted
+## Shared geometry for the folded road map and the next turn. Endpoints are
+## projected onto actual street segments, including all river crossings.
+const R = preload("res://village/addresses.gd")
+const D = preload("res://village/directory.gd")
+var streets := AStar2D.new()
+var nodes := {}
+var links := []
+var route := PackedVector2Array()
+var last_start := Vector2.INF
+var destination := Vector2.INF
+var remaining := 0.0
+var caption := ""
+var step := Vector2.ZERO
+
+func _init():
+	var lanes: Array = R.MERIDIANS+R.CENTRAL
+	lanes.sort()
+	var north := {}
+	for z in R.CROSSINGS:
+		var west := -1
+		for x in lanes:
+			if not R.connects(x,z) or (z in R.LINKS and absi(x)>195):
+				continue
+			var p := Vector2(x,z)
+			var id := nodes.size()
+			nodes[p] = id
+			streets.add_point(id,p)
+			if north.has(x):
+				join(north[x],id)
+			if west>=0:
+				join(west,id)
+			west = id
+			north[x] = id
+
+func join(a: int,b: int):
+	streets.connect_points(a,b)
+	links.append([a,b,streets.get_point_position(a),streets.get_point_position(b)])
+
+func anchor(p: Vector2) -> Array:
+	var best := INF
+	var chosen := []
+	for part in links:
+		var q := Geometry2D.get_closest_point_to_segment(p,part[2],part[3])
+		# A player one step from a bank must still use a bridge.
+		if (q.x>70 and p.x<54) or (q.x<54 and p.x>70):
+			continue
+		var d := p.distance_squared_to(q)
+		if d<best:
+			best = d
+			chosen = [part[0],part[1],q]
+	return chosen
+
+func append_point(path: PackedVector2Array,p: Vector2):
+	if not path.is_empty() and path[-1].is_equal_approx(p):
+		return
+	if path.size()>1:
+		var a := path[-2].direction_to(path[-1])
+		var b := path[-1].direction_to(p)
+		if a.dot(b)>0.999:
+			path[-1] = p
+			return
+	path.append(p)
+
+func trace(a: Vector2,b: Vector2,front:=Vector2.INF) -> PackedVector2Array:
+	var points := PackedVector2Array([a])
+	if a.distance_to(b)<17.2 and not (minf(a.x,b.x)<54 and maxf(a.x,b.x)>70):
+		append_point(points,b)
+		return points
+	var start := anchor(a)
+	var finish := anchor(front if front.is_finite() else b)
+	var n := nodes.size()
+	for edge in [start,finish]:
+		var id := streets.get_point_count()
+		streets.add_point(id,edge[2])
+		streets.connect_points(edge[0],id)
+		streets.connect_points(edge[1],id)
+	if start[0]==finish[0] and start[1]==finish[1]:
+		streets.connect_points(n,n+1)
+	var path := streets.get_point_path(n,n+1)
+	streets.remove_point(n+1)
+	streets.remove_point(n)
+	for p in path:
+		append_point(points,p)
+	append_point(points,b)
+	return points
+
+func update(s,pn: int):
+	var p: Vector2 = s.flat(s.here(pn))
+	var pickup: bool = s.needs_pickup(pn)
+	var manual: bool = s.goal.is_finite()
+	var target: Vector2
+	var front := Vector2.INF
+	if manual:
+		target = s.flat(s.goal)
+		caption = "내 표시"
+	elif s.ticket<0:
+		route.clear()
+		destination = Vector2.INF
+		caption = ""
+		return
+	elif pickup:
+		target = s.art.belt.depot_at
+		caption = "출동 창고"
+		for k in s.kits().size():
+			var j: int = s.FIRST_KIT+k
+			if s.state[j]==s.LOOSE and not s.hand.has(j) and s.distance(s.goods[j].position,s.counter())>16:
+				target = s.flat(s.goods[j].position)
+				caption = s.kits()[k]
+				break
+		if target==s.art.belt.depot_at:
+			front = Vector2(target.x,-12 if target==R.OFFICE else 168)
+	else:
+		target = R.gate(s.job_id())+Vector2.DOWN*R.BAY
+		front = R.road(s.job_id())
+		caption = "현장 입구"
+	if destination!=target or p.distance_to(last_start)>1.8 or route.is_empty():
+		destination = target
+		last_start = p
+		route = PackedVector2Array([p,target]) if not s.vehicle(pn) and p.distance_to(target)<52 and (maxf(p.x,target.x)<54 or minf(p.x,target.x)>70) else trace(p,target,front)
+	remaining = 0
+	step = target
+	var seen := false
+	for i in range(1,route.size()):
+		if not seen and p.distance_to(route[i])>5.6:
+			step = route[i]
+			seen = true
+		remaining += (p if i==1 else route[i-1]).distance_to(route[i])
+	if route.size()==1:
+		remaining = p.distance_to(target)

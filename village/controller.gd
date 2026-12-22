@@ -43,6 +43,8 @@ func publish(before: Array,after: Array):
 	index.index(layout.rows)
 	if active():
 		game.site.redraw_area(before,after)
+	elif game and game.parked_town:
+		game.parked_town.redraw_area(before,after)
 	changed.emit()
 
 func receive(g,d: Dictionary):
@@ -178,7 +180,7 @@ func command(p: int,key: String):
 		n.append(int(fields[j]))
 	var id: int = n[0]
 	var kind: int = n[1]
-	if kind<0 or kind>=C.DATA.size() or id<0 or id>L.MAX_ID or absi(n[2])>736 or absi(n[3])>608 or n[4]<0 or n[4]>23 or n[5]<0 or n[5]>=C.COLORS.size():
+	if kind<0 or kind>=C.DATA.size() or id<0 or id>L.MAX_ID or absi(n[2])>L.Town.LIMIT.x*4 or absi(n[3])>L.Town.LIMIT.y*4 or n[4]<0 or n[4]>23 or n[5]<0 or n[5]>=C.COLORS.size():
 		return
 	var prev := L.find(layout.rows,id)
 	var title: String = C.DATA[kind][0]

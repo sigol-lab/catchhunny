@@ -1,6 +1,7 @@
 extends RefCounted
 ## One coordinate system drives the streets, map, wardrobe, dialogue and host validation.
-const LIMIT := Vector2(184,152)
+const Roads = preload("res://village/addresses.gd")
+const LIMIT := Roads.LIMIT
 const RIVER := Vector2(54,70)
 const AVENUES := [-124,-20,100,158]
 const BRIDGES := [-106,-12,86]
@@ -93,6 +94,9 @@ static func resident(job: int) -> int:
 	return -1
 
 static func district(p: Vector3) -> String:
+	if absf(p.x)>Roads.CORE.x or absf(p.z)>Roads.CORE.y:
+		var town := Roads.name_at(Vector2(p.x,p.z))
+		return "강변 순환로" if town.is_empty() else town
 	if p.x>=RIVER.x:
 		return "별사탕 언덕" if p.z<-23 else "파도 부두" if p.z<78 else "등대 해변"
 	if p.z<-87 or (p.x<-87 and p.z<-56):

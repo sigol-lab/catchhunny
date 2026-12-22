@@ -156,6 +156,9 @@ func add_spot(p: Vector3, normal: Vector3) -> void:
 	spots.append({"p":p,"normal":normal,"mud":mud,"bubble":bubble,"shine":shine,"value":0.0})
 
 func configure_work(next: int, view_only: bool) -> void:
+	training_horizon.visible = not street_plot
+	training_gate.visible = not street_plot
+	training_stop.disabled = street_plot
 	guest_view = view_only
 	job = next
 	votes = [-1,-1]

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 import iroh
 
-ALPN = b"sigol-lab/catch-hunny/12"
+ALPN = b"sigol-lab/catch-hunny/13"
 DIRECT_PORT = 27561
 MAX_FRAME = 262144
 MAX_GAME = 1080

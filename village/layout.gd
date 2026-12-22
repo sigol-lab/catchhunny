@@ -25,8 +25,8 @@ static func clean(source: Variant) -> Dictionary:
 		return {}
 	var rows := []
 	var ids := {}
-	var low := [1,0,-736,-608,0,0,0,1]
-	var high := [source.last,C.DATA.size()-1,736,608,23,C.COLORS.size()-1,1,source.rev]
+	var low := [1,0,-Town.LIMIT.x*4,-Town.LIMIT.y*4,0,0,0,1]
+	var high := [source.last,C.DATA.size()-1,Town.LIMIT.x*4,Town.LIMIT.y*4,23,C.COLORS.size()-1,1,source.rev]
 	for row in source.rows:
 		if not row is Array or row.size()!=WIDTH:
 			return {}

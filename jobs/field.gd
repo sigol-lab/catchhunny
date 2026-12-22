@@ -401,6 +401,16 @@ func pack_extra(_f: PackedFloat32Array):
 func restore_extra(_f: PackedFloat32Array,_k: int):
 	pass
 
+func pack_rigs(f: PackedFloat32Array):
+	for r in rigs:
+		r.pack(f)
+
+func unpack_rigs(f: PackedFloat32Array,k: int) -> int:
+	for r in rigs:
+		r.unpack(f,k,snap)
+		k += Rig.SIZE
+	return k
+
 func pack(f: PackedFloat32Array):
 	var start := f.size()
 	var grip: int = int(high[0])+int(high[1])*2+int(grip_side[0]>0)*4+int(grip_side[1]>0)*8+turned[0]*16+turned[1]*64
@@ -408,8 +418,7 @@ func pack(f: PackedFloat32Array):
 	for k in 2:
 		var pos: Vector3 = flags[k]
 		f.append_array([pos.x,pos.z] if pos.is_finite() else [999.0,999.0])
-	for r in rigs:
-		r.pack(f)
+	pack_rigs(f)
 	pack_goods(f)
 	pack_extra(f)
 	if f.size()>start+WIRE_SIZE:
@@ -430,9 +439,7 @@ func unpack(f: PackedFloat32Array):
 		flags[pn] = at(f[k+7+pn*2],f[k+8+pn*2]) if f[k+7+pn*2]<998 else Vector3.INF
 	last_latch = int(f[k+6])
 	k += HEADER
-	for r in rigs:
-		r.unpack(f,k,snap)
-		k += Rig.SIZE
+	k = unpack_rigs(f,k)
 	unpack_goods(f,k)
 	k += GOODS_SIZE*goods.size()
 	link_crew()

@@ -310,7 +310,7 @@ func release_load():
 func empty_bin():
 	var count := 0
 	for j in site.goods.size():
-		if site.owner_id[j]!=r.machine_id or site.state[j]!=site.CARGO:
+		if site.owner_id[j]!=r.machine_id or site.state[j]!=site.CARGO or not site.tool_load(j):
 			continue
 		site.goods[j].position = r.to_global(v((count%3-1)*0.689,0.971,2.814+count/3))
 		site.loose(j,r.basis.z*1.722)
@@ -438,7 +438,7 @@ func physics(dt: float):
 				site.latch()
 	if r.kind==V.TIPPER and r.height>0.433 and r.open and r.busy<=0:
 		for j in site.goods.size():
-			if site.owner_id[j]!=r.machine_id:
+			if site.owner_id[j]!=r.machine_id or not site.tool_load(j):
 				continue
 			var box: RigidBody3D = site.goods[j]
 			box.position = r.to_global(v((site.slot[j]%2-0.5)*0.971,1.467,3.785))

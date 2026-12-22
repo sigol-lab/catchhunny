@@ -98,7 +98,7 @@ func replant(before: Array,after: Array):
 		for patch in art.wildflowers[tile]:
 			if not game.village.index.covered(patch[0]):
 				art.sprout(patch[0],patch[1])
-		art.compile(batch)
+		art.compile(batch,false,null,art.TILE,true)
 		for child in batch.get_children():
 			child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			child.visibility_range_end = 62
@@ -175,7 +175,7 @@ func spin_now(dt: float):
 	next_check = 0.24
 	var near := []
 	if night_factor>0.02:
-		var focus: Vector3 = game.players[game.my].position
+		var focus: Vector3 = game.players[game.my].position-scene.position
 		if game.get("town_editor") and game.town_editor.active:
 			focus = game.town_editor.focus
 		for list in light_points.values():

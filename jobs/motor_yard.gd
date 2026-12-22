@@ -86,7 +86,7 @@ func build_yard(g):
 	game = g
 	badge.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	add_child(ground)
-	block(Vector3(0,-0.56,-5),Vector3(146,1.12,156),"90be68")
+	block(Vector3(0,-0.56,-5),Vector3(32,1.12,40) if g.street_plot else Vector3(146,1.12,156),"90be68")
 	g.box(self,Vector3(0,0,-5),Vector3(32,0.02,40),"c99870",0)
 	for k in range(-3,4):
 		for l in range(-5,4):
@@ -96,12 +96,18 @@ func build_yard(g):
 		g.box(self,Vector3(0,0.048,z),Vector3(0.2,0.025,1.45),CREAM,0)
 	for s in [-1,1]:
 		block(Vector3(s*16.28,0.93,-5),Vector3(0.55,1.86,40.4),"8e5542")
-		block(Vector3(0,0.71,-5+s*20.22),Vector3(32,1.42,0.45),"ad654b")
+		if s>0 and g.street_plot:
+			for wing in [-1,1]:
+				block(Vector3(wing*11.5,0.71,15.22),Vector3(9,1.42,0.45),"ad654b")
+		else:
+			block(Vector3(0,0.71,-5+s*20.22),Vector3(32,1.42,0.45),"ad654b")
 		for k in range(-24,16,2):
 			g.box(self,Vector3(16*s,1.08,k),Vector3(0.34,2.21,0.32),CREAM)
 			if k%4==0:
 				g.tree(Vector3(s*(18+k%3),0,k),self)
 		for x in range(-15,17,3):
+			if g.street_plot and s>0 and abs(x)<=9:
+				continue
 			g.tree(Vector3(x,0,-5+s*23),self)
 		for z in [-12.8,-7.9]:
 			var side: int = s if z==-12.8 else -s
@@ -120,7 +126,7 @@ func build_yard(g):
 					g.box(bale,Vector3(x,0,0),Vector3(0.1,0.78,2.86),CREAM)
 			g.solid(ground,store.position+Vector3.UP*1.12,Vector3(2.42,2.24,2.81))
 			g.batch_props(store)
-		for n in 8:
+		for n in (0 if g.street_plot else 8):
 			g.ball(self,Vector3(s*39,-4,n*13-51),Vector3(42,28.5+sin(n)*4,35),"79a884")
 		for z in [-19.4,13.94]:
 			g.box(self,Vector3(s*8.24,3.4,z),Vector3(0.21,6.82,0.21),IRON)

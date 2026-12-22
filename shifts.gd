@@ -4,6 +4,7 @@ extends RefCounted
 const JOBS := preload("res://jobs/manifest.gd").SITES
 const RESUME := 100
 const VERSION := 1
+const TRAVEL_VERSION := 1
 const PERIOD := 20.0
 const MAX_UNITS := 16384 # coverage grids can exceed a thousand cells
 var cards := {}
@@ -52,8 +53,66 @@ func receive(data: Dictionary) -> void:
 				incoming[id] = [int(stats[0]),int(stats[1])]
 	cards = incoming
 
+func outbound(g) -> bool:
+	return g.job==g.Job.VILLAGE and g.site!=null and g.site.ticket>=0
+
+func remove_outbound(g) -> bool:
+	if not g.book.data.has("outbound"):
+		return true
+	var next: Dictionary = g.book.data.duplicate(true)
+	next.erase("outbound")
+	problem = not g.book.save(next)
+	return not problem
+
+func restore_outbound(g) -> bool:
+	# This state is separate from any previously suspended job. It must
+	# never rewind a shared purchase or replace a completed contract.
+	if g.my!=0 or g.job!=g.Job.VILLAGE or not g.site:
+		return false
+	var row = g.book.data.get("outbound")
+	if not row is Dictionary or row.get("format")!=TRAVEL_VERSION:
+		return false
+	var raw = row.get("frame")
+	var s = g.site
+	if not raw is String or raw.length()!=8*(s.FIRST+s.WIRE_SIZE) or not raw.is_valid_hex_number() or raw.sha256_text()!=row.get("check"):
+		return false
+	var f: PackedFloat32Array = raw.hex_decode().to_float32_array()
+	for v in f:
+		if not is_finite(v) or absf(v)>1000000:
+			return false
+	var ticket := int(f[s.manifest_offset])
+	if ticket<0 or ticket>=150 or not s.Roads.LOTS.has(ticket%RESUME) or (ticket>=RESUME and read_frame(g.book,ticket%RESUME).is_empty()):
+		return false
+	if f[46]!=g.Job.VILLAGE or f[34]!=0 or int(f[44])&g.Visit.STREET_BIT:
+		return false
+	for i in range(0,28,7):
+		if not is_equal_approx(Quaternion(f[i+3],f[i+4],f[i+5],f[i+6]).length_squared(),1.0):
+			return false
+	var fleet: Array = g.book.data.get("garage",s.Fleet.INITIAL)
+	var start: int = s.TRADE_OFFSET
+	var model := int(f[start])
+	if row.get("layout")!=g.village.layout.rev or fleet!=[int(f[start+3])+65536*int(f[start+4]),model&31,(model>>5)&31]:
+		# A more recent transaction can survive a power outage before the
+		# next travel save. Keep the invitation and the up-to-date town.
+		s.new_ticket(ticket)
+		return true
+	f[47] = g.round_id
+	s.snap = true
+	g.target.clear()
+	g.receive_state(f.to_byte_array())
+	if g.target.is_empty() or s.ticket!=ticket:
+		return false
+	activate(g)
+	for i in 2:
+		if s.seated[i]>=0:
+			s.stand(i)
+	s.follow_cargo()
+	if not g.online:
+		g.physics_pause(true)
+	return true
+
 func advance(g,dt: float) -> void:
-	if not g.started or g.my!=0 or g.finished or g.job not in JOBS:
+	if not g.started or g.my!=0 or g.finished or (g.job not in JOBS and not outbound(g)):
 		return
 	clock += dt
 	if clock>=PERIOD:
@@ -61,13 +120,19 @@ func advance(g,dt: float) -> void:
 
 func save_current(g) -> bool:
 	clock = 0
-	if not g.started or g.my!=0 or g.finished or g.job not in JOBS or g.elapsed<0.02:
+	if not g.started or g.my!=0 or g.finished:
+		return true
+	var trip := outbound(g)
+	if not trip and (g.job not in JOBS or g.elapsed<0.02):
 		return true
 	var raw: String = g.encode_state().hex_encode()
 	var next: Dictionary = g.book.data.duplicate(true)
-	if not next.get("shifts") is Dictionary:
-		next.shifts = {}
-	next.shifts[str(g.job)] = {"format":VERSION,"frame":raw,"check":raw.sha256_text()}
+	if trip:
+		next.outbound = {"format":TRAVEL_VERSION,"frame":raw,"check":raw.sha256_text(),"layout":g.village.layout.rev}
+	else:
+		if not next.get("shifts") is Dictionary:
+			next.shifts = {}
+		next.shifts[str(g.job)] = {"format":VERSION,"frame":raw,"check":raw.sha256_text()}
 	problem = not g.book.save(next)
 	return not problem
 
@@ -79,13 +144,17 @@ func agree(g, choice: int) -> void:
 		g.votes = [-1,-1]
 		refresh(g)
 		return
-	if id!=g.job and not save_current(g):
+	var departure := outbound(g)
+	if id!=g.job and not departure and not save_current(g):
 		g.votes = [-1,-1]
 		return
 	# Remove a replaced shift only after both players explicitly choose fresh.
-	if not resume and id in JOBS and g.book.data.get("shifts") is Dictionary and g.book.data.shifts.has(str(id)):
+	var replace: bool = not resume and id in JOBS and g.book.data.get("shifts") is Dictionary and g.book.data.shifts.has(str(id))
+	if departure or replace:
 		var next: Dictionary = g.book.data.duplicate(true)
-		next.shifts.erase(str(id))
+		next.erase("outbound")
+		if replace:
+			next.shifts.erase(str(id))
 		problem = not g.book.save(next)
 		if problem:
 			g.votes = [-1,-1]
@@ -101,6 +170,8 @@ func agree(g, choice: int) -> void:
 			g.votes = [-1,-1]
 			return
 		activate(g)
+		if g.street_plot:
+			g.visit.resume_at_gate(g)
 	else:
 		g.configure_work(id,false)
 	refresh(g)

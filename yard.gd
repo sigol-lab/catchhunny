@@ -24,6 +24,7 @@ var motor_desk := preload("res://village/motor_desk.gd").new()
 var arcade := preload("res://village/arcade.gd").new()
 var dialogue := preload("res://village/dialogue.gd").new()
 var task_button: Button
+var waybill := preload("res://village/waybill.gd").new()
 var keys_label: Label
 var rows: Label
 var cash: Label
@@ -171,6 +172,7 @@ func _ready() -> void:
 	home_button = btn(hud,"집 꾸미기  U",758,18,155,open_design)
 	home_button.hide()
 	dialogue.setup(self)
+	waybill.setup(self)
 	minimap.setup(self)
 	timer_hint = label_at(room_ui,"",192,5,16,"24645e")
 	room_status.position.y = 27
@@ -180,6 +182,7 @@ func _ready() -> void:
 	planner.setup(self)
 	town_editor.setup(self)
 	motor_desk.setup(self)
+	village.reply.connect(travel_notice)
 	arcade.setup(self)
 	gestures.setup(self)
 	dashboard.setup(self)
@@ -268,6 +271,12 @@ func _ready() -> void:
 	if test and "--guest" in args:
 		connecting(false,FileAccess.get_file_as_string(test_path))
 
+func travel_notice(message: String,_ok: bool):
+	if not town_editor.active and not motor_desk.menu.visible:
+		album.announce(message)
+		if street_plot and message.contains("현장 입구"):
+			visit.mark_exit(self)
+
 func open_design():
 	if board.visible or (arcade.menu.visible or motor_desk.menu.visible) or gestures.menu.visible or dashboard.menu.visible:
 		return
@@ -281,6 +290,8 @@ func toggle_map():
 		return
 	if moving_job() or field_job():
 		cam.release_cursor()
+		if job==Job.VILLAGE and not minimap.enlarged:
+			minimap.atlas.open_for(self)
 		minimap.enlarged = not minimap.enlarged
 		mouse_hand = false
 
@@ -299,13 +310,14 @@ func show_work() -> void:
 	album.screen.hide()
 	dialogue.reset()
 	ledger.hide()
-	cam.center()
+	if not (visit.arriving or visit.homeward):
+		cam.center()
 	cam.fresh = true
 	minimap.enlarged = false
 
 func work_ui() -> void:
 	dialogue.update()
-	task_button.text = "초대 도착" if votes[1-my]>=0 else ("마을 지도  N" if job==Job.VILLAGE else "마을로  Esc")
+	task_button.text = "초대 도착" if votes[1-my]>=0 else (("출동 취소  Esc" if site.ticket>=0 else "마을 지도  N") if job==Job.VILLAGE else "출구  Esc" if street_plot else "마을로  Esc")
 	home_button.visible = not compact and job in [Job.HOME,Job.VILLAGE]
 	home_button.text = "마을 꾸미기  U" if job==Job.VILLAGE else "집 꾸미기  U"
 	if field_job():
@@ -691,7 +703,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			return
 		if minimap.enlarged and job==Job.VILLAGE:
 			return
-		if e.keycode==KEY_ESCAPE and job!=Job.VILLAGE:
+		if e.keycode==KEY_ESCAPE and (job!=Job.VILLAGE or site.ticket>=0):
 			dialogue.task()
 			return
 		if e.keycode==KEY_R:
@@ -738,6 +750,8 @@ func prompt() -> String:
 	if my==1 and Time.get_ticks_msec()-last_frame > 950:
 		return "상대의 신호를 기다리고 있어요…"
 	if finished:
+		if street_plot:
+			return "%s 완료!   +%d 코인    •    함께 출구를 지나 마을길로"%[Wallet.JOBS[job],Wallet.PAY[job]]
 		return "%s 완료!   +%d 코인    •    Esc로 함께 마을로 돌아가요"%[Wallet.JOBS[job],Wallet.PAY[job]]
 	if job!=Job.MOVE:
 		return work_hint()
@@ -828,6 +842,7 @@ func _process(dt: float) -> void:
 	album.react(self)
 	move_visuals(my)
 	minimap.update_map()
+	waybill.update()
 	sound.hear(self)
 	planner.update(dt)
 	town_editor.update(dt)
@@ -855,7 +870,7 @@ func _process(dt: float) -> void:
 	elif keys_label.text.length()<77:
 		keys_label.text += "    X 동작"
 	field_ui(dt)
-	timer_hint.text = "마을 산책" if job==Job.VILLAGE else "우리 집" if job==Job.HOME else "%02d분 %02d초"%[int(elapsed)/60,int(elapsed)%60]
+	timer_hint.text = ("출동 중" if site.ticket>=0 else "마을 산책") if job==Job.VILLAGE else "우리 집" if job==Job.HOME else "%02d분 %02d초"%[int(elapsed)/60,int(elapsed)%60]
 	room_status.text = quality
 	leave.text = "정말 나가기?" if Time.get_ticks_msec()<leave_until else "방 나가기"
 	cam.follow(self,dt)
@@ -879,6 +894,13 @@ func smoke(dt: float) -> void:
 	if not online and test_phase != 10 and not (pilot and pilot.phase==16):
 		return
 	test_clock += dt
+	if "--scenario=drive" in args:
+		if not pilot:
+			pilot = load("res://tests/live_drive.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC village depot, cooperative road trip and physical work site")
+			get_tree().quit(0)
+		return
 	if "--scenario=pool" in args:
 		if not pilot:
 			pilot = load("res://tests/live_pool.gd").new()
@@ -897,7 +919,7 @@ func smoke(dt: float) -> void:
 		if not pilot:
 			pilot = load("res://tests/live_village.gd").new()
 		if pilot.step(self,my,dt,request):
-			print("PASS 2PC resident, guest town purchases and 3 games, high five, mouse carry, return")
+			print("PASS 2PC resident, guest town purchases and 3 games, high five, on-site acceptance and cancellation")
 			get_tree().quit(0)
 		return
 	if "--scenario=home" in args:

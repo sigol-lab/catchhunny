@@ -6,6 +6,7 @@ const Inn = preload("res://jobs/renovate.gd")
 var garage: Garage
 var inn: Inn
 var site
+var parked_town
 const Field = preload("res://jobs/field.gd")
 const FIELDS := {
 	"tow":preload("res://jobs/tow.gd"),
@@ -50,6 +51,15 @@ func configure_work(next: int, view_only: bool) -> void:
 			inn.init(self)
 		site = inn
 		site.enter(false)
+	elif next==Job.VILLAGE and parked_town:
+		site = parked_town
+		parked_town = null
+		training_area.hide()
+		training_ground.collision_layer = 0
+		truck.hide()
+		truck.collision_layer = 0
+		truck.position = Vector3.DOWN*12
+		bounds = Rect2(-site.area,2.0*site.area)
 	elif field_job():
 		var key := Atlas.trade(next)
 		var scene = FIELDS.get(key)

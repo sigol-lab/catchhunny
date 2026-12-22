@@ -90,21 +90,29 @@ func build(game, design := 0) -> void:
 	glass.albedo_color = Color("73dce290")
 	glass.roughness = 0.21
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	barrier(Vector3(0,-0.52,-27),Vector3(180,1.04,204),"7cb86e")
+	barrier(Vector3(0,-0.52,-27.5),Vector3(32 if g.street_plot else 180,1.04,95 if g.street_plot else 204),"7cb86e")
 	for s in [-1,1]:
 		barrier(Vector3(s*16.24,1.25,-27.5),Vector3(0.48,2.5,95),FENCE,false)
-		barrier(Vector3(0,1.25,-27.5+s*47.75),Vector3(32,2.5,0.5),FENCE,false)
+		var access: bool = g.street_plot and s>0
+		if access:
+			for wing in [-1,1]:
+				barrier(Vector3(wing*12.1,1.25,20.25),Vector3(7.8,2.5,0.5),FENCE,false)
+				g.box(self,Vector3(wing*12.1,0.7,20),Vector3(7.8,0.23,0.16),FENCE)
+		else:
+			barrier(Vector3(0,1.25,-27.5+s*47.75),Vector3(32,2.5,0.5),FENCE,false)
+			g.box(self,Vector3(0,0.7,-27.5+s*47.5),Vector3(32,0.23,0.16),FENCE)
 		g.box(self,Vector3(s*16,0.7,-27.5),Vector3(0.16,0.23,95),FENCE)
-		g.box(self,Vector3(0,0.7,-27.5+s*47.5),Vector3(32,0.23,0.16),FENCE)
 		for z in range(-74,21,3):
 			g.box(self,Vector3(s*16,0.56,z),Vector3(0.24,1.19,0.24),FENCE)
 			if z%2==0:
 				g.tree(Vector3(s*18.8,0,z),self)
 		for x in range(-15,16,3):
+			if access and abs(x)<=9:
+				continue
 			g.box(self,Vector3(x,0.56,-27.5+s*47.5),Vector3(0.24,1.19,0.24),FENCE)
 			if x%2==0:
 				g.tree(Vector3(x,0,-27.5+s*50),self)
-	for i in 24:
+	for i in (0 if g.street_plot else 24):
 		var v := Vector3(cos(i*TAU/24),0,sin(i*TAU/24))
 		g.ball(self,Vector3(-2,-5,-28)+Vector3(v.x*57,0,v.z*88),Vector3(49,31+9*sin(i*4.0),58),"80a18e" if i%2 else "9cb58b")
 		for k in 3:

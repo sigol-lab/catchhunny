@@ -42,8 +42,8 @@ func ball(parent: Node, pos: Vector3, size: Vector3, color: String) -> MeshInsta
 	return n
 
 # Project a subdivided cube onto the rounded edges of an inner box.
-func rounded(size: Vector3, r: float) -> Mesh:
-	var key := str(size, r)
+func rounded(size: Vector3, r: float, steps:=2) -> Mesh:
+	var key := str(size, r, "/", steps)
 	if meshes.has(key):
 		return meshes[key]
 	if r == 0:
@@ -54,6 +54,10 @@ func rounded(size: Vector3, r: float) -> Mesh:
 	var half := size * 0.5
 	r = minf(r, half[half.min_axis_index()] * 0.98)
 	var inner := half - Vector3.ONE * r
+	# Large scenery batches use a lighter fillet. Character and furniture
+	# silhouettes retain the original two subdivisions per side.
+	var span := (steps+1)*2
+	var middle := steps+0.5
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for axis in 3:
@@ -61,17 +65,17 @@ func rounded(size: Vector3, r: float) -> Mesh:
 		var v := (axis+2)%3
 		for signum in [-1,1]:
 			var pts: Array[Vector3] = []
-			for i in 6:
-				for j in 6:
+			for i in span:
+				for j in span:
 					var p := Vector3.ZERO
 					p[axis] = half[axis]*signum
-					p[u] = (inner[u]+absf(i-2.5)*r*0.5-r*0.25)*signf(i-2.5)*signum
-					p[v] = (inner[v]+absf(j-2.5)*r*0.5-r*0.25)*signf(j-2.5)
+					p[u] = (inner[u]+(absf(i-middle)-0.5)*r/steps)*signf(i-middle)*signum
+					p[v] = (inner[v]+(absf(j-middle)-0.5)*r/steps)*signf(j-middle)
 					pts.append(p)
-			for i in 5:
-				for j in 5:
-					for offset in [0,1,6,6,1,7]:
-						var p := pts[6*i+j+offset]
+			for i in span-1:
+				for j in span-1:
+					for offset in [0,1,span,span,1,span+1]:
+						var p := pts[span*i+j+offset]
 						var base := p.clamp(-inner, inner)
 						var normal := (p-base).normalized()
 						st.set_normal(normal)

@@ -4,6 +4,7 @@ const L = preload("res://village/layout.gd")
 const Ctrl = preload("res://village/controller.gd")
 const T = L.Town
 const C = L.C
+const Drive = preload("res://tests/drive_steps.gd")
 var g := Game.new()
 var guest := Game.new()
 var viewport := SubViewport.new()
@@ -39,7 +40,7 @@ func start():
 	await physics_frame
 	site = g.site
 	data = g.village
-	check(g.bounds.size==Vector2(368,304),"full extent")
+	check(g.bounds.size==Vector2(1384,940),"full extent")
 	check(site.residents.size()==21 and site.rigs.size()==10,"residents and rides")
 	check(g.live_frame().size()==1076,"wire budget")
 	guest.on_packet("F",g.live_frame())
@@ -62,7 +63,7 @@ func start():
 		peer.configure_work(0,false)
 	await process_frame
 	if not failed:
-		print("PASS seamless 368x304 town, resident-only requests, all 96 facilities, live 2P landscaping, quote & conflict, seats, undo and host reload")
+		print("PASS seamless 1384x940 town, resident-only requests, all 96 facilities, live 2P landscaping, quote & conflict, seats, undo and host reload")
 	quit(mini(1,failed))
 
 func explore():
@@ -116,7 +117,7 @@ func decoration():
 	check(place(0,1.6,1.8).is_empty(),"keep NPC accessible")
 	check(place(0,0,5.8).is_empty(),"keep spawn clear")
 	check(place(0,6.6,4.5).is_empty(),"keep cart clear")
-	check(place(16,182,5).is_empty(),"rotated edge")
+	check(place(16,690,5).is_empty(),"rotated edge")
 	for i in 4:
 		check(not place(0,1+i*2,19,i%2,0).is_empty(),"free lamps")
 	check(place(0,9,19,1).is_empty(),"no overdraft")
@@ -207,7 +208,10 @@ func resume():
 	g.players[1].position = site.residents[0].position+Vector3.BACK*1.69
 	g.decide(1,"vote3")
 	g.decide(0,"vote3")
-	check(g.job==3,"both accepted")
+	check(g.job==41 and g.site.ticket==3,"both accepted in town")
+	var problem := Drive.approach(g)
+	check(problem.is_empty(),"collect and deliver "+problem)
+	check(g.job==3 and g.street_plot,"drive to work")
 	g.elapsed = 72.814
 	g.decide(0,"vote41")
 	g.decide(1,"vote41")
@@ -216,4 +220,7 @@ func resume():
 	g.players[0].position = g.site.residents[0].position+Vector3.BACK*1.66
 	g.decide(0,"vote103")
 	g.decide(1,"vote103")
+	check(g.job==41 and g.site.ticket==103,"second drive required")
+	problem = Drive.approach(g)
+	check(problem.is_empty(),"deliver to saved site "+problem)
 	check(g.job==3 and absf(g.elapsed-72.814)<0.15,"resume through resident")

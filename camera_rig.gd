@@ -218,3 +218,5 @@ func follow(game, dt: float) -> void:
 	tilt = minf(1.43,tilt+obstruction)
 	position = focus + (back*cos(tilt)+Vector3.UP*sin(tilt))*arm
 	look_at(focus)
+	if game.job==game.Job.VILLAGE and game.site:
+		game.site.art.belt.sightline(global_position,focus)
