@@ -20,6 +20,7 @@ var motion := [Vector2.ZERO,Vector2.ZERO]
 var hit := [0.0,0.0]
 var punch := [0.0,0.0]
 var pulling := [false,false]
+var playtime := preload("res://jobs/playful.gd").new()
 var impulses := [Vector3.ZERO,Vector3.ZERO]
 var bounds := Rect2(-8,-30,16,40)
 var speed := 0.0
@@ -272,7 +273,7 @@ func act(i: int, key: String) -> void:
 				cab_damage |= 1<<(0 if off.x<0 else 1)
 			elif absf(off.x)<1.34 and off.z< -2.6 and off.z> -3.48:
 				cab_damage |= 4
-		if not seat[j] and delta.length()<2.1 and in_reach(p.position,players[j].position):
+		if not seat[j] and not playtime.protects(j) and delta.length()<2.1 and in_reach(p.position,players[j].position):
 			carried[j] = 0
 			pulling = [false,false]
 			hit[j] = 0.72
@@ -280,7 +281,7 @@ func act(i: int, key: String) -> void:
 	elif key == "pull" and not carried[i]:
 		if pulling[j]:
 			pulling[j] = false
-		elif not seat[j] and delta.length()<2.2 and in_reach(p.position,players[j].position):
+		elif not seat[j] and not playtime.protects(j) and delta.length()<2.2 and in_reach(p.position,players[j].position):
 			pulling[i] = not pulling[i]
 			carried[j] = 0
 	elif key == "jump" and p.position.y < 0.08:

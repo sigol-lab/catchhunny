@@ -62,20 +62,21 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				if g.home.layout.rev==3 and g.book.data.cash==1915 and g.home.space.night:
 					g.planner.open()
 					g.planner.show_lots()
-					# An unpaired vote signals that both editors may now proceed.
+					# Use the replicated play preference as a persistent handshake.
+					# Invitations now intentionally interrupt the other player's editor.
 					# Never rely on the other peer seeing a one-frame intermediate revision.
 					if p==0:
-						send.call("vote4")
+						send.call("gentle")
 					change(7)
 		7:
-			if p==1 and g.votes[0]==4 and not fired:
+			if p==1 and g.playtime.gentle[0] and g.planner.survey.visible and not fired:
 				fired = true
 				g.planner.purchase()
 			if g.home.layout.rev==4 and g.book.data.cash==665 and g.home.layout.wings==1 and not g.planner.survey.visible:
 				if p==0:
 					send.call("home/expand,1,3")
-					send.call("vote5")
-				elif not g.planner.pending and g.votes[0]==5:
+					send.call("gentle")
+				elif not g.planner.pending and not g.playtime.gentle[0] and g.planner.active:
 					g.planner.choose(0)
 					g.planner.pointer = g.cam.unproject_position(Vector3(2,0.085,-13))
 					g.planner.place()

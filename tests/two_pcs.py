@@ -10,19 +10,23 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(godot, project, internet=False, scenario="move", render=False):
+def run(godot, project, internet=False, scenario="move", render=False, rejoin=False):
     with tempfile.TemporaryDirectory(prefix="ch-room-") as temp:
         ticket = Path(temp) / "invite"
         procs = []
         logs = []
-        def start(role):
-            log = Path(temp) / (role + ".log")
+        def start(role, returning=False):
+            log = Path(temp) / ("returning.log" if returning else role + ".log")
             cmd = [str(godot), "--path", str(project), "--log-file", str(log)]
             if not render:
                 cmd += ["--headless"]
             cmd += ["--", "--smoke", "--" + role, "--scenario=" + scenario]
             if internet:
                 cmd.append("--internet")
+            if rejoin:
+                cmd.append("--rejoin")
+            if returning:
+                cmd.append("--returning")
             procs.append(subprocess.Popen(cmd, cwd=project,
                 env=dict(os.environ, CH_TEST_INVITE=str(ticket)),
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
@@ -34,6 +38,8 @@ def run(godot, project, internet=False, scenario="move", render=False):
                 if procs[0].poll() is not None or time.monotonic() > limit:
                     raise RuntimeError("Could not create invitation")
                 time.sleep(.08)
+            original = ticket.read_bytes()
+            issued = ticket.stat().st_mtime_ns
             start("guest")
             limit = time.monotonic() + 112
             while any(p.poll() is None for p in procs):
@@ -41,7 +47,14 @@ def run(godot, project, internet=False, scenario="move", render=False):
                     raise RuntimeError("Child failed")
                 if time.monotonic() > limit:
                     raise RuntimeError("Playthrough timed out")
+                if (rejoin and len(procs) == 2 and procs[1].poll() == 0
+                        and ticket.stat().st_mtime_ns != issued and ticket.stat().st_size >= 29):
+                    if ticket.read_bytes() != original:
+                        raise RuntimeError("Reconnection invitation changed")
+                    start("guest", returning=True)
                 time.sleep(.2)
+            if rejoin and len(procs) != 3:
+                raise RuntimeError("The guest never returned")
             if scenario == "pool":
                 [save_file] = Path(temp).glob("test_*.json")
                 saved = json.loads(save_file.read_text(encoding="utf-8"))
@@ -58,6 +71,8 @@ def run(godot, project, internet=False, scenario="move", render=False):
                         or not all(r[1] == 1 for r in rows[:-1])
                         or saved["cash"] != sum(r[3] for r in rows)):
                     raise RuntimeError("Village or wallet diverged")
+                if rejoin and (saved["owned"] != [0] or rows[0][2:4] != ["트럭 살구색 도장", -120]):
+                    raise RuntimeError("Reconnected guest purchase failed")
                 for title in ("사다리", "룰렛", "홀짝"):
                     debits = [r[3] for r in rows if r[2] == title + " 참가"]
                     prizes = [r[3] for r in rows if r[2] == title + " 당첨"]
@@ -95,5 +110,8 @@ if __name__ == "__main__":
     p.add_argument("--internet", action="store_true")
     p.add_argument("--scenario", default="move")
     p.add_argument("--render", action="store_true")
+    p.add_argument("--rejoin", action="store_true", help="restart the village guest after returning from delivery")
     a = p.parse_args()
-    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render)
+    if a.rejoin and a.scenario != "village":
+        p.error("--rejoin needs --scenario village")
+    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin)

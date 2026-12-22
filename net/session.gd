@@ -27,7 +27,6 @@ var sent_count := -1
 var unsent := 0
 var next_page_ms := 0
 const Residents = preload("res://village/directory.gd")
-var playtime := preload("res://jobs/playful.gd").new()
 var fair := preload("res://village/fair.gd").new()
 var village := preload("res://village/controller.gd").new()
 var legacy_test := false
@@ -86,6 +85,7 @@ func open_room(is_host: bool, text: String) -> void:
 	home.reset()
 	village.reset()
 	fair.reset()
+	playtime.gentle = [false,false]
 	if "--smoke" in OS.get_cmdline_user_args():
 		var isolated := OS.get_environment("CH_TEST_INVITE").get_base_dir()
 		if isolated.is_empty() or not isolated.is_absolute_path():

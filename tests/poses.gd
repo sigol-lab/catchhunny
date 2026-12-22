@@ -106,6 +106,9 @@ func start():
 	g.decide(0,"pose/11")
 	g.decide(0,"punch")
 	check(pose.kind==[0,0] and g.hit[1]==0,"gentle")
+	g.decide(0,"pull")
+	check(not g.pulling.has(true),"no hair pull when a partner opts out")
+	g.punch[0] = 0.0
 	g.decide(1,"gentle")
 	g.decide(0,"pull")
 	check(g.pulling[0],"pull")
@@ -114,6 +117,23 @@ func start():
 	check(not g.pulling.has(true),"auto-release")
 	g.decide(0,"pull")
 	check(not g.pulling.has(true),"cooldown")
+	# Both players can stand at the same valve while the no-pranks toggle
+	# is active, or immediately after escaping a tug.
+	g.configure_work(g.Job.REMODEL,false)
+	await physics_frame
+	g.decide(1,"gentle")
+	for k in 2:
+		for p in 2:
+			g.players[p].position = g.inn.valves[k].position+Vector3(0,0.0,0.81*p)
+			g.players[p].position.y = 0.05
+			g.players[p].force_update_transform()
+		g.punch[0] = 0.0
+		if k==1:
+			g.decide(1,"gentle")
+			pose.safe[1] = 0.7
+		g.decide(0,"punch")
+		check(g.inn.valves_fixed[k] and g.hit[1]==0,"close repair during protection "+str(k))
+	g.configure_work(g.Job.VILLAGE,false)
 	g.online = false
 	peer.online = false
 	if not failed:

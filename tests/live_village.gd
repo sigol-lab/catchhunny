@@ -11,6 +11,8 @@ var index := 0
 var turn := 0
 var ready_at := 0.0
 var visit := 0
+var rejoin := "--rejoin" in OS.get_cmdline_user_args()
+var returning := "--returning" in OS.get_cmdline_user_args()
 
 func advance(n: int):
 	phase = n
@@ -52,6 +54,9 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 	match phase:
 		0:
 			if g.job!=41 or age<0.5:
+				return false
+			if returning:
+				advance(13)
 				return false
 			if p==0 and g.book.path.get_file().begins_with("test_"):
 				g.book.record(0,-1,3)
@@ -141,6 +146,26 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 		12:
 			if g.job==41 and g.round_id!=visit and g.village.layout.rev==6 and rounds(g)==3 and g.village.layout.night:
 				print("Village confirmed on ",p," rev ",g.village.layout.rev," cash ",g.book.data.cash," rows ",g.book.data.rows.size()," ",g.quality)
+				if rejoin and p==0:
+					advance(14)
+				else:
+					advance(16)
+		13:
+			if g.job!=41 or rounds(g)!=3 or not g.village.layout.night or g.village.layout.rev!=6:
+				return false
+			if g.village.layout.rows.size()!=5 or g.site.avenue.blocks.is_empty() or g.book.data.owned:
+				return false
+			var sum := 0
+			for row in g.book.data.rows:
+				sum += int(row[3])
+			if sum!=g.book.data.cash or sum not in [1965,1985,2005,2025]:
+				return false
+			print("PASS 2PC fresh client recovered village, night, lamps and coin history")
+			send.call("buy0")
+			advance(14)
+		14:
+			if g.book.data.owned==[0] and g.book.data.rows[0][1]==1 and g.book.data.rows[0][3]==-120 and rounds(g)==3:
+				print("PASS 2PC returned guest purchase and no duplicate arcade transactions")
 				advance(16)
 		16:
 			return age>1.08-0.436*p

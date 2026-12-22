@@ -166,7 +166,7 @@ func consume(p: int,key: String) -> bool:
 	if key=="grab" and not game.seat[p] and game.hit[p]<0.2:
 		sit(p)
 		return true
-	if key in ["punch","pull"] and seated[1-p]>0 and game.players[p].position.distance_to(game.players[1-p].position)<2.1:
+	if key in ["punch","pull"] and not game.playtime.protects(1-p) and seated[1-p]>0 and game.players[p].position.distance_to(game.players[1-p].position)<2.1:
 		stand(1-p)
 	return false
 

@@ -135,14 +135,15 @@ func do_action(g,p: int,n: int) -> bool:
 		g.impulses[p].y = 3.82
 	return true
 
+# G and H are also used for repairs and machinery. Guard the impact on
+# the partner, after the work site has had a chance to handle the command.
+func protects(p: int) -> bool:
+	return gentle.has(true) or safe[p]>0.0
+
 func interrupt(g,p: int,key: String) -> bool:
-	if key in ["punch","pull"] and gentle.has(true) and not g.seat[p] and g.players[0].position.distance_to(g.players[1].position)<2.19 and free_hands(g,p):
-		return true
 	if key=="jump" and g.pulling[1-p]:
 		g.pulling[1-p] = false
 		safe[p] = 3.0
-	if key in ["pull","punch"] and safe[1-p]>0 and not g.seat[p] and free_hands(g,p):
-		return true
 	if kind[p] and key in ["punch","pull","grab","ride","jump","strap","recover"]:
 		var was_passenger := passenger(p)
 		var was_held: bool = kind[p] in HELD
@@ -186,7 +187,7 @@ func before(g,dt: float):
 		if n in ROUGH and time[p]>0.248 and not authored[p]:
 			authored[p] = true
 			var reach := 5.7 if n==Act.SQUIRT else 2.19
-			if gentle.has(true) or safe[j]>0 or not free_hands(g,j) or d.length()>reach or not g.in_reach(a.position,b.position) or a.basis.z.dot(d.normalized())<0.29:
+			if protects(j) or not free_hands(g,j) or d.length()>reach or not g.in_reach(a.position,b.position) or a.basis.z.dot(d.normalized())<0.29:
 				continue
 			finish(g,j)
 			g.stumble(j)
