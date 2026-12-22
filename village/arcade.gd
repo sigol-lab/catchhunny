@@ -30,6 +30,8 @@ var stop := 0
 var clicks := 0
 var previous := 0
 var other := ""
+var delayed := ""
+var remaining := 0.0
 
 func setup(game):
 	g = game
@@ -71,6 +73,8 @@ func close():
 func reset():
 	recent = {}
 	other = ""
+	delayed = ""
+	remaining = 0.0
 	pending = 0
 	stop = 0
 	if menu:
@@ -123,6 +127,8 @@ func refresh():
 	if recent and elapsed<Fair.DURATION:
 		balance.text = "이번 판     %d 코인"%recent.stake
 	odds.text = "당첨 확률 50%%   ·   지급 2배  (원금 포함)\n당첨 시 %d 코인 지급    ·    미당첨 시 −%d"%[2*stake,stake]
+	if remaining>0 and not blocked:
+		balance.text = "상대가 한 판을 진행하고 있어요"
 	play.text = "결과를 보는 중" if blocked else ("공용 %d 코인으로 한 판"%stake if enough else "공용 코인이 부족해요")
 	play.disabled = blocked or not enough
 	watch.text = other
@@ -158,10 +164,10 @@ func reveal(d: Dictionary):
 	if d.room!=g.round_id:
 		return
 	if d.by!=g.my:
-		other = "상대의 "+Fair.MODES[d.mode]+("  +%d 코인" if Fair.won(d.mode,d.choice,d.roll) else "  −%d 코인")%d.stake
+		other = "상대의 "+Fair.MODES[d.mode]+" 진행 중"
+		delayed = "상대의 "+Fair.MODES[d.mode]+("  +%d 코인" if Fair.won(d.mode,d.choice,d.roll) else "  −%d 코인")%d.stake
+		remaining = Fair.DURATION
 		watch.text = other
-		if not menu.visible:
-			g.album.announce(other)
 		return
 	pending = 0
 	mode = d.mode
@@ -174,6 +180,12 @@ func reveal(d: Dictionary):
 	refresh()
 
 func _process(dt: float):
+	if remaining>0.0:
+		remaining -= dt
+		if remaining<=0.0:
+			other = delayed
+			if not menu.visible:
+				g.album.announce(other)
 	if not menu or not menu.visible:
 		return
 	if g.job!=g.Job.VILLAGE or not g.online or not g.site.near_arcade(g.my) or g.votes[1-g.my]>=0:

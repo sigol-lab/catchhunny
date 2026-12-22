@@ -92,6 +92,11 @@ func btn(base: Node, s: String, x: int,y: int,w: int, fn: Callable) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font",font)
 	b.add_theme_font_size_override("font_size",17)
+	b.add_theme_color_override("font_disabled_color",Color("776761"))
+	var locked := StyleBoxFlat.new()
+	locked.bg_color = Color("e7dfcc")
+	locked.set_corner_radius_all(11)
+	b.add_theme_stylebox_override("disabled",locked)
 	for key in ["normal","hover","pressed","focus"]:
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color("226b64" if key == "normal" else "bd5834")
@@ -784,6 +789,8 @@ func field_ui(dt: float) -> void:
 	var interrupted := save_error or shifts.problem or not book.writable or (my==1 and Time.get_ticks_msec()-last_frame>950)
 	var quiet := (job in Shifts.JOBS or job==Job.VILLAGE) and panel_hold<=0 and not menus and not interrupted and not finished
 	quiet = quiet and votes==[-1,-1] and Time.get_ticks_msec()>=leave_until
+	if arcade.menu.visible:
+		quiet = true
 	if compact!=quiet:
 		compact = quiet
 		keys_label.visible = not quiet
