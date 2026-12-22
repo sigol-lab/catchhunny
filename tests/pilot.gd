@@ -4,6 +4,7 @@ extends RefCounted
 var phase := 0
 var age := 0.0
 var towards := 0
+var first_driver := 0
 var solo_angle := 0.0
 var pair_height := 0.0
 var traced := -1
@@ -93,7 +94,12 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 			var width := 1.62 if ivy and phase in [2,12,13,17,18] else 1.87
 			var d := goal+Vector2(side*width,0)-pos
 			g.motion[p] = (d*3).limit_length()
-			if d.length()<0.14 and at.distance_to(goal)<0.41 and (phase!=4 or g.available_slot(0)>=0):
+			# In a narrow corridor, allow both ends to settle before the
+			# turn and steer back to the centreline if one player lags.
+			if ivy and phase in [3,12,18]:
+				g.motion[p] = Vector2(clampf(d.x*3.0,-0.91,0.91),d.y*3.0).limit_length()
+			var tolerance := 0.15 if ivy and phase in [2,11,17] else 0.41
+			if d.length()<0.14 and at.distance_to(goal)<tolerance and (phase!=4 or g.available_slot(0)>=0):
 				change(17 if phase==12 and ivy else 13 if phase==18 else phase+1)
 		5:
 			if p==0 and age>0.32:
@@ -107,7 +113,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 			if g.straps_on:
 				change(7)
 		7:
-			if age>0.26+p*0.34 and not g.seat[p]:
+			if age>0.26+float(p!=first_driver)*0.55 and not g.seat[p]:
 				send.call("ride")
 				change(8)
 		8:
@@ -141,7 +147,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 		10:
 			if age>0.61 and not g.seat[p] and g.grabbing[p]<0:
 				send.call("grab")
-				age = 0.31
+				age = 0.0
 			elif g.grabbing==[0,0] and b.position.y>1.75:
 				change(11)
 		14:

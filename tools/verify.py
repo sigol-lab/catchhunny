@@ -19,6 +19,8 @@ SUITE = {
     "menu": (),
     "expansion": (),
     "dividers": (),
+    "latency": (),
+    "lag_ivy": ("--ivy", "--guest-driver", "--frames=12"),
     "site_rules": (),
     "removal": ("--overnight",),
     "ivy": ("--ivy", "--overnight"),
@@ -34,7 +36,7 @@ def run(godot: Path, names):
     (BASE / ".tests").mkdir(exist_ok=True)
     failed = []
     for name in names or SUITE:
-        program = {"restore": "garage", "ivy": "removal"}.get(name, name)
+        program = {"restore": "garage", "ivy": "removal", "lag_ivy": "latency"}.get(name, name)
         log = BASE / ".tests" / ("verify_" + name + ".log")
         start = time.monotonic()
         command = [str(godot), "--headless", "--path", str(BASE),

@@ -28,7 +28,7 @@ func run():
 	if ok[0] and ok[1]:
 		var bot = pilots[0]
 		print("Solo end angle: %.1f, paired centre height: %.2f"%[rad_to_deg(asin(bot.solo_angle)),bot.pair_height])
-		if bot.solo_angle<0.065 or g.encode_state().size()>1079:
+		if bot.solo_angle<0.065 or g.live_frame().size()>1079:
 			quit(2)
 			return
 		print("PASS single-handed tilt, lift, loading, belt, slalom, unload, carry to rug (%d s)"%g.elapsed)

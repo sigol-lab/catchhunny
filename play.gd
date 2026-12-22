@@ -402,13 +402,21 @@ func bumper() -> void:
 func payload_kg() -> float:
 	return 42.0 if belted else 0.0
 
+func truck_inertia() -> float:
+	return 1.0+payload_kg()/535.0 if job_uses_tires() else 1.0
+
+func drive_speed(previous: float, control: Vector2, dt: float, inertia: float) -> float:
+	var braking := 14.75 if fitted(29) and job_uses_tires() else 12.0
+	return move_toward(previous,-control.y*8,dt*(braking if absf(control.y)<0.05 else 5)/inertia)
+
+func drive_turn(velocity: float, control: Vector2, dt: float) -> float:
+	return -control.x*clampf(velocity*0.45,-1.45,1.45)*dt
+
 func steer_truck(dt: float) -> void:
 	horn = maxf(0,horn-dt)
 	var control: Vector2 = motion[driver] if driver>=0 and (not parked or finished) else Vector2.ZERO
-	var braking := 14.75 if fitted(29) and job_uses_tires() else 12.0
-	var inertia := 1.0+payload_kg()/535.0 if job_uses_tires() else 1.0
-	speed = move_toward(speed,-control.y*8,dt*(braking if absf(control.y)<0.05 else 5)/inertia)
-	var angle := -control.x*clampf(speed*0.45,-1.45,1.45)*dt
+	speed = drive_speed(speed,control,dt,truck_inertia())
+	var angle := drive_turn(speed,control,dt)
 	truck.rotate_y(angle)
 	if truck.test_move(truck.transform,Vector3.ZERO,null,0.001,true):
 		truck.rotate_y(-angle)

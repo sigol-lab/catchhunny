@@ -466,7 +466,7 @@ func build_menu() -> void:
 	info.size.x = 440
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
-	label_at(menu,"온라인 2인   /   v0.9",302,521,15,"946849")
+	label_at(menu,"온라인 2인   /   v0.9.1",302,521,15,"946849")
 	manual = panel(50,130,498,446)
 	manual.hide()
 	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)
@@ -783,10 +783,8 @@ func field_ui(dt: float) -> void:
 		hud.size = Vector2(ceilf(hint.get_minimum_size().x)+34,45)
 
 func _process(dt: float) -> void:
-	if my == 1 and target.size():
-		var nodes := [players[0],players[1],truck,sofa]
-		for i in 4:
-			nodes[i].transform = nodes[i].transform.interpolate_with(target[i],1-exp(-24*dt))
+	if my == 1:
+		view.render(self,dt)
 	animate(dt)
 	album.react(self)
 	move_visuals(my)

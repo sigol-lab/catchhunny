@@ -6,7 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from net.room import Invite, RoomError, Room, frame, read_frame, RELAYS
+from net.room import Invite, RoomError, Room, frame, read_frame, RELAYS, valid_game
 
 
 class Invitations(unittest.TestCase):
@@ -17,6 +17,14 @@ class Invitations(unittest.TestCase):
             for bad in [text[:-1], "a" + text[1:], "ab", text + "9", "", "%"]:
                 with self.assertRaises(RoomError):
                     Invite.parse(bad)
+
+    def test_reports(self):
+        self.assertTrue(valid_game(b"M" + bytes(16), False))
+        self.assertFalse(valid_game(b"M" + bytes(12), False))
+        self.assertFalse(valid_game(b"M" + bytes(16), True))
+        self.assertTrue(valid_game(b"F" + bytes(1079), True))
+        self.assertFalse(valid_game(b"F" + bytes(1080), True))
+        self.assertFalse(valid_game(b"F" + bytes(248), False))
 
     def test_invalid_address(self):
         for ip in ("224.0.0.1", "0.0.0.0", "255.255.255.255", "bad address"):
@@ -112,8 +120,8 @@ class TwoPC(unittest.IsolatedAsyncioTestCase):
         await host.read(b"+", 24)
         await guest.read(b"+")
         await host.send(b"Fpositions")
-        await guest.send(b"M123456781234")
-        self.assertEqual(await host.read(b"M"), b"123456781234")
+        await guest.send(b"M1234567812345678")
+        self.assertEqual(await host.read(b"M"), b"1234567812345678")
         self.assertEqual(await guest.read(b"F"), b"positions")
         print("Selected paths", host.path, guest.path, flush=True)
         await host.send(b"Lledger")

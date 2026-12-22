@@ -38,10 +38,10 @@ func simulate():
 	if not visual and frames%10==0:
 		g.animate(0.06)
 	if frames%90==0:
-		var packet := g.encode_state()
+		var packet := g.live_frame()
 		if packet.size()>1079:
 			fail("packet size")
-		peer.receive_state(packet)
+		peer.on_packet("F",packet)
 		peer.animate(0.06)
 		if not peer.inn or peer.work_done!=g.work_done or peer.inn.stock!=q.stock or peer.inn.state!=q.state or peer.inn.hand!=q.hand:
 			fail("not in sync")
@@ -216,6 +216,7 @@ func start():
 	root.add_child(viewport)
 	viewport.add_child(peer)
 	peer.my = 1
+	peer.online = true
 	for game in [g,peer]:
 		if game==g and visual:
 			game.set_physics_process(false)
@@ -249,7 +250,7 @@ func start():
 		fail("payout")
 		return
 	if not once:
-		print("PASS inn 28 sections, 4 leaks, 4 paints, progress, shared payment at ",int(g.elapsed)," s, ",g.encode_state().size()," bytes")
+		print("PASS inn 28 sections, 4 leaks, 4 paints, progress, shared payment at ",int(g.elapsed)," s, ",g.live_frame().size()," bytes")
 	if visual:
 		g.get("sound").stop_all()
 		await wait_frames(15)

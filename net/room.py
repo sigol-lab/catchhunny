@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 import iroh
 
-ALPN = b"sigol-lab/catch-hunny/9"
+ALPN = b"sigol-lab/catch-hunny/10"
 DIRECT_PORT = 27561
 MAX_FRAME = 262144
 MAX_GAME = 1080
@@ -25,8 +25,8 @@ MAX_GAME = 1080
 REGIONS = ("aps1-1", "euc1-1", "use1-1", "usw1-1")
 RELAYS = tuple("https://" + region + ".relay.n0.iroh.link./" for region in REGIONS)
 U32 = struct.Struct("!I")
-HOST = 0x90
-DIRECT = 0x9F
+HOST = 0xA0
+DIRECT = 0xAF
 
 
 class RoomError(Exception):
@@ -126,7 +126,7 @@ async def until_one(*coroutines):
 def valid_game(data, from_host):
     if from_host:
         return data.startswith(b"F") and 2 <= len(data) <= MAX_GAME
-    return data.startswith(b"M") and len(data) == 13
+    return data.startswith(b"M") and len(data) == 17
 
 
 def valid_reliable(data, from_host):

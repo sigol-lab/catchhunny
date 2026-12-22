@@ -17,6 +17,8 @@ var last_move := 0
 var last_frame := 0
 var last_action := 0
 var last_direction := Vector2.ZERO
+var last_input_ack := 0
+var view := preload("res://net/guest_view.gd").new()
 var last_sent := 0
 var guest_rows := []
 var syncing := false
@@ -80,6 +82,7 @@ func open_room(is_host: bool, text: String) -> void:
 func leave_room(reason := "") -> void:
 	shifts.save_current(self)
 	link.close()
+	view.reset()
 	online = false
 	started = false
 	my = 0
@@ -106,6 +109,8 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			last_frame = Time.get_ticks_msec()
 			last_move = last_frame
 			last_sent = 0
+			last_input_ack = 0
+			view.reset()
 			target.clear()
 			syncing = false
 			guest_rows.clear()
@@ -138,9 +143,10 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			var parts := body.get_string_from_ascii().split(" ")
 			quality = ("중계" if parts[0]=="relay" else "직접")+"  "+parts[1]+" ms"
 		"M":
-			if my == 0 and online and body.size()==12:
+			if my == 0 and online and body.size()==16:
 				var dir := Vector2(body.decode_float(0),body.decode_float(4))
 				if dir.is_finite() and dir.length_squared()<=1.1:
+					last_input_ack = body.decode_u32(12)
 					motion[1] = dir.limit_length()
 					acting[1] = body.decode_float(8)==1.0
 					last_move = Time.get_ticks_msec()
@@ -153,8 +159,9 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 					allowance -= 1.0
 					decide(1,body.get_string_from_ascii())
 		"F":
-			if my == 1 and online:
-				receive_state(body)
+			if my == 1 and online and body.size()>=224:
+				receive_state(body.slice(4))
+				view.confirm(body.decode_u32(0))
 		"L":
 			if my == 1 and online:
 				receive_book(body)
@@ -381,6 +388,7 @@ func receive_state(payload: PackedByteArray) -> void:
 			return
 		poses.append(Transform3D(Basis(q.normalized()),Vector3(f[k],f[k+1],f[k+2])))
 	if target.is_empty():
+		view.reset()
 		var nodes := [players[0],players[1],truck,sofa]
 		for i in 4:
 			nodes[i].transform = poses[i]
@@ -398,7 +406,16 @@ func receive_state(payload: PackedByteArray) -> void:
 	save_error = bool(f[44])
 	parked = bool(int(f[45])&1)
 	cab_damage = (int(f[45])>>1)&15
+	view.capture_truck(self)
 	last_frame = Time.get_ticks_msec()
+
+# Input acknowledgement belongs to the room, never to a saved shift.
+func live_frame() -> PackedByteArray:
+	var packet := PackedByteArray()
+	packet.resize(4)
+	packet.encode_u32(0,last_input_ack)
+	packet.append_array(encode_state())
+	return packet
 
 func simulate(dt: float) -> void:
 	var now := Time.get_ticks_msec()
@@ -409,8 +426,10 @@ func simulate(dt: float) -> void:
 		tick(dt)
 		shifts.advance(self,dt)
 		if online and Engine.get_physics_frames()%2==0:
-			link.send("F",encode_state())
-	elif motion[1] != last_direction or now-last_sent>=33:
-		last_direction = motion[1]
-		last_sent = now
-		link.send("M",PackedFloat32Array([motion[1].x,motion[1].y,int(acting[1])]).to_byte_array())
+			link.send("F",live_frame())
+	else:
+		var packet := view.motion_frame(self,dt)
+		if motion[1]!=Vector2.ZERO or motion[1]!=last_direction or now-last_sent>=33:
+			last_direction = motion[1]
+			last_sent = now
+			link.send("M",packet)

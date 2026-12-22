@@ -136,7 +136,7 @@ func run():
 				phase = 0
 	g.tick(1.0/60)
 	if frames%120==0:
-		var f := g.encode_state()
+		var f := g.live_frame()
 		if f.size()>1079:
 			quit(1)
 	if g.work_done!=last_done:

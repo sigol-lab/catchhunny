@@ -36,10 +36,10 @@ func moment():
 	if not visual and frames%10==0:
 		g.animate(0.06)
 	if frames%100==0:
-		var data := g.encode_state()
+		var data := g.live_frame()
 		if data.size()>=1080:
 			fail("wire size")
-		peer.receive_state(data)
+		peer.on_packet("F",data)
 		peer.animate(0.02)
 		if not peer.site or peer.site.hand!=q.hand or peer.site.state!=q.state or peer.work_done!=g.work_done:
 			fail("wire mismatch")
@@ -275,6 +275,7 @@ func start():
 	root.add_child(observer)
 	observer.add_child(peer)
 	peer.my = 1
+	peer.online = true
 	for game in [g,peer]:
 		if game==g and visual:
 			game.set_physics_process(false)

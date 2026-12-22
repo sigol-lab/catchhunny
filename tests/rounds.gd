@@ -29,9 +29,10 @@ func check(v: bool,reason: String) -> void:
 		print("FAIL ",test_id," ",reason)
 
 func copy_state():
-	var packet := g.encode_state()
+	var packet := g.live_frame()
 	check(packet.size()<1080,"oversize datagram")
-	peer.receive_state(packet)
+	peer.online = true
+	peer.on_packet("F",packet)
 	check(peer.round_id==g.round_id and peer.job==g.job,"round ID or job mismatch")
 	check(peer.work_done==g.work_done,"progress mismatch")
 	if g.moving_job():

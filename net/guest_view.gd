@@ -1,0 +1,129 @@
+extends RefCounted
+## Replay the guest's last unacknowledged controls for the local camera and
+## character only. The host still resolves contacts, grabs, cargo and payments.
+const MAX_STEPS := 16
+const MAX_LEAD := 1.05
+var sequence := 0
+var history := []
+var offset := Vector3.ZERO
+var wheel_pose := Transform3D.IDENTITY
+var driving := false
+var cargo := {}
+var touch := KinematicCollision3D.new()
+
+func reset() -> void:
+	history.clear()
+	offset = Vector3.ZERO
+	driving = false
+
+func confirm(ack: int) -> void:
+	if ack > sequence:
+		return
+	while not history.is_empty() and history[0][0]<=ack:
+		history.pop_front()
+
+func motion_frame(g, dt: float) -> PackedByteArray:
+	sequence += 1
+	if sequence>0xffffffff:
+		reset()
+		sequence = 1
+	var stick: Vector2 = g.motion[1].limit_length()
+	var packet := PackedFloat32Array([stick.x,stick.y,int(g.acting[1])]).to_byte_array()
+	packet.resize(16)
+	packet.encode_u32(12,sequence)
+	var steer: bool = g.seat[1] and g.driver==1 and (not g.parked or g.finished)
+	if driving!=steer:
+		reset()
+	driving = steer
+	if g.target.is_empty() or (g.seat[1] and not steer) or g.hit[1]>0.1 or g.pulling.has(true) or (g.job==g.Job.HOME and g.home.seated[1]>=0):
+		reset()
+		return packet
+	history.append([sequence,stick,dt])
+	if history.size()>MAX_STEPS:
+		history.pop_front()
+	if driving:
+		wheel_pose = preview_drive(g)
+		return packet
+	var accumulated := Vector2.ZERO
+	for entry in history:
+		accumulated += entry[1]*entry[2]
+	var delta := Vector3(accumulated.x,0,accumulated.y)*float(g.walk_speed(1))
+	offset = preview_walk(g,delta.limit_length(MAX_LEAD))
+	return packet
+
+func preview_walk(g, delta: Vector3) -> Vector3:
+	if delta.is_zero_approx():
+		return Vector3.ZERO
+	var player: CharacterBody3D = g.players[1]
+	var base: Transform3D = g.target[1]
+	base.origin.y += 0.04
+	var pose := base
+	# Sweeping the capsule also stops prediction at glass, rolling partitions
+	# and the truck. Keep the tangential component while rounding a corner.
+	player.collision_mask = (11 if g.carried[1] else 15) | (0 if g.carrying_heavy(1) else 32)
+	for n in 2:
+		if not player.test_move(pose,delta,touch,0.002):
+			pose.origin += delta
+			break
+		pose.origin += touch.get_travel()
+		delta = touch.get_remainder().slide(touch.get_normal())
+		delta.y = 0
+		if delta.is_zero_approx():
+			break
+	var limits: Rect2 = g.bounds.grow(-0.42)
+	pose.origin.x = clampf(pose.origin.x,limits.position.x,limits.end.x)
+	pose.origin.z = clampf(pose.origin.z,limits.position.y,limits.end.y)
+	return (pose.origin-base.origin).limit_length(MAX_LEAD)
+
+# Keep both tied and loose cargo in the frame of the rendered bed. Relative
+# slip and ejections still come entirely from the latest host snapshot.
+func capture_truck(g) -> void:
+	cargo.clear()
+	wheel_pose = g.target[2]
+	if not g.moving_job():
+		return
+	var local := wheel_pose.affine_inverse()
+	for i in g.bay.size():
+		if g.bay[i]>=0:
+			cargo[i] = local*g.loads[i].transform
+
+func preview_drive(g) -> Transform3D:
+	var pose: Transform3D = g.target[2]
+	var speed: float = g.speed
+	var inertia: float = g.truck_inertia()
+	var truck: CharacterBody3D = g.truck
+	for entry in history:
+		var control: Vector2 = entry[1]
+		var dt: float = entry[2]
+		speed = g.drive_speed(speed,control,dt,inertia)
+		if is_zero_approx(speed):
+			continue
+		var turn: float = g.drive_turn(speed,control,dt)
+		if not is_zero_approx(turn):
+			var next := pose
+			next.basis = next.basis.rotated(Vector3.UP,turn)
+			if not truck.test_move(next,Vector3.ZERO,null,0.001,true):
+				pose = next
+		var travel := -pose.basis.z*speed*dt
+		if truck.test_move(pose,travel,touch):
+			pose.origin += touch.get_travel()
+			break
+		pose.origin += travel
+	return pose
+
+func render(g, dt: float) -> void:
+	if g.target.is_empty():
+		return
+	var nodes := [g.players[0],g.players[1],g.truck,g.sofa]
+	for i in 4:
+		var pose: Transform3D = g.target[i]
+		if i==1:
+			pose.origin += offset
+		elif i==2 and driving:
+			pose = wheel_pose
+		var rate := 34.0 if i==1 and not g.seat[1] else 24.0
+		nodes[i].transform = nodes[i].transform.interpolate_with(pose,1-exp(-rate*dt))
+	for i in cargo:
+		g.loads[i].transform = g.truck.transform*cargo[i]
+	if g.job==g.Job.MOVE and g.belted:
+		g.sofa.transform = g.truck.transform*g.target[2].affine_inverse()*g.target[3]
