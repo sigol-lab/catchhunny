@@ -1,4 +1,5 @@
 extends "res://jobs/vehicle_art.gd"
+const RoadUser = preload("res://village/road_body.gd")
 const Space = preload("res://jobs/space.gd")
 ## One independent vehicle per body. Pilot, rider and trolley pusher are crew
 ## roles, never peer IDs. All collisions and tool contacts run on the host.
@@ -224,8 +225,9 @@ func steer_clear():
 			var desired := road_pose(Transform3D(Basis(Vector3.UP,angle),position+d))
 			if not site.game.bounds.grow(-0.6).has_point(site.flat(desired.origin)):
 				continue
-			if not test_move(desired,Vector3.ZERO,null,0.002,true) and site.clear_path(position,desired.origin):
+			if not test_move(site.global_transform*desired,Vector3.ZERO,null,0.002,true) and site.clear_path(position,desired.origin):
 				transform = desired
+				Space.place_vehicle(self)
 				return
 
 func action(pn: int,key: String) -> bool:
@@ -400,19 +402,25 @@ func steer(dt: float,stick: Vector2):
 		rotate_y(rate*dt)
 		if kind==FORK:
 			position = axle+basis.z*0.8
-		if test_move(transform,Vector3.ZERO,null,0.001,true):
+		if test_move(global_transform,Vector3.ZERO,null,0.001,true):
 			transform = old
 	var slide := -rate*speed*0.13 if skid or site.code=="snow" else 0.0
 	lateral = lerpf(lateral,slide,dt*2.8)
 	var vector := (-basis.z*speed+basis.x*lateral)*dt
 	if not vector.is_zero_approx():
 		var bump := move_and_collide(vector)
-		if bump:
-			controls_cab.impact(speed)
-			if absf(speed)>5.2 and (glass.size()>=4 or (pickup and speed>0)):
+		var other := bump.get_collider() as RoadUser if bump else null
+		if other and other.driven_into(bump,vector/dt,global_position):
+			speed = move_toward(speed*.66,0.,.07)
+			lateral = 0.
+		elif bump:
+			var impact := other.closing_speed(bump,vector/dt) if other else absf(speed)
+			controls_cab.impact(impact*signf(speed))
+			if impact>5.2 and (glass.size()>=4 or (pickup and speed>0)):
 				broken |= 4 if speed>0 else 8
-			bounce = minf(0.29,absf(speed)*0.051)
-			speed = -speed*0.11
+			bounce = minf(0.29,impact*0.051)
+			var follow := other.follow_speed(vector/dt) if other else 0.
+			speed = follow*signf(speed) if follow>.05 else -speed*.11
 			lateral = 0
 		else:
 			bumper()

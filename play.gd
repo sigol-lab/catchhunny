@@ -1,5 +1,6 @@
 extends "res://town.gd"
 
+const RoadUser = preload("res://village/road_body.gd")
 const Wallet = preload("res://wallet.gd")
 const START := Vector3(0,0,-3)
 const SIDES := [-1,1]
@@ -103,7 +104,7 @@ func create_game(host: bool) -> void:
 		var p := CharacterBody3D.new()
 		add_child(p)
 		p.collision_layer = 8
-		p.collision_mask = 15
+		p.collision_mask = 15 | RoadUser.SOFT
 		var hitbox := CollisionShape3D.new()
 		var shape := CapsuleShape3D.new()
 		shape.height = 1.52
@@ -196,7 +197,7 @@ func clear_pose(body: CollisionObject3D, pose: Transform3D) -> bool:
 			var query := PhysicsShapeQueryParameters3D.new()
 			query.shape = child.shape
 			query.transform = global_transform*pose*child.transform
-			query.collision_mask = 1|2|4|8|32
+			query.collision_mask = 1|2|4|8|32|RoadUser.SOFT
 			query.exclude = [body.get_rid()]
 			if not space.intersect_shape(query,1).is_empty():
 				return false
@@ -384,11 +385,16 @@ func walk(i: int, dt: float) -> void:
 		var glide := Vector3(p.velocity.x-impulses[i].x,0,p.velocity.z-impulses[i].z)
 		effort = glide.move_toward(effort,dt*13.0)
 	p.velocity = effort + impulses[i]
-	p.collision_mask = (11 if carried[i] else 15) | 32
+	p.collision_mask = (11 if carried[i] else 15) | 32 | RoadUser.SOFT
+	var approach := p.velocity
 	p.move_and_slide()
 	var recoil: Vector3 = impulses[i]
 	for contact in p.get_slide_collision_count():
-		var normal: Vector3 = p.get_slide_collision(contact).get_normal()
+		var touch := p.get_slide_collision(contact)
+		var normal := touch.get_normal()
+		var other := touch.get_collider() as RoadUser
+		if other:
+			other.push(-normal,-approach.dot(normal),false)
 		if absf(normal.y)<0.2 and recoil.dot(normal)<0:
 			recoil = recoil.slide(normal)
 	var drag: float = pow(0.88,60.0*dt)
@@ -489,10 +495,15 @@ func steer_truck(dt: float) -> void:
 	var collision := truck.move_and_collide(-truck.basis.z*speed*dt)
 	truck.transform = road_pose(truck.transform,1.705)
 	if collision:
-		if absf(speed)>=5.7 and cab_breakable():
-			controls_cab.impact(speed)
+		var other := collision.get_collider() as RoadUser
+		if other and other.driven_into(collision,-truck.basis.z*speed,truck.global_position):
+			speed = move_toward(speed*.66,0.,.07)
+			return
+		var impact := other.closing_speed(collision,-truck.basis.z*speed) if other else absf(speed)
+		if impact>=5.7 and cab_breakable():
+			controls_cab.impact(impact*signf(speed))
 			cab_damage |= 4 if speed>0 else 8
-		speed = 0
+		speed = other.follow_speed(-truck.basis.z*speed)*signf(speed) if other else 0.
 	else:
 		bumper()
 

@@ -81,6 +81,13 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                         or entries.get("차고 · 굴삭기") != (1, -1400)
                         or saved.get("vehicle_colors") != {"4": 6, "13": 7}):
                     raise RuntimeError("Garage ownership, balance or purchaser mismatch")
+            if scenario == "unload":
+                [save_file] = Path(temp).glob("test_*.json")
+                saved = json.loads(save_file.read_text(encoding="utf-8"))
+                if (saved["rows"] or saved["cash"] or "outbound" in saved or "visit" in saved
+                        or "36" not in saved["shifts"]):
+                    raise RuntimeError("Unloading paid early or failed to preserve the closed job")
+                print("PASS 2PC second case retained, shift closed once without payment")
             if scenario == "village":
                 [save_file] = Path(temp).glob("test_*.json")
                 saved = json.loads(save_file.read_text(encoding="utf-8"))

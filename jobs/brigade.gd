@@ -376,10 +376,14 @@ func tally(pn: int) -> String:
 			suffix = "   G 급수" if can_refill(r) else "   급수전 잠김"
 	return "진화·냉각 %d/%d    밸브 %d/9    보관함 %d/9"%[finished_count,COUNT,active_count,supplies]+suffix
 
+func encoded_progress(value: float) -> int:
+	# Reserve the last code for a target actually finished by the crew.
+	return 511 if value>=1. else clampi(roundi(value*511.),0,510)
+
 func pack_extra(f: PackedFloat32Array):
 	# Pair a ground and an elevated target in one exact 18-bit integer.
 	for i in FIRES:
-		f.append(roundi(spray_time[i]*511)+512*roundi(spray_time[i+FIRES]*511))
+		f.append(encoded_progress(spray_time[i])+512*encoded_progress(spray_time[i+FIRES]))
 	f.append_array([flowing,hit_by[0],hit_by[1]])
 
 func restore_extra(f: PackedFloat32Array,k: int):

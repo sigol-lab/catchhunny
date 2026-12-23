@@ -24,6 +24,10 @@ SUITE = {
     "tabletop": (),
     "fire_view": (),
     "traffic": (),
+    "street_contacts": (),
+    "street_junction": (),
+    "turn_pickup": (),
+    "street_day": (),
     "menu": (),
     "catalog": (),
     "village_board": (),
@@ -32,9 +36,11 @@ SUITE = {
     "road_trip": (),
     "split_shift": (),
     "case_unload": (),
+    "unusual_routes": (),
     "free_trip": (),
     "independent": (),
     "two_jobs": (),
+    "side_contacts": (),
     "parallel_all": (),
     "manifest": (),
     "convoy": (),
@@ -64,6 +70,9 @@ SUITE = {
     "lag_ivy": ("--ivy", "--guest-driver", "--frames=12"),
     "lag_hill": ("--hill", "--guest-driver", "--frames=7"),
     "site_rules": (),
+    "trade_detours": (),
+    "job_shuffle": (),
+    "job_shuffle_b": ("--extra",),
     "brigade": (),
     "brigade_b": ("--alt",),
     "civil": (),
@@ -128,12 +137,13 @@ def run(godot: Path, names):
                    "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name.removesuffix("_b"))
         log = BASE / ".tests" / ("verify_" + name + ".log")
         start = time.monotonic()
+        full_day = name == "street_day"
         command = [str(godot), "--headless", "--path", str(BASE),
                    "--log-file", str(log), "--fixed-fps", "60",
-                   "--quit-after", "120000", "--script", f"res://tests/{program}.gd",
+                   "--quit-after", "155000" if full_day else "120000", "--script", f"res://tests/{program}.gd",
                    "--", *SUITE[name]]
         try:
-            result = subprocess.run(command, cwd=BASE, capture_output=True, timeout=230)
+            result = subprocess.run(command, cwd=BASE, capture_output=True, timeout=600 if full_day else 230)
             output = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
             success = re.findall(r"^PASS .+$", output, flags=re.MULTILINE)
             if result.returncode or not success or re.search(r"ERROR:|^FAIL|^WARNING:", output, re.M):

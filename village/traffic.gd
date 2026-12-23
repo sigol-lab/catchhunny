@@ -1,5 +1,5 @@
 extends RefCounted
-## Background actors do not consume a machine, save slot or physics body.
+## Travellers have their own shapes, independent of the hire fleet and art.
 ## Five decisions per second, continuous drawing, host arbitration on both
 ## sides of the world. No scene references back to the town are retained.
 const Routes = preload("res://village/traffic_routes.gd")
@@ -24,6 +24,8 @@ var serial := 0
 var received := false
 var blockers := PackedVector3Array()
 var shoo := PackedVector2Array()
+var vehicles := PackedVector2Array()
+var shoulder := PackedVector2Array()
 
 func build():
 	Routes.prepare()
@@ -31,6 +33,7 @@ func build():
 	shown.resize(N)
 	centre.resize(N)
 	forward.resize(N)
+	shoulder.resize(CARS)
 	pace = Routes.cruise.duplicate()
 	visuals.resize(N)
 	for i in N:
@@ -43,23 +46,68 @@ func locate(i: int):
 	centre[i] = paths[i].sample(phase[i])
 	forward[i] = paths[i].direction(phase[i])
 
+func obstacle(body: Node3D,origin: Vector3,radius: float):
+	# A detached tractor trailer is a standalone visual obstacle.
+	if body is CollisionObject3D and not body.collision_layer: return
+	var p := body.global_position-origin
+	blockers.append(Vector3(p.x,p.z,radius))
+	if radius>1.3:
+		vehicles.append(Vector2(p.x,p.z))
+
+func loads(bodies,origin: Vector3):
+	for b in bodies:
+		if not b.freeze and b.collision_layer:
+			obstacle(b,origin,.64)
+
+func work_traffic(unit,origin: Vector3):
+	var groups := [unit.street()]
+	if unit.street_plot and unit.field_job():
+		groups.append(unit.site)
+	for site in groups:
+		for car in site.rigs:
+			if not car.available: continue
+			obstacle(car,origin,1.65)
+			if car.trail:
+				obstacle(car.trail,origin,1.79)
+		loads(site.goods,origin)
+	if unit.truck.visible:
+		obstacle(unit.truck,origin,1.81)
+	if unit.moving_job():
+		loads(unit.loads,origin)
+	elif unit.job==unit.Job.MOVE:
+		obstacle(unit.sofa,origin,1.07)
+
 func player_blocks(s):
 	blockers.clear()
 	var origin: Vector3 = s.scenery.global_position
 	for pn in 2:
 		var unit = s.game.current(pn)
+		# The chassis below already covers occupied seats. Counting a driver
+		# as a second car beside it can hold the through lane after its
+		# centre has passed the crossing, depending on the steering side.
+		if unit.seat[pn]: continue
 		var p: Vector2 = s.flat(unit.players[pn].global_position-origin)
-		blockers.append(Vector3(p.x,p.y,1.51 if unit.seat[pn] else .55))
-	for car in s.rigs:
-		if car.available:
-			var p: Vector2 = s.flat(car.global_position-origin)
-			blockers.append(Vector3(p.x,p.y,1.65))
-			if car.trail:
-				p = s.flat(car.trail.global_position-origin)
-				blockers.append(Vector3(p.x,p.y,1.79))
-	if s.game.truck.visible:
-		var truck: Vector2 = s.flat(s.game.truck.global_position-origin)
-		blockers.append(Vector3(truck.x,truck.y,1.81))
+		blockers.append(Vector3(p.x,p.y,.55))
+	# Secondary and on-site chassis share this World3D but not a local origin.
+	vehicles.clear()
+	work_traffic(s.game,origin)
+	if s.game.roster.second:
+		work_traffic(s.game.roster.second,origin)
+	# Leave room for a wide cab straddling the centre line. Never turn
+	# across the opposite lane. The body still sweeps against the shoulder.
+	shoulder.fill(Vector2.ZERO)
+	for i in CARS:
+		var right := -forward[i].orthogonal()
+		var width := 0.
+		for pos in vehicles:
+			var d := pos-centre[i]
+			if d.length_squared()>21.*21.: continue
+			var across := -d.dot(right)
+			if across<.67 or across>2.95 or d.dot(forward[i])< -6.8: continue
+			width = maxf(width,minf(.89,2.93-across))
+		shoulder[i] = right*width
+	for resident in s.residents:
+		blockers.append(Vector3(resident.position.x,resident.position.z,.55))
 	shoo.resize(s.pets.animals.size())
 	shoo.fill(Vector2.ZERO)
 	for k in s.pets.animals.size():
@@ -74,7 +122,9 @@ func player_blocks(s):
 			var along := d.dot(forward[i])
 			var side := d.dot(forward[i].orthogonal())
 			if along>-.4 and absf(side)<2.4:
-				shoo[k] = forward[i].orthogonal()*(1. if side>=0 else -1.)
+				# An animal beside a fence needs a forward escape route as
+				# well as the normal pointing away from the road.
+				shoo[k] = forward[i].orthogonal()*(1. if side>=0 else -1.)+forward[i]*.36
 
 func advance(s,dt: float):
 	elapsed += dt
@@ -149,7 +199,7 @@ func limit(i: int) -> float:
 			continue
 		var along := d.dot(facing)
 		var gap := absf(d.cross(facing))
-		if along<-.1 or gap>width+obj.z+.24:
+		if along<=0. or gap>width+obj.z+.24:
 			continue
 		# Avoid braking for somebody safely beyond a bend or in a side road.
 		if along>nose+2.75 and path.sample(phase[i]+along).distance_to(place+d)>width+obj.z+.93:
@@ -301,6 +351,17 @@ func skirt(index: L,p: Vector2,axis: Vector2) -> Vector2:
 			return p-normal*signf(gap)*maxf(0.,absf(gap)-safe)*amount
 	return p
 
+func road_pose(s,i: int,at: float) -> Transform3D:
+	var path := paths[i]
+	var p := path.sample(at)
+	var axis := path.direction(at)
+	var yaw := atan2(axis.x,axis.y)
+	if i>=CARS:
+		p = skirt(s.game.village.index,p,axis)
+	if path.rural:
+		return B.ground_pose(p,yaw).translated(Vector3.UP*.033)
+	return Transform3D(Basis(Vector3.UP,yaw),Vector3(p.x,.025,p.y))
+
 func draw(s,dt: float):
 	var g = s.game
 	var guest: bool = g.my==1
@@ -335,20 +396,18 @@ func draw(s,dt: float):
 			if absf(error)<4.1:
 				at = fposmod(predicted+error*(1.-exp(-13.*dt)),path.length)
 		shown[i] = at
-		var p := path.sample(at)
-		var axis := path.direction(at)
-		var yaw := atan2(axis.x,axis.y)
-		if not car:
-			p = skirt(g.village.index,p,axis)
+		var pose := road_pose(s,i,at)
+		var b = s.contacts.users[i]
+		var shift: Vector2 = b.offset
+		pose.origin += Vector3(shift.x,0,shift.y)
 		node.show()
-		if path.rural:
-			node.transform = B.ground_pose(p,yaw)
-			node.position.y += .033
-		else:
-			node.rotation.y = yaw
-			node.position = Vector3(p.x,.025,p.y)
+		node.transform = pose if car else pose.scaled_local(Vector3.ONE*Models.walker_scale(i-CARS))
 		if car:
-			var bend := -axis.cross(path.direction(at+6.4))
+			var bend := -path.direction(at).cross(path.direction(at+6.4))
 			art.running(g,model,at,pace[i],bend,pace[i]<Routes.cruise[i]*.69,t,night,gap<4900)
+			var tilt: Vector2 = b.lean.rotated(node.rotation.y)
+			model.cabin.rotation.z -= tilt.x*.105
+			model.cabin.rotation.x = tilt.y*.086
 		else:
 			node.stroll_by(t,dt,pace[i],sqrt(gap),at)
+			node.sway(b.lean)

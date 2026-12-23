@@ -11,7 +11,15 @@ var heads := []
 var clamps := []
 var displays := []
 var jacks := []
-var fit := 0
+# A part can be pulled off the bench and refitted repeatedly before
+# fastening. Count physical joints, including after loading an old save.
+var fit: int:
+	get:
+		if screwed==PARTS: return PARTS
+		var count := 0
+		for i in mini(PARTS,state.size()):
+			count += int(state[i] in [RESTING,FIXED])
+		return count
 var screwed := 0
 var last := -1
 var last_screw := -1
@@ -184,7 +192,6 @@ func setup():
 func begin_set(idx: int):
 	stage = idx
 	screwed = 0
-	fit = 0
 	last = -1
 	last_screw = -1
 	jack_level = [0,0]
@@ -268,7 +275,6 @@ func drop(pn: int,i: int) -> bool:
 	if absf(angle_error)>0.28:
 		return false
 	pin(i,RESTING,Transform3D(Basis.IDENTITY,assembled(i)))
-	fit += 1
 	last = i
 	latch(pn)
 	return true
@@ -298,7 +304,7 @@ func pack_extra(f: PackedFloat32Array):
 
 func restore_extra(f: PackedFloat32Array,k: int):
 	stage = mini(stage,SETS-1)
-	fit = clampi(int(f[k]),0,PARTS)
+	# f[k] remains reserved for older clients. Rebuild fit from the parts.
 	screwed = clampi(int(f[k+1]),0,PARTS)
 	last = clampi(int(f[k+2]),-1,7)
 	last_screw = clampi(int(f[k+3]),-1,7)

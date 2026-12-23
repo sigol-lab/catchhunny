@@ -101,12 +101,16 @@ func configure_work(next: int, view_only: bool) -> void:
 func tick(dt: float) -> void:
 	if not roster.second or hub:
 		step_world(dt)
-		return
-	var buttons := acting.duplicate()
-	roster.before_step(self)
-	step_world(dt)
-	roster.after_step(self,dt)
-	acting = buttons
+	else:
+		var buttons := acting.duplicate()
+		roster.before_step(self)
+		step_world(dt)
+		roster.after_step(self,dt)
+		acting = buttons
+	if not hub and my==0 and street():
+		var town = street()
+		town.dealer.live(town.town_time(),dt)
+		town.contacts.step(town,dt)
 
 var strain := [0.0,0.0]
 
@@ -235,7 +239,11 @@ func open_room(is_host: bool, text: String) -> void:
 	var args := OS.get_cmdline_user_args()
 	var practice := "--smoke" in args and not "--scenario=move20" in args
 	var start := Job.VILLAGE
-	var street_test := "--scenario=rural" in args or "--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args or "--scenario=split" in args or "--scenario=parallel" in args
+	var street_test := false
+	for name_id in ["unload","contacts","rural","village","pool","drive","split","parallel"]:
+		if ("--scenario="+name_id) in args:
+			street_test = true
+			break
 	legacy_test = "--smoke" in args and not street_test
 	if "--scenario=machines" in args and "--smoke" in args:
 		start = Job.MACHINES
@@ -486,6 +494,10 @@ func receive_book(payload: PackedByteArray) -> void:
 func receive_world(body: PackedByteArray) -> void:
 	if body.size()<=110000:
 		var d = JSON.parse_string(body.get_string_from_utf8())
+		if d is Dictionary and d.get("type")=="contacts":
+			if my==1 and street():
+				street().contacts.receive(street(),d)
+			return
 		if d is Dictionary and d.get("type")=="pump":
 			var town = current(my).street()
 			if town and d.get("x") is float and d.get("z") is float and absf(d.x)<MountainRoad.EXTENT.x and absf(d.z)<MountainRoad.EXTENT.y:
@@ -824,6 +836,9 @@ func simulate(dt: float) -> void:
 			link.send("F",live_frame())
 			if street() and Engine.get_physics_frames()%6==0:
 				link.send("Z",street().pets.packet())
+				var ambient: PackedByteArray = street().contacts.packet(street())
+				if not ambient.is_empty():
+					link.send("W",ambient)
 				if Engine.get_physics_frames()%12==0:
 					link.send("Y",street().traffic.packet())
 			if parked_town and online:

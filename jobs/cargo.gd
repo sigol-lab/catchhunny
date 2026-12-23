@@ -388,7 +388,7 @@ func mount_item(r: Rig,j: int,index: int,hook:=false):
 	var from := goods[j].position
 	pin(j,HOOK if hook else CARGO,slot_pose(r,index,j))
 	if r.pickup and not hook and index>=0 and index<4:
-		settling[j] = [r.to_local(from),0.0]
+		settling[j] = [Space.local(self,r,from),0.0]
 		goods[j].position = from
 	slot[j] = index
 	owner_id[j] = r.machine_id
@@ -479,7 +479,7 @@ func follow_cargo():
 				goods[j].transform = slot_pose(r,slot[j],j)
 				if settling.has(j):
 					var t: float = settling[j][1]
-					var origin: Vector3 = r.to_global(settling[j][0])
+					var origin := Space.point(self,r,settling[j][0])
 					var end := goods[j].position
 					var peak: float = maxf(origin.y,end.y+0.76)
 					var pos := origin.lerp(end,smoothstep(0.19,0.81,t))

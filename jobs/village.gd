@@ -21,6 +21,7 @@ var compass: Label3D
 # Mobile bodies share the crew's physics space, including while a lot is open.
 var pets := preload("res://village/critters.gd").new()
 var traffic := preload("res://village/traffic.gd").new()
+var contacts := preload("res://village/street_physics.gd").new()
 var scenery := Node3D.new()
 
 func rebase(next: Vector3):
@@ -29,6 +30,7 @@ func rebase(next: Vector3):
 		return
 	datum = next
 	scenery.position = -datum
+	contacts.rebase()
 	# A return vote can be followed by driving in the same physics tick.
 	# Move the collision world before unmuting a vehicle at its new coordinates.
 	ground.force_update_transform()
@@ -178,6 +180,7 @@ func setup():
 	setup_freight()
 	pets.build(self)
 	traffic.build()
+	contacts.build(self)
 	pair_start(D.PLAZA,0.964)
 	if memo and game.my==0:
 		for i in 2:
@@ -334,13 +337,19 @@ func animate(dt: float):
 	super.animate(dt)
 	if not game.hub:
 		avenue.spin_now(dt)
-		dealer.live(town_time(),dt)
+		if game.my==1:
+			dealer.live(town_time(),dt)
 		pets.draw(self,dt)
 		traffic.draw(self,dt)
 	var me: int = game.my
 	if game.guest_view and game.my==1:
 		for r in residents:
 			r.live(town_time(),dt)
+	if not game.hub and game.my==1:
+		contacts.preview(self,dt)
+		for i in residents.size():
+			residents[i].sway(contacts.users[contacts.residents+i].lean)
+		dealer.sway(contacts.users[-1].lean)
 	update_street()
 	var dest := D.point(path.step)-datum
 	var gap := distance(here(me),dest)

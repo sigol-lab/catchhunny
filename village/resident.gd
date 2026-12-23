@@ -112,7 +112,8 @@ func create(site,i: int,profile:=[]):
 
 func setup_dealer(site,profile: Array):
 	create(site,-1,profile)
-	# A stationary attendant doesn't consume an extra networked walker slot.
+	origin.z -= .21
+	position = origin
 	var key: Node3D = field.group(Vector3(0.02,-0.32,0.211),hands[1])
 	var rim := TorusMesh.new()
 	rim.inner_radius = 0.078
@@ -146,7 +147,7 @@ func live(t: float,dt: float):
 		return
 	var before := position
 	var time := t*2.51+num*1.882
-	if dist>4.2:
+	if dist>4.2 and field.game.my==0:
 		position = position.move_toward(dest,dt*0.894)
 	var shift := position-before
 	walk = lerpf(walk,clampf(shift.length()/maxf(dt,0.002)*1.59,0,1),minf(dt*7,1))
@@ -161,6 +162,14 @@ func live(t: float,dt: float):
 func stroll_by(t: float,dt: float,speed: float,dist: float,metres: float):
 	walk = lerpf(walk,clampf(speed/.97,0,1),minf(dt*9.,1.))
 	pose(t*2.51+num*1.882,dist,metres*5.09+num)
+
+func sway(force: Vector2):
+	var local := force.rotated(rotation.y)
+	body.rotation.x = local.y*.39
+	body.rotation.z -= local.x*.39
+	face.rotation.x -= local.y*.19
+	for i in 2:
+		hands[i].rotation.z += (2*i-1)*local.length()*.93
 
 func pose(time: float,dist: float,step: float=-1.):
 	var phase := time*2.981 if step<0 else step

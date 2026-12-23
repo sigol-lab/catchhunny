@@ -115,6 +115,12 @@ func operate():
 		var target: Vector3 = r.tool.tip_position()+Vector3.RIGHT*{15:6.89,22:7.73,24:7.5}[k]
 		target.y = g.site.dims[load_id].y*0.5
 		g.site.pin(load_id,g.site.RACK,Transform3D(Basis.IDENTITY,target))
+	if k==22 and load_id>=0 and t>=91 and t<175:
+		# Traffic can interrupt the roll-out of the truck. Approach the
+		# actual crate with the throttle, allowing room to coast to a stop.
+		var gap: float = (g.site.goods[load_id].position-r.tool.tip_position()).x
+		if gap>.18+maxf(0.,r.speed)*absf(r.speed)/13.:
+			g.motion[0].y = -clampf(gap*.22,.12,.85)
 	if t==198 and k in [15,22,24]:
 		g.decide(0,"grab")
 		check(r.snare>=0,"grip "+str(k))

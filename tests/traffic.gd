@@ -29,7 +29,7 @@ func run():
 		n += 1
 	check(sim.paths.size()==48 and s.residents.size()==s.D.FOLK.size(),"separate residents")
 	check(n==19 and span>45000.,"road network")
-	exercise(s,sim)
+	await exercise(s,sim)
 	messages(sim)
 	visuals(s,sim)
 	soak()
@@ -75,6 +75,7 @@ func exercise(s,sim: Traffic):
 	s.rebase(Vector3.ZERO)
 	for f in 60:
 		g.tick(1./60)
+		await physics_frame
 	check(sim.serial==serial+5,"one clock per street")
 	var pet: Dictionary = s.pets.animals[0]
 	var initial: Vector2 = pet.pos
@@ -129,7 +130,8 @@ func visuals(s,sim: Traffic):
 		sim.draw(s,1./60)
 		var model: Dictionary = sim.visuals[i]
 		var node: Node3D = model.root
-		check(node.visible and node.find_children("*","CollisionObject3D",true,false).is_empty(),"scenic actor "+str(i))
+		check(node.visible and node.find_children("*","CollisionObject3D",true,false).is_empty(),"separate mesh "+str(i))
+		check(s.contacts.users[i].get_parent()==s.scenery,"collider independent of culling "+str(i))
 		check(s.flat(node.position).distance_to(p)<.12,"pose "+str(i))
 		if i<CARS:
 			check(model.beam and model.beam.visible and model.spokes.size()==4,"night running gear")

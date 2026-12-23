@@ -329,7 +329,14 @@ func motor_pool():
 		b(q+Y*0.043-Z*6.18,6.7,0.02,0.15,HONEY)
 		site.sign_at(site.land,q+pt(0,-6.2,1.32),"A" if i==0 else "B",INK,0.010)
 	var desk := T.point(Fleet.DESK)
-	block(Fleet.DESK,Vector2(2.77,1.53),1.53,"딜러 토크의 차량 판매대예요")
+	# The dealer stands behind the counter. Reserve the entire stall for
+	# landscaping, but keep a physical aisle between the two roof posts.
+	var stall := Vector2(2.77,1.53)
+	site.game.village.index.reserve(Fleet.DESK,stall,"딜러 토크의 차량 판매대예요")
+	zones.append(Rect2(Fleet.DESK-stall*.5,stall))
+	site.game.solid(site.ground,desk+pt(0,.62,.46),Vector3(3.04,.92,.55))
+	for side in [-1,1]:
+		site.game.solid(site.ground,desk+pt(side*1.263,-.362,1.45),Vector3(.136,2.9,.136))
 	b(desk+pt(0,0.595,0.426),2.74,0.85,0.412,MINT)
 	b(desk+pt(0,0.621,0.864),3.04,0.106,0.551,CREAM)
 	b(desk+pt(0,0.817,0.571),2.53,0.068,0.03,HONEY)

@@ -3,6 +3,8 @@ extends "res://tests/live_village.gd"
 ## work counter, wallet balance or transmission directly.
 var way := 0
 var drove := 0.0
+var progress_at := 0.
+var watched := 0.
 var loaded := false
 var initial := Vector3.ZERO
 
@@ -60,7 +62,14 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 	g.motion[p] = Vector2.ZERO
 	if phase==0 and g.job==41 and age<0.351:
 		initial = g.players[p].position
-	if age>31:
+	# The physical drive can now include a queue on the bridge. In return
+	# for variable travel time, detect a stuck cab much earlier than 31 s.
+	if phase==14 and g.street():
+		var metres: float = g.street().amount[g.street().FIRST_KIT]
+		if metres>watched+1.:
+			watched = metres
+			progress_at = age
+	if age>(52. if phase==14 else 31.) or (phase==14 and age-progress_at>14.):
 		print("FAIL timeout",report(g,p))
 		g.get_tree().quit(1)
 		return false

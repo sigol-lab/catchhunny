@@ -27,7 +27,7 @@ func nearest(s,p: int) -> int:
 		if gap>=best:
 			continue
 		var dest: Vector2 = animals[i].pos
-		var actor: Vector3 = s.game.players[p].position
+		var actor: Vector3 = s.game.to_local(s.game.current(p).players[p].global_position)
 		var where: Vector3 = Vector3(dest.x,B.elevation(dest),dest.y)-s.datum
 		if absf(actor.y-where.y)<0.65 and s.game.in_reach(actor,where):
 			best = gap
@@ -54,11 +54,16 @@ func release_pet(s,p: int,forced:=false):
 	var a: Dictionary = animals[i]
 	var unit = s.game.current(p)
 	var facing: float = unit.players[p].rotation.y
+	# A waist-high sight ray can pass above a case, and ignores people.
+	# Test the actual animal capsule before enabling its collisions again.
 	var origin := point(s,p)
-	for j in 30:
+	var actor: Vector3 = s.game.to_local(unit.players[p].global_position)
+	var body: CharacterBody3D = s.contacts.users[s.traffic.N+i]
+	for j in (64 if forced else 30):
 		var angle := facing+j*2.4
 		var dest := origin+Vector2(sin(angle),cos(angle))*(1.05+j*0.05)
-		if clear_at(s,dest) and s.game.in_reach(s.game.players[p].position,Vector3(dest.x,B.elevation(dest),dest.y)-s.datum):
+		var foot: Vector3 = Vector3(dest.x,B.elevation(dest)+.043,dest.y)-s.datum
+		if clear_at(s,dest) and s.game.in_reach(actor,foot) and s.game.clear_pose(body,Transform3D(Basis.IDENTITY,foot)):
 			a.pos = dest
 			a.home = dest
 			a.yaw = angle+PI
@@ -93,6 +98,7 @@ func interact(s,p: int,key: String):
 	a.left = 1.46
 	if key=="liftpet":
 		carried[p] = i
+		s.contacts.users[s.traffic.N+i].retire()
 		stroking[p] = -1
 		affection[p] = 0.0
 	else:
@@ -170,6 +176,16 @@ func clear_at(s,p: Vector2) -> bool:
 			return false
 	return s.game.village.index.cells.is_empty() or not s.game.village.index.covered(p,0.45)
 
+func escape(s,p: Vector2,away: Vector2) -> Vector2:
+	# Reversing every tick near a fence leaves the animal and the entire
+	# lane stuck. Prefer the clearest heading away from the approaching car.
+	var dir := away.normalized()
+	for angle in [0.,.54,-.54,1.23,-1.23,1.61,-1.61,2.17,-2.17,PI]:
+		var trial := dir.rotated(angle)
+		if clear_at(s,p+trial*.095) and clear_at(s,p+trial*.19) and clear_at(s,p+trial*.28) and clear_at(s,p+trial*.86):
+			return trial
+	return -dir
+
 func move(s,dt: float):
 	for p in 2:
 		var unit = s.game.current(p)
@@ -180,12 +196,6 @@ func move(s,dt: float):
 			if affection[p]<=0 or unit.seat[p] or unit.hit[p]>0 or point(s,p).distance_to(animals[stroking[p]].pos)>1.72:
 				stroking[p] = -1
 				affection[p] = 0.0
-	var cars := []
-	for car in s.rigs:
-		if car.available:
-			cars.append(s.flat(car.position+s.datum))
-	if s.game.truck.visible:
-		cars.append(s.flat(s.game.truck.position+s.datum))
 	for i in animals.size():
 		var a: Dictionary = animals[i]
 		if i in carried or i in stroking:
@@ -203,12 +213,12 @@ func move(s,dt: float):
 		for other in animals:
 			if other.node!=a.node and p.distance_squared_to(other.pos)<0.83:
 				away += (p-other.pos).normalized()*0.28
-		for pos in cars:
+		for pos in s.traffic.vehicles:
 			if p.distance_squared_to(pos)<10:
 				away += (p-pos).normalized()
 		a.left -= dt
 		if away.length_squared()>0.01:
-			a.dir = away.normalized()
+			a.dir = escape(s,p,away)
 			a.left = 0.7
 		elif a.left<=0:
 			if a.dir!=Vector2.ZERO and rng.randf()<0.65:
@@ -226,6 +236,9 @@ func move(s,dt: float):
 		var dest: Vector2 = p+dir*a.pace*dt
 		if clear_at(s,dest+dir*0.19) and clear_at(s,dest):
 			a.pos = dest
+		elif away.length_squared()>.01:
+			# Turn on the spot first, keeping the chosen escape direction.
+			a.pace = 0.
 		else:
 			a.dir = -dir.rotated(rng.randf_range(-0.91,0.91))
 			a.left = 2.1
@@ -257,6 +270,10 @@ func draw(s,dt: float):
 		pet.rotation.y = lerp_angle(pet.rotation.y,a.yaw,blend)
 		var look := angle_difference(a.yaw,atan2(delta.x,delta.y)) if delta.length()<4.2 else 0.0
 		pet.pose(dt,s.town_time()+i*1.97,a.pace,clampf(look,-0.73,0.73))
+		var tilt: Vector2 = s.contacts.users[s.traffic.N+i].lean.rotated(pet.rotation.y)
+		pet.body.rotation.z = -tilt.x*.36
+		pet.body.rotation.x += tilt.y*.28
+		pet.body.position.y += tilt.length()*.13
 		var who := stroking.find(i)
 		pet.love(affection[who] if who>=0 else 0.0)
 

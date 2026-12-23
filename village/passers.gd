@@ -29,11 +29,14 @@ func init(game):
 static func style(i: int) -> int:
 	return TYPE[i%TYPE.size()] if i<24 else [CAMPER,WAGON,FLORIST,MINI][i-24]
 
+static func walker_scale(i: int) -> float:
+	return .69+.037*(i%5)
+
 func pedestrian(s,i: int) -> Node3D:
 	var person := Resident.new()
 	s.scenery.add_child(person)
 	person.create(s,(i*7+4)%21+int(i/3.)%5,["","",Vector2.ZERO,(i*5+4)%7,PEOPLE[(i*3+1)%7]])
-	person.scale = Vector3.ONE*(.69+.037*(i%5))
+	person.scale = Vector3.ONE*walker_scale(i)
 	s.game.detail_ranges(person)
 	return person
 

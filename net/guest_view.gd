@@ -61,7 +61,7 @@ func preview_walk(g, delta: Vector3) -> Vector3:
 	var pose := base
 	# Sweeping the capsule also stops prediction at glass, rolling partitions
 	# and the truck. Keep the tangential component while rounding a corner.
-	player.collision_mask = (11 if g.carried[1] else 15) | (0 if g.carrying_heavy(1) else 32)
+	player.collision_mask = (11 if g.carried[1] else 15) | (0 if g.carrying_heavy(1) else 32) | g.RoadUser.SOFT
 	for n in 2:
 		if not player.test_move(g.global_transform*pose,delta,touch,0.002):
 			pose.origin += delta

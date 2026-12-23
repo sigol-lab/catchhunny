@@ -286,7 +286,7 @@ func seat_pose(pn: int,d: Dictionary):
 				var hand: Node3D = d.hands[k]
 				var pos: Vector3 = lanterns[i].position+d.root.global_basis.x*(k-0.5)*0.325
 				pos.y += 0.053*sin(14.36*game.clock_time+PI*k)
-				var arm := pos+global_position-Space.point(self,hand)
+				var arm := pos-Space.point(self,hand)
 				hand.global_basis = Basis(Quaternion(Vector3.DOWN,arm.normalized())).scaled(Vector3(1.0,clampf(arm.length()/0.31,1,5.82),1.0))
 	elif lane:
 		d.root.global_basis = Basis(Vector3.UP,PI/2).scaled(Vector3.ONE*0.91)

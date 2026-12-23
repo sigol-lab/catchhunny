@@ -424,7 +424,7 @@ func build(where,model: int,origin: Vector3,yaw: float):
 	transform = Transform3D(Basis(Vector3.UP,yaw),origin)
 	motion_mode = MOTION_MODE_FLOATING
 	collision_layer = 2
-	collision_mask = 1|2
+	collision_mask = 1|2|preload("res://village/road_body.gd").SOFT
 	add_child(under)
 	add_child(shell)
 	var high := 0.77 if kind in [SKATE,MOWER,TROLLEY] else 1.44

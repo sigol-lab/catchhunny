@@ -252,7 +252,7 @@ func after(g):
 	beacon.visibility_range_begin = 5.2
 	beacon.visibility_range_end = 28
 	place_crew(g)
-	g.truck.collision_mask = 1|2
+	g.truck.collision_mask = 1|2|g.RoadUser.SOFT
 	prepare_fleet(g)
 	# A saved job's machine poses arrive just after configure_work. Bind
 	# the current drivers only after the previous crew has been cleared.

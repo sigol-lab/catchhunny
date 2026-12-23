@@ -102,6 +102,7 @@ func pose(dt: float,t: float,pace: float,look: float):
 	gaze = lerpf(gaze,look,1-exp(-6*dt))
 	body.position.y = 0.364+absf(sin(phase))*0.052*run-0.086*rest
 	body.rotation.x = -rest*0.223
+	body.rotation.z = 0.
 	head.rotation = Vector3(0.082*sin(t*3)+rest*(0.18+0.39*maxf(0,sin(t*2))),gaze,0.084*cos(2*t))
 	tail.rotation.y = sin(t*(8 if species==0 else 4))*0.72
 	tail.rotation.z = sin(t*3)*0.41
