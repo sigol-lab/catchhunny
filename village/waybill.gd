@@ -191,6 +191,9 @@ func _draw():
 	if unit.street_plot and not unit.on_road(g.my):
 		label(Vector2(16,y+5),"먼저 작업 가능   ·   장비 인계 후 정산",14,SEA)
 		return
+	if s.recoverable_case(g.my)>=0:
+		label(Vector2(16,y+5),g.binds.label("recover")+"   떨어진 장비를 차량으로 회수",14,SEA,263)
+		return
 	arrow(Vector2(25,y+2))
 	var next: String = s.path.caption
 	if next.is_empty():

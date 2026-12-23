@@ -45,7 +45,7 @@ func rebase(next: Vector3):
 		if r.trail:
 			r.trail.position += delta
 			r.trail.force_update_transform()
-		r.force_update_transform()
+		Space.place_vehicle(r)
 		r.update_gear()
 	for j in goods.size():
 		var b := goods[j]

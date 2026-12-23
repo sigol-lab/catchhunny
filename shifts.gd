@@ -144,6 +144,8 @@ func restore_outbound(g) -> bool:
 		return false
 	var data: Dictionary = g.book.data
 	var ok := restore_slot(g,data)
+	if ok:
+		g.visit.sync_fleet(g)
 	if not data.get("side") is Dictionary:
 		return ok
 	var b = g.roster.ensure(g)
@@ -154,6 +156,7 @@ func restore_outbound(g) -> bool:
 		g.roster.clear(g)
 		return ok
 	g.roster.align(g)
+	b.visit.sync_fleet(b)
 	var roles = data.get("crew",0)
 	var mask := (int(roles)&3) if roles is float or roles is int else 0
 	for p in 2:

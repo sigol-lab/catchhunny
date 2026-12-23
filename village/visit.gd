@@ -360,6 +360,18 @@ func couple(g,move_in: bool):
 				# F may already have arrived while this chassis was hidden.
 				g.site.link_crew()
 
+# Loading a save or moving the entire secondary contract also changes the
+# global position of vehicles whose local transforms have not changed.
+func sync_fleet(g):
+	for car in g.street().rigs:
+		g.Space.place_vehicle(car)
+	if g.street_plot:
+		if g.truck.visible:
+			g.Space.place_vehicle(g.truck)
+		if g.field_job():
+			for car in g.site.rigs:
+				g.Space.place_vehicle(car)
+
 func handoff(g,car,dest):
 	dest.transform = car.transform
 	if dest==g.truck:
@@ -378,7 +390,7 @@ func handoff(g,car,dest):
 			dest.trail.rotation.y = dest.trailer_yaw
 			dest.trail.visible = dest.attached
 		dest.update_gear()
-	dest.force_update_transform()
+	g.Space.place_vehicle(dest)
 
 func resumed_cars(g):
 	var town = g.parked_town

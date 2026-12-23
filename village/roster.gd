@@ -139,6 +139,7 @@ func align(g):
 			node.freeze = true
 	b.position = origin
 	b.force_update_transform()
+	b.visit.sync_fleet(b)
 	for row in bodies:
 		var obj: RigidBody3D = row[0]
 		obj.transform = row[1]

@@ -31,6 +31,7 @@ SUITE = {
     "motor_gates": (),
     "road_trip": (),
     "split_shift": (),
+    "case_unload": (),
     "free_trip": (),
     "independent": (),
     "two_jobs": (),

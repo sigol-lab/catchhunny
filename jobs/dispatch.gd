@@ -138,6 +138,8 @@ func street_action(p: int,key: String) -> bool:
 		return street_vehicle(p)!=null
 	if key=="grab" and town.nearest(p)>=0:
 		return true
+	if key=="recover" and town.recoverable_case(p)>=0:
+		return true
 	# The loading forecourt is also a working area for dropped furniture.
 	var gap: Vector3 = players[p].position-town.gate()
 	if absf(gap.x)<9.9 and gap.z>=0 and gap.z<19.0 and key in ["grab","strap","recover"]:

@@ -13,3 +13,13 @@ static func pose(site: Node3D,part: Node3D) -> Transform3D:
 
 static func ray(site: Node3D,a: Vector3,b: Vector3,mask: int) -> PhysicsRayQueryParameters3D:
 	return PhysicsRayQueryParameters3D.create(a+site.global_position,b+site.global_position,mask)
+
+# Teleport a vehicle during a change of origin or chassis. Re-entering
+# kinematic mode makes the first pose the baseline for Godot Physics.
+# Supply it now, so the next real driving step still produces velocity.
+static func place_vehicle(body: CharacterBody3D) -> void:
+	body.force_update_transform()
+	var rid := body.get_rid()
+	PhysicsServer3D.body_set_mode(rid,PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_set_mode(rid,PhysicsServer3D.BODY_MODE_KINEMATIC)
+	PhysicsServer3D.body_set_state(rid,PhysicsServer3D.BODY_STATE_TRANSFORM,body.global_transform)

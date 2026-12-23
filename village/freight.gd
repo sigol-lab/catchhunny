@@ -367,7 +367,12 @@ func load_case(pn: int,j: int) -> bool:
 		return false
 	drivers[k] = pick.machine_id
 	update_placards()
-	var left := Space.local(self,road_body(pick),here(pn)).x<0
+	attach_case(pn,k,pick,Space.local(self,road_body(pick),here(pn)).x<0)
+	game.village.offer(pn,kits()[k]+" 고정  ·  "+Rig.NAMES[pick.kind],true)
+	return true
+
+func attach_case(pn: int,k: int,pick: Rig,left: bool):
+	var j := FIRST_KIT+k
 	var other := FIRST_KIT+1-k
 	if owner_id[other]==pick.machine_id:
 		left = slot[other]!=6
@@ -376,8 +381,6 @@ func load_case(pn: int,j: int) -> bool:
 	owner_id[j] = pick.machine_id
 	slot[j] = idx
 	latch(pn)
-	game.village.offer(pn,kits()[k]+" 고정  ·  "+Rig.NAMES[pick.kind],true)
-	return true
 
 func delivered(k: int) -> bool:
 	return state[FIRST_KIT+k]==FIXED
@@ -481,7 +484,28 @@ func freight_action(pn: int,key: String) -> bool:
 		return true
 	return false
 
+# A case lost by an older host can be hundreds of metres from its truck.
+# Only recover loose, unclaimed freight with a recorded journey, while
+# its own vehicle is parked here. This never hands in or issues a case.
+func recoverable_case(pn: int) -> int:
+	if ticket<0 or game.seat[pn] or hand[pn]>=0 or pushing[pn]>=0:
+		return -1
+	if game.playtime.seated(game,pn) or game.holding_work(pn) or game.with_pet(pn):
+		return -1
+	if distance(here(pn),check_in())>=2.132 or absf(here(pn).y-check_in().y)>0.65:
+		return -1
+	for k in kits().size():
+		var j := FIRST_KIT+k
+		if state[j]==LOOSE and not hand.has(j) and travelled(k) and parked_at_gate(k):
+			return k
+	return -1
+
 func recover(pn: int):
+	var lost := recoverable_case(pn)
+	if lost>=0:
+		attach_case(pn,lost,rigs[drivers[lost]],lost==0)
+		game.village.offer(pn,kits()[lost]+"  ·  운반해 온 차량에 다시 고정했어요",true)
+		return
 	if close_to_counter(pn) and ticket>=0:
 		var returned := false
 		for k in kits().size():
@@ -625,6 +649,9 @@ func dispatch_hint(pn: int) -> String:
 		if distance(here(pn),check_in())<4.12:
 			return "장비 인계   ·   좌클릭  "+kits()[kit]+" 내려놓기"
 		return kits()[kit]+"    ·    "+Rig.NAMES[required_kind(kit)]+" 옆에서 좌클릭"
+	var lost := recoverable_case(pn)
+	if lost>=0:
+		return "R  "+kits()[lost]+" 차량으로 회수"
 	var j := nearest(pn)
 	if j>=FIRST_KIT:
 		return "좌클릭   "+kits()[j-FIRST_KIT]+(" 내리기" if state[j]==CARGO else " 챙기기")
