@@ -63,7 +63,6 @@ var stands := []
 var mode_light: Node3D
 var trail: Node3D
 var blade: Node3D
-var chip: Label3D
 var hoist: Node3D
 var smoke: Node3D
 var blinkers := []
@@ -314,9 +313,9 @@ func industrial():
 		piece(beam,p(0,0.32,-1.19),p(0.167,0.145,2.1),STEEL)
 		bucket = site.group(p(0,0,-2.49),beam)
 		piece(bucket,p(0,0.08,0),p(1.11,0.77,0.29),INK,0.13)
-		piece(bucket,p(0,-0.26,-0.28),p(1.11,0.17,0.85),STEEL)
+		piece(bucket,p(0,-0.26,0.28),p(1.11,0.17,0.85),STEEL)
 		for k in range(-2,3):
-			piece(bucket,p(k*0.214,-0.26,-0.74),p(0.13,0.15,0.31),INK)
+			piece(bucket,p(k*0.214,-0.26,0.81),p(0.13,0.15,0.31),INK)
 
 func garden_body():
 	var big := kind==TRACTOR
@@ -458,6 +457,5 @@ func build(where,model: int,origin: Vector3,yaw: float):
 				if not pickup:
 					road_body()
 	mode_light = site.group(p(0,2.21 if kind==SKATE else 2.94,0),shell)
-	chip = site.sign_at(mode_light,Vector3.ZERO,NAMES[kind],INK,0.0066)
 	if kind in [FORK,DIGGER,CRANE,TOW,TRACTOR] or kind>=LADDER:
 		dot(mode_light,p(0,-0.21,0),p(0.22,0.147,0.22),GOLD)

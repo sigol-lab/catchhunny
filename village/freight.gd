@@ -500,6 +500,13 @@ func traction(r: Rig) -> float:
 	if r.kind in [Rig.TROLLEY,Rig.SKATE] or r.operating or r.blade_down or r.pinned:
 		return 1.0
 	var p := map_point(r.position)
+	if Roads.Coast.Country.in_country(p):
+		var surface := Roads.Coast.Country.gravel(p)
+		var paved := smoothstep(.35,.62,surface)
+		var max_speed := minf(17.6,9.9+float(r.spec[2])*.73)
+		var grade := maxf(0.,-r.basis.z.y*signf(r.speed))
+		var speed := lerpf(maxf(r.spec[2]*.79,4.84),max_speed,paved)
+		return speed*(1.-clampf(grade*.68,0.,.38))/r.spec[2]
 	var road := false
 	for x in Roads.MERIDIANS+Roads.CENTRAL:
 		if absf(p.x-x)<5.31 and Roads.connects(x,roundi(p.y)):

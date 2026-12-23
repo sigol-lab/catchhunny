@@ -51,6 +51,7 @@ func check_model(r: Rig):
 		check(r.column.name=="mast" and r.plate.name=="carriage" and r.plate.get_parent()==r.column and r.bucket.get_parent()==r.plate,"fork carriage and grab point")
 	if r.kind==Rig.DIGGER:
 		check(r.head.name=="turret" and r.column.get_parent()==r.head and r.beam.get_parent()==r.column and r.bucket.get_parent()==r.beam,"hydraulic arm")
+		check_scoop(r)
 		var local := r.head.to_local(r.seat_frame(r.pilot).origin)
 		check(local.is_equal_approx(Vector3(-0.5,0.06,-0.08)),"turret seat")
 	if r.kind in [Rig.DIGGER,Rig.DOZER]:
@@ -59,10 +60,72 @@ func check_model(r: Rig):
 		for belt in r.fleet_model.belts:
 			check(belt.instance_count==parts and belt.mesh!=null,"track link meshes")
 
+func check_scoop(r: Rig):
+	# Measure the shipped mesh in wrist coordinates, including the actual
+	# teeth. A correctly oriented invisible grab marker alone is insufficient.
+	var parts: Array = r.bucket.find_children("*","MeshInstance3D",true,false)
+	if r.bucket is MeshInstance3D:
+		parts.append(r.bucket)
+	var vertices := PackedVector3Array()
+	var edge := -INF
+	var heel := INF
+	for part in parts:
+		var xf: Transform3D = r.bucket.global_transform.affine_inverse()*part.global_transform
+		for n in part.mesh.get_surface_count():
+			for v in part.mesh.surface_get_arrays(n)[Mesh.ARRAY_VERTEX]:
+				var point: Vector3 = xf*v
+				edge = maxf(edge,point.z)
+				heel = minf(heel,point.z)
+				vertices.append(point)
+	check(edge>0.90 and heel> -0.52,"cutting edge faces the operator "+str(Vector2(heel,edge)))
+	var saved := Vector3(r.reach,r.height,r.tilt)
+	var minimum := INF
+	for arm in [2.039,4.0,5.277]:
+		r.reach = arm
+		r.height = 0.349
+		for curl in [-1.228,-0.81,-0.39,0.0,0.42,0.83,1.19]:
+			r.tilt = curl
+			r.update_gear()
+			var pose := r.global_transform.affine_inverse()*r.bucket.global_transform
+			for vertex in vertices:
+				minimum = minf(minimum,(pose*vertex).y)
+			var tip := r.bucket.to_local(r.tool.tip_position())
+			check(absf(tip.z-edge)<0.08 and absf(tip.y+0.31)<0.01,"tip follows teeth")
+	check(minimum>= -0.006,"teeth above ground "+str(minimum))
+	r.reach = saved.x
+	r.height = saved.y
+	r.tilt = saved.z
+	r.update_gear()
+	print("Bucket range ",heel," / ",edge," ground clearance ",minimum)
+
 func check_tracks_moved(r: Rig):
 	if r.kind in [Rig.DIGGER,Rig.DOZER] and r.fleet_model:
 		for dist in r.fleet_model.travel:
 			check(dist>0.000001,"track motion "+r.NAMES[r.kind])
+
+func check_repaint():
+	# A paint upgrade should tint a replacement texture without erasing
+	# the artwork, or affecting another vehicle using the same cached mesh.
+	var model := preload("res://jobs/fleet_model.gd").new()
+	var panel := MeshInstance3D.new()
+	panel.mesh = BoxMesh.new()
+	var original := StandardMaterial3D.new()
+	original.resource_name = "enamel"
+	original.albedo_texture = GradientTexture1D.new()
+	original.normal_texture = GradientTexture1D.new()
+	original.albedo_color = Color(1,1,1,0.85)
+	panel.mesh.material = original
+	model.panels.append([panel,0])
+	var factory := g.paint("256a69")
+	var apricot := g.paint("f78c61")
+	model.repaint(factory)
+	var first = panel.get_active_material(0)
+	model.repaint(apricot)
+	var next = panel.get_active_material(0)
+	check(first.albedo_texture==original.albedo_texture and next.albedo_texture==original.albedo_texture,"replacement image survives truck paint")
+	check(next.normal_texture==original.normal_texture and next.albedo_color.a==original.albedo_color.a,"keep surface details")
+	check(original.albedo_color.r==1 and next.albedo_color.r==apricot.albedo_color.r and not apricot.albedo_texture,"independent paint and untouched source")
+	panel.free()
 
 func start():
 	view.own_world_3d = true
@@ -74,6 +137,7 @@ func start():
 	for node in [g,peer]:
 		node.create_game(false)
 		node.setup_work()
+	check_repaint()
 	g.configure_work(g.Job.TEST_YARD,false)
 	yard = g.site
 	await advance(4)

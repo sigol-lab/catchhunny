@@ -9,3 +9,4 @@ runtime/
 .tests/
 *.zip
 *.glb.import
+/assets/vehicles/fleet/trolley_backup.glb

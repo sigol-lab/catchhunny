@@ -31,8 +31,6 @@ func fill(g,id: int):
 					n.hide()
 					if n is CollisionObject3D:
 						n.collision_layer = 0
-			else:
-				r.chip.hide()
 	position = g.site.Roads.origin(id)
 	barrier(g,self,g.site.Roads.LOTS[id][2])
 

@@ -1,7 +1,8 @@
 extends RefCounted
 ## Metres in the permanent village frame. These same samples drive the
 ## shoreline collision, driving surface, route graph, map and plot checks.
-const EXTENT := Vector2(1140,750)
+const Country = preload("res://village/backroads.gd")
+const EXTENT := Country.EXTENT
 const NORTH := -529
 const SOUTH := 519
 const WATER_GATES := [NORTH,SOUTH]
@@ -90,6 +91,7 @@ static func prepare():
 			length += road[i].distance_to(road[i-1])
 		if loop_length==0.0:
 			loop_length = length
+	Country.join_coast(shore)
 	seed_fields()
 
 # Reserve a few cultivated terraces between the road and the woods. Only
@@ -130,7 +132,7 @@ static func contains(p: Vector2) -> bool:
 	if p.abs().x<=OLD.x and p.abs().y<=OLD.y:
 		return true
 	prepare()
-	return Geometry2D.is_point_in_polygon(p,shore)
+	return Geometry2D.is_point_in_polygon(p,shore) or Country.land(p) or Country.on_bridge(p)
 
 static func near_lane(p: Vector2,r: float) -> bool:
 	for line in roads:
@@ -142,12 +144,16 @@ static func near_lane(p: Vector2,r: float) -> bool:
 	return false
 
 static func stop_name(point: Vector2) -> String:
+	if Country.sight(point)!="":
+		return Country.sight(point)
 	for place in STOPS:
 		if point.is_equal_approx(place[1]):
 			return place[0]
 	return ""
 
 static func district(p: Vector2) -> String:
+	if Country.in_country(p):
+		return Country.district(p)
 	for place in STOPS:
 		if p.distance_squared_to(place[1])<67*67:
 			return place[0]

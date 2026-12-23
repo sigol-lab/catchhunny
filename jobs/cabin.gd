@@ -27,11 +27,17 @@ var level := 2
 var service := false
 var raised := false
 var flat := false
+const Fuel = preload("res://village/fuel.gd")
+var pump := Fuel.new()
+var tag := ""
+var book
 var fuel := 100.0
 var timer := 0.0
 var motorized := true
 
 func reset():
+	tag = ""
+	book = null
 	unpack((1<<5)|(2<<14),1001)
 	timer = 0.0
 
@@ -58,7 +64,7 @@ func unpack(n: int,tenths: int):
 	fuel = clampf((tenths-1)/10.0,0,100)
 
 func reserve() -> int:
-	return ceili(fuel*10.0)+1
+	return ceili(fuel*10.0-0.000001)+1
 
 func running() -> bool:
 	return not motorized or (ignition and fuel>0 and not service and not raised)
@@ -81,7 +87,8 @@ func advance(speed: float,dt: float):
 	if absf(speed)>1.21:
 		hinge = 0
 	if ignition and absf(speed)>0.001:
-		fuel = maxf(0.0,fuel-dt*absf(speed)*0.010)
+		fuel = maxf(0.0,fuel-dt*absf(speed)*Fuel.RATE)
+		Fuel.track(self)
 		if fuel<=0:
 			ignition = false
 
@@ -154,8 +161,11 @@ func allow(g,i: int,op: String) -> bool:
 			return has_tail() and still and (driver or free)
 		"hood":
 			return free and hood!=null
-		"refill":
-			return still and pilot(g)<0 and fuel<99.99
+		"refill","rescue":
+			if inside or not still or pilot(g)>=0 or (rig and rig.rider>=0) or not motorized or fuel>=99.999:
+				return false
+			var q := pump.quote(g,self)
+			return (q.here and q.units>0) if op=="refill" else q.more
 		"repair":
 			return free and damage(g)!=0
 		"jack":
@@ -196,7 +206,7 @@ func command(g,i: int,op: String) -> bool:
 		"glass0","glass1": down ^= 1<<int(op.right(1))
 		"tail": rig.action(i,"strap")
 		"hood": service = not service
-		"refill": fuel = 100.0
+		"refill","rescue": return pump.settle(g,self,i,op=="refill")
 		"jack": raised = not raised
 		"wheel": flat = false
 		"repair":

@@ -81,6 +81,8 @@ func sync():
 	peer.on_packet("F",g.live_frame())
 	if g.parked_town:
 		peer.on_packet("T",g.visit.live_packet(g))
+	peer.on_packet("Y",g.street().traffic.packet())
+	check(peer.street().traffic.received and g.street().traffic.centre[0].distance_to(peer.street().traffic.centre[0])<.003,"shared traffic through a rebase")
 	peer.view.render(peer,0.8)
 	peer.animate(0.8)
 	var side = peer.roster.second
@@ -181,7 +183,9 @@ func run():
 	check(g.job==3 and b.job==4 and g.roster.side==[false,true],"split work")
 	var first: float = g.elapsed
 	var second: float = b.elapsed
+	var serial: int = g.street().traffic.serial
 	await step(30)
+	check(g.street().traffic.serial-serial in [2,3] and b.street().traffic.serial==0,"one traffic clock for two sites")
 	check(g.elapsed>first+0.46 and b.elapsed>second+0.46,"both clocks")
 	check(g.players[1].global_position.distance_to(b.players[1].global_position)<0.01,"one physical world")
 	sync()

@@ -15,6 +15,11 @@ var balance: Label
 var model_name: Label
 var feature: Label
 var status: Label
+var swatches := []
+var color_name: Label
+var selection := 0
+var original := 0
+var preview_car: Rig
 var showroom: Field
 var pick := Rig.LADDER
 var bay := 0
@@ -40,7 +45,7 @@ func setup(game):
 		b.size.y = 62
 		b.add_theme_font_size_override("font_size",15)
 		catalog[k] = b
-	g.label_at(menu,"한 번 구입하면 두 사람 모두 꺼낼 수 있어요.",29,545,16,"226b64")
+	g.label_at(menu,"두 칸에 한 대씩 출차 · 보관한 차는 색을 바꿔 무료로 다시 꺼내요.",29,545,16,"226b64")
 	g.label_at(menu,"실습은 옆집 바퀴에게, 의뢰용 무료 대여는 출동 창고에서 할 수 있어요.",29,571,14,"795d47")
 	var card := Panel.new()
 	var style := StyleBoxFlat.new()
@@ -51,8 +56,18 @@ func setup(game):
 	card.size = Vector2(410,268)
 	menu.add_child(card)
 	setup_view(card)
-	model_name = g.label_at(menu,"",665,358,23)
-	feature = g.label_at(menu,"",665,395,16,"226b64")
+	model_name = g.label_at(menu,"",664,352,21)
+	feature = g.label_at(menu,"",827,358,15,"226b64")
+	feature.size.x = 239
+	feature.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	color_name = g.label_at(card,"",16,11,15,"205951")
+	for i in Fleet.COLORS.size():
+		var x := 662 if i==0 else 723+(i-1)*35
+		var button: Button = g.btn(menu,"출고색" if i==0 else "",x,390,55 if i==0 else 30,choose_finish.bind(i))
+		button.add_theme_font_size_override("font_size",13)
+		button.tooltip_text = "차체 색상  ·  "+Fleet.FINISHES[i]
+		button.size.y = 30
+		swatches.append(button)
 	for i in 2:
 		var pad: Button = g.btn(menu,"",661+207*i,433,198,select_bay.bind(i))
 		pad.add_theme_font_size_override("font_size",15)
@@ -61,6 +76,45 @@ func setup(game):
 	price = g.btn(menu,"",661,534,406,submit)
 	price.size.y = 49
 	g.village.reply.connect(answer)
+
+func choose_finish(id: int):
+	if pending or id<0 or id>=swatches.size():
+		return
+	original = g.village.color_for(pick)
+	selection = id
+	note_until = 0
+	refresh_paint()
+	refresh()
+
+func refresh_paint():
+	if is_instance_valid(preview_car):
+		preview_car.set_finish(selection)
+	color_name.text = "차체 색상   "+Fleet.FINISHES[selection]
+	for id in swatches.size():
+		var swatch: Button = swatches[id]
+		var chosen: bool = selection==id
+		swatch.add_theme_color_override("font_color",Color.WHITE if chosen else Color("215d54"))
+		for key in ["normal","hover","pressed","focus"]:
+			var style: StyleBoxFlat = swatch.get_theme_stylebox(key)
+			style.set_corner_radius_all(10 if id==0 else 15)
+			style.bg_color = Color(Fleet.COLORS[id]) if id else Color("226b64" if chosen else "e3efdf")
+			style.border_color = Color("18463e" if chosen else "987d68" if key!="normal" else "23171235")
+			style.set_border_width_all(3 if chosen and id else 2 if key!="normal" else 1)
+			style.shadow_color = Color("1438312d")
+			style.shadow_offset = Vector2(0,1.0)
+			style.shadow_size = 3 if chosen else 0
+		if id and not swatch.has_node("Check"):
+			var mark := Line2D.new()
+			mark.name = "Check"
+			mark.width = 2.6
+			mark.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			mark.end_cap_mode = Line2D.LINE_CAP_ROUND
+			mark.antialiased = true
+			mark.points = PackedVector2Array([Vector2(9,15),Vector2(13,19),Vector2(21,10.5)])
+			mark.default_color = Color("243d38" if id in [2,3,4,5,8,9] else "ffffff")
+			swatch.add_child(mark)
+		if id:
+			swatch.get_node("Check").visible = chosen
 
 func setup_view(card: Panel):
 	view = SubViewport.new()
@@ -91,6 +145,7 @@ func setup_view(card: Panel):
 		light.light_energy = 0.96 if i==0 else 0.54
 
 func clear_display():
+	preview_car = null
 	if showroom:
 		view.remove_child(showroom)
 		showroom.queue_free()
@@ -114,6 +169,7 @@ func display():
 	showroom.add_child(showroom.ground)
 	showroom.add_child(showroom.land)
 	var r := showroom.spawn(pick,Vector3.ZERO,0.0)
+	preview_car = r
 	r.mode_light.hide()
 	shadow_at(Vector3.DOWN*0.005,Vector3(r.spec[0]*1.18,0.022,r.spec[1]*1.16))
 	if pick==Rig.TRACTOR:
@@ -196,8 +252,11 @@ func select(k: int):
 	if pending:
 		return
 	pick = k
+	selection = g.village.color_for(pick)
+	original = selection
 	note_until = 0
 	display()
+	refresh_paint()
 	refresh()
 
 func paint(b: Button,chosen: bool,owned: bool):
@@ -206,6 +265,11 @@ func paint(b: Button,chosen: bool,owned: bool):
 	b.add_theme_color_override("font_color",Color.WHITE if chosen or owned else Color("573c31"))
 
 func refresh():
+	var saved: int = g.village.color_for(pick)
+	if original!=saved and (selection==original or selection==saved):
+		original = saved
+		selection = saved
+		refresh_paint()
 	balance.text = "공용   %s 코인"%g.book.data.cash
 	for id in catalog:
 		var cost: int = g.street().quote(id)
@@ -224,20 +288,29 @@ func refresh():
 	var enough: bool = g.book.data.cash>=bill
 	price.text = pad+"에 꺼내기    ·    무료" if not bill else "%d 코인으로 구입하고 "%bill+pad+"에 꺼내기"
 	price.disabled = not enough or pending>0
+	if not bill and selection!=saved:
+		price.text = "색상 변경 후 "+pad+"에 꺼내기    ·    무료"
 	if pending:
 		price.text = "차고 확인 중"
 	if not note_until:
-		status.text = "기존 차량은 보관하고 선택한 차를 꺼내요." if enough else "공용 코인이 부족해요"
+		status.text = "같은 차종은 두 칸 모두 이 색으로 바뀌어요." if selection!=saved else "기존 차량은 보관하고 선택한 차를 꺼내요."
+		if not enough:
+			status.text = "공용 코인이 부족해요"
 		status.add_theme_color_override("font_color",Color("835c41"))
 	shown_bill = bill
 	shown_version = g.street().revisions[bay]
 	stamp = signature()
 
 func signature() -> String:
-	return str([g.book.data.cash,g.street().purchases,g.street().revisions,pending,note_until])
+	return str([g.book.data.cash,g.street().purchases,g.street().revisions,g.village.color_for(pick),pending,note_until])
 
 func submit():
 	if pending or price.disabled or not menu.visible:
+		return
+	if original!=g.village.color_for(pick):
+		original = g.village.color_for(pick)
+		refresh()
+		status.text = "동료가 색을 바꿨어요. 내 색으로 바꿀지 확인해 주세요."
 		return
 	if shown_version!=g.street().revisions[bay] or shown_bill!=g.street().quote(pick):
 		refresh()
@@ -245,7 +318,7 @@ func submit():
 		return
 	pending = Time.get_ticks_msec()+3500
 	refresh()
-	g.request("garage/%d/%d/%d/%d/%d"%[g.round_id,bay,pick,g.street().quote(pick),g.street().revisions[bay]])
+	g.request("garage/%d/%d/%d/%d/%d/%d/%d"%[g.round_id,bay,pick,g.street().quote(pick),g.street().revisions[bay],selection,original])
 
 func answer(note: String,ok: bool):
 	if not menu.visible or not pending:

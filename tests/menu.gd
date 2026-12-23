@@ -58,7 +58,7 @@ func start():
 	g.work_ui()
 	g.hint.text = g.prompt()
 	g.field_ui(0.2)
-	check(not g.compact and g.keys_label.visible,"controls on arrival")
+	check(g.compact and not g.keys_label.visible and not g.hint.visible,"no movement bar on arrival")
 	g.field_ui(6)
 	check(g.compact and not g.room_ui.visible and not g.keys_label.visible and g.hud.size.x<800,"reduce UI")
 	var event := InputEventMouseMotion.new()
@@ -74,10 +74,10 @@ func start():
 	g.field_ui(6)
 	g.finished = true
 	g.field_ui(0.1)
-	check(not g.compact,"payment visible")
+	check(g.hint.visible and not g.keys_label.visible,"payment visible")
 	g.configure_work(0,false)
 	g.field_ui(6)
-	check(not g.compact and g.keys_label.visible,"opt-in practice")
+	check(g.compact and not g.keys_label.visible,"no basic key legend in practice")
 	g.sound.cycle()
 	check(g.sound.state==1,"effects-only mode")
 	for channel in g.sound.music:

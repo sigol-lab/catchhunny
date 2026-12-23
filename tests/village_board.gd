@@ -40,7 +40,7 @@ func start():
 	await physics_frame
 	site = g.site
 	data = g.village
-	check(g.bounds.size==Vector2(2280,1500),"full extent")
+	check(g.bounds.size==Vector2(4560,3000),"full extent")
 	check(site.residents.size()==21 and site.rigs.size()==10,"residents and rides")
 	check(g.live_frame().size()==1076,"wire budget")
 	guest.on_packet("F",g.live_frame())
@@ -66,7 +66,7 @@ func start():
 		peer.configure_work(0,false)
 	await process_frame
 	if not failed:
-		print("PASS seamless 2280x1500 town, resident-only requests, all 96 facilities, live 2P landscaping, quote & conflict, seats, undo and host reload")
+		print("PASS seamless 4560x3000 town, resident-only requests, all 96 facilities, live 2P landscaping, quote & conflict, seats, undo and host reload")
 	quit(mini(1,failed))
 
 func explore():

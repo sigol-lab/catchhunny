@@ -40,9 +40,36 @@ func load_model(k,parent):
 				panels.append([m,i])
 	return true
 
-func repaint(mat):
+func repaint(mat: BaseMaterial3D):
+	# The garage palette is shared. Keep the GLB's texture maps and UV
+	# settings on reskinned panels without modifying a cached source.
+	var colors := {}
 	for panel in panels:
-		panel[0].set_surface_override_material(panel[1],mat)
+		var source: BaseMaterial3D = panel[0].mesh.surface_get_material(panel[1])
+		if not colors.has(source):
+			colors[source] = mat
+			for channel in BaseMaterial3D.TEXTURE_MAX:
+				if source.get_texture(channel):
+					var tinted: BaseMaterial3D = source.duplicate()
+					tinted.albedo_color = Color(mat.albedo_color,source.albedo_color.a)
+					colors[source] = tinted
+					break
+		panel[0].set_surface_override_material(panel[1],colors[source])
+
+func set_finish(color: Color):
+	# Tint only the painted metal. Leave wheels, glass, branding and lamps
+	# on their own materials. Removing the override restores the exact GLB.
+	var shades := {}
+	for panel in panels:
+		if color.a<=0:
+			panel[0].set_surface_override_material(panel[1],null)
+			continue
+		var source: BaseMaterial3D = panel[0].mesh.surface_get_material(panel[1])
+		if not shades.has(source):
+			var coating: BaseMaterial3D = source.duplicate()
+			coating.albedo_color = Color(color,source.albedo_color.a)
+			shades[source] = coating
+		panel[0].set_surface_override_material(panel[1],shades[source])
 
 func bind_cab(cab,glass,lights,stops):
 	for pair in [["door",cab.doors],["window",cab.windows],["wiper",cab.wipers],["window",glass],["pane",glass],["light",lights],["stop",stops]]:

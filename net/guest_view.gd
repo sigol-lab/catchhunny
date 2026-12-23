@@ -110,6 +110,7 @@ func preview_drive(g) -> Transform3D:
 			pose.origin += touch.get_travel()
 			break
 		pose.origin += travel
+		pose = g.road_pose(pose,1.705)
 	return pose
 
 func render(g, dt: float) -> void:
@@ -117,6 +118,9 @@ func render(g, dt: float) -> void:
 		return
 	var nodes := [g.players[0],g.players[1],g.truck,g.sofa]
 	for i in 4:
+		# An occupied seat and its moving platform share one local clock.
+		if i<2 and g.job==g.Job.HOME and g.home.seated[i]>0 and g.home.attach_rider(i):
+			continue
 		var pose: Transform3D = g.target[i]
 		if i==1:
 			pose.origin += offset

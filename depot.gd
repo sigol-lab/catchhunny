@@ -46,13 +46,16 @@ func build_pad() -> void:
 			style.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 			label.font = style
 			label.text = "차량 인수" if post==PICKUP else ("세차장" if post==PAD else "출고")
-			label.position = at+Vector3.UP*2.39
+			label.position = at+Vector3(0,2.36,0.108)
 			label.font_size = 52
 			label.pixel_size = 0.008
 			label.outline_modulate = Color(color)
 			label.outline_size = 14
-			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			label.visibility_range_end = 25
+			label.visibility_range_end = 38
+			var back := label.duplicate()
+			wash_accessories.add_child(back)
+			back.position.z -= 0.216
+			back.rotation.y = PI
 	for n in FLEET.size():
 		var top := group(truck,Vector3(0,0.94,1.02))
 		van_tops.append(top)

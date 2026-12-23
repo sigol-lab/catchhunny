@@ -5,6 +5,8 @@ const CREAM := Color("fff5da")
 const GREEN := Color("276b63")
 var folder := "user://albums"
 var busy := false
+var remote
+var export_button: Button
 var worker: Thread
 var file_list := PackedStringArray()
 var moment_index := 0
@@ -49,7 +51,7 @@ func setup(g) -> void:
 	screen = g.panel(135,34,1010,652)
 	screen.hide()
 	g.label_at(screen,"우리의 추억",26,19,26)
-	g.btn(screen,"저장 폴더",713,15,144,open_folder)
+	export_button = g.btn(screen,"저장 폴더",713,15,144,open_folder)
 	g.btn(screen,"닫기",870,15,112,toggle)
 	style_button = g.btn(screen,"프레임   ·   햇살",358,15,192,cycle_theme)
 	auto_button = g.btn(screen,"자동  ON",562,15,138,toggle_auto)
@@ -81,6 +83,10 @@ func setup(g) -> void:
 	g.btn(screen,"이전 사진",27,583,127,advance.bind(1))
 	g.btn(screen,"다음 사진",165,583,127,advance.bind(-1))
 	g.btn(screen,"집 액자에 걸기",500,583,188,set_picture)
+	if g.cloud:
+		remote = preload("res://net/gallery.gd").new()
+		remote.setup(g,self)
+		return
 	if not g.test and not "--capture" in g.args:
 		load_preferences()
 	if not g.test and not "--capture" in g.args and FileAccess.file_exists("user://picture.txt"):
@@ -142,7 +148,7 @@ func preview_edit(_text: String):
 		return
 	if not draft.texture:
 		var stem := file_list[moment_index].trim_suffix("_frame.png")
-		var original := Image.load_from_file(stem+"_original.png")
+		var original: Image = remote.original if remote else Image.load_from_file(stem+"_original.png")
 		if not original or original.is_empty():
 			caption.text = "원본 사진을 열 수 없어요"
 			return
@@ -168,16 +174,21 @@ func load_details():
 		field.text = ""
 	if file_list.is_empty() or not slide.texture:
 		return
-	var stem := file_list[moment_index].trim_suffix("_frame.png")
-	var path := stem+".json"
-	if not FileAccess.file_exists(path) or not FileAccess.file_exists(stem+"_original.png"):
-		caption.text = "원본 또는 촬영 기록을 찾을 수 없어 보기만 가능해요"
-		return
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path))!=OK or not json.data is Dictionary or not json.data.get("date") is String:
-		caption.text = "촬영 기록을 읽을 수 없어요"
-		return
-	details = json.data
+	if remote:
+		if remote.saved.is_empty():
+			return
+		details = remote.saved.duplicate(true)
+	else:
+		var stem := file_list[moment_index].trim_suffix("_frame.png")
+		var path := stem+".json"
+		if not FileAccess.file_exists(path) or not FileAccess.file_exists(stem+"_original.png"):
+			caption.text = "원본 또는 촬영 기록을 찾을 수 없어 보기만 가능해요"
+			return
+		var json := JSON.new()
+		if json.parse(FileAccess.get_file_as_string(path))!=OK or not json.data is Dictionary or not json.data.get("date") is String:
+			caption.text = "촬영 기록을 읽을 수 없어요"
+			return
+		details = json.data
 	date_field.text = details.date.left(10)
 	time_field.text = details.date.substr(11,8)
 	memo_field.text = str(details.get("memo",details.get("title","")))
@@ -215,10 +226,10 @@ func save_edit():
 		return
 	var path := file_list[moment_index]
 	var stem := path.trim_suffix("_frame.png")
-	if not FileAccess.file_exists(stem+"_original.png"):
+	if not remote and not FileAccess.file_exists(stem+"_original.png"):
 		caption.text = "원본 사진이 없어요"
 		return
-	var original := Image.load_from_file(stem+"_original.png")
+	var original: Image = remote.original if remote else Image.load_from_file(stem+"_original.png")
 	if not original or original.is_empty():
 		caption.text = "원본 사진을 열 수 없어요"
 		return
@@ -233,7 +244,9 @@ func save_edit():
 	caption.text = "프레임을 다시 만들고 있어요…"
 	var decorated := await render_frame(original,data)
 	var ok := false
-	if decorated and not decorated.is_empty():
+	if decorated and not decorated.is_empty() and remote:
+		ok = await remote.edit(data)
+	elif decorated and not decorated.is_empty():
 		worker = Thread.new()
 		if worker.start(store_pair.bind(stem,decorated,data))==OK:
 			while worker.is_alive():
@@ -242,10 +255,12 @@ func save_edit():
 	busy = false
 	allow_edits(true)
 	if not ok:
-		caption.text = "수정할 수 없어요. 저장 공간과 권한을 확인해 주세요"
+		caption.text = "저장하지 못했어요. 연결을 확인하고 앨범을 다시 열어 주세요."
 		return
 	var g = get_parent()
-	if g.home.space and g.home.image_path==path:
+	if remote and remote.display_id==path:
+		g.home.display(decorated)
+	elif g.home.space and g.home.image_path==path:
 		g.home.space.photo(path)
 	slide.texture = ImageTexture.create_from_image(decorated)
 	load_details()
@@ -305,6 +320,9 @@ func load_preferences():
 	style_button.text = "프레임   ·   "+THEMES[frame_style]
 
 func remember():
+	if remote:
+		remote.options()
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("album","automatic",enabled)
 	cfg.set_value("album","frame",frame_style)
@@ -344,6 +362,9 @@ func set_picture() -> void:
 	if editing() or file_list.is_empty() or not slide.texture:
 		return
 	var g = get_parent()
+	if remote:
+		remote.choose()
+		return
 	var chosen := file_list[moment_index]
 	var file := FileAccess.open("user://picture.txt",FileAccess.WRITE)
 	if not file:
@@ -357,6 +378,9 @@ func set_picture() -> void:
 	caption.text = "내 PC의 액자에 걸었어요"
 
 func open_folder() -> void:
+	if remote:
+		remote.export_photo()
+		return
 	DirAccess.make_dir_recursive_absolute(folder)
 	OS.shell_open(ProjectSettings.globalize_path(folder))
 
@@ -370,6 +394,9 @@ func toggle() -> void:
 	g.minimap.enlarged = false
 	screen.visible = not screen.visible
 	if screen.visible:
+		if remote:
+			remote.open()
+			return
 		file_list.clear()
 		var days := DirAccess.get_directories_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray()
 		for day in days:
@@ -383,6 +410,9 @@ func toggle() -> void:
 
 func advance(step: int) -> void:
 	if editing():
+		return
+	if remote:
+		remote.show_one(step)
 		return
 	slide.texture = null
 	load_details()
@@ -416,6 +446,9 @@ func react(g) -> void:
 	if not g.hud.visible:
 		screen.hide()
 		return
+	if remote and remote.until and remote.until<=Time.get_ticks_msec():
+		remote.until = 0
+		remote.remove_button.text = "사진 삭제"
 	var now := Time.get_ticks_msec()
 	var unit = g.current(g.my)
 	var shared := moment(unit)
@@ -452,13 +485,16 @@ func capture(title: String) -> void:
 	await RenderingServer.frame_post_draw
 	var picture := get_viewport().get_texture().get_image()
 	g.ui.show()
-	if not picture or picture.is_empty() or DirAccess.make_dir_recursive_absolute(path)!=OK:
+	if not picture or picture.is_empty() or (not remote and DirAccess.make_dir_recursive_absolute(path)!=OK):
 		busy = false
 		announce("저장 공간과 권한을 확인해 주세요")
 		return
 	var record := {"date":now,"unix":unix_time,"offset_minutes":zone.bias,"camera":slot+1,
 		"captured_at":now,"captured_unix":unix_time,
 		"job":place,"title":title,"memo":title,"frame":THEMES[theme]}
+	if remote:
+		await remote.upload(picture,record)
+		return
 	var decorated := await render_frame(picture,record)
 
 	if not decorated or decorated.is_empty():

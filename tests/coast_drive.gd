@@ -43,7 +43,8 @@ func measure():
 		area += Coast.shore[i].cross(Coast.shore[i-1])*0.5
 		check(Coast.shore[i].abs().x<Coast.EXTENT.x and Coast.shore[i].abs().y<Coast.EXTENT.y,"shore bounds "+str(Coast.shore[i]))
 	for point in g.site.path.links:
-		var across: Vector2 = point[2].direction_to(point[3]).orthogonal()*6.6
+		var extent := 6.07 if Coast.Country.on_bridge(point[2]) else 6.6
+		var across: Vector2 = point[2].direction_to(point[3]).orthogonal()*extent
 		for sign in [-1,1]:
 			check(Coast.contains(point[2]+sign*across),"outside island "+str(point[2]))
 	for i in range(1,route.size()):
@@ -51,7 +52,8 @@ func measure():
 	for spot in Coast.STOPS:
 		var turns: PackedVector2Array = g.site.path.trace(Vector2(-20,-12),spot[1])
 		check(turns.size()>2 and turns[-1]==spot[1] and Coast.contains(spot[2]),"missing road "+spot[0])
-	check(not Coast.contains(Vector2(930,643)) and not Coast.contains(Vector2(-940,-620)),"irregular shore")
+	check(not Geometry2D.is_point_in_polygon(Vector2(930,643),Coast.shore) and not Geometry2D.is_point_in_polygon(Vector2(-940,-620),Coast.shore),"original irregular shore")
+	check(not Coast.contains(Vector2(2135,1242)) and not Coast.contains(Vector2(-2098,-1162)),"rural shore")
 	print("Terraces ",Coast.fields.size())
 	print("Island %.3f sq km, %.3f km coastal loop, %.3f km new roads"%[absf(area)*0.000001,road_length/1000,Coast.length/1000])
 

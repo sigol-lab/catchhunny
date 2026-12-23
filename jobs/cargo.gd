@@ -397,7 +397,8 @@ func mount_item(r: Rig,j: int,index: int,hook:=false):
 	latch()
 
 func try_cargo(pn: int,j: int) -> bool:
-	if heavy(j) and hand[1-pn]!=j and goods[j].position.y<0.94:
+	var lift: float = goods[j].position.y-game.floor_at(goods[j].position)
+	if heavy(j) and hand[1-pn]!=j and lift<0.94:
 		return false
 	for r in rigs:
 		if not r.available:
@@ -412,11 +413,11 @@ func try_cargo(pn: int,j: int) -> bool:
 		if r.kind==Rig.TIPPER:
 			local.z += 1.788
 		var length := 2.79 if r.kind==Rig.VAN else 2.344 if r.kind==Rig.TIPPER else 1.81 if r.kind in [Rig.PICKUP,Rig.TRACTOR] else 1.22
-		if absf(local.x)>r.spec[0]*0.5+0.45 or absf(local.z)>length or goods[j].position.y<0.59:
+		if absf(local.x)>r.spec[0]*0.5+0.45 or absf(local.z)>length or lift<0.59:
 			continue
 		if r.kind==Rig.VAN and not (r.open and local.z>1.36) and not high[pn]:
 			continue
-		if r.pickup and (absf(local.x)>1.38 or absf(local.z)>1.29 or goods[j].position.y<1.31):
+		if r.pickup and (absf(local.x)>1.38 or absf(local.z)>1.29 or lift<1.31):
 			continue
 		mount_item(r,j,id)
 		return true

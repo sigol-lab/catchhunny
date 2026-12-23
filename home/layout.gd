@@ -10,13 +10,19 @@ const COST := [0,1250,1800]
 const CAPACITY := 288
 const TINTS := ["기본","살구","바다","레몬","숲","라일락","크림"]
 const PIGMENT := ["e4bb88","dc7257","4d91b2","e5a735","52926c","99669e","f4dbb8"]
-const GROUPS := ["거실","살림","벽·바닥","작업장","마당"]
+const GROUPS := ["거실","살림","벽·바닥","작업장","마당","휴식","취미"]
+const SEATS := [0,2,14,16,38,41,42,43,60]
+const SINGLE := [2,14,43]
+const SCREENS := [20,21,22,23,48]
+const LAMPS := {3:[1.35,"ffb666"],36:[2.12,"ffb666"],44:[.58,"ff903c"],46:[1.31,"ffdb85"],47:[1.21,"82f0ee"],57:[1.39,"9bc8ff"]}
 const KINDS := [
 	[0,1,2,3,4,6,8,17,18,24,32],
 	[5,7,9,10,11,12,13,14,15,16,19],
 	[20,21,22,23,25,26,27],
 	[28,29,30,31,33,34],
-	[35,36,37,38,39,40]]
+	[35,36,37,38,39,40],
+	[41,42,43,44,45,46,47,48,49,50],
+	[51,52,53,54,55,56,57,58,59,60]]
 const PRICE := [185,150,95,65,75,145,160,80,65,85,160,240,190,210,45,235,225,65,35,55]
 const EXTRAS := [
 	["널판 벽",35,Vector3(2.0,2.38,0.19)],
@@ -39,7 +45,28 @@ const EXTRAS := [
 	["꽃 상자",45,Vector3(1.4,0.73,0.56)],
 	["벤치",95,Vector3(2.12,1.08,0.86)],
 	["둥근 나무",75,Vector3(0.82,3.52,0.82)],
-	["우편함",55,Vector3(0.62,1.47,0.69)]
+	["우편함",55,Vector3(0.62,1.47,0.69)],
+	# Append-only. The IDs are shared with old plots, the shop and the ledger.
+	["구름 2인 소파",245,Vector3(2.65,1.23,1.16)],
+	["별밤 캐노피 침대",390,Vector3(2.68,2.42,2.14)],
+	["복숭아 빈백",85,Vector3(1.28,1.03,1.31)],
+	["돌벽난로",260,Vector3(2.02,2.13,.63)],
+	["들꽃 러그",65,Vector3(2.48,.037,2.48)],
+	["달토끼 무드등",115,Vector3(.78,1.56,.68)],
+	["열대어 수족관",285,Vector3(1.91,1.63,.7)],
+	["라탄 파티션",130,Vector3(2.16,1.95,.48)],
+	["나란히 세면대",195,Vector3(2.29,2.06,.75)],
+	["발 달린 욕조",230,Vector3(2.19,1.13,1.11)],
+	["모닝 커피 바",225,Vector3(1.86,1.59,.83)],
+	["빵 진열장",180,Vector3(1.75,1.78,.71)],
+	["레코드 플레이어",155,Vector3(1.5,1.09,.76)],
+	["업라이트 피아노",325,Vector3(1.92,1.52,.83)],
+	["통기타 거치대",105,Vector3(.9,1.67,.68)],
+	["노을 그림 이젤",95,Vector3(1.19,1.83,.76)],
+	["미니 오락기",235,Vector3(1.03,1.97,1.05)],
+	["고양이 놀이터",145,Vector3(1.42,1.96,.89)],
+	["재봉 작업대",165,Vector3(1.71,1.47,.85)],
+	["둘이 타는 그네",280,Vector3(2.77,2.49,1.52)]
 ]
 var history := [[],[]]
 
@@ -71,7 +98,7 @@ static func extent(k: int) -> Vector3:
 	return Catalog.DATA[k][2] if k<20 else EXTRAS[k-20][2]
 
 static func layer(k: int) -> int:
-	return 0 if k in [25,26,27] else (1 if k==24 else 2)
+	return 0 if k in [25,26,27] else (1 if k in [24,45] else 2)
 
 static func point(row: Array) -> Vector2:
 	return Vector2(row[X],row[Z])*0.01
@@ -160,7 +187,7 @@ static func valid_position(plot: Dictionary,row: Array,obstacles: Array) -> Stri
 	for r in plot.rows:
 		if r[ID]==row[ID] or not r[OUT] or layer(r[KIND])!=layer(k):
 			continue
-		var trim: bool = k in [20,21,22,23,35] and r[KIND] in [20,21,22,23,35]
+		var trim: bool = (k in SCREENS or k==35) and (r[KIND] in SCREENS or r[KIND]==35)
 		if overlap(shape,footprint(r),0.107 if trim else 0.011):
 			return title(r[KIND])+"와 겹쳐요"
 	if layer(k)==2:
@@ -175,7 +202,7 @@ static func valid_position(plot: Dictionary,row: Array,obstacles: Array) -> Stri
 # A player sends intent only. Prices, revisions and reusable stock belong to the host.
 func transact(book, p: int, cmd: String, obstacles: Array, occupied: Array) -> String:
 	if not book.writable or not book.data.has("plot"):
-		return "저장 폴더를 확인해 주세요"
+		return "온라인 저장 연결을 확인해 주세요"
 	var plot: Dictionary = book.data.plot
 	var next: Dictionary = book.data.duplicate(true)
 	if cmd.begins_with("expand,"):
@@ -194,7 +221,7 @@ func transact(book, p: int, cmd: String, obstacles: Array, occupied: Array) -> S
 		next.plot.rev += 1
 		next.cash -= amount
 		next.rows.push_front([Time.get_datetime_string_from_system(false,true),p,EXTENSIONS[wing]+" 확장",-amount,next.cash])
-		if not book.save(next):
+		if not book.save(next,{"kind":"wing","id":wing,"by":p}):
 			return "저장 실패"
 		return "%s 확장   −%d 코인"%[EXTENSIONS[wing],amount]
 	if cmd=="night":
@@ -273,7 +300,7 @@ func transact(book, p: int, cmd: String, obstacles: Array, occupied: Array) -> S
 		next.cash -= price_now
 		next.rows.push_front([Time.get_datetime_string_from_system(false,true),p,title(row[KIND]),-price_now,next.cash])
 		status = "%s 구매   −%d 코인"%[title(row[KIND]),price_now]
-	if not book.save(next):
+	if not book.save(next,{"kind":"piece","id":row[KIND],"by":p} if price_now else {}):
 		return "저장 실패"
 	if undoing:
 		undo_list.pop_back()

@@ -41,11 +41,16 @@ var trailer_yaw := 0.0
 var selector := 0
 var initial := true
 var machine_id := -1
+var finish_id := 0
+const GaragePaint = preload("res://village/fleet.gd")
 var controls := Vector2.ZERO
 
 func start(where,id: int,index: int,pos: Vector3,angle: float):
 	machine_id = index
 	build(where,id,pos,angle)
+	var terrain = site.game.heightfield
+	if is_instance_valid(terrain):
+		add_collision_exception_with(terrain)
 	starting = transform
 	target_pose = transform
 	trailer_yaw = rotation.y
@@ -73,7 +78,22 @@ func start(where,id: int,index: int,pos: Vector3,angle: float):
 	if fleet_model:
 		fleet_model.tools(self)
 	controls_cab.fit(site.game,self,self,shell,spec[0],spec[1],spec[6],tone)
+	if site.code=="village":
+		var key := "road-%d-%d"%[machine_id,kind]
+		if machine_id>=site.HIRES:
+			key = "hire-%d-%d-%d"%[site.job_id(),machine_id-site.HIRES,kind]
+		controls_cab.Fuel.bind(controls_cab,site.game,key)
 	update_gear()
+
+func set_finish(shade: int):
+	if shade==finish_id or shade<0 or shade>=GaragePaint.COLORS.size():
+		return
+	finish_id = shade
+	var color := Color(GaragePaint.COLORS[shade]) if shade else Color.TRANSPARENT
+	if pickup:
+		pickup.paint(color)
+	elif fleet_model:
+		fleet_model.set_finish(color)
 
 func tag() -> String:
 	if pinned:
@@ -141,12 +161,13 @@ func exit_place(pn: int) -> Vector3:
 	var v: float = spec[1]*0.5
 	if pickup:
 		var door: Node3D = pickup.part("exit_L" if pn==pilot else "exit_R")
-		var dest := Space.point(site,door)
+		var dest: Vector3 = g.step_out(Space.point(site,door))
 		if g.bounds.grow(-0.54).has_point(site.flat(dest)) and (g.seat[1-pn] or site.distance(dest,g.players[1-pn].position)>=0.93) and g.clear_pose(g.players[pn],Transform3D(Basis.IDENTITY,dest)) and site.clear_path(position,dest):
 			return dest
 	for offset_z in [float(spec[5]),0.0,v*0.72,-v*0.72,v+0.76,-v-0.76]:
 		for k in [side,-side]:
 			var spot: Vector3 = Space.point(site,self,p(k*(spec[0]*0.5+0.82 if absf(offset_z)<=v else 0.29),0.04,offset_z))
+			spot = g.step_out(spot)
 			if not g.bounds.grow(-0.54).has_point(site.flat(spot)):
 				continue
 			if not g.seat[1-pn] and site.distance(spot,g.players[1-pn].position)<0.93:
@@ -300,7 +321,7 @@ func cycle_tool(dt: float,ctrl: Vector2):
 			else:
 				reach = clampf(reach-ctrl.y*dt*1.81,2.25,5.39)
 				height = move_toward(height,0.43 if lift else 2.03,dt*3.8)
-				tilt = move_toward(tilt,0.58 if lift else 0.0,dt*2.45)
+				tilt = move_toward(tilt,0.83 if snare>=0 else (0.58 if lift else 0.0),dt*2.45)
 		TOW:
 			if pilot>=0 and site.game.acting[pilot]:
 				reach = maxf(0.12,reach-dt*1.42)
@@ -317,6 +338,9 @@ func turn_rate() -> float:
 		# Move the rear, pivot the front axle near the load.
 		rate *= 1.27
 	return rate
+
+func road_pose(next: Transform3D) -> Transform3D:
+	return site.game.road_pose(next,clampf(spec[1]*.342,.51,2.71))
 
 func steer(dt: float,stick: Vector2):
 	var previous := speed
@@ -384,13 +408,16 @@ func steer(dt: float,stick: Vector2):
 			lateral = 0
 		else:
 			bumper()
+	# Apply grade to the collision body before seating either player or
+	# updating a bucket. Cargo and tools use this same basis.
+	if not vector.is_zero_approx() or not is_zero_approx(rate):
+		transform = road_pose(transform)
 	surge = clampf((speed-previous)/dt,-24,24)
 	if kind==TRACTOR and attached:
 		var hitch_dir: Vector3 = trail.position-(position+basis.z*1.76)
 		var desired_angle := atan2(hitch_dir.x,hitch_dir.z)
 		trailer_yaw = rotation.y+clampf(wrapf(desired_angle-rotation.y,-PI,PI),-1.14,1.14)
-		trail.position = trailer_center()
-		trail.rotation.y = trailer_yaw
+		trail.transform = site.game.road_pose(Transform3D(Basis(Vector3.UP,trailer_yaw),trailer_center()),1.02)
 
 func bumper():
 	if absf(speed)<1.42:
@@ -449,12 +476,16 @@ func update_gear():
 		DIGGER:
 			head.rotation.y = yaw_arm
 			# Two rigid links with fixed lengths meet at the bucket pivot.
-			var dy := height-1.77
+			# +Z points back to the cab. Curling lifts the cutting edge.
+			# Keep both the heel and teeth above the ground in manual mode.
+			var pitch := 0.42-tilt
+			var lower := maxf(0.432*cos(pitch)+0.18*absf(sin(pitch)),0.345*cos(pitch)+0.965*sin(pitch))
+			var dy := maxf(height,lower+0.019)-1.77
 			var hyp := clampf(Vector2(reach,dy).length(),0.91,5.78)
 			var elbow := acos(clampf((3.3*3.3+hyp*hyp-2.49*2.49)/(6.6*hyp),-1,1))
 			column.rotation.x = atan2(dy,reach)+elbow
 			beam.rotation.x = -acos(clampf((hyp*hyp-3.3*3.3-2.49*2.49)/(2*3.3*2.49),-1,1))
-			bucket.rotation.x = -column.rotation.x-beam.rotation.x-0.23+tilt
+			bucket.rotation.x = pitch-column.rotation.x-beam.rotation.x
 		CRANE:
 			head.rotation.y = yaw_arm
 			column.rotation.x = 0.68
@@ -500,8 +531,7 @@ func animate(dt: float):
 		transform = transform.interpolate_with(target_pose,ratio)
 		update_gear()
 	if kind==TRACTOR and attached:
-		trail.position = trailer_center()
-		trail.rotation.y = trailer_yaw
+		trail.transform = site.game.road_pose(Transform3D(Basis(Vector3.UP,trailer_yaw),trailer_center()),1.02)
 	controls_cab.animate(dt,pilot>=0,light,site.game.horn if pilot>=0 else 0.0)
 	if controls_cab.jack and not wheels.is_empty():
 		wheels[0][0].scale.y = 0.68 if controls_cab.flat else 1.0
@@ -532,10 +562,7 @@ func animate(dt: float):
 		pickup.sync(self)
 	if tool:
 		tool.visual(dt)
-	chip.visible = not mounted(site.game.my) and (site.code!="village" or site.distance(position,site.here(site.game.my))<3.45)
-	chip.text = tag() if pilot>=0 or rider>=0 or pusher>=0 else NAMES[kind]
-	chip.outline_modulate = Color(RED if operating or pinned else INK)
-	mode_light.visible = site.distance(position,site.game.players[site.game.my].position)<(18 if site.code in ["yard","village"] else 9)
+	mode_light.visible = operating and site.distance(position,site.game.players[site.game.my].position)<(18 if site.code in ["yard","village"] else 9)
 
 func pack(f: PackedFloat32Array):
 	var flags := int(operating)+int(open)*2+int(light)*4+int(magnetic)*8+int(attached)*16+int(pinned)*32+int(blade_down)*64+int(brake)*128+broken*256
@@ -543,14 +570,19 @@ func pack(f: PackedFloat32Array):
 	var a: Vector2 = site.flat(trail.position) if kind==TRACTOR else site.flat(tow_pos) if kind==TOW else sway
 	# Each integer remains exact in a float32. Only the tractor needs a trailer
 	# angle, and it has no rotating arm. Preserve the original packet size.
-	flags |= (ceili(controls_cab.fuel*2)+1)<<12
+	# Keep the original half-percent fields below the one-million frame
+	# guard. Eighths carry the 0..4 tenths of correction exactly in float32.
+	var amount := controls_cab.reserve()-1
+	var halves := ceili(amount/5.0)
+	flags |= (halves+1)<<12
+	var packed := flags+(halves*5-amount)*0.125
 	var n := controls_cab.bits()
-	f.append_array([position.x,position.z,rotation.y,speed,wheel_input,flags,crew,height,n if kind==TRACTOR else yaw_arm,reach,tilt,a.x,a.y,trailer_yaw if kind==TRACTOR else n])
+	f.append_array([position.x,position.z,rotation.y,speed,wheel_input,packed,crew,height,n if kind==TRACTOR else yaw_arm,reach,tilt,a.x,a.y,trailer_yaw if kind==TRACTOR else n])
 
 func unpack(f: PackedFloat32Array,k: int,snap: bool):
 	var pos := Vector3(f[k],0,f[k+1])
-	var next := Transform3D(Basis(Vector3.UP,f[k+2]),pos)
-	initial = snap or position.distance_to(pos)>4.0
+	var next := road_pose(Transform3D(Basis(Vector3.UP,f[k+2]),pos))
+	initial = snap or position.distance_to(next.origin)>4.0
 	if initial:
 		transform = next
 	target_pose = next
@@ -578,14 +610,15 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool):
 	yaw_arm = f[k+8]
 	reach = f[k+9]
 	tilt = f[k+10]
-	controls_cab.unpack(int(f[k+8] if kind==TRACTOR else f[k+13]),maxi((flags>>12)*5-4,0))
+	var tenths := maxi((flags>>12)*5-4-roundi((f[k+5]-flags)*8),0)
+	controls_cab.unpack(int(f[k+8] if kind==TRACTOR else f[k+13]),tenths)
 	if kind==TRACTOR:
 		yaw_arm = 0.0
 		trailer_yaw = f[k+13]
-		trail.position = p(f[k+11],0,f[k+12])
-		trail.rotation.y = trailer_yaw
+		trail.transform = site.game.road_pose(Transform3D(Basis(Vector3.UP,trailer_yaw),p(f[k+11],0,f[k+12])),1.02)
 	elif kind==TOW:
 		tow_pos = p(f[k+11],0.42,f[k+12])
+		tow_pos.y += site.game.floor_at(tow_pos)
 	else:
 		sway = Vector2(f[k+11],f[k+12])
 	update_gear()

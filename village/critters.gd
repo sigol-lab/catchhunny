@@ -1,5 +1,7 @@
 extends RefCounted
 ## Host moves the animals in permanent town coordinates, independent of job origins.
+const B = preload("res://village/backroads.gd")
+const Woods = preload("res://village/woodland.gd")
 const Pet = preload("res://village/pet.gd")
 const HOMES := [Vector2(2,8),Vector2(-3,10),Vector2(5,12),Vector2(-32,33),Vector2(-84,70),Vector2(-114,-50),Vector2(83,25),Vector2(135,-63),Vector2(-48,-90),Vector2(19,57),Vector2(128,102),Vector2(-140,96),Vector2(-15,-25),Vector2(96,-28),Vector2(-86,12)]
 var animals := []
@@ -26,7 +28,7 @@ func nearest(s,p: int) -> int:
 			continue
 		var dest: Vector2 = animals[i].pos
 		var actor: Vector3 = s.game.players[p].position
-		var where: Vector3 = Vector3(dest.x,0,dest.y)-s.datum
+		var where: Vector3 = Vector3(dest.x,B.elevation(dest),dest.y)-s.datum
 		if absf(actor.y-where.y)<0.65 and s.game.in_reach(actor,where):
 			best = gap
 			found = i
@@ -56,7 +58,7 @@ func release_pet(s,p: int,forced:=false):
 	for j in 30:
 		var angle := facing+j*2.4
 		var dest := origin+Vector2(sin(angle),cos(angle))*(1.05+j*0.05)
-		if clear_at(s,dest) and s.game.in_reach(s.game.players[p].position,Vector3(dest.x,0,dest.y)-s.datum):
+		if clear_at(s,dest) and s.game.in_reach(s.game.players[p].position,Vector3(dest.x,B.elevation(dest),dest.y)-s.datum):
 			a.pos = dest
 			a.home = dest
 			a.yaw = angle+PI
@@ -158,7 +160,10 @@ func build(s):
 	ready = s.game.my==0
 
 func clear_at(s,p: Vector2) -> bool:
-	if absf(p.x)>687 or absf(p.y)>465 or absf(p.x-62)<9:
+	if absf(p.x)>687 or absf(p.y)>465:
+		if B.level(p)<.005 or Woods.obstructs(p,.48):
+			return false
+	elif absf(p.x-62)<9:
 		return false
 	for rect in blocked.get(Vector2i((p/8).floor()),[]):
 		if rect.has_point(p):
@@ -179,7 +184,8 @@ func move(s,dt: float):
 	for car in s.rigs:
 		if car.available:
 			cars.append(s.flat(car.position+s.datum))
-	cars.append(s.flat(s.game.truck.position+s.datum))
+	if s.game.truck.visible:
+		cars.append(s.flat(s.game.truck.position+s.datum))
 	for i in animals.size():
 		var a: Dictionary = animals[i]
 		if i in carried or i in stroking:
@@ -193,7 +199,7 @@ func move(s,dt: float):
 					p = safe
 					a.pos = p
 					break
-		var away := Vector2.ZERO
+		var away: Vector2 = s.traffic.shoo[i] if i<s.traffic.shoo.size() else Vector2.ZERO
 		for other in animals:
 			if other.node!=a.node and p.distance_squared_to(other.pos)<0.83:
 				away += (p-other.pos).normalized()*0.28
@@ -239,7 +245,7 @@ func draw(s,dt: float):
 			pet.held = true
 			continue
 		if pet.held:
-			pet.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*pet.natural),Vector3(a.pos.x,0.043,a.pos.y))
+			pet.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*pet.natural),Vector3(a.pos.x,B.elevation(a.pos)+0.043,a.pos.y))
 			pet.held = false
 		var delta: Vector2 = observer-a.pos
 		var snap := not pet.visible
@@ -247,7 +253,7 @@ func draw(s,dt: float):
 		if not pet.visible:
 			continue
 		var blend := 1.0 if snap or s.game.my==0 else 1-exp(-16*dt)
-		pet.position = pet.position.lerp(Vector3(a.pos.x,0.043,a.pos.y),blend)
+		pet.position = pet.position.lerp(Vector3(a.pos.x,B.elevation(a.pos)+0.043,a.pos.y),blend)
 		pet.rotation.y = lerp_angle(pet.rotation.y,a.yaw,blend)
 		var look := angle_difference(a.yaw,atan2(delta.x,delta.y)) if delta.length()<4.2 else 0.0
 		pet.pose(dt,s.town_time()+i*1.97,a.pace,clampf(look,-0.73,0.73))

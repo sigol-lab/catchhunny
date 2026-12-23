@@ -331,6 +331,8 @@ func couple(g,move_in: bool):
 		incoming_cars.append([src,dest])
 		town.mute_vehicle(src)
 		town.working[src] = dest
+		if not g.hub and src in [town.Fleet.FIRST,town.Fleet.FIRST+1]:
+			town.paint_bays()
 		if move_in:
 			handoff(g,car,dest)
 		# Transfer an occupied cab too. A partner unloading a case must
@@ -362,6 +364,7 @@ func handoff(g,car,dest):
 	dest.transform = car.transform
 	if dest==g.truck:
 		g.controls_cab.unpack(car.controls_cab.bits(),car.controls_cab.reserve())
+		g.controls_cab.Fuel.copy(car.controls_cab,g.controls_cab)
 		g.cab_damage = car.broken
 		g.last_truck_z = dest.position.z
 	else:
@@ -407,6 +410,7 @@ func resumed_cars(g):
 
 func copy_cab(a,b):
 	b.controls_cab.unpack(a.controls_cab.bits(),a.controls_cab.reserve())
+	b.controls_cab.Fuel.copy(a.controls_cab,b.controls_cab)
 	b.broken = a.broken
 	b.light = a.light
 	if b.kind in [b.FIRE,b.MIXER]:
@@ -428,6 +432,7 @@ func collect(g):
 		var speed: float = g.speed if main else work.speed
 		if main:
 			ride.controls_cab.unpack(g.controls_cab.bits(),g.controls_cab.reserve())
+			ride.controls_cab.Fuel.copy(g.controls_cab,ride.controls_cab)
 			ride.broken = g.cab_damage
 		else:
 			copy_cab(work,ride)

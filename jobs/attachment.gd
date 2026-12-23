@@ -243,7 +243,9 @@ func manual_dig(dt: float,ctrl: Vector2):
 func tip_position() -> Vector3:
 	var center: Vector3 = Space.point(site,r.bucket)
 	match r.kind:
-		V.LOADER,V.DIGGER:
+		V.DIGGER:
+			return Space.point(site,r.bucket,v(0,-0.31,0.95))
+		V.LOADER:
 			return Space.point(site,r.bucket,v(0,0.043,-0.529))
 		V.LOGGER:
 			return center-Y*0.769
@@ -259,7 +261,9 @@ func slot_at(slot: int,j: int) -> Transform3D:
 			return Space.pose(site,r.plate).translated_local(v(0 if wide else (slot%2-0.5)*1.074,0.158+y,-2.704+slot/2*1.704))
 		V.SWEEPER:
 			return Space.pose(site,r.shell).translated_local(v(0,1.28,1.014))
-		V.LOADER,V.DIGGER:
+		V.DIGGER:
+			return Space.pose(site,r.bucket).translated_local(v(0,y-0.199,0.424))
+		V.LOADER:
 			return Space.pose(site,r.bucket).translated_local(v(0,y-0.101,-0.516))
 		V.REFUSE:
 			return Transform3D(Basis(Y,r.rotation.y),Space.point(site,r.bucket)+Y*y)
@@ -281,6 +285,10 @@ func grip():
 		if not site.can_grip(r,j) or not site.clear_path(tip,p):
 			continue
 		var d := tip.distance_to(p)
+		if r.kind==V.DIGGER:
+			# A piece can rest inside the curved back before the tip lifts.
+			var heel := Space.point(site,r.bucket,v(0,-0.16,0.137))
+			d = Geometry3D.get_closest_point_to_segment(p,heel,tip).distance_to(p)
 		if d<best and absf(p.y-tip.y)<0.95:
 			best = d
 			found = j
@@ -489,6 +497,9 @@ func visual(dt: float):
 		spray.visible = r.operating and r.blade_down
 		if spray.visible:
 			var span := spray_span
+			if r.kind==V.FIRE:
+				var normal: Vector3 = Y if contact.y<0.12 else r.bucket.global_basis.z.slide(Y).normalized()
+				spray.direct(liquid_point(0),liquid_point(span),normal,PRESSURE*0.125*span*span,clock,false,2.34)
 			for i in particles.size():
 				var d := fposmod(i/28.0+clock/(span+0.023),1)
 				var p := liquid_point(span*d)

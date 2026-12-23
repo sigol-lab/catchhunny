@@ -15,6 +15,7 @@ const PARK := [
 	[7,6.6,4.5,0.0],[9,-5.0,4.1,0.0],[1,-11,6.3,PI/2],
 	[0,-46,6.6,PI*0.5],[9,79,65,PI],[1,-101,-65,0.0],[0,117,-51,PI],[7,23,-86,PI]]
 var site
+var mountains := preload("res://village/highlands.gd").new()
 var surfaces := preload("res://village/surfaces.gd").new()
 var belt := preload("res://village/outskirts.gd").new()
 var rng := RandomNumberGenerator.new()
@@ -40,18 +41,19 @@ func ring_hills():
 		var z := sin(a)
 		var s := minf((T.LIMIT.x+41)/maxf(absf(x),0.001),(T.LIMIT.y+41)/maxf(absf(z),0.001))
 		var h := rng.randf_range(21,58)
-		var p := pt(s*x,s*z,-3)
-		if p.z<T.LIMIT.y:
-			o(p,74,h,71,["77a57c","87adb3","558c86","87ac87"][j%4])
-			if h>47:
-				o(p+Y*(h*0.372),40,h*0.301,48,"f3f6da")
-			if j%3==2:
-				o(p*0.968,29,18,29,"83b875")
-		elif j%4==1:
-			o(p+Z*30,45,17,42,"95b6a9")
-		if j%4==1:
-			for i in 5:
-				o(p+pt((i-2)*3.761,0,32+sin(a)*4.327),13,10.63-abs(i-2)*3,12,"fff2d8")
+		# Break up the horizon with irregular groups, leaving channels of
+		# open sea between them. Keep the existing settlement RNG sequence.
+		if j%9 in [1,2,3] or (x>.95 and z>.01 and z<.236):
+			continue
+		var p := pt(s*x,s*z,-3)+pt(x,z)*(54.+122.*(sin(j*4.31)+1.))
+		var spread := 1.57+.471*cos(j*3.922)
+		o(p,114.*spread,h*1.32,102.*spread,["77a57c","87adb3","558c86","87ac87"][j%4])
+		if h>39:
+			var flank := p+pt(-z,x)*53.8
+			o(flank,81.*spread,h*2.16,87.*spread,"658c7e")
+			o(flank+Y*(h*.849),43.*spread,h*.502,47.*spread,"d8ddc5")
+		if j%3==2:
+			o(p*0.976,48,18,39,"83b875")
 
 func terrain():
 	site.area = T.LIMIT
@@ -65,6 +67,7 @@ func terrain():
 	var d := T.LIMIT.y
 	site.game.solid(site.ground,Vector3.DOWN*0.51,Vector3(2*w+1,1.02,2*d+1))
 	surfaces.terrain(site)
+	mountains.setup(site,self)
 	# Retain the original beach as a little sandy park beyond the arcade.
 	for x in [-65,127]:
 		b(pt(x,138,-0.106),238 if x<0 else 114,0.19,28,SAND,Vector3.ZERO,CUBE)
@@ -101,7 +104,7 @@ func terrain():
 				o(pad,0.927,0.083,0.764,"54a875")
 				o(pad+Z*0.513-X*0.421,0.586,0.086,0.451,"86bb64")
 				dot(pad+Y*0.081,0.259,"f7a7ad" if j%4==1 else CREAM)
-	site.game.village.index.reserve(Vector2(62,0),Vector2(16.78,2*d+2),"강과 다리는 비워 두세요")
+	site.game.village.index.reserve(Vector2(62,0),Vector2(16.78,1180),"강과 다리는 비워 두세요")
 	ring_hills()
 
 func roadbed():
@@ -111,8 +114,7 @@ func roadbed():
 		var high: int = Roads.STREETS[-1] if x in Roads.MERIDIANS else Roads.STREETS[-2]
 		var mid := (low+high)*0.5
 		var w := 11.5 if x in Roads.MERIDIANS else T.WIDE
-		b(pt(x,mid,-0.062),w+1.46,0.099,high-low+7,SOIL,Vector3.ZERO,CUBE)
-		surfaces.lane(Vector2(x,low-3),Vector2(x,high+3),w,-0.007)
+		surfaces.lane(Vector2(x,low-3),Vector2(x,high+3),w,0.73)
 		index.reserve(Vector2(x,mid),Vector2(w-1,high-low),"차가 다니는 큰길이에요",true)
 		for z in range(low+8,high-7,5):
 			if not Roads.crossroad(x,z):
@@ -127,8 +129,7 @@ func roadbed():
 		var span: float = 195 if z in Roads.LINKS else 670
 		var w := T.WIDE if z in T.BRIDGES else 11.5
 		if z not in Roads.Coast.WATER_GATES:
-			b(pt(0,z,-0.054),span*2+11,0.089,w+1.33,SOIL,Vector3.ZERO,CUBE)
-			surfaces.lane(Vector2(-span-5,z),Vector2(span+5,z),w,-0.0025)
+			surfaces.lane(Vector2(-span-5,z),Vector2(span+5,z),w,0.665)
 			index.reserve(Vector2(0,z),Vector2(span*2,w-1),"다리와 큰길은 비워 두세요",true)
 			for x in range(-int(span)+8,int(span)-7,5):
 				if absf(x-62)>11 and not Roads.intersection(x,z):
@@ -153,11 +154,14 @@ func path(a: Vector2,end: Vector2,w: float):
 	var d := end-a
 	if d.length_squared()<0.1:
 		return
-	var mid := (a+end)*0.5
-	b(pt(mid.x,mid.y,-0.024+rng.randf_range(-0.002,0.002)),w,0.046,d.length(),SOIL,Y*atan2(d.x,d.y),CUBE)
+	# Consume the old height jitter so existing gardens and trees stay put.
+	rng.randf_range(-0.002,0.002)
+	surfaces.trail(a,end,w)
 	for j in int(d.length()/2):
 		var p := a.lerp(end,(j+0.5)/floorf(d.length()/2))+d.normalized().orthogonal()*rng.randf_range(-w*0.39,w*0.39)
-		o(pt(p.x,p.y,0.005),rng.randf_range(0.28,0.76),0.009,0.323,"efcd97")
+		var size := rng.randf_range(0.28,0.76)
+		if not surfaces.on_asphalt(p,maxf(size,0.323)*0.5):
+			o(pt(p.x,p.y,0.005),size,0.009,0.323,"efcd97")
 
 func corners():
 	path(Vector2(-15,5),Vector2(24,5),4)
@@ -189,7 +193,7 @@ func corners():
 
 func landmark(k: int,x: float,z: float,angle:=0.0,dye:=0):
 	var pos := Vector2(x,z)
-	var pose := shift(x,0,z,angle)
+	var pose := shift(x,Roads.Coast.Country.elevation(pos),z,angle)
 	add(model(k,dye),pose)
 	for foot in C.feet(k):
 		var p: Vector3 = pose*T.point(foot[0])
@@ -432,6 +436,8 @@ func verges():
 	# Low, drive-through verge planting. Town decorations replace it in
 	# the same render tile, including in a town from an older save.
 	var reserved := []
+	for entry in Fuel.PUMPS:
+		reserved.append(Rect2(entry[0]-Vector2(10,15),Vector2(20,30)))
 	for id in Roads.LOTS:
 		reserved.append(Roads.plot(id).grow(1.52))
 		reserved.append(Rect2(Roads.gate(id)-Vector2(15,1),Vector2(30,25)))
@@ -492,20 +498,103 @@ func sprout(p: Vector2,tint: String):
 		o(sprig,0.166,0.266,0.17,LEAF,Z*0.51*sin(i*2.0))
 		dot(sprig+Y*0.113,0.142,tint)
 
+# A two-sided island with open approaches at both ends. The canopy and
+# hose fittings share batches with the rest of the village scenery.
+const Fuel = preload("res://village/fuel.gd")
+
+func service_stations():
+	for j in Fuel.PUMPS.size():
+		var data: Array = Fuel.PUMPS[j]
+		var centre: Vector2 = data[0]
+		var p := T.point(centre)+Y*Roads.Coast.Country.elevation(centre)
+		var tone: String = ["d85e39","27867c","e59d32"][j%3]
+		var lot := Vector2(18.82,28.4)
+		site.game.village.index.reserve(centre,lot,"주유소 진입로를 비워 주세요")
+		zones.append(Rect2(centre-lot*0.5,lot))
+		b(p-Y*0.02,lot.x,0.091,lot.y,"c3b8a0",Vector3.ZERO,CUBE)
+		b(p+Y*0.018,13.42,0.032,24.3,"798685",Vector3.ZERO,CUBE)
+		# Keep both forecourt approaches connected to a public street.
+		var toward := signi(Fuel.curb(centre)-roundi(centre.x))
+		for end0 in [-1,1]:
+			var entrance: Vector2 = centre+Vector2(toward*9.18,end0*9.95)
+			var size0 := Vector2(9.23,7.35)
+			site.game.village.index.reserve(entrance,size0,"주유소 진입로를 비워 주세요")
+			zones.append(Rect2(entrance-size0*0.5,size0))
+			b(T.point(entrance)+Y*(p.y+0.007),size0.x,0.049,size0.y,"798685",Vector3.ZERO,CUBE)
+		if j==0:
+			# The south side of the plaza also fronts the bridge road.
+			var drive := centre+Vector2(0,16.44)
+			var span := Vector2(12.98,10.37)
+			site.game.village.index.reserve(drive,span,"주유소 진입로를 비워 주세요")
+			zones.append(Rect2(drive-span*0.5,span))
+			b(T.point(drive)+Y*0.005,span.x,0.049,span.y,"798685",Vector3.ZERO,CUBE)
+		b(p+Y*0.102,2.06,0.217,8.4,"e2d5b4")
+		b(p+Y*0.174,1.9,0.121,8.18,"b0a68c")
+		site.game.solid(site.ground,p+Y*0.114,Vector3(2.02,0.228,8.34))
+		for side in [-1,1]:
+			var lane: Vector3 = p+X*side*3.38
+			for edge in [-1,1]:
+				b(lane+X*edge*2.177+Y*0.047,0.11,0.024,12.44,"ffdc77")
+				b(lane+Z*edge*6.16+Y*0.046,4.4,0.024,0.13,"ffdc77")
+				b(lane+X*edge*0.41+Y*0.049+Z*side*8.24,0.25,0.023,1.19,CREAM,Y*(side*edge*0.855))
+			b(lane+Y*0.048+Z*side*9.49,0.251,0.024,1.87,CREAM)
+			var col: Vector3 = p+Z*side*3.13
+			b(col+Y*2.81,0.66,5.54,0.69,CREAM)
+			b(col+Y*0.676,0.78,1.05,0.79,tone)
+			b(col+Y*4.09,0.696,0.225,0.717,tone)
+			site.game.solid(site.ground,col+Y*2.74,Vector3(0.75,5.5,0.75))
+			for a in [-1,1]:
+				var guard: Vector3 = col+X*a*0.806+Z*side*0.617
+				c(guard+Y*0.573,0.181,1.03,HONEY)
+				c(guard+Y*0.824,0.185,0.128,INK)
+			var pump: Vector3 = p+Z*side*1.17
+			b(pump+Y*1.265,0.91,2.086,1.365,tone)
+			b(pump+Y*1.686,0.947,1.09,1.448,CREAM)
+			b(pump+Y*2.27,1.031,0.196,1.538,tone)
+			site.game.solid(site.ground,pump+Y*1.19,Vector3(1.1,2.38,1.53))
+			for face in [-1,1]:
+				var front: Vector3 = pump+X*face*0.493
+				b(front+Y*1.765,0.075,0.524,1.112,INK)
+				b(front+Y*1.806+X*face*0.052,0.042,0.262,0.855,"b6e7d1")
+				for row in 3:
+					b(front+Y*1.334+X*face*0.036+Z*(row-1)*0.31,0.052,0.112,0.221,[MINT,RED,HONEY][row])
+				var last: Vector3 = front+pt(0,-0.486,2.108)
+				for v in [[0.203,-0.741,1.96],[0.281,-0.841,0.594],[0.24,-0.609,0.426],[0.128,-0.285,0.576],[0.128,-0.22,1.026]]:
+					var next: Vector3 = front+pt(v[0]*face,v[1],v[2])
+					bar(last,next,0.07,INK)
+					last = next
+				b(last+Y*0.044,0.173,0.29,0.145,MINT,X*0.29)
+			lights.append(lane+Y*4.77)
+		b(p+Y*5.44,12.88,0.368,10.4,CREAM)
+		b(p+Y*5.896,13.11,0.758,10.5,tone)
+		b(p+Y*5.73,13.16,0.128,10.56,CREAM)
+		b(p+Y*6.266,12.74,0.139,10.17,CREAM)
+		for side in [-1,1]:
+			b(p+Y*5.21+X*side*3.37,0.311,0.106,6.982,"fff9e7")
+			var placard: Vector3 = p+Z*side*5.32+Y*5.899
+			b(placard,3.71,0.843,0.224,INK)
+			var sign0: Label3D = site.sign_at(site.land,placard+Z*side*0.127,"셀프 주유",INK,0.0106)
+			sign0.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+			sign0.rotation.y = 0 if side>0 else PI
+			sign0.visibility_range_end = 60.0
+			sign0.double_sided = false
+
 func build(field):
 	site = field
 	rng.seed = 4421722
 	init(field.game)
 	terrain()
 	roadbed()
-	surfaces.finish()
 	corners()
+	surfaces.finish()
 	homes()
 	plaza()
 	motor_pool()
+	service_stations()
 	zones.append(Rect2(Roads.OFFICE-Roads.HUB*0.5,Roads.HUB))
 	meadows()
 	verges()
 	belt.build(site,self)
+	preload("res://village/lookouts.gd").new().build(site,self)
 	static_counts = pieces.size()
 	compile(site.land,true,null,66.0)

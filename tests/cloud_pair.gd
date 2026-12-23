@@ -1,0 +1,473 @@
+extends SceneTree
+## A real login + two separate Godot/iroh processes. Never load a test wallet file.
+const Game = preload("res://yard.gd")
+var g := Game.new()
+var args := OS.get_cmdline_user_args()
+var host := "--host" in args
+var swap := "--swap" in args
+var rejoin := "--rejoin" in args
+var ticket := OS.get_environment("CH_TEST_INVITE")
+var until := 0
+
+func _initialize():
+	call_deferred("start")
+
+func fail(note: String):
+	printerr("FAIL cloud ",note)
+	quit(1)
+
+func wait_until(condition: Callable,why: String,ms:=35000):
+	until = Time.get_ticks_msec()+ms
+	while not condition.call():
+		if Time.get_ticks_msec()>until:
+			fail(why+" / "+g.info.text+" / "+g.cloud.phase+" / job "+str(g.job)+" / online "+str(g.online))
+			await process_frame
+			return
+		await process_frame
+
+func start():
+	root.add_child(g)
+	var acc = g.account
+	if not acc.box.visible or not "--test-accounts" in args:
+		fail("expected sign-in")
+		return
+	if "--create" in args:
+		acc.swap()
+	acc.ident.text = OS.get_environment("CH_TEST_HANDLE")
+	acc.secret.text = OS.get_environment("CH_TEST_PASSWORD")
+	acc.again.text = acc.secret.text
+	OS.unset_environment("CH_TEST_PASSWORD")
+	await acc.submit()
+	if not g.menu.visible or acc.box.visible or acc.secret.text!="" or g.cloud.token.length()!=64:
+		fail("sign in "+acc.note.text)
+		return
+	print("PASS cloud account via Godot")
+	if host:
+		g.invitation_ready.connect(func():
+			var f := FileAccess.open(ticket,FileAccess.WRITE)
+			f.store_string(g.room_code)
+			f.close())
+		g.connecting(true,"" if "--internet" in args else "127.0.0.1")
+	else:
+		g.code_field.text = FileAccess.get_file_as_string(ticket)
+		g.join_game()
+	var expected_job := 3 if swap and "--parallel" in args else int(g.Job.VILLAGE)
+	await wait_until(func():return g.online and g.job==expected_job,"pair")
+	g.field_ui(0.016)
+	if g.hint.visible and "저장 오류" in g.hint.text:
+		fail("incorrect guest save error")
+		return
+	print("PASS cloud pair ",g.my)
+	if "--living" in args:
+		await living()
+	elif "--dealer" in args:
+		await dealer()
+	elif "--parallel" in args:
+		await two_sites()
+	elif "--delivery" in args:
+		await delivery()
+	else:
+		if not swap:
+			if host:
+				if g.book.data.cash!=0 or g.book.cloud!=g.cloud:
+					fail("wrong initial wallet")
+					return
+				g.book.begin(3)
+				g.book.record(0,-1,3,660)
+				g.sync_book()
+				await wait_until(func():return g.book.data.cash==2535 and g.cloud.confirmed==2,"guest spend")
+				g.calendar.restore(1899.0)
+				g.calendar.flush(g)
+				g.calendar.transmit(g)
+				await wait_until(func():return g.cloud.queue.is_empty(),"flush")
+			else:
+				await wait_until(func():return g.book.data.cash==2625,"reward")
+				g.request("buy1")
+				await wait_until(func():return g.book.data.cash==2535 and 1 in g.book.data.owned,"confirmed")
+				if int(g.book.data.rows[0][1])!=1:
+					fail("guest actor")
+					return
+			if rejoin:
+				await reconnect()
+		else:
+			var funds := 2415 if rejoin else 2535
+			await wait_until(func():return g.book.data.cash==funds and g.calendar.seconds>=1899,"reverse")
+			if g.book.data.rows.size()!=(3 if rejoin else 2) or 1 not in g.book.data.owned or int(g.book.data.rows[0][1])!=0 or int(g.book.data.rows[-1][1])!=1:
+				fail("history after changing host")
+				return
+			print("PASS cloud host switch, inventory, ledger and calendar")
+	if host:
+		await wait_until(func():return not g.online,"guest left")
+		g.leave_room()
+		await wait_until(func():return not g.cloud.finishing,"lease release")
+	else:
+		await create_timer(1.8).timeout
+		g.leave_room()
+	if not g.menu.visible:
+		fail("menu after save")
+		return
+	await wait_until(func():return not g.album.remote.jobs and not g.album.busy,"album finished")
+	await acc.sign_out()
+	if g.cloud.token or not acc.box.visible:
+		fail("logout")
+		return
+	print("PASS cloud client clean shutdown")
+	quit()
+
+func reconnect():
+	if host:
+		var previous: Array = [g.cloud.town,g.cloud.lease,g.room_code]
+		await wait_until(func():return not g.online,"disconnect during play")
+		await wait_until(func():return g.online and g.cloud.confirmed==3,"returning buyer",65000)
+		if not g.started or previous!=[g.cloud.town,g.cloud.lease,g.room_code] or g.book.data.cash!=2415:
+			fail("host world changed on rejoin")
+			return
+		print("PASS invitation, town and lease survived a rejected account and reconnect")
+		return
+	await wait_until(func():return g.calendar.seconds>=1899,"night signal")
+	await create_timer(0.68).timeout
+	g.leave_room()
+	var previous := [g.cloud.token,g.cloud.handle]
+	if "--create" in args:
+		# This is a disposable third account. A stolen room code does not
+		# establish membership of the waiting pair.
+		var outsider: Dictionary = await g.cloud.query("account",{"p_handle":previous[1]+"_x","p_password":g.cloud.key(),"p_create":true})
+		if not outsider.has("token"):
+			fail("spare profile "+str(outsider.get("error","")))
+			return
+		g.account.show_account(outsider.token,outsider.handle)
+		g.code_field.text = FileAccess.get_file_as_string(ticket)
+		g.join_game()
+		await wait_until(func():return g.online or not g.started,"refuse outsider")
+		if g.online or g.info.text!=g.cloud.NOTES.different:
+			fail("outsider response "+g.info.text)
+			return
+		await g.cloud.query("session",{"p_token":outsider.token,"p_logout":true})
+		g.account.show_account(previous[0],previous[1])
+		print("PASS a third account could not open the interrupted pair")
+	await create_timer(1.0).timeout
+	g.code_field.text = FileAccess.get_file_as_string(ticket)
+	g.join_game()
+	await wait_until(func():return g.online and g.book.data.cash==2535,"rejoin pair")
+	g.request("buy0")
+	await wait_until(func():return g.book.data.cash==2415 and g.book.data.rows.size()==3,"buy after rejoin")
+
+const L = preload("res://home/layout.gd")
+const PURCHASES := [60,47,41,42,43,44,45,46,48,49,50,51,52,53,54,55,56,57,58,59]
+
+# Use both real clients and wait for their shared state at each boundary.
+# The host fixture only stages the paydays and player positions. Purchases,
+# storage, interaction, and the return visit use the in-game commands.
+func living():
+	var sim = g.site.traffic
+	await wait_until(func():return sim.serial>3 and (host or sim.received),"live traffic")
+	var first: int = sim.serial
+	var walk: Vector2 = sim.centre[28]
+	var journey: Vector2 = sim.centre[0]
+	if host:
+		var ahead: Vector2 = sim.paths[0].sample(sim.phase[0]+13.5)
+		g.players[1].position = Vector3(ahead.x,.05,ahead.y)
+		g.players[1].force_update_transform()
+	await wait_until(func():return sim.pace[0]<.01 and sim.serial>=first+6 and sim.centre[28].distance_to(walk)>1.2 and sim.centre[0].distance_to(journey)>1. and sim.centre[0].distance_to(g.site.flat(g.players[1].position))<4.6,"street yield")
+	var stop: Vector2 = sim.centre[0]
+	print("PASS both players see walking resident, stopped car at ",stop.snapped(Vector2.ONE*.01))
+	if host:
+		await wait_until(func():return g.playtime.gentle[1],"guest saw stop")
+		for p in 2:
+			g.players[p].position = g.site.residents[1].position+Vector3((float(p)-.5)*1.18,.05,1.19)
+			g.players[p].force_update_transform()
+	else:
+		g.request("gentle")
+	await wait_until(func():return sim.pace[0]>3. and sim.centre[0].distance_to(stop)>3.,"traffic restarts")
+	if host:
+		if not swap:
+			for p in 2:
+				g.book.begin(3)
+				if not g.book.record(p,-1,3):
+					fail("two moving fees")
+					return
+			g.sync_book()
+		await wait_until(func():return g.cloud.queue.is_empty() and g.site.nearby_resident(0)==1,"host at home invitation")
+		g.request("vote6")
+	else:
+		await wait_until(func():return g.votes[0]==6,"home invite")
+		g.request("vote6")
+	await wait_until(func():return g.job==g.Job.HOME and g.home.space and g.home.space.visible,"home entered")
+	var uid: int = L.initial().rows.size()+1
+	if swap:
+		await wait_until(func():return g.book.data.cash==290 and g.home.layout.rev==22 and g.book.data.rows.size()==22,"reload balance and home layout")
+	else:
+		await wait_until(func():return g.book.data.cash==4200,"two payments")
+		var expected := 4200
+		for i in PURCHASES.size():
+			var k: int = PURCHASES[i]
+			if g.my==1-i%2:
+				if not furniture(k,1+i%6):
+					fail("planner unavailable "+str(k))
+					return
+			expected -= L.price(k)
+			# Two confirmed receipts may arrive in one network poll. Read the
+			# balance of this receipt rather than requiring a one-frame balance.
+			await wait_until(func():return g.home.layout.rev>=i+1 and not g.planner.pending and g.book.data.rows.size()>=i+3 and int(g.book.data.rows[-(i+3)][4])==expected and (not host or g.cloud.confirmed>=i+3),"purchase "+str(k))
+			if g.planner.active:
+				g.planner.close()
+			if g.home.layout.rows[uid-1+i][L.KIND]!=k:
+				fail("wrong furniture "+str(k))
+				return
+		if host:
+			g.planner.open()
+			g.planner.select(g.home.layout.rows[uid].duplicate())
+			g.planner.store_item()
+		await wait_until(func():return g.home.layout.rev>=21 and not g.planner.pending and (host or not g.home.space.pieces.has(uid+1)),"store aquarium")
+		if host:
+			g.planner.close()
+		elif not furniture(47,5):
+			fail("recover aquarium")
+			return
+		await wait_until(func():return g.home.layout.rev==22 and g.home.space.pieces.has(uid+1) and not g.planner.pending,"free recolor")
+		if g.planner.active:
+			g.planner.close()
+		if host:
+			await wait_until(func():return g.cloud.queue.is_empty() and g.cloud.confirmed==22,"22 confirmed receipts")
+	if g.home.layout.rows.size()!=uid+19 or g.book.data.cash!=290 or g.book.data.rows.size()!=22:
+		fail("unexpected cash, items or entries")
+		return
+	for i in PURCHASES.size():
+		var item: Array = g.home.layout.rows[uid-1+i]
+		var bill: Array = g.book.data.rows[19-i]
+		var k: int = PURCHASES[i]
+		var dye := 5 if k==47 else 1+i%6
+		var payer := i%2 if swap else 1-i%2
+		if item[L.KIND]!=k or item[L.DYE]!=dye or not item[L.OUT] or int(bill[1])!=payer or int(bill[3])!=-L.price(k) or bill[2]!=L.title(k):
+			fail("object, finish or ledger "+str(i))
+			return
+	print("PASS all 20 items, ten purchases each, 3910 coins, aquarium restored and recolored, 290 left, swapped=",swap)
+	var seat = g.home.space.pieces[uid]
+	if host:
+		for p in 2:
+			g.players[p].position = seat.to_global(Vector3((p-.5)*1.04,.041,1.267))
+			g.players[p].force_update_transform()
+	await wait_until(func():return g.players[g.my].position.distance_to(seat.global_position)<1.51,"stand at swing")
+	g.request("grab")
+	await wait_until(func():return g.home.seated==[uid,uid] and g.home.seat_side[0]!=g.home.seat_side[1],"shared swing")
+	await process_frame
+	await process_frame
+	var a: Vector3 = g.players[0].position
+	await wait_until(func():return g.players[0].position.distance_to(a)>.13,"swing travel")
+	for f in 45:
+		await process_frame
+		var gap: float = g.players[0].position.distance_to(g.players[1].position)
+		if absf(gap-1.02)>.002:
+			fail("seat spacing "+str(gap))
+			return
+		for p in 2:
+			var local: Vector3 = g.home.space.moving[uid].to_local(g.players[p].position)
+			if absf(local.z-.31)>.019:
+				fail("detached from swing "+str(local))
+				return
+	if not host:
+		g.request("home/set,%d,60,0,0,0,0,0,1"%uid)
+	await create_timer(1.15).timeout
+	if g.home.layout.rev!=22 or g.home.seated!=[uid,uid]:
+		fail("occupied swing moved")
+		return
+	if not host:
+		g.request("gentle")
+	else:
+		await wait_until(func():return not g.playtime.gentle[1],"guest checked motion")
+		g.request("gentle")
+	await wait_until(func():return g.playtime.gentle[0],"host checked motion")
+	g.request("jump")
+	await wait_until(func():return g.home.seated==[-1,-1],"both stand")
+	print("PASS paired swing motion, occupied storage rejected and both stand")
+
+func furniture(k: int,dye: int) -> bool:
+	var ui = g.planner
+	ui.open()
+	ui.category(5 if k<=50 else 6)
+	ui.choose((k-41)%10)
+	ui.dye(dye)
+	if ui.selection.is_empty() or ui.selection[L.KIND]!=k:
+		return false
+	var targets := PackedVector2Array()
+	if k==60:
+		targets.append(Vector2(4.,3.25))
+	elif k==47:
+		targets.append(Vector2(-4.,6.75))
+	else:
+		for z in range(16,-16,-4):
+			for x in range(20,-22,-4):
+				targets.append(Vector2(x,z)*.5)
+	var aisle := L.rectangle(Vector2(4.,4.91),Vector3(3.1,1.,1.44),0.)
+	for pos in targets:
+		ui.pointer = g.cam.unproject_position(Vector3(pos.x,.083,pos.y))
+		ui.ghost()
+		if ui.available and not L.overlap(L.footprint(ui.selection),aisle):
+			ui.place()
+			return true
+	return false
+
+func dealer():
+	var desk = g.motor_desk
+	var last := "--check-colors" in args
+	if last or swap:
+		var digger := 7 if last else 6
+		await wait_until(func():return g.village.color_for(4)==digger and g.village.color_for(1)==5 and g.village.color_for(10)==8 and g.book.data.cash==1125 and g.site.rigs[9].finish_id==8,"load purchased colors")
+		if g.book.data.rows.size()!=3 or int(g.book.data.rows[0][1])!=int(not swap) or int(g.book.data.rows[1][1])!=int(not swap):
+			fail("paint receipts or payer")
+			return
+		if last:
+			await wait_until(func():return g.site.rigs[8].finish_id==7,"check free repaint")
+			print("PASS third login retained free repaint and the two unchanged purchase receipts")
+			return
+		if host:
+			g.players[0].position = Vector3(-107.88,0.04,105.8)
+			g.players[0].force_update_transform()
+			await wait_until(func():return g.site.near_desk(0),"host by dealer")
+			desk.open()
+			desk.select(4)
+			if desk.selection!=6 or g.site.rigs[8].finish_id!=5:
+				fail("stored or active color lost")
+				return
+			desk.select_bay(0)
+			desk.choose_finish(7)
+			desk.submit()
+			desk.close()
+			await wait_until(func():return g.cloud.queue.is_empty(),"free repaint saved")
+		await wait_until(func():return g.site.rigs[8].finish_id==7 and g.village.color_for(4)==7,"guest confirmed free color")
+		print("PASS stored blue digger recovered on host swap, repaint shared without charge")
+		return
+	if host:
+		g.book.begin(3)
+		g.book.record(0,-1,3,660)
+		g.sync_book()
+		for i in 2:
+			g.players[i].position = Vector3(-107.88-1.4*i,0.04,105.8)
+			g.players[i].force_update_transform()
+	else:
+		await wait_until(func():return g.book.data.cash==2625 and g.site.near_desk(1),"guest showroom")
+		desk.open()
+		for order in [[4,6,0,1225],[10,8,1,1125],[1,5,0,1125]]:
+			desk.select(order[0])
+			desk.choose_finish(order[1])
+			desk.select_bay(order[2])
+			desk.submit()
+			await wait_until(func():return not desk.pending and g.site.rigs[8+order[2]].finish_id==order[1] and g.book.data.cash==order[3],"purchase or recall "+str(order[0]))
+			await create_timer(0.48).timeout
+		desk.close()
+	await wait_until(func():return g.site.rigs[8].finish_id==5 and g.site.rigs[9].finish_id==8 and g.village.color_for(4)==6 and g.book.data.rows.size()==3,"both pads and stored blue")
+	if host:
+		await wait_until(func():return g.cloud.queue.is_empty(),"saved all three")
+	print("PASS 2P bought a blue excavator and a pink cart, then recalled mint pickup without another debit")
+
+func two_sites():
+	# The last lamp stands 695 m beyond the old west boundary.
+	var rural := [0,0,-7339,-2178,7,2,1,0]
+	if swap:
+		await wait_until(func():return g.job==3 and g.roster.second and g.roster.second.job==4 and g.roster.second.spots[0].value>=0.9,"simultaneous jobs restored")
+		if g.street().job_id()!=3 or g.roster.second.street().job_id()!=4 or g.book.data.cash!=0 or not g.book.data.rows.is_empty():
+			fail("two contracts or unpaid progress")
+			return
+		if g.village.layout.rows.size()!=4:
+			fail("lost free lamps")
+			return
+		var row: Array = g.village.layout.rows[3]
+		if row.slice(1,7)!=rural.slice(1,7) or preload("res://village/layout.gd").pose(row).origin.y<=0.:
+			fail("country lamp location, rotation or tint")
+			return
+		print("PASS remote lamp, moving and wash sites, foam and unpaid balance after host switch")
+		return
+	if host:
+		for i in 4:
+			g.request(preload("res://village/controller.gd").key(rural if i==3 else [0,0,4+8*i,76,0,0,1,0],0))
+	await wait_until(func():return g.village.layout.rev==4 and g.cloud.queue.is_empty(),"four rapid starter placements")
+	print("PASS four free lamps before the two contracts")
+	var pilot = preload("res://tests/live_parallel.gd").new()
+	g.set_physics_process(false)
+	while pilot.phase!=16:
+		await physics_frame
+		g.link.poll()
+		if not g.online:
+			fail("worker disconnected "+g.info.text)
+			return
+		pilot.step(g,g.my,1.0/60,g.request)
+		g.simulate(1.0/60)
+	g.set_physics_process(true)
+	g.motion.fill(Vector2.ZERO)
+	if host:
+		g.shifts.save_current(g)
+		await wait_until(func():return g.cloud.queue.is_empty(),"double shift")
+		if not g.book.data.has("visit") or not g.book.data.get("side",{}).has("visit"):
+			fail("two ledgers")
+			return
+		print("PASS parallel sites stored in one world")
+
+func delivery():
+	if swap:
+		await wait_until(func():return g.book.data.rows.size()==2 and g.book.data.cash in [314,350,386],"payment restore")
+		if int(g.book.data.rows[0][1])!=0 or int(g.book.data.rows[0][3])!= -64 or g.book.data.rows[0][2]!="픽업트럭 주유 · 64칸":
+			fail("fuel receipt")
+			return
+		if host and g.site.rigs[2].controls_cab.fuel!=100:
+			fail("saved tank")
+			return
+		if host and (g.site.rigs[5].controls_cab.fuel<=0.0 or g.site.rigs[5].controls_cab.fuel>6.0):
+			fail("saved emergency reserve")
+			return
+		print("PASS restored regular and emergency fuel, payment, driver credit and current balance")
+		return
+	var pilot = preload("res://tests/live_delivery.gd").new()
+	g.set_physics_process(false)
+	while pilot.phase!=16:
+		await physics_frame
+		g.link.poll()
+		if not g.online:
+			fail("driver disconnected during delivery "+g.info.text)
+			return
+		pilot.step(g,g.my,1.0/60,g.request)
+		g.simulate(1.0/60)
+	g.set_physics_process(true)
+	g.motion.fill(Vector2.ZERO)
+	if host:
+		await wait_until(func():return g.cloud.confirmed==1,"payment confirmed")
+		await create_timer(1.6).timeout
+		var r = g.site.rigs[2]
+		r.transform = Transform3D(Basis.IDENTITY,Vector3(-32.62,0,-37.67))
+		r.target_pose = r.transform
+		r.controls_cab.fuel = 36.24
+		r.force_update_transform()
+		for p in 2:
+			g.players[p].position = r.to_global(Vector3(1.79+p*0.12,0.05,p*1.2))
+			g.players[p].force_update_transform()
+		await wait_until(func():return g.cloud.confirmed==2,"actual station payment")
+		var empty = g.site.rigs[5]
+		empty.transform = Transform3D(Basis.IDENTITY,Vector3(98,0,46))
+		empty.target_pose = empty.transform
+		empty.force_update_transform()
+		empty.controls_cab.fuel = 0.0
+		empty.controls_cab.ignition = false
+		g.players[0].position = empty.to_global(Vector3(-1.87,0.03,0.2))
+		g.players[0].force_update_transform()
+		await physics_frame
+		g.request("dash/%d/5/0/rescue"%g.round_id)
+		if empty.controls_cab.fuel<=0 or empty.controls_cab.fuel>6:
+			fail("rescue unavailable")
+			return
+		await wait_until(func():return g.cloud.queue.is_empty(),"emergency tank saved")
+		print("PASS emergency reserve, no spare charge")
+	else:
+		await wait_until(func():return g.site and g.cockpit(1)==g.site.rigs[2].controls_cab and g.site.rigs[2].controls_cab.fuel<37,"at the pump")
+		g.dashboard.begin()
+		await create_timer(0.65).timeout
+		g.dashboard.end()
+		if not g.dashboard.menu.visible or g.dashboard.buttons.refill.disabled:
+			fail("dashboard unavailable")
+			return
+		g.dashboard.select("refill")
+		g.dashboard.select("refill")
+		await wait_until(func():return g.book.data.rows.size()==2,"guest received payment")
+		g.dashboard.close()
+	if g.book.data.rows[0][3]!= -64 or g.book.data.rows[0][1]!=1 or g.book.data.cash not in [314,350,386]:
+		fail("incorrect fuel debit")
+		return
+	print("PASS online delivery plus single P2 refuel")

@@ -8,6 +8,8 @@ var equipment := 0
 var players: Array[CharacterBody3D] = []
 var dolls := []
 var truck := CharacterBody3D.new()
+const MountainRoad = preload("res://village/backroads.gd")
+var heightfield: StaticBody3D
 var sofa := RigidBody3D.new()
 var tires := []
 var straps := []
@@ -205,6 +207,7 @@ func exit_spot(i: int) -> Vector3:
 	for z in [1.05,-1.28,2.42,0.0,-2.38,3.32,-3.32]:
 		for side in [SIDES[i],-SIDES[i]]:
 			var exit := Space.point(self,truck,Vector3(2.08*side if absf(z)<3 else 0.71*side,0.02,z))
+			exit = step_out(exit)
 			if not bounds.grow(-0.42).has_point(Vector2(exit.x,exit.z)):
 				continue
 			if not clear_pose(p,Transform3D(p.basis,exit)):
@@ -296,9 +299,30 @@ func basic_action(i: int,key: String) -> void:
 		elif not seat[j] and hit[j]<=0.0 and not playtime.protects(j) and delta.length()<2.2 and in_reach(p.position,players[j].position):
 			pulling[i] = not pulling[i]
 			carried[j] = 0
-	elif key == "jump" and p.position.y < 0.08:
+	elif key == "jump" and p.position.y < floor_at(p.position)+0.08:
 		impulses[i].y = 4.8
 		pulling[j] = false
+
+func road_origin() -> Vector3:
+	return Vector3.INF
+
+func road_pose(next: Transform3D,wheelbase:=1.6) -> Transform3D:
+	var offset := road_origin()
+	if not offset.is_finite():
+		return next
+	var p := Vector2(next.origin.x+offset.x,next.origin.z+offset.z)
+	if MountainRoad.inner(p):
+		return next
+	var z := next.basis.z
+	var pose := MountainRoad.ground_pose(p,atan2(z.x,z.z),wheelbase)
+	pose.origin -= offset
+	return pose
+
+func step_out(candidate: Vector3) -> Vector3:
+	var origin := road_origin()
+	if origin.is_finite() and not MountainRoad.inner(Vector2(candidate.x+origin.x,candidate.z+origin.z)):
+		candidate.y = floor_at(candidate)+0.124
+	return candidate
 
 func floor_at(_at: Vector3) -> float:
 	return 0.0
@@ -455,6 +479,7 @@ func steer_truck(dt: float) -> void:
 	if truck.test_move(truck.global_transform,Vector3.ZERO,null,0.001,true):
 		truck.rotate_y(-angle)
 	var collision := truck.move_and_collide(-truck.basis.z*speed*dt)
+	truck.transform = road_pose(truck.transform,1.705)
 	if collision:
 		if absf(speed)>=5.7 and cab_breakable():
 			controls_cab.impact(speed)

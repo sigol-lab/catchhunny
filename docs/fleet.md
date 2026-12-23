@@ -6,7 +6,15 @@ Blender 4.5에서 작업했다. 게임의 앞쪽은 -Z, 위쪽은 +Y다. 차종 
 blender --background --factory-startup --python-exit-code 1 --python tools/build_fleet.py -- 3 4
 ```
 
-두 번호를 지우면 전체를 다시 만든다. 실행하면 해당 차종의 ../Catch-hunny-0.19-Blender/*.blend와 assets/vehicles/fleet/*.glb가 덮어써지므로 수작업 수정본은 별도 보관한다. 부품마다 UV를 따로 펼쳤다. 차체 전체가 하나의 텍스처를 공유하려면 UV를 합쳐 다시 패킹해야 한다.
+두 번호를 지우면 전체를 다시 만든다. 실행하면 해당 차종의 ../Catch-hunny-0.20-Blender/*.blend와 assets/vehicles/fleet/*.glb가 덮어써지므로 수작업 수정본은 별도 보관한다. 부품마다 UV를 따로 펼쳤다. 차체 전체가 하나의 텍스처를 공유하려면 UV를 합쳐 다시 패킹해야 한다.
+
+### 표면 이미지만 바꿀 때
+
+원본은 별도로 보관한다. ZIP 배포 폴더에서 수정할 파일은 **assets/vehicles/fleet/** 아래 각 차종의 GLB와 픽업 전용 `assets/vehicles/pickup.glb`다. 새 GLB를 원본과 **같은 이름으로 다른 폴더에** 저장한 다음 `tools/check_reskin.cmd` 위로 끌어놓는다. CLI에서는 `python tools/check_reskin.py 수정본경로`로 검사한다. 통과한 뒤 두 PC에서 게임을 닫고 각 파일을 교체한다. 단일 실행 파일을 다시 풀면 배포 원본으로 돌아갈 수 있으므로 수정용으로는 ZIP을 권한다.
+
+딜러 색상은 픽업의 `paint_teal`, 나머지 모델의 `enamel` 재질을 기준으로 한다. 노드 이름·축·원점·크기·UV·도색 슬롯은 유지한다. 로고나 크롬 등 색을 바꾸지 않을 부위는 도색 슬롯과 분리한다. 새 쇼핑 카트의 손잡이 이미지는 사용자 수정본에 포함되어 있다. 생성 도구를 다시 실행하면 해당 수작업 이미지가 사라질 수 있다.
+
+### 장비 제작
 
 - tools/build_fleet.py는 tools/industrial.py와 tools/fleet_details.py를 불러온다. 조작 가능한 부품은 원점과 계층을 그대로 두고 축, 림, 트레드, 유압 장치, 계기판과 손잡이 등을 붙인다.
 - 3번 지게차는 mast 아래의 carriage가 오르내린다. 4번 굴삭기는 turret → boom → stick → scoop 순서로 연결한다. 운전석은 turret의 로컬 좌표 (-0.5, 0.06, -0.08)를 따른다.

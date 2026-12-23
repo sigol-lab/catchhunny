@@ -234,6 +234,11 @@ func update():
 	if g.legacy_test or not g.online:
 		return
 	if panel.visible:
+		# A host can accept before the guest sees the intermediate vote.
+		# Close just the outstanding offer, not a later directions request.
+		if (pending or waiting) and friend>=0 and g.roster.find_job(g,job):
+			reset()
+			return
 		if job==Atlas.VILLAGE and stamp>=0 and (not unit() or not unit().street() or stamp!=unit().street().ticket):
 			reset()
 			return

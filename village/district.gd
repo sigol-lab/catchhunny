@@ -136,7 +136,7 @@ func bake(tile: Vector2i):
 			var pos: Vector3 = trans*(L.Town.point(f[0])+Y*f[2]*0.5)
 			var size := Vector3(f[1].x,f[2],f[1].y)
 			ids.append(a[L.ID])
-			game.solid(body,pos,size).rotation.y = L.yaw(a)
+			game.solid(body,pos,size).basis = trans.basis
 		if k<8 or k==73:
 			light_points[tile].append(trans*(Y*float(C.DATA[k][C.HEIGHT])*0.803))
 	body.set_meta("plots",ids)

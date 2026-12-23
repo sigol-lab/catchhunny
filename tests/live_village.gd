@@ -48,7 +48,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 	age += dt
 	g.motion[p] = Vector2.ZERO
 	if age>24:
-		print("FAIL village step ",phase," side ",p," job ",g.job," pos ",g.players[p].position," funds ",g.book.data.cash," rev ",g.village.layout.rev," pose ",g.playtime.kind," rounds ",rounds(g)," vote ",g.votes," dialogue ",g.dialogue.job," menu ",g.arcade.menu.visible," pending ",g.arcade.pending)
+		print("FAIL village step ",phase," side ",p," job ",g.job," pos ",g.players[p].position," funds ",g.book.data.cash," rev ",g.village.layout.rev," pose ",g.playtime.kind," rounds ",rounds(g)," vote ",g.votes," dialogue ",g.dialogue.job," menu ",g.arcade.menu.visible," pending ",g.arcade.pending," board ",g.board.visible," ticket ",g.site.ticket if g.job==41 else -1," invite ",g.dialogue.waiting," sent ",g.dialogue.pending)
 		g.get_tree().quit(1)
 		return false
 	match phase:

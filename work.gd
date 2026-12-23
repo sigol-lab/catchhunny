@@ -34,7 +34,7 @@ var votes := [-1,-1]
 var round_id := 0
 var guest_view := false
 var acting := [false,false]
-var wash_root: Node3D
+var film := preload("res://jobs/wash_film.gd").new()
 var spots := []
 var foam_mode := [true,false]
 var aiming := [-1,-1]
@@ -42,6 +42,7 @@ var sprayers := []
 var jets := []
 var sprayed := [0.0,0.0]
 var wash_ground: Node3D
+var runoff := ShaderMaterial.new()
 var bins: Node3D
 var items: Array[RigidBody3D] = []
 var disposed := []
@@ -71,7 +72,6 @@ func job_uses_tires() -> bool:
 	return moving_job() or job in [Job.BIG_WASH,Job.HOME,Job.SCRAP,Job.RESTORE]
 
 func setup_work() -> void:
-	wash_root = group(truck)
 	wash_ground = group(self)
 	bins = group(self)
 	for side in SIDES:
@@ -85,18 +85,27 @@ func setup_work() -> void:
 		add_spot(Vector3(side*0.5,1.79,-1.977),Vector3.FORWARD)
 		box(wash_ground,Vector3(side*2,0.02,-1.2),Vector3(0.18,0.025,7.7),MILK,0.0)
 		box(wash_ground,Vector3(0,0.02,-1.2+side*3.86),Vector3(4.18,0.025,0.14),MILK,0.0)
-		for i in 4:
-			ball(wash_ground,Vector3(side*(1.54+0.55*i),0.019,0.88-i*1.36),Vector3(3.1,0.023,2.56),"7cc4c8")
+	var floor_sheet := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(9.1,8.1)
+	floor_sheet.mesh = plane
+	floor_sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	floor_sheet.position = Vector3(0,0.018,-1.2)
+	runoff.shader = preload("res://jobs/runoff.gdshader")
+	floor_sheet.material_override = runoff
+	wash_ground.add_child(floor_sheet)
+	film.mount(starter_model.model if starter_model else truck,spots)
 	for i in 2:
 		var spray := group(self)
 		sprayers.append(spray)
 		box(spray,Vector3(0,-0.07,0),Vector3(0.15,0.35,0.19),DARK)
 		box(spray,Vector3(0,0.1,0.1),Vector3(0.28,0.26,0.52),"ebb443" if i==0 else "4798c9",0.09)
 		box(spray,Vector3(0,0.1,0.45),Vector3(0.12,0.12,0.44),DARK)
-		var particles := []
-		for j in 13:
-			particles.append(ball(self,Vector3.ZERO,Vector3.ONE*0.11,MILK))
-		jets.append(particles)
+		for ring in [[0.423,0.099,0.095,"abc4ca"],[0.584,0.081,0.142,"433e49"],[0.669,0.068,0.047,"edb64d"],[0.696,0.038,0.013,DARK]]:
+			cylinder(spray,Vector3(0,0.1,ring[0]),ring[1],ring[2],ring[3]).rotation.x = PI/2
+		var stream := preload("res://jobs/water_jet.gd").new()
+		add_child(stream)
+		jets.append(stream)
 		var bin := group(bins,BIN_POSITIONS[i])
 		box(bin,Vector3(0,0.58,0),Vector3(1.12,1.18,1.07),BIN_COLORS[i],0.135)
 		box(bin,Vector3(0,1.19,0),Vector3(1.23,0.14,1.16),MILK)
@@ -147,19 +156,7 @@ func cylinder(n: Node3D, p: Vector3, radius: float, height: float, color: String
 	return piece(n,mesh,p,color)
 
 func add_spot(p: Vector3, normal: Vector3) -> void:
-	var mark := group(wash_root,p)
-	mark.rotation.y = atan2(normal.x,normal.z)
-	var mud := group(mark)
-	var bubble := group(mark)
-	var shine := group(mark,Vector3(0,0,0.09))
-	for t in 3:
-		ball(shine,Vector3(0.06-t*0.06,(t-1)*0.096,0.02*t),Vector3(0.41,0.135,0.1),"76efc6").rotation.z = 0.45
-	for j in 5:
-		var a := j*TAU/5
-		var size := 0.22+0.071*(j%3)
-		ball(mud,Vector3(sin(a)*0.14,cos(a)*0.11,0),Vector3(size,size*0.94,0.08),"76422d" if j%2 else "995735")
-		ball(bubble,Vector3(sin(a)*0.17,cos(a)*0.13,0.065),Vector3(size,size,0.19),"b5e4fa" if j%2 else "ffffff")
-	spots.append({"p":p,"normal":normal,"mud":mud,"bubble":bubble,"shine":shine,"value":0.0})
+	spots.append({"p":p,"normal":normal,"value":0.0})
 
 func configure_work(next: int, view_only: bool) -> void:
 	training_horizon.visible = not street_plot
@@ -175,7 +172,9 @@ func configure_work(next: int, view_only: bool) -> void:
 	foam_mode = [true,false]
 	held = [-1,-1]
 	reset_yard()
-	wash_root.visible = job in [Job.WASH,Job.BIG_WASH]
+	film.enable(job in [Job.WASH,Job.BIG_WASH],job==Job.BIG_WASH)
+	for stream in jets:
+		stream.hide()
 	wash_ground.visible = job in [Job.WASH,Job.BIG_WASH]
 	wash_ground.position.z = -7.8 if job==Job.BIG_WASH else 0
 	bins.visible = job==Job.CLEAN
@@ -372,40 +371,68 @@ func on_road(_p: int) -> bool:
 func water_gun_visible(i: int) -> bool:
 	return job==Job.WASH and not on_road(i)
 
+func show_sprayer(i: int):
+	var gun: Node3D = sprayers[i]
+	var stream = jets[i]
+	gun.visible = water_gun_visible(i)
+	stream.hide()
+	if not gun.visible:
+		return
+	var p := players[i]
+	var hand := p.position+Vector3.UP*0.93+p.basis.x*0.31
+	var source := hand+p.basis.z*0.43
+	var dest := source+p.basis.z*4.95
+	var normal := Vector3.UP
+	var locked: bool = aiming[i]>=0 and aiming[i]<spots.size()
+	if locked:
+		var mark: Dictionary = spots[aiming[i]]
+		normal = truck.basis*mark.normal
+		dest = Space.point(self,truck,mark.p)+normal*0.024
+		# Draw the arms back at point-blank range. A full-length lance
+		# here would poke through the panel and shoot back at the user.
+		var depth := (hand-dest).dot(normal)
+		source = hand+p.basis.z*clampf(depth-0.84,-0.1,0.43)
+	var direction := dest-source
+	if direction.length_squared()<0.0004:
+		direction = p.basis.z*0.02
+	var stretch := clampf(direction.length()/1.11,0.31,1.)
+	gun.basis = Basis.looking_at(direction,Vector3.UP if absf(direction.normalized().y)<0.997 else p.basis.x,true).scaled_local(Vector3(1,1,stretch))
+	gun.position = source-gun.basis.y*0.1
+	if not acting[i] or hit[i]>=0.25 or pulling[i] or (job==Job.BIG_WASH and pulling[1-i]):
+		return
+	var tip := gun.transform*Vector3(0,0.10,0.70)
+	if not locked:
+		dest.y = 0.042
+		# Free spraying against a panel still produces splashback. This
+		# is visual only and does not advance the wrong tool or stage.
+		var a := Space.local(self,truck,tip)
+		var b := Space.local(self,truck,dest)
+		var face = AABB(Vector3(-1.43,0.14,-2.61),Vector3(2.86,1.12,5.22)).intersects_segment(a,b)
+		if face is Vector3 and a.distance_squared_to(face)>0.01:
+			var side: bool = absf(face.x/1.43)>absf(face.z/2.61)
+			normal = truck.basis*(Vector3(signf(face.x),0,0) if side else Vector3(0,0,signf(face.z)))
+			dest = Space.point(self,truck,face)+normal*0.018
+	var other := players[1-i].position+Vector3.UP*0.92
+	var nearest := Geometry3D.get_closest_point_to_segment(other,tip,dest)
+	if not seat[1-i] and nearest.distance_to(other)<0.51 and tip.distance_to(nearest)>0.34:
+		normal = tip.direction_to(dest)*-1.
+		dest = nearest+normal*0.26
+	var length_m := tip.distance_to(dest)
+	var bend := length_m*length_m*(0.017 if foam_mode[i] else 0.011)
+	stream.direct(tip,dest,normal,bend,particle_time+0.193*i,foam_mode[i])
+
 func animate(dt: float) -> void:
 	super.animate(dt)
 	particle_time += dt
 	for i in 2:
-		var gun: Node3D = sprayers[i]
-		gun.visible = water_gun_visible(i)
-		var p := players[i]
-		if gun.visible:
-			gun.transform = p.transform
-			gun.position += Vector3.UP*0.83+p.basis.z*0.43+p.basis.x*0.31
-			var destination := gun.position+p.basis.z*4.0
-			if aiming[i] >=0:
-				destination = Space.point(self,truck,spots[aiming[i]].p)
-			gun.look_at(destination+global_position,Vector3.UP,true)
-		for k in jets[i].size():
-			var drop: MeshInstance3D = jets[i][k]
-			drop.visible = gun.visible and acting[i] and hit[i]<0.25 and not pulling[i]
-			if drop.visible:
-				var end := gun.position+gun.basis.z*4.3
-				if aiming[i]>=0:
-					end = Space.point(self,truck,spots[aiming[i]].p)
-				var t := fposmod(particle_time*2.7+k/13.0,1)
-				drop.position = (gun.position+gun.basis.z*0.5).lerp(end,t)
-				drop.position += Vector3(sin(k*3.0),cos(k*4.0),sin(k*7.0))*t*0.14
-				drop.scale = Vector3.ONE*(0.09+0.08*t if foam_mode[i] else 0.087)
-				drop.material_override = paint("f5ffff" if foam_mode[i] else "51c9ee")
+		show_sprayer(i)
 	if job in [Job.WASH,Job.BIG_WASH]:
-		for mark in spots:
-			mark.shine.visible = job==Job.BIG_WASH and mark.value>=2.0 and mark.value<3.0
-			mark.shine.scale = Vector3.ONE*maxf(0.24,3.0-mark.value)
-			mark.mud.visible = mark.value<1.0
-			mark.bubble.visible = mark.value>=1.0 and mark.value<2
-			mark.mud.scale = Vector3.ONE * maxf(0.05,1.0-mark.value*0.5)
-			mark.bubble.scale = Vector3.ONE * maxf(0.05,2.0-mark.value)
+		film.update(truck,spots,particle_time,3.0 if job==Job.BIG_WASH else 2.0)
+		runoff.set_shader_parameter(&"clock",fposmod(particle_time,600.0))
+		for i in 2:
+			var hit_at: Vector3 = jets[i].end_point-wash_ground.position
+			runoff.set_shader_parameter(&"splash_left" if i==0 else &"splash_right",
+				Vector3(hit_at.x,hit_at.z,1.0 if jets[i].visible else 0.0))
 	if job==Job.CLEAN:
 		for j in items.size():
 			items[j].visible = not disposed[j]

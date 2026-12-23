@@ -13,6 +13,7 @@ var foundation: Node3D
 var wings := -1
 var area: Rect2
 var pieces := {}
+var moving := {}
 var rows := {}
 var pictures := {}
 var lamps := {}
@@ -227,13 +228,13 @@ func see_inside(camera: Camera3D, people: Array) -> void:
 				if not hit or not hit.collider.has_meta("piece"):
 					break
 				var id: int = hit.collider.get_meta("piece")
-				if rows[id][L.KIND] in [20,21,22,23]:
+				if rows[id][L.KIND] in L.SCREENS:
 					blocked[id] = true
 				skip.append(hit.collider.get_rid())
 	# A lintel or adjacent wall can obscure the player without a solid ray hit.
 	for uid in rows:
 		var row: Array = rows[uid]
-		if row[L.KIND] not in [20,21,22,23]:
+		if row[L.KIND] not in L.SCREENS:
 			continue
 		var node: Node3D = pieces[uid]
 		for p in people:
@@ -260,6 +261,7 @@ func remove_piece(uid: int) -> void:
 	rows.erase(uid)
 	pictures.erase(uid)
 	lamps.erase(uid)
+	moving.erase(uid)
 
 func put(r: Array):
 	var uid: int = r[L.ID]
@@ -275,6 +277,9 @@ func put(r: Array):
 	Art.decorate(game,b,k,r[L.DYE])
 	Art.collider(game,b,k)
 	game.batch_props(b)
+	if k in [44,47,53,60]:
+		var child: Node3D = b.get_node({44:"Embers",47:"Fish",53:"Vinyl",60:"Swing"}[k])
+		moving[uid] = child
 	if k==32:
 		var photo := Sprite3D.new()
 		photo.position = Vector3(0,1.326,0.206)
@@ -282,11 +287,13 @@ func put(r: Array):
 		b.add_child(photo)
 		pictures[uid] = photo
 		hang(photo)
-	if k in [3,36] and lamps.size()<8:
+	if k in L.LAMPS and lamps.size()<8:
 		var lamp := OmniLight3D.new()
 		b.add_child(lamp)
-		lamp.position.y = 2.12 if k==36 else 1.35
-		lamp.light_color = Color("ffb666")
+		lamp.position.y = L.LAMPS[k][0]
+		if k in [44,47,57]:
+			lamp.position.z = L.extent(k).z*.5+.225
+		lamp.light_color = Color(L.LAMPS[k][1])
 		lamp.omni_range = 4.5
 		lamp.light_energy = 1.34
 		lamps[uid] = lamp
@@ -303,6 +310,15 @@ func photo(path: String) -> void:
 	var image := Image.load_from_file(path)
 	if not image or image.is_empty():
 		return
+	show_photo(image)
+
+func show_photo(source: Image):
+	if not source:
+		frame_image = null
+		for picture in pictures.values():
+			hang(picture)
+		return
+	var image := source.duplicate() as Image
 	image.resize(768,528,Image.INTERPOLATE_LANCZOS)
 	image.generate_mipmaps()
 	frame_image = ImageTexture.create_from_image(image)

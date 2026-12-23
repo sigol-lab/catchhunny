@@ -20,6 +20,7 @@ var compass: Label3D
 # Streets, NPC routes and player-built scenery use permanent map coordinates.
 # Mobile bodies share the crew's physics space, including while a lot is open.
 var pets := preload("res://village/critters.gd").new()
+var traffic := preload("res://village/traffic.gd").new()
 var scenery := Node3D.new()
 
 func rebase(next: Vector3):
@@ -75,7 +76,11 @@ func tick_roads(dt: float):
 	reseat()
 
 func finish_roads(dt: float):
-	pets.move(self,dt)
+	# A second job has its own delivery pads, but only the primary street
+	# owns ambient animals, cars and walkers.
+	if not game.hub:
+		pets.move(self,dt)
+		traffic.advance(self,dt)
 	cargo_tick(dt)
 	travel_tick(dt)
 	for r in residents:
@@ -83,6 +88,9 @@ func finish_roads(dt: float):
 
 func prepare_annex():
 	var shared = game.hub.street()
+	game.heightfield = game.hub.heightfield
+	if is_instance_valid(game.heightfield):
+		game.truck.add_collision_exception_with(game.heightfield)
 	FIRST_KIT = 0
 	HIRES = 0
 	manifest_offset = FIRST+HEADER+RIG_WORDS+2*GOODS_SIZE
@@ -169,11 +177,12 @@ func setup():
 	item(at(-103,120.76),Vector3(0.86,0.73,0.87),26,IRON,"",RACK)
 	setup_freight()
 	pets.build(self)
+	traffic.build()
 	pair_start(D.PLAZA,0.964)
 	if memo and game.my==0:
 		for i in 2:
 			var dest: Vector3 = memo.crew[i]
-			dest.y = 0.093
+			dest.y = game.floor_at(dest)+0.093
 			for j in 31:
 				var p := dest+Vector3.BACK.rotated(Vector3.UP,TAU*j/7)*(0.186*j)
 				if game.bounds.grow(-0.56).has_point(flat(p)) and game.clear_pose(actor(i),Transform3D(actor(i).basis,p)):
@@ -268,7 +277,7 @@ func stand(pn: int):
 	var body := actor(pn)
 	body.collision_layer = 8
 	var src := body.position
-	src.y = 0.102
+	src.y = game.floor_at(src)+0.102
 	for length in [0.95,1.32,2.013,2.88,3.526,4.125]:
 		for j in 12:
 			var p: Vector3 = src+body.basis.z.rotated(Vector3.UP,j*PI/6)*length
@@ -311,6 +320,7 @@ func walk_override(pn: int,_dt: float) -> bool:
 func step(dt: float):
 	if not game.hub:
 		pets.move(self,dt)
+		traffic.advance(self,dt)
 	travel_tick(dt)
 	for r in residents:
 		r.live(town_time(),dt)
@@ -326,6 +336,7 @@ func animate(dt: float):
 		avenue.spin_now(dt)
 		dealer.live(town_time(),dt)
 		pets.draw(self,dt)
+		traffic.draw(self,dt)
 	var me: int = game.my
 	if game.guest_view and game.my==1:
 		for r in residents:
@@ -335,7 +346,7 @@ func animate(dt: float):
 	var gap := distance(here(me),dest)
 	compass.visible = game.roster.following(game,me) and game.on_road(me) and not path.route.is_empty() and gap>10.0
 	if compass.visible:
-		compass.position = dest+Vector3.UP*4.26
+		compass.position = dest+Vector3.UP*(4.26+Roads.Coast.Country.elevation(path.step))
 		compass.text = ("◆ " if path.step==path.destination else "◇ ")+"%d m"%roundi(gap)
 		compass.pixel_size = clampf(gap*0.00072,0.0073,0.54)
 
@@ -383,7 +394,25 @@ func bring_out(bay: int,kind: int):
 	for j in range(first,get_child_count()):
 		bay_nodes[bay].append(get_child(j))
 	vehicle_parts[id] = bay_nodes[bay]
+	r.set_finish(game.village.color_for(kind))
 	r.force_update_transform()
+
+func paint_bays():
+	# Both pads can show the same model. Repaint in place without respawning
+	# the other pad, moving its occupants, or disturbing an active tool.
+	if game.hub:
+		return
+	for id in [Fleet.FIRST,Fleet.FIRST+1]:
+		if id>=rigs.size():
+			continue
+		var car := rigs[id]
+		var color: int = game.village.color_for(car.kind)
+		car.set_finish(color)
+		if working.has(id):
+			if working[id]==game.truck:
+				game.decorate()
+			else:
+				working[id].set_finish(color)
 
 func near_desk(pn: int) -> bool:
 	if vehicle(pn) or hand[pn]>=0 or seated[pn]>=0 or pushing[pn]>=0 or game.hit[pn]>0.1 or game.playtime.passenger(pn):
@@ -425,9 +454,9 @@ func order(pn: int,key: String):
 	if game.my!=0 or key.length()>62:
 		return
 	var words := key.split("/")
-	if words.size()!=6 or words[1]!=str(game.round_id):
+	if words.size() not in [6,8] or words[1]!=str(game.round_id):
 		return
-	for j in range(2,6):
+	for j in range(2,words.size()):
 		if not words[j].is_valid_int() or words[j].length()>9:
 			return
 	var bay := int(words[2])
@@ -437,6 +466,13 @@ func order(pn: int,key: String):
 	var price := quote(k)
 	if not near_desk(pn):
 		game.village.offer(pn,"차량 딜러 토크 앞에서 골라 주세요")
+		return
+	var previous: int = game.village.color_for(k)
+	var shade := int(words[6]) if words.size()==8 else previous
+	if shade<0 or shade>=Fleet.COLORS.size():
+		return
+	if words.size()==8 and int(words[7])!=previous:
+		game.village.offer(pn,"동료가 색을 바꿨어요. 다시 확인해 주세요",false)
 		return
 	if int(words[4])!=price or int(words[5])!=revisions[bay]:
 		game.village.offer(pn,"차고가 바뀌었어요. 새 차량과 가격을 확인해 주세요")
@@ -452,26 +488,38 @@ func order(pn: int,key: String):
 	var kinds := [purchases|(1<<k),rigs[Fleet.FIRST].kind,rigs[Fleet.FIRST+1].kind]
 	kinds[1+bay] = k
 	var nameplate: String = Rig.NAMES[k]
-	if price or kinds!=book.data.get("garage",Fleet.INITIAL):
+	if price or shade!=previous or kinds!=book.data.get("garage",Fleet.INITIAL):
 		var next: Dictionary = book.data.duplicate(true)
 		next.garage = kinds
+		if shade!=previous:
+			var colors: Dictionary = next.get("vehicle_colors",{})
+			if shade:
+				colors[str(k)] = shade
+			else:
+				colors.erase(str(k))
+			next.vehicle_colors = colors
 		if price:
 			next.cash -= price
 			next.rows.push_front([Time.get_datetime_string_from_system(false,true),pn,"차고 · "+nameplate,-price,next.cash])
-		if not book.save(next):
+		if not book.save(next,{"kind":"vehicle","id":k,"by":pn} if price else {}):
 			game.save_error = true
 			game.village.offer(pn,"저장하지 못해 주문을 취소했어요")
 			return
+	if shade!=previous:
+		game.village.vehicle_colors = book.data.vehicle_colors
+		game.village.send_colors()
 	purchases = kinds[0]
 	revisions[bay] = (revisions[bay]+1)%1000000
 	cooldown_until[bay] = town_time()+0.78
 	bring_out(bay,k)
+	if shade!=previous:
+		paint_bays()
 	if ticket>=0:
 		game.shifts.save_current(game)
 	if price:
 		game.sync_book(1)
 	latch(pn)
-	game.village.offer(pn,("A" if bay==0 else "B")+"칸에 "+nameplate+" 준비 완료",true)
+	game.village.offer(pn,("A" if bay==0 else "B")+"칸에 "+nameplate+" · "+Fleet.FINISHES[shade]+" 준비 완료",true)
 
 func pack_extra(f: PackedFloat32Array):
 	if game.hub:

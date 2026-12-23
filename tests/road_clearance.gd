@@ -4,6 +4,7 @@ extends SceneTree
 const Session = preload("res://net/session.gd")
 const D = preload("res://tests/drive_steps.gd")
 const R = D.R
+const B = R.Coast.Country
 var g := Session.new()
 var errors := 0
 var lanes := 0
@@ -23,10 +24,16 @@ func strip(a: Vector2,b: Vector2,width:=3.64):
 	var shape := BoxShape3D.new()
 	var q := PhysicsShapeQueryParameters3D.new()
 	var p := a.lerp(b,0.5)
-	shape.size = Vector3(width,2.48,a.distance_to(b))
+	# A segment may climb a hillside. Test the whole swept height range
+	# and omit only the road surface that the vehicle itself rides on.
+	var mid := B.elevation(p)
+	var low := minf(mid,minf(B.elevation(a),B.elevation(b)))
+	var high := maxf(mid,maxf(B.elevation(a),B.elevation(b)))
+	shape.size = Vector3(width,2.48+high-low,a.distance_to(b))
+	q.exclude = [g.heightfield.get_rid()]
 	q.shape = shape
 	q.collision_mask = 1
-	q.transform = Transform3D(Basis(Vector3.UP,atan2(b.x-a.x,b.y-a.y)),Vector3(p.x,1.31,p.y))
+	q.transform = Transform3D(Basis(Vector3.UP,atan2(b.x-a.x,b.y-a.y)),Vector3(p.x,1.31+(low+high)*.5,p.y))
 	for hit in g.get_world_3d().direct_space_state.intersect_shape(q,12):
 		var body = hit.collider
 		var i: int = body.shape_find_owner(hit.shape)
@@ -35,7 +42,46 @@ func strip(a: Vector2,b: Vector2,width:=3.64):
 	lanes += 1
 	span += a.distance_to(b)
 
+# Compare actual generated road and soil triangles, including through paths.
+# Coplanar neighbours may share an edge, never a patch of ground.
+const Surface = preload("res://village/surfaces.gd")
+
+func city_faces(s,mode: int) -> Array:
+	var node: MeshInstance3D = s.land.get_node("Terrain"+str(mode))
+	var verts: PackedVector3Array = node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var faces := []
+	for i in range(0,verts.size(),3):
+		if not is_equal_approx(verts[i].y,Surface.GRADE):
+			continue
+		var tri := PackedVector2Array()
+		for j in 3:
+			var v := verts[i+j]
+			tri.append(Vector2(v.x,v.z))
+		faces.append([Rect2(tri[0],Vector2.ZERO).expand(tri[1]).expand(tri[2]),tri])
+	return faces
+
+func covered(faces: Array,p: Vector2) -> bool:
+	for f in faces:
+		if Geometry2D.point_is_inside_triangle(p,f[1][0],f[1][1],f[1][2]):
+			return true
+	return false
+
+func pavement(s):
+	var lanes_mesh := city_faces(s,Surface.LANE)
+	var soil := city_faces(s,Surface.SHOULDER)
+	check(lanes_mesh.size()>100 and soil.size()>100,"city mesh missing")
+	for lane in lanes_mesh:
+		for dirt in soil:
+			if lane[0].intersects(dirt[0]):
+				check(Geometry2D.intersect_polygons(lane[1],dirt[1]).is_empty(),"soil on street "+str(dirt[1]))
+	for p in [Vector2(11,-14),Vector2(-22,5.621),Vector2(22,83),Vector2(134,-10),Vector2(134,-104),Vector2(134,88)]:
+		check(covered(lanes_mesh,p) and not covered(soil,p),"continuous asphalt at "+str(p))
+	for p in [Vector2(11,-20),Vector2(-27,5.621),Vector2(22,79),Vector2(134,-6),Vector2(134,-18)]:
+		check(covered(soil,p),"retained path at "+str(p))
+	print("City surfaces ",lanes_mesh.size()," asphalt and ",soil.size()," soil triangles")
+
 func examine(s):
+	pavement(s)
 	for side in [-1,1]:
 		for depot in [R.OFFICE,R.ANNEX]:
 			var p: Vector2 = depot+Vector2(side*4.891,-1.607)
@@ -81,7 +127,7 @@ func run():
 	g.free()
 	await process_frame
 	if errors==0 and paths==96:
-		print("PASS drivable clearance over %.1f km (%d sections), all 9 bridges, %d routes from both possible warehouse sites"%[span/1000.0,lanes,paths])
+		print("PASS drivable clearance over %.1f km (%d sections), all 9 river and 8 outer bridges, %d routes from both possible warehouse sites"%[span/1000.0,lanes,paths])
 	else:
 		print("FAILED ",errors)
 	quit(int(errors!=0 or paths!=96))

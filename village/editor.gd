@@ -287,14 +287,16 @@ func refresh():
 func move_camera():
 	focus.x = clampf(focus.x,-T.LIMIT.x,T.LIMIT.x)
 	focus.z = clampf(focus.z,-T.LIMIT.y,T.LIMIT.y)
+	focus.y = T.Roads.Coast.Country.elevation(Vector2(focus.x,focus.z))
 	g.cam.size = zoom
 	var axis := Basis(Vector3.UP,bearing)
 	var pivot: Vector3 = focus-axis.x*(zoom*0.221)-g.street().datum
 	g.cam.position = pivot+axis*Vector3(0,35+zoom*0.68,22+zoom*0.427)
 	g.cam.look_at(pivot)
 	var unit := maxf(1.0,roundf(zoom/31.0))
-	lines.scale = Vector3(unit,1,unit)
-	lines.position = focus.snapped(Vector3(unit,1,unit))
+	var centre := Vector2(focus.x,focus.z).snappedf(unit)
+	var plane := T.Roads.Coast.Country.ground_pose(centre,0.,unit)
+	lines.transform = Transform3D(plane.basis.scaled_local(Vector3(unit,1,unit)),plane.origin)
 	locator.queue_redraw()
 	if not selection:
 		status.text = T.district(focus)+"   ·   거리 설계"
@@ -305,8 +307,21 @@ func on_canvas() -> bool:
 func floor_point() -> Vector2:
 	var p: Vector3 = g.cam.project_ray_origin(cursor)
 	var d: Vector3 = g.cam.project_ray_normal(cursor)
-	var target := p+d*(0.05-p.y)/d.y
-	return g.street().map_point(target)
+	var q: Vector2 = g.street().map_point(p+d*(0.05-p.y)/d.y)
+	if T.Roads.Coast.Country.inner(q):
+		return q
+	# Intersect the cursor with the curved ground, not roofs or tree crowns.
+	var a := 0.
+	var b := maxf(0.,(.05-p.y)/d.y)
+	for k in 16:
+		var mid := (a+b)*.5
+		var pt := p+d*mid
+		q = g.street().map_point(pt)
+		if pt.y>T.Roads.Coast.Country.elevation(q)+.05:
+			a = mid
+		else:
+			b = mid
+	return q
 
 func ghost():
 	if not selection:

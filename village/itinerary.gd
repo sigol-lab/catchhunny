@@ -2,6 +2,7 @@ extends RefCounted
 ## Shared geometry for the folded road map and the next turn. Endpoints are
 ## projected onto actual street segments, including all river crossings.
 const R = preload("res://village/addresses.gd")
+const Fuel = preload("res://village/fuel.gd")
 const D = preload("res://village/directory.gd")
 var streets := AStar2D.new()
 var nodes := {}
@@ -34,7 +35,7 @@ func _init():
 			north[x] = id
 
 	R.Coast.prepare()
-	for road in R.Coast.roads:
+	for road in R.Coast.roads+R.Coast.Country.roads:
 		var from := -1
 		for p in road:
 			if not nodes.has(p):
@@ -55,7 +56,7 @@ func anchor(p: Vector2) -> Array:
 	for part in links:
 		var q := Geometry2D.get_closest_point_to_segment(p,part[2],part[3])
 		# A player one step from a bank must still use a bridge.
-		if (q.x>70 and p.x<54) or (q.x<54 and p.x>70):
+		if absf(p.y)<590 and ((q.x>70 and p.x<54) or (q.x<54 and p.x>70)):
 			continue
 		var d := p.distance_squared_to(q)
 		if d<best:
@@ -103,6 +104,7 @@ func update(s,pn: int):
 	var manual: bool = s.goal.is_finite()
 	var target: Vector2
 	var front := Vector2.INF
+	var station := []
 	if manual:
 		target = s.flat(s.goal)
 		caption = R.Coast.stop_name(target)
@@ -112,6 +114,11 @@ func update(s,pn: int):
 			if target.is_equal_approx(R.gate(id)+Vector2.DOWN*R.BAY):
 				front = R.road(id)
 				caption = "%02d번지"%(id+1)
+				break
+		for pump in Fuel.list(s.game):
+			if Fuel.contains(pump,target):
+				station = pump
+				caption = pump[2]
 				break
 		if target.is_equal_approx(s.art.belt.depot_at):
 			front = Vector2(target.x,-12 if target==R.OFFICE else 168)
@@ -157,7 +164,12 @@ func update(s,pn: int):
 	if destination!=target or p.distance_to(last_start)>1.8 or route.is_empty():
 		destination = target
 		last_start = p
-		route = PackedVector2Array([p,target]) if not s.game.seat[pn] and p.distance_to(target)<52 and (maxf(p.x,target.x)<54 or minf(p.x,target.x)>70) else trace(p,target,front)
+		if not station.is_empty():
+			route = Fuel.drive_path(self,p,station,target)
+		elif not s.game.seat[pn] and p.distance_to(target)<52 and (maxf(p.x,target.x)<54 or minf(p.x,target.x)>70):
+			route = PackedVector2Array([p,target])
+		else:
+			route = trace(p,target,front)
 	remaining = 0
 	step = target
 	var seen := false

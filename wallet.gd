@@ -13,6 +13,7 @@ var path := "user://farm_v1.json"
 var data := {"cash":0, "owned":[], "rows":[]}
 var writable := true
 var calendar
+var cloud
 
 var from_backup := false
 
@@ -31,38 +32,51 @@ func valid_book(value: Variant) -> bool:
 			return false
 	return true
 
+func restore(value: Variant) -> bool:
+	if not valid_book(value):
+		return false
+	if value.has("garage"):
+		value.garage = Fleet.clean(value.garage)
+		if value.garage.is_empty():
+			return false
+	if value.has("vehicle_colors"):
+		if not Fleet.valid_colors(value.vehicle_colors,value.get("garage",Fleet.INITIAL)[0]):
+			return false
+		for key in value.vehicle_colors:
+			value.vehicle_colors[key] = int(value.vehicle_colors[key])
+	if value.has("plot"):
+		value.plot = Layout.clean(value.plot)
+		if value.plot.is_empty():
+			return false
+	if value.has("village"):
+		value.village = Village.clean(value.village)
+		if value.village.is_empty():
+			return false
+	writable = true
+	data = value
+	data.cash = int(data.cash)
+	for i in data.owned.size():
+		data.owned[i] = int(data.owned[i])
+	return true
+
+# Only offline fixtures use the old file format. A real room never falls back.
 func load_book() -> void:
+	if cloud:
+		return
 	writable = true
 	from_backup = false
 	for file in [path,path+".bak"]:
 		if not FileAccess.file_exists(file):
 			continue
-		var value = JSON.parse_string(FileAccess.get_file_as_string(file))
-		if not valid_book(value):
+		if not restore(JSON.parse_string(FileAccess.get_file_as_string(file))):
 			writable = false
 			continue
-		if value.has("garage"):
-			value.garage = Fleet.clean(value.garage)
-			if value.garage.is_empty():
-				writable = false
-				continue
-		if value.has("plot"):
-			value.plot = Layout.clean(value.plot)
-			if value.plot.is_empty():
-				writable = false
-				continue
-		if value.has("village"):
-			value.village = Village.clean(value.village)
-			if value.village.is_empty():
-				writable = false
-				continue
 		from_backup = file!=path
-		writable = true
-		data = value
-		data.cash = int(data.cash)
-		for i in data.owned.size():
-			data.owned[i] = int(data.owned[i])
 		return
+
+func begin(job: int):
+	if cloud and writable and job>=0 and job<PAY.size() and PAY[job]>0:
+		cloud.begin(job)
 
 func record(who: int, item: int, job := 0, seconds := -1.0) -> bool:
 	if not writable or item < -1 or item >= ITEMS.size():
@@ -77,7 +91,7 @@ func record(who: int, item: int, job := 0, seconds := -1.0) -> bool:
 	if item >= 0:
 		next.owned.append(item)
 	elif next.get("shifts") is Dictionary:
-		# The reward and removal of the saved job commit in the same file.
+		# The reward and removal of the saved job commit in the same transaction.
 		next.shifts.erase(str(job))
 	if item<0 and next.get("visit") is Dictionary and next.visit.get("job")==job:
 		next.erase("visit")
@@ -86,13 +100,21 @@ func record(who: int, item: int, job := 0, seconds := -1.0) -> bool:
 	next.cash += change
 	next.rows.push_front([Time.get_datetime_string_from_system(false,true),who,
 		(JOBS[job]+(" · 빠른 완료 +%d"%extra if extra else "")) if item < 0 else ITEMS[item],change,next.cash])
-	return save(next)
+	var event := {"kind":"item","id":item,"by":who}
+	if item<0:
+		event = {"kind":"job","id":job,"by":who,"seconds":maxi(-1,floori(seconds))}
+	return save(next,event)
 
-func save(next: Dictionary) -> bool:
+func save(next: Dictionary,event: Dictionary={}) -> bool:
 	if not writable:
 		return false
 	if calendar:
 		next[calendar.KEY] = calendar.seconds
+	if cloud:
+		if not cloud.enqueue(next,event):
+			return false
+		data = next
+		return true
 	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not file:
 		return false

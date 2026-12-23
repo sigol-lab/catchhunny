@@ -250,7 +250,9 @@ func step(dt: float):
 		machine = 0
 	if dig.operating and dig.pilot>=0 and game.acting[dig.pilot] and dig.height<1.1:
 		for i in WALLS:
-			if distance(Space.point(self,dig.bucket),goods[i].position)<1.06:
+			var heel := Space.point(self,dig.bucket)
+			var contact := Geometry3D.get_closest_point_to_segment(goods[i].position,heel,dig.tool.tip_position())
+			if distance(contact,goods[i].position)<1.06:
 				fall(i,-goods[i].basis.z)
 	for i in ALL:
 		if state[i]==LOOSE and not hand.has(i):

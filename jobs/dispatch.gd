@@ -76,6 +76,20 @@ func field_job() -> bool:
 func street():
 	return site if job==Job.VILLAGE else parked_town
 
+func road_origin() -> Vector3:
+	var roads = street()
+	if not is_instance_valid(roads):
+		return Vector3.INF
+	return roads.datum
+
+func floor_at(at: Vector3) -> float:
+	var offset := road_origin()
+	if offset.is_finite():
+		var coord := Vector2(at.x+offset.x,at.z+offset.z)
+		if not MountainRoad.inner(coord):
+			return MountainRoad.elevation(coord)
+	return super.floor_at(at)
+
 func holding_work(p: int) -> bool:
 	if carried[p]!=0 or held[p]>=0 or (moving_job() and grabbing[p]>=0):
 		return true

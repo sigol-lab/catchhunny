@@ -50,6 +50,11 @@ func start():
 	g.enter()
 	g.configure_work(g.Job.MOVE,false)
 	await frames(4)
+	var edge := InputEventMouseMotion.new()
+	edge.position = Vector2(621,682)
+	root.push_input(edge,true)
+	await frames(2)
+	check(g.book_button.is_visible_in_tree(),"edge reveals wallet")
 	click(g.book_button.get_global_rect().get_center())
 	check(g.ledger.visible and not g.carried[0],"wallet does not grab")
 	click(CENTER)
@@ -122,6 +127,19 @@ func start():
 	check(g.town_editor.active and not g.hand_available(),"design mode owns pointer")
 	key(KEY_ESCAPE)
 	g.town_editor.close()
+	# A quick acceptance can reach the sender before an intermediate
+	# "waiting for your partner" snapshot has ever been rendered.
+	g.players[0].position = g.site.residents[0].position+Vector3(0,0.03,1.43)
+	g.dialogue.start(0,0)
+	g.dialogue.accept()
+	check(g.votes==[0,-1],"first invitation")
+	g.vote(1,0)
+	g.dialogue.update()
+	check(g.site.ticket==0 and not g.board.visible and not g.dialogue.pending,"accepted before next UI frame")
+	g.dialogue.start(0,0)
+	g.dialogue.update()
+	check(g.board.visible and g.dialogue.instant.visible,"can re-open an active job to mark directions")
+	g.dialogue.reset()
 	g.online = false
 	g.started = false
 	g.configure_work(0,false)

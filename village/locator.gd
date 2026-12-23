@@ -20,6 +20,12 @@ func _draw():
 		return
 	R.Coast.prepare()
 	draw_rect(BOX,Color("77c0c9"))
+	draw_texture_rect(R.Coast.Country.chart(),BOX,false)
+	for road in R.Coast.Country.roads:
+		var strip := PackedVector2Array()
+		for p in road:
+			strip.append(at(D.point(p)))
+		draw_polyline(strip,Color("f8e0ac"),1.0,true)
 	var shape := PackedVector2Array()
 	for p in R.Coast.shore:
 		shape.append(at(D.point(p)))

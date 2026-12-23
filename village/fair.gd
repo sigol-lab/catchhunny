@@ -84,8 +84,8 @@ func command(g,pn: int,key: String):
 	if stake>book.data.cash:
 		fail(g,pn,"공용 코인이 부족해요")
 		return
-	var roll := draw(mode)
-	var payout := 2*stake if won(mode,choice,roll) else 0
+	var roll := [] if book.cloud else draw(mode)
+	var payout := 2*stake if not book.cloud and won(mode,choice,roll) else 0
 	var next: Dictionary = book.data.duplicate(true)
 	var time := Time.get_datetime_string_from_system(false,true)
 	next.cash -= stake
@@ -93,12 +93,14 @@ func command(g,pn: int,key: String):
 	if payout:
 		next.cash += payout
 		next.rows.push_front([time,pn,MODES[mode]+" 당첨",payout,next.cash])
-	if not book.save(next):
+	if not book.save(next,{"kind":"fair","id":mode,"by":pn,"choice":choice,"stake":stake,"room":room}):
 		g.save_error = true
 		fail(g,pn,"저장할 수 없어 이번 판은 취소됐어요")
 		return
 	ready_at[pn] = g.street().town_time()+DURATION
 	g.sync_book(2 if payout else 1)
+	if book.cloud:
+		return # Supabase draws this round and returns the two ledger rows together.
 	send(g,{"type":"fair","by":pn,"mode":mode,"choice":choice,"stake":stake,"roll":roll,"room":room})
 
 func valid(v: Variant,low: int,high: int) -> bool:

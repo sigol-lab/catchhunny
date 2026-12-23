@@ -18,7 +18,7 @@ from dataclasses import dataclass
 import iroh
 
 # The coastline, site geometry and farm clock must match on both peers.
-ALPN = b"sigol-lab/catch-hunny/16"
+ALPN = b"sigol-lab/catch-hunny/17"
 DIRECT_PORT = 27561
 MAX_FRAME = 262144
 MAX_GAME = 1080
@@ -26,8 +26,8 @@ MAX_GAME = 1080
 REGIONS = ("aps1-1", "euc1-1", "use1-1", "usw1-1")
 RELAYS = tuple("https://" + region + ".relay.n0.iroh.link./" for region in REGIONS)
 U32 = struct.Struct("!I")
-HOST = 0xD0
-DIRECT = 0xDF
+HOST = 0xE0
+DIRECT = 0xEF
 
 
 class RoomError(Exception):
@@ -128,12 +128,15 @@ def valid_game(data, from_host):
     if from_host:
         return ((data.startswith(b"F") and 2 <= len(data) <= MAX_GAME)
                 or (data.startswith(b"Z") and len(data) == 181)
+                or (data.startswith(b"Y") and len(data) == 245)
                 or (data.startswith(b"B") and 225 <= len(data) <= 1077 and len(data) % 4 == 1)
                 or (data[:1] in (b"T", b"S") and len(data) == 861))
     return data.startswith(b"M") and len(data) == 17
 
 
 def valid_reliable(data, from_host):
+    if data[:1] == b"U":
+        return 1 < len(data) <= 100
     if from_host:
         return data[:1] in (b"L", b"W") and 1 < len(data) <= MAX_FRAME
     return data[:1] == b"A" and 1 < len(data) <= 128
@@ -161,7 +164,10 @@ class Room:
             if peer is None or self.reliable is None:
                 # Reservation is not admission. Wait for play() to create the stream queue.
                 continue
-            if valid_game(msg, self.host):
+            if self.host and msg == b"X":
+                # Local IPC only. Keep the listener available after a denied ticket.
+                peer.close(0, b"denied")
+            elif valid_game(msg, self.host):
                 self.sequence += 1
                 try:
                     peer.send_datagram(U32.pack(self.sequence) + msg)
@@ -196,7 +202,8 @@ class Room:
     async def recv_game(self, conn):
         last = {}
         while True:
-            packet = await asyncio.wait_for(conn.read_datagram(), 12)
+            # Admission can include a server round trip and a long ledger.
+            packet = await asyncio.wait_for(conn.read_datagram(), 12 if last else 80)
             if len(packet) < 5 or not valid_game(packet[4:], not self.host):
                 raise RoomError("packet")
             seq, = U32.unpack_from(packet)

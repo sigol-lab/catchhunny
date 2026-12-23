@@ -282,7 +282,7 @@ func waymarks():
 		if absf(bend)<0.41 or n%2:
 			continue
 		var sign_pos := here+tangent.orthogonal()*8.15*signf(bend)
-		if coast.near_lane(sign_pos,7.3) or not coast.contains(sign_pos):
+		if coast.near_lane(sign_pos,7.3) or not coast.contains(sign_pos) or coast.Country.on_span(sign_pos,9.):
 			continue
 		var post := D.point(sign_pos)
 		var yaw := atan2(tangent.x,tangent.y)
@@ -332,7 +332,7 @@ func borders():
 		for spot in coast.STOPS:
 			if p.distance_squared_to(spot[1])<50*50:
 				station = true
-		if station or absf(p.x-62.0)<26:
+		if station or absf(p.x-62.0)<26 or coast.Country.on_span(p,22.):
 			continue
 		var junction := false
 		for j in range(1,coast.roads.size()):
@@ -357,7 +357,7 @@ func borders():
 			var v: Vector2 = p-across*random.randf_range(10.2,43.0)+tangent*random.randf_range(-5,5)
 			if absf(v.x)<702 and absf(v.y)<477 or absf(v.x-62)<14:
 				continue
-			if not coast.contains(v) or coast.near_lane(v,9.5):
+			if not coast.contains(v) or coast.near_lane(v,9.5) or coast.Country.on_span(v,9.):
 				continue
 			var pos := D.point(v)
 			var h := random.randf_range(3.71,8.26)
@@ -377,7 +377,7 @@ func borders():
 		var end: Vector2 = coast.shore[i]
 		var along := a.direction_to(end)
 		var sea := along.orthogonal()
-		if absf(a.x-62)<24:
+		if absf(a.x-62)<24 or coast.Country.on_span(a,31.):
 			continue
 		for j in 5:
 			var rock := D.point(a.lerp(end,j*0.2)+sea*random.randf_range(-1.08,1.89))
@@ -386,6 +386,8 @@ func borders():
 			b(rock+D.point(sea)*random.randf_range(10.0,13.6)-Y*0.045,0.38,0.048,random.randf_range(2.33,6.47),"c5efe8",Y*atan2(along.x,along.y))
 		if i%5==1:
 			var island := D.point(a+sea*random.randf_range(63,164))
+			if coast.Country.on_span(Vector2(island.x,island.z),78.) or coast.Country.land(Vector2(island.x,island.z)):
+				continue
 			o(island-Y*4,68,22+22*sin(i*0.941),61,"60998b")
 			o(island+D.point(along)*28,39,10,31,"91b887")
 

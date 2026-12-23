@@ -78,7 +78,8 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     raise RuntimeError("Night clock missing from host save")
                 if (saved.get("garage") != [10 | (1 << 4) | (1 << 13), 4, 13] or saved["cash"] != 900
                         or len(saved["rows"]) != 4 or entries.get("차고 · 사다리차") != (0, -1950)
-                        or entries.get("차고 · 굴삭기") != (1, -1400)):
+                        or entries.get("차고 · 굴삭기") != (1, -1400)
+                        or saved.get("vehicle_colors") != {"4": 6, "13": 7}):
                     raise RuntimeError("Garage ownership, balance or purchaser mismatch")
             if scenario == "village":
                 [save_file] = Path(temp).glob("test_*.json")

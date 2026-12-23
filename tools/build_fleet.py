@@ -9,7 +9,7 @@ from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]
 out=root/'assets/vehicles/fleet'
-edit=root.parent/'Catch-hunny-0.19-Blender'
+edit=root.parent/'Catch-hunny-0.20-Blender'
 for folder in [out,edit]: folder.mkdir(parents=True,exist_ok=True)
 text=(root/'jobs/vehicle_art.gd').read_text(encoding='utf8')
 data=ast.literal_eval(text.split('const DATA := ')[1].split('const CREAM')[0])

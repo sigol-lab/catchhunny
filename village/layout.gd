@@ -47,8 +47,14 @@ static func point(a: Array) -> Vector2:
 static func yaw(a: Array) -> float:
 	return a[ANGLE]*PI/12
 
+const B = preload("res://village/backroads.gd")
+const Woods = preload("res://village/woodland.gd")
+
 static func pose(a: Array) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP,yaw(a)),Town.point(point(a)))
+	var p := point(a)
+	if B.inner(p):
+		return Transform3D(Basis(Vector3.UP,yaw(a)),Town.point(p))
+	return B.ground_pose(p,yaw(a),clampf(extent(a).length()*.52,.54,2.64))
 
 static func extent(a: Array) -> Vector2:
 	return C.size(a[KIND])*0.5
@@ -132,6 +138,22 @@ func problem(a: Array,site) -> String:
 	var p := point(a)
 	var e := extent(a)
 	var r := yaw(a)
+	if B.on_bridge(p,e.length()+6.91):
+		return "다리 진입로는 비워 두세요"
+	if not B.inner(p) and B.land(p):
+		var location := pose(a)
+		if Woods.obstructs(p,e.length()+.19):
+			return "나무나 바위와 겹쳐요"
+		if location.basis.y.y<.986:
+			return "조금 더 평평한 곳을 찾아보세요"
+		for i in [-1,0,1]:
+			for j in [-1,0,1]:
+				var world := location*Vector3(e.x*i,0,e.y*j)
+				var q := Vector2(world.x,world.z)
+				if B.gravel(q)>.42 or B.on_bridge(q,7.14):
+					return "산길과 진입로는 비워 두세요"
+				if absf(B.level(q)-world.y)>.084:
+					return "바닥이 고르지 않아요"
 	for obstacle in fixed:
 		if layer<C.SOLID and obstacle[3]:
 			continue

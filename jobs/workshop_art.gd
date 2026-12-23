@@ -82,7 +82,7 @@ func init(rig):
 			hinge(r.beam,v(0,-0.245,-0.522),r.bucket,v(0,0.396,-0.291),1.218,0.094)
 			if not r.fleet_model:
 				for s in [-1,1]:
-					b(r.bucket,Vector3(s*0.539,-0.068,-0.273),0.086,0.516,0.696,STEEL).rotation.x = 0.27
+					b(r.bucket,Vector3(s*0.539,-0.068,0.273),0.086,0.516,0.696,STEEL).rotation.x = -0.27
 		V.LADDER:
 			ladder()
 		V.SKYLIFT:
@@ -286,7 +286,8 @@ func fire():
 	c(r.column,-Z*0.466,0.179,1.551,color,X*PI/2)
 	c(r.column,-Z*1.239,0.231,0.358,INK,X*PI/2)
 	r.bucket = node(r.column,-Z*1.411)
-	stream("6fcbef")
+	spray = preload("res://jobs/water_jet.gd").new()
+	site.add_child(spray)
 
 func sweeper():
 	b(body,v(0,1.544,1.063),2.167,1.492,1.853,color,0.161)

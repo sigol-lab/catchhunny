@@ -155,7 +155,7 @@ func _draw():
 	draw_style_box(cap,Rect2(0,0,size.x,36))
 	label(Vector2(13,24),letter(unit),17,GOLD)
 	label(Vector2(35,24),R.M.TITLE[id],17,PAPER,182)
-	label(Vector2(221,24),"마을 Tab" if unit.street_plot else "지도 N",13,PAPER)
+	label(Vector2(221,24),"현장" if unit.street_plot else "출동",13,PAPER)
 	status_row(h-14)
 	if R.M.target_seconds(id):
 		label(Vector2(16,h-42),earnings(unit),15,ink,265)
@@ -195,5 +195,4 @@ func _draw():
 	var next: String = s.path.caption
 	if next.is_empty():
 		next = "현장 입구"
-	label(Vector2(46,y+8),next+"  ·  %d m"%ceili(s.path.remaining),14,SEA,163)
-	label(Vector2(216,y+8),"관리 Esc",13,SUB)
+	label(Vector2(46,y+8),next+"  ·  %d m"%ceili(s.path.remaining),14,SEA,230)

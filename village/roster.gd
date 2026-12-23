@@ -314,6 +314,7 @@ func take(g,p: int,choice: int):
 	g.votes = [-1,-1]
 	pins[p] = id
 	unit.street().assign(choice)
+	g.book.begin(id)
 	for pn in 2:
 		if not find_job(g,pins[pn]):
 			pins[pn] = id

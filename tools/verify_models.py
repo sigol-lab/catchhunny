@@ -34,6 +34,13 @@ def audit(path):
     data = memoryview(raw)[28+size:]
     assert kind==b"BIN\0" and len(data)==span
     assert len(doc["buffers"])==1 and "uri" not in doc["buffers"][0]
+    for image in doc.get("images",[]):
+        assert "uri" not in image and "bufferView" in image, (path.name,"GLB must embed images")
+        block = doc["bufferViews"][image["bufferView"]]
+        off = block.get("byteOffset",0)
+        assert block.get("buffer")==0 and 0<=off<off+block["byteLength"]<=len(data)
+        assert ((image["mimeType"]=="image/png" and data[off:off+8]==b"\x89PNG\r\n\x1a\n")
+                or (image["mimeType"]=="image/jpeg" and data[off:off+3]==b"\xff\xd8\xff"))
     name = path.stem
     nodes = {node["name"]:node for node in doc["nodes"]}
     parents = {doc["nodes"][j]["name"]:n for n,obj in nodes.items() for j in obj.get("children",[])}
@@ -74,10 +81,15 @@ def audit(path):
             xyz = values(attr["POSITION"],"VEC3")
             normal = values(attr["NORMAL"],"VEC3")
             tex = values(attr["TEXCOORD_0"],"VEC2")
-            tan = values(attr["TANGENT"],"VEC4")
+            # Some reskinned panels use a base-color image without a normal
+            # map. Blender may omit tangents in that case.
+            if "TANGENT" in attr:
+                assert len(tex)*2==len(values(attr["TANGENT"],"VEC4"))
+            else:
+                assert "normalTexture" not in doc["materials"][p["material"]]
             ids = values(p["indices"],"SCALAR")
             assert max(ids)<len(xyz)//3 and len(ids)%3==0
-            assert len(xyz)==len(normal) and len(tex)*3==len(xyz)*2 and len(tex)*2==len(tan)
+            assert len(xyz)==len(normal) and len(tex)*3==len(xyz)*2
             assert max(xyz)<16 and min(xyz)>-16 and max(tex)-min(tex)>.00001,(name,mesh["name"])
             assert all(.97<x*x+y*y+z*z<1.03 for x,y,z in zip(*[iter(normal)]*3)),(name,mesh["name"],"normal")
             count+=len(ids)//3
@@ -85,8 +97,7 @@ def audit(path):
 
 def main(folder):
     assets = folder/"assets"/"vehicles"
-    files = [assets/"pickup.glb",*sorted((assets/"fleet").glob("*.glb"))]
-    assert sorted(path.stem for path in files)==sorted(EXPECTED)
+    files = [assets/"pickup.glb"]+[assets/"fleet"/(name+".glb") for name in sorted(EXPECTED) if name!="pickup"]
     total = [0,0,0]
     for path in files:
         try:

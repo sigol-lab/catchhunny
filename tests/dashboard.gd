@@ -142,7 +142,7 @@ func start():
 	press("jack")
 	press("wheel")
 	press("jack")
-	check(not c.flat and c.fuel==100 and not g.cab_damage,"service complete")
+	check(not c.flat and c.fuel==1.0 and not g.cab_damage,"service complete")
 	var old: Vector3 = g.truck.position
 	press("push")
 	await frames(15)

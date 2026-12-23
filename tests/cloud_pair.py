@@ -1,0 +1,73 @@
+"""Real two-process, two-account Supabase test. Opt-in, requires disposable accounts."""
+import os
+import sys
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def pair(godot,handles,password,swap,create=False,internet=False,extra=()):
+    project=Path(os.environ.get('CH_TEST_PROJECT',ROOT)).resolve()
+    script=str(ROOT/'tests/cloud_pair.gd') if project!=ROOT else 'res://tests/cloud_pair.gd'
+    with tempfile.TemporaryDirectory(prefix="ch-cloud-") as temp:
+        path=Path(temp)
+        invite=path/"code"
+        procs=[]
+        logs=[]
+        try:
+            for n,role in enumerate(("host","guest")):
+                log=path/(role+".log")
+                logs.append(log)
+                cmd=[str(godot).replace('_console.exe','.exe'),"--headless","--path",str(project),"--log-file",str(log),"--script",script,
+                     "--","--test-accounts","--"+role,*extra]
+                if create: cmd+=["--create"]
+                if swap: cmd+=["--swap"]
+                if internet: cmd+=["--internet"]
+                env=dict(os.environ,CH_TEST_INVITE=str(invite),CH_TEST_HANDLE=handles[n^int(swap)],CH_TEST_PASSWORD=password)
+                procs.append(subprocess.Popen(cmd,cwd=project,env=env,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),
+                                              stdout=subprocess.DEVNULL))
+                if n==0:
+                    start=time.monotonic()
+                    while not invite.is_file() or invite.stat().st_size<24:
+                        if procs[0].poll() is not None or time.monotonic()-start>36:
+                            raise RuntimeError(f"host not ready {procs[0].poll()}")
+                        time.sleep(.12)
+            start=time.monotonic()
+            while any(p.poll() is None for p in procs):
+                if time.monotonic()-start>(230 if "--delivery" in extra else 160 if "--rejoin" in extra else 95) or any(p.poll() not in (None,0) for p in procs):
+                    raise RuntimeError("pair stopped")
+                time.sleep(.2)
+            if any(p.returncode for p in procs):
+                raise RuntimeError("client failed")
+            if list(path.glob('*.json')):
+                raise RuntimeError("unexpected offline file")
+        finally:
+            for p in procs:
+                if p.poll() is None:
+                    p.terminate()
+                    p.wait(8)
+            failed=False
+            for log in logs:
+                if not log.exists(): continue
+                s=log.read_text('utf8',errors='replace')
+                if 'ERROR:' in s or 'FAIL' in s or 'PASS cloud client clean shutdown' not in s:
+                    failed=True
+                    print(s[-1600:],flush=True)
+                else:
+                    print(*(x for x in s.splitlines() if x.startswith("PASS")),sep='\n',flush=True)
+            if failed:
+                raise RuntimeError('cloud test failed')
+
+
+if __name__=="__main__":
+    crew=os.environ["CH_TEST_CREW"].split(",")
+    password=os.environ.pop("CH_TEST_PASSWORD")
+    # The dealer test opens a third session after a free repaint.
+    for reverse in [False,True]:
+        pair(sys.argv[1],crew,password,reverse,"--create" in sys.argv and not reverse,
+             "--internet" in sys.argv,[a for a in sys.argv[2:] if a not in ("--create","--internet")])
+    if "--dealer" in sys.argv:
+        pair(sys.argv[1],crew,password,False,False,"--internet" in sys.argv,["--dealer","--check-colors"])

@@ -11,12 +11,29 @@ const PRICES := [480,0,960,0,1400,1560,1150,430,810,210,100,550,-1,
 const BONUS := (1<<1)|(1<<3)
 const MAXIMUM := ((1<<25)-1)^(1<<12)
 const INITIAL := [BONUS,3,1]
+# Persist the swatch number per owned model. Zero restores the original GLB.
+const COLORS := ["","dc5146","ff9559","ffca41","77bb76","39baa6","398fdd","9975d8","f18ba6","fff7dd","364153"]
+const FINISHES := ["출고색","체리","살구","해바라기","새싹","민트","하늘","라일락","딸기우유","크림","차콜"]
 const TITLE := ["작은 짐 · 뒷자리 접기","짐칸 · 뒷문","후방 리프트","포크 승강 · 기울기",
 	"붐 · 암 · 버킷","후크 · 전자석","윈치 · 데크","골목길 주행","트레일러 · 제설날","깃발 표시","밀기 · 올라타기","회전날","",
 	"바구니 · 신축","승강 · 돌출","퍼 올리기","적재함 기울이기","슈트 · 타설","물대포 · 급수","회전솔 · 흡입","진동 · 강약","삽날 · 각도","선회 · 집기","회전 · 굴착","호퍼 · 압축"]
 
 static func legal(k: int) -> bool:
 	return k>=0 and k<PRICES.size() and PRICES[k]>=0
+
+static func valid_colors(value: Variant,keys:=MAXIMUM) -> bool:
+	if not value is Dictionary or value.size()>PRICES.size()-1:
+		return false
+	for id in value:
+		if not id is String or id.length()>2 or not id.is_valid_int() or id!=str(int(id)):
+			return false
+		var n := int(id)
+		var shade = value[id]
+		if not legal(n) or not (keys&(1<<n)) or not (shade is float or shade is int):
+			return false
+		if not is_finite(shade) or shade<1 or shade>=COLORS.size() or shade!=int(shade):
+			return false
+	return true
 
 static func clean(value: Variant) -> Array:
 	if not value is Array or value.size()!=3:

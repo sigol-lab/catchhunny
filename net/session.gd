@@ -7,6 +7,7 @@ signal waiting_again
 signal left(reason: String)
 signal book_changed
 var link := RoomLink.new()
+var cloud
 var my := 0
 var calendar := preload("res://village/calendar.gd").new()
 var started := false
@@ -39,6 +40,19 @@ const Visit = preload("res://village/visit.gd")
 var visit := Visit.new()
 var roster := preload("res://village/roster.gd").new()
 
+func decorate() -> void:
+	super.decorate()
+	# A moving contract represents the delivered vehicle with its larger
+	# cargo body. Keep its selected finish across purchases and reconnects.
+	if not starter_model or not is_instance_valid(parked_town) or hub:
+		return
+	for idx in parked_town.working:
+		if idx in [village.Fleet.FIRST,village.Fleet.FIRST+1] and parked_town.working[idx]==truck:
+			var shade: int = village.color_for(parked_town.rigs[idx].kind)
+			if shade:
+				starter_model.set_finish(Color(village.Fleet.COLORS[shade]))
+			break
+
 func current(p: int):
 	return roster.owner(self,p)
 
@@ -65,6 +79,8 @@ func configure_work(next: int, view_only: bool) -> void:
 	calendar.needs_render = true
 	visit.before(self,next)
 	if not view_only:
+		if book.cloud and my==0:
+			book.begin(next)
 		legacy_batch = false
 		# Rotate through all six designs across two three-car orders.
 		second_fleet = next in [Job.BIG_WASH,Job.RESTORE,Job.SCRAP] and ((round_id/2)%2==1)
@@ -182,7 +198,10 @@ func init_link() -> void:
 	link.packet.connect(on_packet)
 
 func open_room(is_host: bool, text: String) -> void:
-	if started:
+	if not cloud and "--smoke" not in OS.get_cmdline_user_args():
+		left.emit("session")
+		return
+	if started or (cloud and (not cloud.token or cloud.finishing)):
 		return
 	my = 0 if is_host else 1
 	online = false
@@ -201,7 +220,9 @@ func open_room(is_host: bool, text: String) -> void:
 		if isolated.is_empty() or not isolated.is_absolute_path():
 			isolated = "user://"
 		book.path = isolated.path_join("test_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()])
-	if is_host:
+	if cloud:
+		book.writable = false
+	elif is_host:
 		book.load_book()
 		book.calendar = calendar
 	calendar.restore(book.data.get(calendar.KEY,0.0))
@@ -209,11 +230,12 @@ func open_room(is_host: bool, text: String) -> void:
 	var args := OS.get_cmdline_user_args()
 	var practice := "--smoke" in args and not "--scenario=move20" in args
 	var start := Job.VILLAGE
-	legacy_test = "--smoke" in args and not ("--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args or "--scenario=split" in args or "--scenario=parallel" in args)
+	var street_test := "--scenario=rural" in args or "--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args or "--scenario=split" in args or "--scenario=parallel" in args
+	legacy_test = "--smoke" in args and not street_test
 	if "--scenario=machines" in args and "--smoke" in args:
 		start = Job.MACHINES
 		practice = false
-	if "--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args or "--scenario=split" in args or "--scenario=parallel" in args:
+	if street_test:
 		practice = false
 	if "--scenario=move20" in args or "--scenario=home" in args:
 		start = Job.HOME if "--scenario=home" in args else Job.BIG_MOVE
@@ -222,7 +244,7 @@ func open_room(is_host: bool, text: String) -> void:
 		start = Job.IVY_MOVE if "--scenario=ivy" in args else Job.HILL_MOVE
 		practice = false
 	configure_work(start if is_host and not practice else Job.MOVE,true)
-	if is_host and job==Job.VILLAGE:
+	if is_host and not cloud and job==Job.VILLAGE:
 		shifts.restore_outbound(self)
 	sofa.freeze = true
 	save_error = false
@@ -230,8 +252,11 @@ func open_room(is_host: bool, text: String) -> void:
 	link.start(is_host,text)
 
 func leave_room(reason := "") -> void:
-	shifts.save_current(self)
-	calendar.flush(self)
+	if not cloud or (cloud.town and book.writable):
+		shifts.save_current(self)
+		calendar.flush(self)
+	if cloud:
+		cloud.finish()
 	calendar.restore(0.0)
 	link.close()
 	view.reset()
@@ -252,6 +277,35 @@ func leave_room(reason := "") -> void:
 func _exit_tree() -> void:
 	link.close()
 
+func start_play():
+	online = true
+	last_frame = Time.get_ticks_msec()
+	last_move = last_frame
+	last_sent = 0
+	last_input_ack = 0
+	view.reset()
+	target.clear()
+	syncing = false
+	guest_rows = []
+	expected_count = -1
+	sent_count = -1
+	unsent = 0
+	if my == 0:
+		fair.last_ticket[1] = -1
+		sofa.freeze = belted or finished or job!=Job.MOVE
+		physics_pause(false)
+		roster.pause(false)
+		if job==Job.CLEAN:
+			for j in items.size():
+				items[j].freeze = disposed[j] or j in held
+		calendar.transmit(self)
+		sync_book()
+		home.transmit()
+		village.transmit()
+		visit.transmit(self)
+		roster.transmit(self)
+	joined.emit()
+
 func on_packet(kind: String, body: PackedByteArray) -> void:
 	match kind:
 		"C":
@@ -259,34 +313,19 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				room_code = body.get_string_from_ascii()
 				invitation_ready.emit()
 		"+":
-			online = true
-			last_frame = Time.get_ticks_msec()
-			last_move = last_frame
-			last_sent = 0
-			last_input_ack = 0
-			view.reset()
-			target.clear()
-			syncing = false
-			guest_rows = []
-			expected_count = -1
-			sent_count = -1
-			unsent = 0
-			if my == 0:
-				fair.last_ticket[1] = -1
-				sofa.freeze = belted or finished or job!=Job.MOVE
-				physics_pause(false)
-				roster.pause(false)
-				if job==Job.CLEAN:
-					for j in items.size():
-						items[j].freeze = disposed[j] or j in held
-				calendar.transmit(self)
-				sync_book()
-				home.transmit()
-				village.transmit()
-				visit.transmit(self)
-				roster.transmit(self)
-			joined.emit()
+			if cloud:
+				cloud.peer_up()
+			else:
+				start_play()
+		"U":
+			if cloud:
+				cloud.receive(body)
 		"-":
+			if cloud:
+				cloud.peer_down()
+				if not online and my==0:
+					waiting_again.emit()
+					return
 			if my == 1:
 				leave_room("lost")
 			else:
@@ -333,6 +372,9 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 		"B","S":
 			if my==1 and online:
 				roster.receive(self,kind,body)
+		"Y":
+			if my==1 and online and street():
+				street().traffic.receive(body)
 		"Z":
 			if my==1 and online and street():
 				street().pets.receive(body)
@@ -359,6 +401,8 @@ func sync_book(recent_only:=0) -> void:
 		home.space.apply(home.layout)
 	book_changed.emit()
 	if online and my==0:
+		if cloud and cloud.pending_money():
+			return
 		var count: int = book.data.rows.size()
 		# Transactions are always prepended. New entries can travel while
 		# the older pages are being sent, without restarting the transfer.
@@ -434,6 +478,11 @@ func receive_book(payload: PackedByteArray) -> void:
 func receive_world(body: PackedByteArray) -> void:
 	if body.size()<=110000:
 		var d = JSON.parse_string(body.get_string_from_utf8())
+		if d is Dictionary and d.get("type")=="pump":
+			var town = current(my).street()
+			if town and d.get("x") is float and d.get("z") is float and absf(d.x)<MountainRoad.EXTENT.x and absf(d.z)<MountainRoad.EXTENT.y:
+				town.goal = Vector3(d.x,0,d.z)
+			return
 		if d is Dictionary and d.get("type")=="calendar":
 			if my==1:
 				calendar.receive(d)
@@ -447,7 +496,7 @@ func receive_world(body: PackedByteArray) -> void:
 		if d is Dictionary and d.get("type")=="fair":
 			fair.receive(d)
 			return
-		if d is Dictionary and d.get("type") in ["town","tile","v_note"]:
+		if d is Dictionary and d.get("type") in ["town","tile","v_note","vehicle_colors"]:
 			village.receive(self,d)
 			return
 	home.receive(body)
@@ -766,6 +815,8 @@ func simulate(dt: float) -> void:
 			link.send("F",live_frame())
 			if street() and Engine.get_physics_frames()%6==0:
 				link.send("Z",street().pets.packet())
+				if Engine.get_physics_frames()%12==0:
+					link.send("Y",street().traffic.packet())
 			if parked_town and online:
 				link.send("T",visit.live_packet(self))
 			roster.transmit(self)

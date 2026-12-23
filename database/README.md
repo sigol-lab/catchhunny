@@ -1,0 +1,55 @@
+# Catch hunny 0.20 온라인 데이터 운영
+
+마을은 **함께 들어온 두 게임 계정** 단위로, 앨범은 **개인 계정** 단위로 보관한다. 게임 서버는 Supabase 프로젝트 내 PostgreSQL 함수로 동작한다. 운동, 충돌, 작업 완료 판단은 방장 PC에서 계산하고 DB에서 결제와 기록을 확정한다. 게임 전용 로그인은 프로젝트 관리자 계정 및 Supabase Auth 사용자 목록과 별개다.
+
+## 잔액과 가계부 확인
+
+Supabase의 Table Editor에서 `hunny` 스키마를 선택한다. 운영자는 두 조회용 뷰를 열거나 SQL Editor에서 아래 쿼리를 실행한다. `player_a`와 `player_b`는 고정된 계정 순서다. 게임 속 따치와 뭉치는 이번 방의 역할에 따라 바뀐다.
+
+```sql
+select town, player_a, player_b, coins, transactions, saved_at_kst, room_active, fuel
+from hunny.wallet_overview
+order by saved_at_kst desc;
+
+select town, entry, paid_at_kst, player, title, change, balance
+from hunny.account_book
+order by paid_at_kst desc, entry desc
+limit 100;
+```
+
+- `wallets.coins`는 공용 잔액이고 `ledger`에는 거래를 추가할 때마다 담당 계정, 금액, 그 시점의 잔액을 남긴다. 잔액만 직접 고치면 거래 합계와 맞지 않게 된다.
+- `towns.state`에는 그 집의 보유 물품, 가구와 시설, 차고, 보유 모델별 차체 색상(출고색과 추가 색 10종), 차량별 연료, 달력, 출동과 현장 기록을 넣는다. 계정 식별자와 거래 이력은 별도 테이블에 둔다. 방장 PC는 입장할 때 DB에서 이 상태를 받아 두 플레이어에게 반영한다.
+- `backups`는 변경 직전 상태 12개, `daily`는 최근 저장일 기준 14일 안에 플레이한 각 날짜의 마지막 상태다. 둘 다 그 시점의 코인과 누적 거래 수를 함께 남긴다. 마을의 새 저장 때 오래된 기록을 정리한다. 동일 DB 안의 복구용 이력이며 프로젝트 전체 장애에 대비한 외부 백업은 별도로 관리한다.
+- 복원 검토 시 해당 방을 닫고 마을 ID, 버전, 저장 시각, 거래 수와 잔액을 함께 대조한다. 보유 자산이 결제와 엮여 있으므로 최신 잔액에 과거 마을 데이터만 덮어쓰면 안 된다. 게임은 불러올 수 없는 저장을 발견하면 연결을 중단하고 원본을 남긴다.
+- `preferences`와 `memories`는 개인용이다. 사진은 최대 2560×1440 안에 맞춘 WebP 이미지로 한 장당 2MiB, 계정당 64MiB까지 저장한다. 프레임과 날짜·시간·메모는 따로 기록한다. 호스트에게 타인의 원본이나 메모를 전달하지 않는다. 촬영 시각은 기기 현지 시각, 거래와 일별 백업은 한국 시각을 쓴다.
+
+## 새 프로젝트 설정
+
+1. Supabase의 SQL Editor에서 한 트랜잭션 안에 [game.sql](game.sql), [prices.sql](prices.sql), [album.sql](album.sql)을 순서대로 적용한다. 또는 아래처럼 `psql`에서 실행한다. DB 관리자 접속 정보는 로컬의 PostgreSQL 설정에만 둔다.
+2. [verify.sql](verify.sql)을 실행해 권한과 거래 합계를 확인한다. 현재 정상 결과는 열 순서대로 `14, 2, 0, 0, 8, 258, 0, 0, 0`이다. 첫 두 열은 RLS가 켜진 테이블 수와 운영용 뷰 수다. 게임은 공개 스키마의 RPC 8개만 사용한다. 마지막 세 값은 가계부 잔액 불일치, 공용 지갑 불일치, 지갑 누락 건수다.
+3. [net/service.gd](../net/service.gd)에 해당 프로젝트의 HTTPS 주소와 **publishable** 키만 설정한다. `hunny`는 API 노출 스키마에 추가하지 않는다. DB 비밀번호, 관리자 토큰, `service_role` 또는 비공개 키는 빌드와 저장소에 넣지 않는다. [Supabase API 키 안내](https://supabase.com/docs/guides/api/api-keys)
+4. 가격이나 시작 물품을 바꿨다면 Godot으로 [tools/prices.gd](../tools/prices.gd)를 실행해 SQL을 재생성한다. 구매자에게 적용할 버전과 DB 가격표를 맞춘다. 아래 검사 명령으로 차이를 탐지한다.
+
+```sh
+psql -v ON_ERROR_STOP=1 --single-transaction -f database/game.sql -f database/prices.sql -f database/album.sql
+psql -v ON_ERROR_STOP=1 -f database/verify.sql
+godot --headless --path . --script res://tools/prices.gd -- --check
+```
+
+## 로그인과 쓰기 순서
+
+- `ch_account`와 `ch_session`이 가입, 로그인, 로그인 유지와 로그아웃을 처리한다. 비밀번호 검증에는 pgcrypto bcrypt 비용 11을 사용한다. 최대 길이는 UTF-8 72바이트다. 아이디와 접속 출처별로 시도 횟수를 제한한다. 계정은 기기별로 최대 6개 세션을 가지며 세션 수명은 30일이다. 원본 세션 문자열은 DB에 저장하지 않는다. 게임 비밀번호 복구용 이메일을 받지 않으며 자동 찾기 기능은 없다.
+- Windows에서만 **로그인 유지**를 선택할 수 있다. `net/vault.py`는 세션을 Windows 자격 증명 관리자에서 다룬다. 게임 데이터와 비밀번호는 여기에 기록하지 않는다. 로그인 유지가 꺼져 있으면 세션 문자열은 메모리에서만 쓴다.
+- `ch_offer → ch_accept → ch_open`으로 두 사용자를 확인한다. 방에는 한 번만 쓸 수 있는 확인값만 전달한다. 계정 쌍을 정렬해 어느 쪽이 방을 열든 같은 마을을 고른다. 세 번째 계정으로 기존 방에 복귀할 수 없다. 중복 쓰기를 막기 위해 방을 연 세션 한 곳에 쓰기 권한을 준다.
+- `ch_open`은 마을과 최신 거래 256건을 보내고, 이전 거래는 `ch_history`로 읽는다. 방장은 29초 간격으로 쓰기 권한을 갱신한다. 마지막 갱신에서 110초가 지나면 새 방이 마을을 가져갈 수 있다. 중단된 방은 그 사이 다른 방이 열리지 않았을 때만 복귀한다.
+- `ch_commit`은 DB의 마을 행을 잠그고 세션, 쓰기 권한, 저장 버전과 요청 ID를 대조한다. 지갑, 장부, 연료, 재산 및 변경 이력은 한 트랜잭션으로 처리한다. 확인을 기다리는 동안 다음 거래는 메모리에 대기하고 같은 요청에 대한 응답이 끊기면 동일한 ID로 다시 보낸다. 일반 진행 저장은 연속분만 합치고 거래 순서는 유지한다.
+- 의뢰 수락과 단일 지급, 보유 물품과 유료 시설 추가, 차량 구입, 연료 증가, 잔액 부족 및 오락실 추첨을 서버에서 검사한다. 코인이나 장부를 세이브 JSON에 넣어서 직접 변경하는 요청은 거절한다. 주행 거리와 의뢰 성공 여부는 호스트가 보내므로 신뢰할 수 있는 두 사람의 협동 플레이를 전제로 한다. 금전 거래나 경쟁 서비스에 적용하려면 독립적인 서버 시뮬레이션이 필요하다.
+- `ch_album`은 세션 소유자의 사진, 메모, 액자와 설정만 다룬다. 편집과 삭제는 사진 버전까지 확인한다. 원본이 담긴 민감한 요청이나 세션 전문을 로그에 남기지 않는다.
+
+## 테스트
+
+[검증 기록](../docs/qa-0.20.md)을 참고한다. `tools/verify.py`의 시뮬레이션과 `tests/two_pcs.py`는 실제 계정과 독립된 테스트 데이터를 쓴다. 실데이터 연동 검사는 별도 테스트 프로젝트와 임시 계정에서만 실행한다.
+
+- [tests/cloud_api.py](../tests/cloud_api.py)의 `exercise(handles,password,create)`는 빈 마을을 가진 테스트 계정 3개로 가격, 중복 지급, 권한과 복구를 검사한다.
+- [tests/cloud_pair.py](../tests/cloud_pair.py)는 `CH_TEST_CREW`에 쉼표로 나눈 테스트 아이디 2개, `CH_TEST_PASSWORD`에 일회용 비밀번호를 받아 두 게임을 띄운다. `CH_TEST_PROJECT`로 소스 대신 별도 Windows 패키지를 선택할 수 있다. `--create --internet --delivery`는 소파 배송과 주유, `--create --internet --rejoin`은 세 번째 계정 거절과 기존 파트너 재참가를 검사한다. `--create --internet --parallel`은 이사와 세차를 동시에 진행하며 양쪽 현장과 미지급 상태가 복원되는지 검사한다. `--create --internet --dealer`는 두 사람이 고른 차종과 도장, 추가 도색과 결제 내역을 검사한다. `--create --internet --living`은 두 사람이 새 가구 10종씩을 구입해 배치하고, 수족관을 다시 칠하고, 그네에 함께 앉는 과정과 양쪽 도로 통행을 확인한다. 다섯 시나리오 모두 방장 교대를 확인한다. 각각 별도 계정 쌍을 준비한다.
+- [tests/online_album.gd](../tests/online_album.gd)는 별도 테스트 자격 증명으로 사진 업로드, 날짜와 메모 수정, 액자, 재로그인 및 삭제를 검사한다. 테스트 전용 계정과 마을은 검사 종료 후 소유자가 대상 계정을 확인하여 정리한다.

@@ -1,10 +1,13 @@
 extends RefCounted
 ## Navigation only. Clicking the legend or the paper leaves a local pin.
+const Fuel = preload("res://village/fuel.gd")
 const Fleet = preload("res://village/fleet.gd")
 const D = preload("res://village/directory.gd")
 const L = preload("res://village/layout.gd")
 const C = L.C
 const R = D.Roads
+const Drive = preload("res://village/drive_map.gd")
+const COUNTRY := Rect2(193,11,167,38)
 const TOGGLE := Rect2(382,11,158,38)
 const CLOSE := Rect2(552,11,102,39)
 const Surfaces = preload("res://village/surfaces.gd")
@@ -14,6 +17,8 @@ var winding := []
 const WIDE := Rect2(22,65,792,480)
 var regional := true
 var prefer_region := true
+var rural := false
+var prefer_rural := false
 var addresses := []
 var attention := -1
 var preview_trip := PackedVector2Array()
@@ -31,6 +36,8 @@ var street:
 		return g.roster.selected(g,g.my).street()
 
 func at(p: Vector2) -> Vector2:
+	if rural:
+		return Drive.at(p)
 	return WIDE.get_center()+p*SCALE if regional else VIEW.get_center()+p*1.75
 
 func caption(p: Vector2,s: String,size:=16,tint:=INK):
@@ -44,7 +51,8 @@ func slug(p: Vector2,s: String,tint: Color):
 
 func open_for(game):
 	var p: Vector2 = game.street().map_point(game.players[game.my].position)
-	regional = prefer_region or game.roster.busy(game) or not Rect2(-R.CORE,R.CORE*2).has_point(p)
+	rural = prefer_rural or R.Coast.Country.in_country(p)
+	regional = rural or prefer_region or game.roster.busy(game) or not Rect2(-R.CORE,R.CORE*2).has_point(p)
 
 func render(view,game):
 	map = view
@@ -54,15 +62,21 @@ func render(view,game):
 	attention = -1
 	map.draw_style_box(map.paper,Rect2(Vector2.ZERO,map.size))
 	caption(Vector2(25,39),"꿀바람 마을",23)
-	caption(Vector2(173,37),("T  ·  두 의뢰 길 안내 전환" if g.roster.count(g)==2 else "외곽 도로와 의뢰 현장") if regional else "주민 이름을 눌러 길 표시",15,TEAL)
+	map.draw_rect(COUNTRY,Color("b2613a" if rural else "32615d"))
+	caption(Vector2(218,36),"도심 · 의뢰" if rural else "외곽 드라이브",17,PAPER)
 	map.draw_rect(TOGGLE,TEAL)
-	caption(Vector2(402,36),"광장 확대   +" if regional else "마을 전체   −",17,PAPER)
+	caption(Vector2(402,36),"광장 확대   +" if regional else "도심 · 의뢰",17,PAPER)
 	caption(Vector2(574,39),"닫기  ×",18,TEAL)
+	if rural:
+		caption(Vector2(827,40),"쉬어 가는 곳",19,TEAL)
+		Drive.draw(self)
+		return
 	if regional:
 		draw_world()
 	else:
 		draw_centre()
 	overlays()
+	service_points()
 	legend()
 
 func draw_centre():
@@ -195,7 +209,7 @@ func draw_world():
 	for j in 508:
 		var world := Vector2(fposmod(211.71*j,2220.0)-1110, fposmod(j*146.74,1432.0)-716)
 		var p := at(world)
-		if R.Coast.contains(world):
+		if Geometry2D.is_point_in_polygon(world,R.Coast.shore):
 			if absf(world.x-62)>24:
 				fir(p,Color("6d9e75" if world.y<0 else "83b573"),3.92 if j%5 else 5.48)
 		else:
@@ -204,6 +218,19 @@ func draw_world():
 	shade(WIDE)
 	var core := Rect2(at(-R.CORE),2*R.CORE*SCALE)
 	map.draw_rect(core,Color("e3d293"))
+	# The bridge mouths stay visible on the larger city detail sheet.
+	for link in R.Coast.Country.crossed:
+		var begin := at(link[0])
+		var dir: Vector2 = link[2]
+		var tip := begin
+		for j in range(4,219,4):
+			if not WIDE.grow(-13.).has_point(begin+dir*j):
+				break
+			tip = begin+dir*j
+		if tip.distance_to(begin)>12.:
+			map.draw_line(begin,tip,Color("ab6540"),5.24,true)
+			map.draw_line(begin,tip,Color("ffe7a4"),3.32,true)
+			map.draw_colored_polygon(PackedVector2Array([tip+dir*6.1,tip-dir*4.8+dir.orthogonal()*5.43,tip-dir*4.8-dir.orthogonal()*5.43]),Color("b2613a"))
 	for curve in winding:
 		street_line(curve,3.36)
 	for lane in R.MERIDIANS+R.CENTRAL:
@@ -283,7 +310,7 @@ func draw_world():
 		caption(Vector2(28,569),R.address(id)+"    ·    "+R.M.TITLE[id],18,INK)
 		caption(Vector2(28,592),R.list_text(id),15,TEAL)
 	else:
-		caption(Vector2(28,569),"번지에 마우스를 올려 주소와 준비물을 확인해요",17,INK)
+		caption(Vector2(28,569),"T  ·  두 의뢰 길 안내 전환" if g.roster.count(g)==2 else "번지에 마우스를 올려 주소와 준비물을 확인해요",17,INK)
 		caption(Vector2(28,592),"목적지 클릭  ·  길 표시      마을 주민에게 말을 걸어 의뢰를 받아요",15,TEAL)
 
 func overlays():
@@ -302,9 +329,11 @@ func overlays():
 	if area.has_point(centre):
 		map.draw_circle(centre,10 if regional else 13,TEAL,true,-1,true)
 		caption(centre+Vector2(-7,5),"출",14,PAPER)
-		var tag := centre+Vector2(18,14) if regional else centre+Vector2(6,-32)
+		var tag := centre+Vector2(41,12) if regional else centre+Vector2(6,-32)
 		if regional and office==R.ANNEX:
 			tag = centre+Vector2(-57,-27)
+		if regional:
+			map.draw_line(centre+Vector2(0,-7),tag+Vector2(3,-12),TEAL,1.6,true)
 		var tag_box := Rect2(tag-Vector2(5,14),Vector2(70,20))
 		map.draw_rect(tag_box,TEAL)
 		caption(tag,"출동 창고",13,PAPER)
@@ -338,6 +367,32 @@ func overlays():
 		map.draw_circle(pt,7.9,INK,true,-1,true)
 		map.draw_circle(pt,6.0,Color(g.COATS[i]),true,-1,true)
 		map.draw_line(pt,pt+g.street().flat(actor.basis.z)*12,INK,2)
+
+func service_points():
+	var extent := WIDE if regional else VIEW
+	var origin: Vector2 = street.map_point(street.here(g.my))
+	for station in Fuel.list(g):
+		if rural!=R.Coast.Country.in_country(station[0]):
+			continue
+		var p := at(station[0])
+		if not extent.grow(-5).has_point(p):
+			continue
+		var radius := 7.7 if regional else 10.5
+		var tint := Color("b34d26" if not station[3] else "266d61")
+		map.draw_circle(p,radius+1.7,PAPER,true,-1,true)
+		map.draw_circle(p,radius,tint,true,-1,true)
+		var icon := p-Vector2(2.0,0.0)
+		map.draw_rect(Rect2(icon-Vector2(2.9,4.84),Vector2(5.81,9.68)),PAPER)
+		map.draw_rect(Rect2(icon-Vector2(2,3.82),Vector2(4,3.3)),tint)
+		map.draw_line(icon+Vector2(-3.66,4.7),icon+Vector2(3.66,4.7),PAPER,1.2)
+		map.draw_polyline(PackedVector2Array([p+Vector2(0,1),p+Vector2(2.8,1),
+			p+Vector2(2.8,3.1),p+Vector2(4.38,3.1),p+Vector2(4.38,-1.64),p+Vector2(2.4,-3.67)]),PAPER,1.13,true)
+		var area := Rect2(p-Vector2.ONE*(radius+2),Vector2.ONE*(radius+2)*2)
+		if area.has_point(map.get_local_mouse_position()):
+			var label := (p+Vector2(-54,-35)).clamp(extent.position,extent.end-Vector2(126,22))
+			map.draw_rect(Rect2(label,Vector2(126,22)),PAPER)
+			caption(label+Vector2(4,16),station[2],14,tint)
+		marks.append([area,p,Fuel.approach(station,origin)])
 
 func legend():
 	caption(Vector2(694,40),"마을 사람들",22)
@@ -385,7 +440,10 @@ func legend():
 		map.draw_circle(p,7,Color(g.COATS[i]))
 		caption(p+Vector2(13,5),g.CREW[i]+(" 나" if i==g.my else ""))
 	caption(Vector2(843,588) if regional else Vector2(906,574),"우클릭  ·  표시 해제",15,TEAL)
-	caption(Vector2(972,39),"Tab / N  지도",16,TEAL)
+	var pump_box := Rect2(968,15,129,34)
+	map.draw_rect(pump_box,Color("943b27") if pump_box.has_point(map.get_local_mouse_position()) else Color("c05a30"))
+	caption(pump_box.position+Vector2(13,23),"가까운 주유소",15,PAPER)
+	marks.append([pump_box,Vector2.INF,null])
 
 # Some adjacent gates are less than two marker diameters apart. A click
 # should always pick the nearest number, regardless of job ID or draw order.
@@ -413,16 +471,33 @@ func click(p: Vector2,button: int):
 	if CLOSE.has_point(p):
 		map.enlarged = false
 		return
+	if COUNTRY.has_point(p) or (rural and Drive.CITY.has_point(p)):
+		rural = not rural
+		prefer_rural = rural
+		regional = true
+		prefer_region = true
+		map.queue_redraw()
+		return
 	if TOGGLE.has_point(p):
+		rural = false
+		prefer_rural = false
 		regional = not regional
 		prefer_region = regional
 		map.queue_redraw()
 		return
 	for mark in marks:
-		if mark[0].has_point(p) or p.distance_to(mark[1])<14:
-			street.goal = D.point(mark[2])
+		if mark[0].has_point(p) or (mark[0].size.x>26 and p.distance_to(mark[1])<14):
+			var target: Vector2 = mark[2] if mark[2]!=null else Fuel.nearest(g.current(g.my),street.map_point(street.here(g.my))).point
+			street.goal = D.point(target)
 			map.enlarged = false
 			return
+	if rural:
+		if WIDE.has_point(p):
+			var location := (p-WIDE.get_center())/Drive.SCALE
+			if R.Coast.contains(location):
+				street.goal = D.point(location)
+				map.enlarged = false
+		return
 	if regional:
 		var selected := address_at(p)
 		for marker in addresses:

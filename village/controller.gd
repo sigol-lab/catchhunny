@@ -4,11 +4,13 @@ extends RefCounted
 ## money if the partner claims the last complimentary item in flight.
 const L = preload("res://village/layout.gd")
 const C = L.C
+const Fleet = preload("res://village/fleet.gd")
 signal reply(note: String,success: bool)
 signal changed
 var game
 var layout := L.empty()
 var parking := {}
+var vehicle_colors := {}
 var history := [[],[]]
 var index := L.new()
 
@@ -17,11 +19,13 @@ func reset():
 	index = L.new()
 	history = [[],[]]
 	parking.clear()
+	vehicle_colors = {}
 
 func prepare(g):
 	game = g
 	if g.my==0:
 		layout = g.book.data.get("village",L.empty())
+		vehicle_colors = g.book.data.get("vehicle_colors",{})
 	index = L.new()
 	index.index(layout.rows)
 
@@ -34,9 +38,18 @@ func offer(p: int,note: String,ok:=false):
 	elif game.online:
 		game.link.send("W",JSON.stringify({"type":"v_note","note":note,"ok":ok}).to_utf8_buffer())
 
+func color_for(model: int) -> int:
+	return int(vehicle_colors.get(str(model),0))
+
+func send_colors():
+	# One reliable message also covers the 22 models not present on the pads.
+	if game and game.my==0 and game.online:
+		game.link.send("W",JSON.stringify({"type":"vehicle_colors","colors":vehicle_colors}).to_utf8_buffer())
+
 func transmit():
 	if game and game.my==0 and game.online:
 		game.link.send("W",JSON.stringify({"type":"town","town":layout}).to_utf8_buffer())
+		send_colors()
 
 func publish(before: Array,after: Array):
 	index.index(layout.rows)
@@ -46,6 +59,12 @@ func publish(before: Array,after: Array):
 
 func receive(g,d: Dictionary):
 	game = g
+	if d.get("type")=="vehicle_colors":
+		if g.my==1 and Fleet.valid_colors(d.get("colors")):
+			vehicle_colors = d.colors
+			if active():
+				game.street().paint_bays()
+		return
 	if d.get("type")=="v_note":
 		if d.get("ok") is bool and d.get("note") is String and d.note.length()<115:
 			reply.emit(d.note,d.ok)
@@ -107,7 +126,7 @@ func commit(p: int,old: Array,row: Array,cost: int,note: String,undo:=false):
 	next.village = town
 	if game.parked_town and not game.finished:
 		game.shifts.store_visit(game,next,game.encode_state().hex_encode(),town.rev)
-	if not b.save(next):
+	if not b.save(next,{"kind":"town","id":row[L.KIND],"by":p} if cost else {}):
 		game.save_error = true
 		offer(p,"저장에 실패해 변경과 결제를 취소했어요")
 		return

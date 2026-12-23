@@ -17,7 +17,7 @@ var index := 0
 var torso: BoneAttachment3D
 var spikes := []
 var hearts := []
-var drops := []
+var squirt := preload("res://jobs/water_jet.gd").new()
 var watergun: Node3D
 var callsign := ""
 var coat := ""
@@ -141,10 +141,7 @@ func bind(g,d: Dictionary,i: int):
 	g.ball(watergun,Vector3(0,0.123,-0.139),Vector3(0.225,0.24,0.315),"4ac5ce")
 	g.box(watergun,Vector3(0,0,0.286),Vector3(0.138,0.139,0.184),GLOVE)
 	watergun.hide()
-	for j in 16:
-		var dot: Node3D = g.ball(root,Vector3.ZERO,Vector3(0.079,0.079,0.155),"73d9e9")
-		drops.append(dot)
-		dot.hide()
+	root.add_child(squirt)
 
 func details(g,d: Dictionary):
 	for side in [-1,1]:
@@ -460,12 +457,12 @@ func effects(g,n: int,t: float,a: float):
 			heart.scale = Vector3.ONE*maxf(0.013,sin(h*PI)*1.33*a)
 	watergun.visible = n==A.SQUIRT
 	watergun.position = Vector3(0.222,0.918,0.794)
-	for j in drops.size():
-		var spray: Node3D = drops[j]
-		var h := fposmod(t*2.89+j/16.0,1)
-		spray.visible = n==A.SQUIRT and h<t*2.98 and t<0.85+h*0.147
-		if spray.visible:
-			spray.position = watergun.position+Vector3(0.13*sin(j*2.51)*h,h*1.091-h*h*1.36+0.124*cos(j*3.4)*h,h*4.777+0.312)
+	squirt.hide()
+	if watergun.visible:
+		var tip := watergun.position+Z*0.38
+		var tail := clampf((t-0.85)/0.147,0,1)
+		var head := clampf(t*2.98,0,1)
+		squirt.direct(tip,tip+Z*4.71-Y*0.269,Vector3.ZERO,0.34,g.clock_time,false,0.61,tail,head)
 
 var sole := [Vector3.INF,Vector3.INF]
 var previous := Vector3.INF

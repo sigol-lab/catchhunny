@@ -141,15 +141,15 @@ func compile(parent: Node3D,chunk:=false,override: Material=null,span:=TILE,smal
 		if key.z>=16:
 			batch.visibility_range_end = 62.0
 			batch.visibility_range_end_margin = 6
-		elif chunk and span>TILE and key.z%8!=CUBE:
-			# Never cull the large ground or road strips by their midpoint.
-			# Lighter silhouettes keep the skyline; the bulky street furniture
-			# is visible for at least two of the largest blocks.
-			var distance_limit := 156.0
+		elif chunk and span>TILE:
+			# Centre-based culling must keep long bridge decks and the ground
+			# visible. Group lane paint with street furniture, not the skyline.
+			var box: bool = key.z%8==CUBE
+			var distance_limit := 312.0 if box else 156.0
 			for p in group:
 				var dims: Vector3 = p[1].basis.get_scale()
 				if dims.length_squared()>440:
-					distance_limit = 1200.0
+					distance_limit = 0.0 if box else 1200.0
 					break
 			batch.visibility_range_end = distance_limit
 			batch.visibility_range_end_margin = 13.0

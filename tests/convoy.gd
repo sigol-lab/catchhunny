@@ -13,8 +13,8 @@ var distances := [0.0,0.0]
 func _initialize():
 	call_deferred("run")
 
-func pilot(k: int):
-	var car = s.rigs[10+k]
+func pilot(k: int,slot: int=-1):
+	var car = s.rigs[10+k if slot<0 else slot]
 	var points: PackedVector2Array = routes[k]
 	var p: Vector2 = s.flat(car.position)
 	g.motion[k] = Vector2.ZERO
@@ -29,7 +29,7 @@ func pilot(k: int):
 	if left<(0.905 if last else 4.65):
 		next[k] += 1
 		if not last:
-			pilot(k)
+			pilot(k,slot)
 		return
 	var target := b-direction*maxf(0,left-7.67)
 	var gap := target-p

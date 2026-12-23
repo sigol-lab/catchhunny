@@ -10,7 +10,6 @@ var num := 0
 var origin := Vector3.ZERO
 var body: Node3D
 var face: Node3D
-var tag: Label3D
 var eyes := []
 var feet := []
 var hands := []
@@ -110,15 +109,10 @@ func create(site,i: int,profile:=[]):
 	else:
 		for j in 3:
 			ball(body,Vector3(0,0.124-j*0.166,0.435-j*0.009),Vector3.ONE*0.081,HONEY)
-	tag = field.sign_at(self,Vector3.UP*(2.73 if species=="bunny" else 2.475),friend_name,"533545",0.0063)
-	tag.outline_size = 14
-	tag.visibility_range_end = 24
 
 func setup_dealer(site,profile: Array):
 	create(site,-1,profile)
 	# A stationary attendant doesn't consume an extra networked walker slot.
-	tag.position = Vector3(0,3.6,0.55)
-	tag.visibility_range_end = 35
 	var key: Node3D = field.group(Vector3(0.02,-0.32,0.211),hands[1])
 	var rim := TorusMesh.new()
 	rim.inner_radius = 0.078
@@ -160,7 +154,17 @@ func live(t: float,dt: float):
 	if turn.length_squared()>0.0000002:
 		heading = lerp_angle(heading,atan2(turn.x,turn.z),minf(1,dt*5))
 	rotation.y = clampf(heading,-0.7,0.7) if num<0 else heading
-	var jaunty := sin(time*2.981)
+	pose(time,dist)
+
+# Through pedestrians follow the road, but share the residents' gait, blinking
+# and greeting. They never enter the quest-giver or dialogue arrays.
+func stroll_by(t: float,dt: float,speed: float,dist: float,metres: float):
+	walk = lerpf(walk,clampf(speed/.97,0,1),minf(dt*9.,1.))
+	pose(t*2.51+num*1.882,dist,metres*5.09+num)
+
+func pose(time: float,dist: float,step: float=-1.):
+	var phase := time*2.981 if step<0 else step
+	var jaunty := sin(phase)
 	body.position.y = 0.698+0.026*sin(time)+0.07*walk*absf(jaunty)
 	body.rotation.z = 0.021*sin(time*0.821)+jaunty*0.063*walk
 	face.rotation.z = 0.049*cos(time*0.597)+0.06*float(dist<4)
@@ -171,9 +175,6 @@ func live(t: float,dt: float):
 		ears[i].rotation.z = -s*(0.24+0.123*sin(time*(1.32+0.31*i)))
 		eyes[i].scale.y = 0.093 if fposmod(time,8.96)<0.302 else 1.0
 		feet[i].position.z = 0.064+walk*jaunty*s*0.197
-		feet[i].position.y = 0.199+maxf(0,s*walk*cos(time*2.981))*0.131
+		feet[i].position.y = 0.199+maxf(0,s*walk*cos(phase))*0.131
 		hands[i].rotation.x = -0.219+walk*jaunty*s*0.547
 		hands[i].rotation.z = s*(0.303+0.073*sin(time)+wave*(1.83+0.331*cos(time*5.11)))
-	var d := global_position.distance_to(field.actor(field.game.my).position)
-	tag.text = ("●  " if d<Directory.TALK else "")+friend_name
-	tag.visible = d<32.0 if num<0 else d<20.6

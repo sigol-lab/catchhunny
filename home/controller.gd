@@ -11,8 +11,14 @@ var editor := Layout.new()
 var seated := [-1,-1]
 var seat_side := [0,0]
 var image_path := ""
+var online_photo: Image
 signal replied(text: String, ok: bool)
 signal changed
+
+func display(image: Image):
+	online_photo = image
+	if space:
+		space.show_photo(image)
 
 func reset() -> void:
 	layout = Layout.initial()
@@ -45,7 +51,9 @@ func enter(g) -> void:
 		space = Space.new()
 		g.add_child(space)
 		space.setup(g)
-		if image_path!="":
+		if online_photo:
+			space.show_photo(online_photo)
+		elif image_path!="":
 			space.photo(image_path)
 	space.enable(true)
 	space.apply(layout)
@@ -106,13 +114,13 @@ func sit(i: int) -> bool:
 	var side := 0
 	for uid in space.pieces:
 		var k: int = space.rows[uid][Layout.KIND]
-		if k not in [0,2,14,16,38]:
+		if k not in Layout.SEATS:
 			continue
 		var thing: Node3D = space.pieces[uid]
-		for s in ([0] if k in [2,14] else [-1,1]):
+		for s in ([0] if k in Layout.SINGLE else [-1,1]):
 			if seated[1-i]==uid and seat_side[1-i]==s:
 				continue
-			var at := thing.to_global(Vector3(s*0.51,0,0.28))
+			var at := thing.to_global(Vector3(s*0.51,0,0.79 if k==42 else 0.28))
 			var dist := at.distance_to(body.position)
 			if dist<nearest:
 				var ray := PhysicsRayQueryParameters3D.create(body.position+Vector3.UP*1.15,at+Vector3.UP*1.16,1|2)
@@ -176,19 +184,37 @@ func tick(dt: float) -> void:
 		if seated[i]<0:
 			game.walk(i,dt)
 			continue
-		var uid: int = seated[i]
-		var piece: Node3D = space.pieces[uid]
-		var kind: int = space.rows[uid][Layout.KIND]
-		var pose := Vector3(seat_side[i]*0.51,0.29,0.31)
-		if kind==16:
-			pose.y = 0.57
-		elif kind==14:
-			pose.y = 0.51
-		var player: Node3D = game.players[i]
-		player.global_position = piece.to_global(pose)
-		player.rotation.y = piece.rotation.y
+		attach_rider(i)
+
+# Reliable furniture edits may trail the player datagram. Until the piece
+# arrives, the guest keeps its normal player interpolation as a fallback.
+func attach_rider(i: int) -> bool:
+	if not space or not space.pieces.has(seated[i]):
+		return false
+	var uid: int = seated[i]
+	var piece: Node3D = space.pieces[uid]
+	var kind: int = space.rows[uid][Layout.KIND]
+	var pose := Vector3(seat_side[i]*0.51,0.29,0.31)
+	if kind==42:
+		pose = Vector3(seat_side[i]*.51,.53,.85)
+	elif kind==43:
+		pose = Vector3(0,.218,.19)
+	elif kind==60:
+		var pivot := Vector3.UP*2.157
+		pose.y = .35
+		pose = pivot+(pose-pivot).rotated(Vector3.RIGHT,space.Art.Collection.swing_angle(game.calendar.seconds,true))
+	elif kind==16:
+		pose.y = 0.57
+	elif kind==14:
+		pose.y = 0.51
+	var player: Node3D = game.players[i]
+	player.global_position = piece.to_global(pose)
+	player.rotation.y = piece.rotation.y
+	return true
 
 func animate() -> void:
+	for uid in space.moving:
+		space.Art.Collection.pose(space.moving[uid],game.calendar.seconds,uid in seated)
 	for i in 2:
 		if seated[i]<0:
 			continue

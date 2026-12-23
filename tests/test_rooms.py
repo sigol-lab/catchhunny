@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from net.room import Invite, RoomError, Room, frame, read_frame, RELAYS, U32, valid_game
+from net.room import Invite, RoomError, Room, frame, read_frame, RELAYS, U32, valid_game, valid_reliable
 
 
 class Invitations(unittest.TestCase):
@@ -22,10 +22,19 @@ class Invitations(unittest.TestCase):
 
     def test_pre_island_room_reports_version(self):
         for machine in (Invite(os.urandom(12), RELAYS[0]), Invite(os.urandom(12), ip="127.0.0.1")):
-            with patch("net.room.HOST", 0xC0), patch("net.room.DIRECT", 0xCF):
-                legacy = machine.code()
-            with self.assertRaisesRegex(RoomError, "version"):
-                Invite.parse(legacy)
+            for previous in (0xC0, 0xD0):
+                with patch("net.room.HOST", previous), patch("net.room.DIRECT", previous+15):
+                    legacy = machine.code()
+                with self.assertRaisesRegex(RoomError, "version"):
+                    Invite.parse(legacy)
+
+    def test_ticket_envelopes(self):
+        for host in (True, False):
+            self.assertTrue(valid_reliable(b"UC"+b"1"*64,host))
+            self.assertTrue(valid_reliable(b"UOK",host))
+            for bad in (b"X",b"U",b"U"+b"5"*100):
+                self.assertFalse(valid_reliable(bad,host))
+                self.assertFalse(valid_game(bad,host))
 
     def test_reports(self):
         self.assertTrue(valid_game(b"M" + bytes(16), False))
@@ -34,6 +43,10 @@ class Invitations(unittest.TestCase):
         self.assertTrue(valid_game(b"F" + bytes(1079), True))
         self.assertFalse(valid_game(b"F" + bytes(1080), True))
         self.assertFalse(valid_game(b"F" + bytes(248), False))
+        self.assertTrue(valid_game(b"Y" + bytes(244), True))
+        self.assertFalse(valid_game(b"Y" + bytes(244), False))
+        self.assertFalse(valid_game(b"Y" + bytes(243), True))
+        self.assertFalse(valid_game(b"Y" + bytes(245), True))
         self.assertTrue(valid_game(b"T" + bytes(860), True))
         self.assertFalse(valid_game(b"T" + bytes(860), False))
         self.assertFalse(valid_game(b"T" + bytes(861), True))

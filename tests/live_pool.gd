@@ -45,6 +45,10 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 			advance(3)
 		3:
 			if desk.pick==(4 if p else 13) and age>0.21:
+				click(g,desk.swatches[6 if p else 7].get_global_rect().get_center())
+				advance(10)
+		10:
+			if age>0.18 and desk.selection==(6 if p else 7):
 				click(g,Vector2(853 if p else 1059,512))
 				advance(4)
 		4:
@@ -52,7 +56,8 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				click(g,Vector2(973,612))
 				advance(5)
 		5:
-			if machine.kind==(4 if p else 13) and s.revisions==[1,1] and g.book.data.cash==900 and desk.pending==0:
+			if machine.kind==(4 if p else 13) and s.revisions==[1,1] and g.book.data.cash==900 and desk.pending==0 and s.rigs[8].finish_id==6 and s.rigs[9].finish_id==7:
+				print("PASS 2PC shared blue digger and lilac ladder")
 				desk.close()
 				advance(6)
 		6:

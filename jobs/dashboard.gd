@@ -14,6 +14,8 @@ var buttons := {}
 var held := false
 var seconds := 0.0
 var current
+var quote := {}
+var navigate: Button
 var visit := -1
 var inside := false
 
@@ -25,6 +27,11 @@ func setup(game):
 	g.btn(menu,"닫기  E",358,13,96,close)
 	values = g.label_at(menu,"",21,53,16,"8b4a31")
 	note = g.label_at(menu,"",21,375,15,"754631")
+	note.size.x = 431
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	navigate = g.btn(menu,"",20,364,433,find_pump)
+	navigate.add_theme_font_size_override("font_size",15)
+	navigate.hide()
 	for row in SLOTS.size():
 		var line: Array = SLOTS[row]
 		var w := int(440/line.size())
@@ -79,7 +86,20 @@ func close():
 	if menu:
 		menu.hide()
 
+func find_pump():
+	if not current or quote.is_empty() or not quote.point.is_finite():
+		return
+	var town = g.current(g.my).street()
+	if town:
+		town.goal = Vector3(quote.point.x,0,quote.point.y)
+		town.path.update(town,g.my)
+	close()
+
+func action(key: String) -> String:
+	return "rescue" if key=="refill" and not quote.get("here",false) else key
+
 func select(key: String):
+	key = action(key)
 	if menu.visible and current and current.allow(g.current(g.my),g.my,key):
 		g.request("dash/%d/%d/%d/%s"%[visit,current.id(),int(inside),key])
 		if key=="push":
@@ -117,7 +137,12 @@ func caption(key: String) -> String:
 				return "리프트 올리기" if r.open else "리프트 내리기"
 			return "적재함 닫기" if r and r.open else "적재함 열기"
 		"hood": return "보닛 닫기" if c.service else "보닛 열기"
-		"refill": return "비상 주유"
+		"refill":
+			if not quote.here:
+				return "비상 주유"
+			if c.reserve()>=1001:
+				return "주유 완료"
+			return "주유  %d 코인"%quote.units if quote.units else "잔액 부족"
 		"repair": return "유리 교체"
 		"jack": return "잭 내리기" if c.raised else "잭 올리기"
 		"wheel": return "타이어 교체"
@@ -135,8 +160,9 @@ func update():
 	var r = c.rig
 	var drive: bool = c.pilot(g.current(g.my))==p
 	heading.text = (r.NAMES[r.kind] if r else "중고트럭")+"   ·   "+("운전석" if drive else "조수석" if inside else "외부 정비")
-	values.text = "%s   %d km/h    연료 %d%%   %s"%[c.GEARS[c.gear],roundi(absf(c.speed_now(g.current(g.my)))*3.6),ceili(c.fuel),c.label() if c.label()!=c.GEARS[c.gear] else ""]
-	var occupied: bool = c.pilot(g.current(g.my))>=0
+	values.text = "%s   %d km/h    연료 %.1f%%   %s"%[c.GEARS[c.gear],roundi(absf(c.speed_now(g.current(g.my)))*3.6),(c.reserve()-1)*0.1,c.label() if c.label()!=c.GEARS[c.gear] else ""]
+	quote = c.pump.quote(g.current(g.my),c)
+	var occupied: bool = c.pilot(g.current(g.my))>=0 or (r!=null and r.rider>=0)
 	var glass: bool = not c.doors.is_empty()
 	for key in buttons:
 		var b: Button = buttons[key]
@@ -152,7 +178,7 @@ func update():
 			b.position.y = 91 if line==2 else 145 if line==5 else 199 if line==6 else 253
 		else:
 			b.position.y = 92+line*54
-		b.disabled = not c.allow(g.current(g.my),p,key)
+		b.disabled = not c.allow(g.current(g.my),p,action(key))
 		b.text = caption(key)
 		var chosen: bool = line==1 and key==SLOTS[1][c.gear]
 		b.get_theme_stylebox("normal").bg_color = Color("b85532" if chosen else "226b64")
@@ -166,9 +192,24 @@ func update():
 		if c.raised or c.service or c.fuel<=0.0 or c.flat:
 			note.text = "둘 다 내린 뒤 차 옆에서 E를 길게 누르면 정비할 수 있어요."
 		elif drive:
-			note.text = "정차 후 변속    ·    전진 W    후진 S\n자동은 양방향으로 달려요.  N에서 내려 차를 밀 수 있어요."
+			note.text = "정차 후 변속\n자동은 양방향으로 달려요.  N에서 내려 차를 밀 수 있어요."
 		else:
 			note.text = "오른쪽 창을 열거나 둘이 들을 음악을 골라 보세요."
 	else:
 		note.text = "두 사람이 내리면 정비할 수 있어요." if occupied else "중립에서 앞뒤로 밀 수 있어요.  타이어 교체 전에는 잭을 올려요."
-	menu.size.y = 434 if inside else 358
+	navigate.visible = quote.point.is_finite() and not quote.here
+	if navigate.visible:
+		navigate.text = "가까운 "+quote.name+"   ·   %d m     길 안내"%ceili(quote.metres)
+		navigate.position.y = 421 if inside else 377
+	if not occupied and not inside:
+		if quote.here:
+			note.text = "%s  ·  공용 %d 코인\n1%%당 1코인으로 계산하고 소수점은 올림해요."%[quote.name,g.book.data.cash]
+			if quote.units>0 and quote.units*10<1001-c.reserve():
+				note.text = "%s  ·  공용 %d 코인\n잔액에 맞춰 %d%%만 주유해요."%[quote.name,g.book.data.cash,quote.units]
+		elif quote.more:
+			note.text = "비상 주유  ·  %.1f%%까지만 무료로 채워요.\n다시 탑승한 뒤 시동을 걸어 주세요."%quote.goal
+		elif c.fuel<12:
+			note.text = "비상 주유는 연료가 0.5% 이하이고\n가까운 주유소까지 갈 수 없을 때만 가능해요."
+	if inside and drive and quote.here:
+		note.text = "%s  ·  정차한 뒤 차에서 내려 주유할 수 있어요."%quote.name
+	menu.size.y = (484 if inside else 439) if navigate.visible else (434 if inside else 381)

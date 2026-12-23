@@ -10,7 +10,12 @@ const BENEFITS := {
 	31:"설치 효과   운반 중 손을 더 오래 유지",
 	32:"J에서 고른 내 사진을 액자에 표시",
 	33:"설치 효과   방지턱 충격 완화",
-	34:"설치 효과   물탱크 용량 50% 증가"}
+	34:"설치 효과   물탱크 용량 50% 증가",
+	41:"둘이 옆에 앉을 수 있어요.",42:"발치에 나란히 앉을 수 있어요.",43:"폭신한 1인용 자리예요.",
+	44:"저녁에는 난롯불이 주변을 밝혀요.",45:"가구 아래에도 깔 수 있어요.",
+	46:"저녁에는 은은한 달빛이 켜져요.",47:"저녁에는 물빛 조명이 켜져요.",
+	48:"시선을 가려 방을 나눌 수 있어요.",57:"저녁에는 화면이 파랗게 빛나요.",
+	60:"둘이 나란히 앉는 그네예요."}
 var active := false
 var inventory: Panel
 var header: Panel
@@ -68,10 +73,11 @@ func setup(game) -> void:
 	total = g.label_at(inventory,"",20,59,17,"267465")
 	small(inventory,"돌아가기",184,17,103,38,close)
 	for i in L.GROUPS.size():
-		var b := small(inventory,L.GROUPS[i],13+56*i,104,54,36,category.bind(i),12)
+		var first := i<5
+		var b := small(inventory,L.GROUPS[i],13+56*i if first else 13+141*(i-5),91 if first else 131,54 if first else 137,34,category.bind(i),13 if first else 15)
 		tabs.append(b)
 	for j in 11:
-		var b := small(inventory,"",17,155+36*j,272,32,choose.bind(j))
+		var b := small(inventory,"",17,176+34*j,272,31,choose.bind(j))
 		buttons.append(b)
 	message = g.label_at(inventory,"",18,562,15,"9c4936")
 	message.size = Vector2(274,48)
