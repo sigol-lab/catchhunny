@@ -57,7 +57,15 @@ static func inside(a: Array) -> bool:
 	var e := extent(a)
 	var v := Vector2.RIGHT.rotated(-yaw(a))
 	var corners := point(a).abs()+v.abs()*e.x+v.orthogonal().abs()*e.y
-	return corners.x<Town.LIMIT.x-0.4 and corners.y<Town.LIMIT.y-0.4
+	if corners.x>=Town.LIMIT.x-0.4 or corners.y>=Town.LIMIT.y-0.4:
+		return false
+	if corners.x<=692 and corners.y<=470:
+		return true
+	for x in [-1,1]:
+		for z in [-1,1]:
+			if not Town.Roads.Coast.contains(point(a)+v*(x*(e.x+0.4))+v.orthogonal()*(z*(e.y+0.4))):
+				return false
+	return true
 
 static func intersects(center: Vector2,half: Vector2,angle: float,other: Vector2,e: Vector2,r: float) -> bool:
 	# Four axes suffice for two rotated rectangles. Allow shared edges.

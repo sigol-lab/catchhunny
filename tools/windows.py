@@ -20,28 +20,49 @@ def digest(path):
         return sha.hexdigest()
 
 
-def icon():
-    """A pair of honey-yellow and blue bears on the taskbar."""
+def icon(art):
+    """Use the two hood colours from the game bundled in this executable."""
+    def swatch(key, fallback):
+        found = re.search(r"^const " + key + r" := (.+)$", art, re.M)
+        pair = re.findall(r'"([0-9a-fA-F]{6})"', found[1]) if found else []
+        return pair if len(pair) == 2 else fallback
+
+    hoods = swatch("COATS", ("398fdd", "ffcb32"))
+    trims = swatch("TRIMS", ("255586", "cf7723"))
+
+    def pixel(x, y):
+        tint = None
+        # The taller rabbit ears rise above the bear in the foreground.
+        for i, cx, cy in [(1, 43, 26.5), (0, 20.5, 44.5)]:
+            def oval(dx, dy, w, h):
+                return ((x - cx - dx) / w)**2 + ((y - cy - dy) / h)**2 <= 1
+            ear_x, ear_y, ear_h = (11, -15.5, 8.5) if i else (9.75, -12.6, 5.3)
+            for pad, ink in [(1.65, "42303a"), (0, hoods[i])]:
+                if (oval(0, 0, 19 + pad, 17 + pad)
+                        or any(oval(k, ear_y, 5.5 + pad, ear_h + pad) for k in (-ear_x, ear_x))):
+                    tint = ink
+            for side in (-1, 1):
+                if oval(ear_x * side, ear_y - 1, 2.7, ear_h * 0.59) and not oval(0, 0, 19, 17):
+                    tint = trims[i]
+            cx += 1.75 * i
+            if oval(0, 2, 15.1, 12.1):
+                tint = "ffdab0"
+            if (oval(0, 4.5, 1.65, 1.2) or oval(0, 7.6, 1.95, 0.7)
+                    or any(oval(k, 0.8, 1.55, 2.25) for k in (-6, 6))):
+                tint = "42303a"
+            if any(oval(k, 4.5, 2.5, 1.3) for k in (-10, 10)):
+                tint = "ff8c75"
+        return bytes.fromhex(tint) if tint else None
+
     size = 64
     rgba = bytearray()
     for y in reversed(range(size)):
         for x in range(size):
-            color = "00000000"
-            for px, py, fur in [(42, 23, "53b4ed"), (22, 40, "ffb627")]:
-                def disc(dx, dy, w, h):
-                    return ((x-px-dx)/w)**2 + ((y-py-dy)/h)**2 <= 1
-                for delta, ink in [(1.1, "533e45"), (0, fur)]:
-                    if (disc(0, 0, 19+delta, 17+delta)
-                            or any(disc(k, -13, 5+delta, 5+delta) for k in [-11, 11])):
-                        color = ink + "ff"
-                if disc(0, 3, 14.7, 11):
-                    color = "fff2caff"
-                if any(disc(k, 1, 2, 2.9) for k in [-6, 6]) or disc(0, 4, 1.6, 1.4):
-                    color = "513337ff"
-                if any(disc(k, 5, 2.7, 1.6) for k in [-10, 10]):
-                    color = "fc9782ff"
-            r, g, b, a = bytes.fromhex(color)
-            rgba.extend((b, g, r, a))
+            colors = [pixel(x + dx, y + dy) for dx in (0.25, 0.75) for dy in (0.25, 0.75)]
+            visible = [c for c in colors if c]
+            for channel in (2, 1, 0):
+                rgba.append(sum(c[channel] for c in visible) // max(1, len(visible)))
+            rgba.append(round(255 * len(visible) / 4))
     bmp = struct.pack("<IIIHHIIIIII", 40, size, size * 2, 1, 32, 0, len(rgba), 0, 0, 0, 0)
     bmp += rgba + bytes(size * size // 8)
     return struct.pack("<HHHBBBBHHII", 0, 1, 1, size, size, 0, 0, 1, 32, len(bmp), 22) + bmp
@@ -61,7 +82,9 @@ def build(archive, verify):
             '[assembly:System.Reflection.AssemblyVersion("' + ".".join(version) + '")]\n'
             'static class Build { public const string Folder = "' + archive.stem + '";'
             'public const string Digest = "' + digest(archive) + '"; }\n', encoding="ascii")
-        (d / "pair.ico").write_bytes(icon())
+        with ZipFile(archive) as data:
+            art = data.read(archive.stem + "/art.gd").decode("utf-8")
+        (d / "pair.ico").write_bytes(icon(art))
         subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/optimize+",
                         "/target:winexe", "/platform:x64", "/win32icon:pair.ico",
                         "/reference:System.IO.Compression.dll",

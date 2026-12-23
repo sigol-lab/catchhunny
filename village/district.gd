@@ -68,6 +68,7 @@ func rebuild(before: Array,after: Array):
 		bake(tile)
 	replant(before,after)
 	evening = game.village.layout.night
+	game.calendar.needs_render = true
 	next_check = -1
 
 # Ground and parking can both cover wildflowers. Re-evaluate from the final
@@ -145,15 +146,6 @@ func bake(tile: Vector2i):
 
 func daylight(fraction: float,leaving:=false):
 	night_factor = fraction
-	game.day_env.ambient_light_color = Color("fffbff").lerp(Color("abbbea"),fraction)
-	game.day_env.ambient_light_energy = lerpf(0.46 if leaving else 0.405,0.236,fraction)
-	game.day_sun.light_energy = lerpf(0.30,0.092,fraction)
-	game.day_sun.light_color = Color.WHITE.lerp(Color("d7c5ff"),fraction)
-	game.daylight.sky_top_color = Color("559bc6").lerp(Color("293657"),fraction)
-	game.daylight.sky_horizon_color = Color("ffeecc").lerp(Color("c78ca2"),fraction)
-	game.daylight.ground_horizon_color = game.daylight.sky_horizon_color
-	game.day_env.fog_light_color = Color("ffefdf" if leaving else "c8e1df").lerp(Color("836c94"),fraction)
-	game.day_env.fog_density = 0.003 if leaving else 0.00168+0.00094*fraction
 	# Keep a full-detail shadow pass around the crew. Repeating the entire
 	# town's caster list in four cascades is expensive on a laptop.
 	game.day_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if leaving else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -163,8 +155,6 @@ func daylight(fraction: float,leaving:=false):
 		lamp.light_energy = 2.45*night_factor
 
 func spin_now(dt: float):
-	if night_factor!=float(evening):
-		daylight(move_toward(night_factor,float(evening),dt*0.683))
 	var t: float = scene.town_time()
 	for group in spinning.values():
 		for row in group:

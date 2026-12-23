@@ -505,15 +505,15 @@ func animate(dt: float):
 	controls_cab.animate(dt,pilot>=0,light,site.game.horn if pilot>=0 else 0.0)
 	if controls_cab.jack and not wheels.is_empty():
 		wheels[0][0].scale.y = 0.68 if controls_cab.flat else 1.0
+	if kind in [DIGGER,DOZER] and fleet_model and (absf(speed)>0.001 or absf(wheel_input)>0.001):
+		for i in 2:
+			fleet_model.move_belt(i,(speed+(2*i-1)*fleet_model.half_gauge*turn_rate())*dt)
 	for w in wheels:
 		w[0].rotation.y = -wheel_input*0.45*(-1 if kind==FORK else 1) if w[3] else 0.0
 		w[1].rotate_x(-speed*dt/w[2])
 	for index in glass.size():
 		glass[index].visible = (broken&(1<<index))==0
-	for lamp in lights:
-		lamp.material_override = site.game.paint("fffbe0" if light and controls_cab.lights and pilot>=0 else CREAM)
-	for lamp in blinkers:
-		lamp.material_override = site.game.paint("ffeebf" if speed< -0.01 else "ff2626" if surge< -0.3 or brake else RED)
+	controls_cab.lamps(site.game,lights,blinkers,light and controls_cab.lights and pilot>=0,speed< -0.01,surge< -0.3 or brake)
 	if steering:
 		steering.rotation.z = -wheel_input*0.82
 	var roll := -body_roll*(1.45 if kind==SKATE else 0.59)

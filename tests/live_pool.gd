@@ -20,6 +20,9 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 			if age<0.6:
 				return false
 			if p==0 and g.book.path.get_file().begins_with("test_"):
+				# Cross sunset while both purchase confirmations are in transit.
+				g.calendar.restore(g.calendar.DAY-1.25)
+				g.calendar.transmit(g)
 				g.book.record(0,-1,3)
 				g.book.record(1,-1,7)
 				g.sync_book()
@@ -27,7 +30,10 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				g.players[1].position = Vector3(-109.28,0.04,105.8)
 			advance(1)
 		1:
-			if g.book.data.cash==4250 and s.near_desk(p):
+			# A relay may deliver the starting wallet and the other player's
+			# confirmed sale before the same frame. Both are valid opens.
+			var already_sold: bool = s.revisions[p]==1 and g.book.data.cash==4250-s.Fleet.PRICES[13 if p else 4]
+			if (g.book.data.cash==4250 or already_sold) and s.near_desk(p):
 				if age<0.41:
 					return false
 				click(g)
@@ -70,7 +76,8 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 					g.acting[p] = false
 					advance(9)
 		9:
-			if s.rigs[8].tilt>=0.63 and s.rigs[8].reach>4.65 and s.rigs[9].height>=0.58 and g.book.data.rows.size()==4:
+			if g.calendar.night() and (p==0 or g.calendar.synced) and s.rigs[8].tilt>=0.63 and s.rigs[8].reach>4.65 and s.rigs[9].height>=0.58 and g.book.data.rows.size()==4:
+				print("Calendar ",p," ",g.calendar.date_text()," night ",g.calendar.countdown())
 				print("Shared garage ",p," balance ",g.book.data.cash," height ",s.rigs[9].height," bucket ",s.rigs[8].tilt," ",g.quality)
 				advance(16)
 	return false

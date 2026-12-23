@@ -27,12 +27,18 @@ func step():
 				fail("ledger or ticket")
 				return
 			print("PASS uninterrupted route from proposal through shared delivery to the same street and saved payment in ",total," ticks")
-			quit()
+			complete()
 			return
 	g.tick(DELTA)
-	if total%4==0:
-		g.animate(DELTA*4)
-	g.dialogue.update()
+	present_trip()
 	total += 1
 	if total>12000:
 		fail("timeout")
+
+func present_trip():
+	if total%4==0:
+		g.animate(DELTA*4)
+	g.dialogue.update()
+
+func complete():
+	quit()

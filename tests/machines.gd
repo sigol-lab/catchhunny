@@ -35,6 +35,7 @@ func start():
 		var n: int = r.kind-Rig.LADDER
 		start_pos = r.position
 		await board(r,0)
+		check_model(r)
 		if r.two_seats():
 			await board(r,1)
 		g.act(0,"strap")
@@ -106,6 +107,7 @@ func start():
 					g.act(0,"grab")
 					g.act(0,"grab")
 				await drive(Vector2.UP,221)
+				check_tracks_moved(r)
 				check(r.position.distance_to(start_pos)>8.9,"mobile travel "+str(n))
 				if n==6:
 					check(yard.dirt==255,"all litter "+str(yard.dirt))

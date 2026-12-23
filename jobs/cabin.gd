@@ -13,6 +13,8 @@ var wipers := []
 var hood: Node3D
 var jack: Node3D
 var beam: SpotLight3D
+var beam_right: SpotLight3D
+var calendar
 var hinge := 0
 var down := 0
 var ignition := true
@@ -79,7 +81,7 @@ func advance(speed: float,dt: float):
 	if absf(speed)>1.21:
 		hinge = 0
 	if ignition and absf(speed)>0.001:
-		fuel = maxf(0.0,fuel-dt*absf(speed)*0.014)
+		fuel = maxf(0.0,fuel-dt*absf(speed)*0.010)
 		if fuel<=0:
 			ignition = false
 
@@ -218,16 +220,31 @@ func fit(g,body: Node3D,model,root: Node3D,width: float,length: float,h: float,t
 	if rig and rig.kind in [rig.SKATE,rig.TROLLEY]:
 		motorized = false
 		return
+	if "calendar" in g:
+		calendar = g.hub.calendar if g.hub else g.calendar
 	beam = SpotLight3D.new()
 	root.add_child(beam)
 	beam.position = Vector3(0,h+0.26,-length/2-0.08)
-	beam.rotation.x = -0.208
+	if rig and rig.kind==rig.DIGGER and rig.head:
+		beam.reparent(rig.head,false)
+		beam.position = Vector3(-0.5,1.5,-1.01)
+	beam.rotation.x = -0.158
 	beam.light_color = Color("ffecc6")
 	beam.light_energy = 3.3
-	beam.spot_range = 13.0
-	beam.spot_angle = 33
-	beam.spot_attenuation = 1.36
+	beam.spot_range = 22.0
+	beam.spot_angle = 30
+	beam.spot_attenuation = 1.14
 	beam.hide()
+	# Two partly overlapping pools projected by the lamp pair. The work
+	# light above the excavator seat follows the rotating turret instead.
+	if not rig or (rig.kind!=rig.DIGGER and rig.lights.size()>=2):
+		beam.spot_angle = 24.0
+		beam.position.x = -width*0.332
+		beam.rotation.y = 0.034
+		beam_right = beam.duplicate()
+		root.add_child(beam_right)
+		beam_right.position.x = -beam.position.x
+		beam_right.rotation.y = -beam.rotation.y
 	if doors.is_empty():
 		return
 	if not hood:
@@ -254,11 +271,31 @@ func door(g,root: Node3D,s: int,width: float,depth: float,mid: float,h: float,to
 	g.box(pivot,Vector3(0,0.587,depth*0.5),Vector3(0.081,0.051,depth-0.054),"503746")
 	return pivot
 
+func lamps(g,front,back,lit: bool,reverse: bool,stopping: bool):
+	for lamp in front:
+		lamp.material_override = g.lens("fff5d6",1.05) if lit else g.paint("efead7")
+	for lamp in back:
+		if reverse:
+			lamp.material_override = g.lens("fff1d1",0.92)
+		elif stopping:
+			lamp.material_override = g.lens("ff281c",1.18)
+		elif lit:
+			lamp.material_override = g.lens("ee3624",0.37)
+		else:
+			lamp.material_override = g.paint("c53a32")
+
 func animate(dt: float,occupied: bool,on: bool,horn: float):
 	if not motorized or not beam:
 		return
 	timer += dt
 	beam.visible = lights and on and occupied
+	if beam.visible:
+		var dark: float = calendar.darkness() if calendar else 0.0
+		beam.light_energy = lerpf(1.76,9.72,dark) if beam_right else lerpf(2.5,12.93,dark)
+	if beam_right:
+		beam_right.visible = beam.visible
+		if beam.visible:
+			beam_right.light_energy = beam.light_energy
 	for k in doors.size():
 		var s := -1 if k==0 else 1
 		var pivot: Node3D = doors[k]
@@ -266,7 +303,8 @@ func animate(dt: float,occupied: bool,on: bool,horn: float):
 		var pane: Node3D = windows[k]
 		pane.scale.y = move_toward(pane.scale.y,0.021 if down&(1<<k) else 1.0,dt*1.76)
 		if not (rig and rig.pickup):
-			pane.position.y = 0.592+0.405*pane.scale.y
+			var travel := 0.516 if rig and rig.kind==rig.DIGGER else 0.405
+			pane.position.y = 0.592+travel*pane.scale.y
 	for arm in wipers:
 		var phase := fmod(timer,3.51) if wipe==1 else timer
 		var arc := absf(sin(phase*3.22)) if wipe==2 or (wipe==1 and phase<PI/3.22) else 0.0

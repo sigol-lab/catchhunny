@@ -3,6 +3,8 @@ extends RefCounted
 ## Both pads are always present. Boat #12 belongs on the water.
 const FIRST := 8
 const DESK := Vector2(-108.7,103.7)
+const DEALER := ["토크","차량 딜러",DESK,3,"otter"]
+const ENTRY := DESK+Vector2.DOWN*2.12
 const PADS := [Vector2(-114,114.5), Vector2(-103,114.5)]
 const PRICES := [480,0,960,0,1400,1560,1150,430,810,210,100,550,-1,
 	1950,1450,1730,1280,2100,2350,1340,1490,1610,2040,2130,1790]

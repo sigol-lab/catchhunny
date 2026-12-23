@@ -12,6 +12,7 @@ const PAY := Atlas.REWARD
 var path := "user://farm_v1.json"
 var data := {"cash":0, "owned":[], "rows":[]}
 var writable := true
+var calendar
 
 var from_backup := false
 
@@ -90,6 +91,8 @@ func record(who: int, item: int, job := 0, seconds := -1.0) -> bool:
 func save(next: Dictionary) -> bool:
 	if not writable:
 		return false
+	if calendar:
+		next[calendar.KEY] = calendar.seconds
 	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not file:
 		return false

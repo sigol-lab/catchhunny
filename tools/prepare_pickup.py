@@ -197,6 +197,9 @@ for name,o in objects.items():
 bpy.ops.object.select_all(action='DESELECT')
 for block_data in list(bpy.data.meshes):
     if not block_data.users:bpy.data.meshes.remove(block_data)
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from pickup_details import fit
+fit(objects)
 bpy.context.scene.render.engine='BLENDER_EEVEE_NEXT'
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=editable)

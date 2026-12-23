@@ -41,7 +41,12 @@ func moment():
 			fail("wire size")
 		peer.on_packet("F",data)
 		peer.animate(0.02)
-		if not peer.site or peer.site.hand!=q.hand or peer.site.state!=q.state or peer.work_done!=g.work_done:
+		if peer.job!=g.job or peer.work_done!=g.work_done:
+			fail("room or progress mismatch")
+		elif g.job==g.Job.HOME:
+			if peer.site or peer.home.seated!=g.home.seated:
+				fail("home wire mismatch")
+		elif not peer.site or peer.site.hand!=q.hand or peer.site.state!=q.state:
 			fail("wire mismatch")
 	if frames>113000:
 		fail("overrun")
@@ -249,6 +254,9 @@ func reload_data():
 	for p in 2:
 		g.decide(p,"vote6")
 	await stop(4)
+	peer.on_packet("F",g.live_frame())
+	if peer.job!=g.Job.HOME or peer.site:
+		fail("home before reload")
 	var file := g.book.path
 	g.book = g.Wallet.new()
 	g.book.path = file
@@ -258,6 +266,9 @@ func reload_data():
 		g.decide(p,"vote"+str(request))
 	if g.site!=q or q.stage!=stage or g.work_done!=done or absf(g.elapsed-round_time)>0.01:
 		fail("resume")
+	peer.on_packet("F",g.live_frame())
+	if peer.job!=g.job or not peer.site or peer.site.state!=q.state or peer.work_done!=done:
+		fail("guest after resume")
 	await stop(12)
 
 func start():

@@ -33,6 +33,18 @@ func _init():
 			west = id
 			north[x] = id
 
+	R.Coast.prepare()
+	for road in R.Coast.roads:
+		var from := -1
+		for p in road:
+			if not nodes.has(p):
+				var id := nodes.size()
+				nodes[p] = id
+				streets.add_point(id,p)
+			if from>=0:
+				join(from,nodes[p])
+			from = nodes[p]
+
 func join(a: int,b: int):
 	streets.connect_points(a,b)
 	links.append([a,b,streets.get_point_position(a),streets.get_point_position(b)])
@@ -93,7 +105,9 @@ func update(s,pn: int):
 	var front := Vector2.INF
 	if manual:
 		target = s.flat(s.goal)
-		caption = "내 표시"
+		caption = R.Coast.stop_name(target)
+		if caption.is_empty():
+			caption = "차량 딜러 토크" if target.is_equal_approx(s.Fleet.ENTRY) else "내 표시"
 		for id in R.LOTS:
 			if target.is_equal_approx(R.gate(id)+Vector2.DOWN*R.BAY):
 				front = R.road(id)

@@ -7,6 +7,7 @@ var planner := preload("res://home/planner.gd").new()
 var home_button: Button
 var closing := false
 var minimap := preload("res://map.gd").new()
+var day_badge := preload("res://village/day_badge.gd").new()
 var timer_hint: Label
 var sound := preload("res://audio.gd").new()
 var album := preload("res://album.gd").new()
@@ -142,21 +143,26 @@ func _ready() -> void:
 	left.connect(show_menu)
 	book_changed.connect(refresh_book)
 	build_menu()
-	room_ui = panel(789,648,471,58)
+	room_ui = panel(869,657,471,58)
+	room_ui.scale = Vector2.ONE*0.84
 	task_button = btn(room_ui,"마을 지도  N",12,6,151,dialogue.task)
 	room_status = label_at(room_ui,"",180,17,16,"24645e")
 	leave = btn(room_ui,"방 나가기",331,6,128,leave_button)
 	room_ui.hide()
-	hud = panel(20,18,1240,82)
+	hud = panel(16,12,1050,59)
+	day_badge.setup(self)
 	hud.hide()
-	hint = label_at(hud,"",22,11,20)
-	keys_label = label_at(hud,"WASD  이동·운전     F  잡기/놓기     E  탑승/하차     G  펀치     H  머리채     Space  점프     R  재시작",22,48,15,"725749")
-	cash = label_at(hud,"",940,25,20,"17635b")
-	book_button = btn(hud,"가계부  B",1101,18,120,toggle_book)
+	hint = label_at(hud,"",16,5,17)
+	keys_label = label_at(hud,"WASD  이동·운전     F  잡기/놓기     E  탑승/하차     G  펀치     H  머리채     Space  점프     R  재시작",16,32,14,"725749")
+	cash = label_at(hud,"",822,17,17,"17635b")
+	book_button = btn(hud,"가계부  B",933,11,105,toggle_book)
+	book_button.size.y = 37
+	book_button.add_theme_font_size_override("font_size",15)
 	for i in 2:
 		var tag := label_at(ui,"",0,0,17,"fffaf1")
 		tag.add_theme_color_override("font_outline_color",Color(DARK))
-		tag.add_theme_constant_override("outline_size",6)
+		tag.add_theme_constant_override("outline_size",5)
+		tag.add_theme_color_override("font_color",Color(COATS[i]).lightened(0.49))
 		tags.append(tag)
 	ledger = panel(260,112,760,566)
 	ledger.hide()
@@ -170,7 +176,9 @@ func _ready() -> void:
 	label_at(ledger,"공동 상점    ·    구매 즉시 두 사람에게 적용",28,420,19)
 	for i in 3:
 		btn(ledger,Wallet.ITEMS[i]+"  "+str(Wallet.COST[i]),28+237*i,471,228,buy.bind(i))
-	home_button = btn(hud,"집 꾸미기  U",758,18,155,open_design)
+	home_button = btn(hud,"집 꾸미기  U",668,11,135,open_design)
+	home_button.size.y = 37
+	home_button.add_theme_font_size_override("font_size",15)
 	home_button.hide()
 	dialogue.setup(self)
 	waybill.setup(self)
@@ -337,7 +345,7 @@ func work_ui() -> void:
 		var action := "Q  분사기" if unit.job==Job.RESTORE else "Q  압축기"
 		keys_label.text = "WASD  이동     F  잡기·놓기·작업     G  정비     E  던지기·탑승     "+action+"     우클릭  시점     V  전환"
 	elif unit.job==Job.HOME:
-		keys_label.text = "WASD  이동     F  앉기·일어나기     E  승하차     Q  낮·저녁     G·H  장난     우클릭  시점"
+		keys_label.text = "WASD  이동     F  앉기·일어나기     E  승하차     Q  무드등     G·H  장난     우클릭  시점"
 	elif unit.moving_job():
 		keys_label.text = "WASD 이동   F 잡기·놓기   E 높이·탑승   Q 벨트    G·H 장난    우클릭 시점    V 전환    N 지도"
 	elif unit.job==Job.BIG_WASH:
@@ -367,7 +375,7 @@ func work_hint() -> String:
 	if unit.site:
 		return unit.site.info(my)
 	if unit.job==Job.HOME:
-		return "우리 집   ·   "+("노을 지는 저녁" if home.layout.night else "햇살 좋은 낮")
+		return "우리 집   ·   "+("무드등 켜짐" if home.layout.night else "자동 조명")
 	if unit.moving_job():
 		return move_hint()
 	if unit.job==Job.BIG_WASH:
@@ -413,7 +421,7 @@ func build_menu() -> void:
 	label_at(menu,"CATCH   /   HUNNY      •      우리 동네 심부름센터",32,29,16,"a3542e")
 	label_at(menu,"Catch hunny",28,60,52)
 	label_at(menu,"둘이 드는 소파 하나, 같이 꾸미는 우리 집.",32,148,19)
-	host_button = btn(menu,"온라인 방 만들기     ·     1P",32,203,434,host_game)
+	host_button = btn(menu,"온라인 방 만들기   ·   1P "+CREW[0],32,203,434,host_game)
 	label_at(menu,"초대받았다면",32,279,17,"765240")
 	code_field = LineEdit.new()
 	style_input(code_field)
@@ -426,12 +434,12 @@ func build_menu() -> void:
 	code_field.text_submitted.connect(func(_s): join_game())
 	menu.add_child(code_field)
 	paste_button = btn(menu,"붙여넣기",32,372,130,paste_code)
-	join_button = btn(menu,"참가하기     ·     2P",174,372,292,join_game)
+	join_button = btn(menu,"참가하기   ·   2P "+CREW[1],174,372,292,join_game)
 	info = label_at(menu,"방을 만든 사람의 PC에 가계부가 저장돼요.",32,445,16,"7b553d")
 	info.size.x = 440
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
-	label_at(menu,"온라인 2인   /   v0.14",302,521,15,"946849")
+	label_at(menu,"온라인 2인   /   v0.19",302,521,15,"946849")
 	manual = panel(50,130,498,446)
 	manual.hide()
 	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)
@@ -599,7 +607,7 @@ func refresh_book() -> void:
 	cash.text = "%d 코인" % book.data.cash
 	rows.text = "아직 거래가 없어요. 첫 배송은 기본 360 코인에 빠른 완료 보너스가 있어요." if book.data.rows.is_empty() else ""
 	for r in book.data.rows.slice(page*7,page*7+7):
-		rows.text += "%s       %dP       %-16s        %+d          %d\n" % [r[0],r[1]+1,r[2],r[3],r[4]]
+		rows.text += "%s     %s     %-16s      %+d       %d\n" % [r[0],CREW[int(r[1])] if int(r[1]) in [0,1] else "공동",r[2],r[3],r[4]]
 	for child in ledger.get_children():
 		if child is Button and child.position.y>450:
 			var id := roundi((child.position.x-28)/237)
@@ -636,7 +644,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if hud and hud.visible and not ledger.visible and not board.visible and not gestures.menu.visible and not dashboard.menu.visible and not (arcade.menu.visible or motor_desk.menu.visible) and not album.screen.visible and not (minimap.enlarged and minimap.town_map()):
 		cam.control(e)
-		if e is InputEventMouseMotion and not cam.looking and (e.position.y<113 or e.position.y>618):
+		if e is InputEventMouseMotion and not cam.looking and (e.position.y<82 or e.position.y>646):
 			panel_hold = maxf(panel_hold,3.2)
 
 func close_game() -> void:
@@ -644,6 +652,7 @@ func close_game() -> void:
 		return
 	closing = true
 	shifts.save_current(self)
+	calendar.flush(self)
 	sound.stop_all()
 	link.close()
 	await get_tree().create_timer(0.16).timeout
@@ -689,13 +698,15 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if minimap.enlarged and e.keycode in [KEY_ESCAPE,KEY_N,KEY_TAB]:
 		minimap.enlarged = false
 		return
+	if album.screen.visible:
+		if e.keycode in [KEY_ESCAPE,KEY_J]:
+			album.toggle()
+		return
 	if e.keycode==KEY_M:
 		album.announce(sound.cycle())
 		return
-	if e.keycode == KEY_J or (album.screen.visible and e.keycode==KEY_ESCAPE):
+	if e.keycode == KEY_J:
 		album.toggle()
-		return
-	if album.screen.visible:
 		return
 	if e.keycode == KEY_P:
 		album.manual()
@@ -761,7 +772,7 @@ func button_names(text: String) -> String:
 
 func prompt() -> String:
 	var unit: Room = current(my)
-	if save_error or (roster.second and roster.second.save_error) or not book.writable or shifts.problem:
+	if calendar.failed or save_error or (roster.second and roster.second.save_error) or not book.writable or shifts.problem:
 		return "저장 오류  ·  호스트의 저장 폴더를 확인하세요"
 	if my==1 and Time.get_ticks_msec()-last_frame > 950:
 		return "상대의 신호를 기다리고 있어요…"
@@ -835,14 +846,21 @@ func fit_toolbar(label: Label,available: int,base: int):
 	while size>12 and font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>available:
 		size -= 1
 	label.add_theme_font_size_override("font_size",size)
+	label.clip_text = font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>available
+	if label.clip_text:
+		label.size.x = available
+		label.tooltip_text = label.text
+	else:
+		label.tooltip_text = ""
+		label.reset_size()
 
 func field_ui(dt: float) -> void:
 	var unit: Room = current(my)
 	# Work sites keep their name, physical state and tally in view. A pointer
 	# at either edge brings back the buttons without stealing the movement keys.
 	panel_hold = maxf(0,panel_hold-dt)
-	var menus := ledger.visible or board.visible or album.screen.visible
-	var interrupted := save_error or shifts.problem or not book.writable or (my==1 and Time.get_ticks_msec()-last_frame>950)
+	var menus := ledger.visible or board.visible or album.screen.visible or (minimap.enlarged and minimap.town_map())
+	var interrupted := calendar.failed or save_error or shifts.problem or not book.writable or (my==1 and Time.get_ticks_msec()-last_frame>950)
 	var quiet := (unit.job in Shifts.JOBS or unit.job==Job.VILLAGE) and panel_hold<=0 and not menus and not interrupted and not unit.finished
 	quiet = quiet and votes==[-1,-1] and Time.get_ticks_msec()>=leave_until
 	if (arcade.menu.visible or motor_desk.menu.visible):
@@ -853,23 +871,31 @@ func field_ui(dt: float) -> void:
 		cash.visible = not quiet
 		book_button.visible = not quiet
 		home_button.visible = not quiet and (unit.job==Job.HOME or (unit==self and unit.on_road(my)))
-		hint.add_theme_font_size_override("font_size",17 if quiet else 20)
+		hint.add_theme_font_size_override("font_size",15 if quiet else 17)
 		hint.set_meta("limit",0)
-		hint.position = Vector2(16,10) if quiet else Vector2(22,11)
+		hint.position = Vector2(13,7) if quiet else Vector2(16,5)
 		if not quiet:
-			hud.size = Vector2(1240,82)
-	room_ui.visible = not quiet
+			hud.size = Vector2(1050,59)
+	hud.modulate.a = 0.0 if menus else 1.0
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE if menus else Control.MOUSE_FILTER_STOP
+	book_button.visible = not quiet and not menus
+	home_button.visible = home_button.visible and not menus
+	day_badge.refresh()
+	day_badge.visible = not menus and not minimap.enlarged and not motor_desk.menu.visible and not arcade.menu.visible
+	room_ui.visible = not quiet and not menus
 	if (arcade.menu.visible or motor_desk.menu.visible) or gestures.menu.visible or dashboard.menu.visible:
 		room_ui.hide()
 		album.panel_buttons.hide()
 	if not quiet:
-		var space := 719 if home_button.visible else 901
-		fit_toolbar(hint,space,20)
-		fit_toolbar(keys_label,space,15)
-		fit_toolbar(cash,148,20)
-	if quiet:
+		var space := 640 if home_button.visible else 790
+		fit_toolbar(hint,space,17)
+		fit_toolbar(keys_label,space,14)
+		fit_toolbar(cash,104,17)
+	if quiet or menus:
 		album.panel_buttons.hide()
-		hud.size = Vector2(ceilf(hint.get_minimum_size().x)+34,45)
+	if quiet:
+		fit_toolbar(hint,975,15)
+		hud.size = Vector2(1001 if hint.clip_text else minf(1001,ceilf(hint.get_minimum_size().x)+26),36)
 
 func _process(dt: float) -> void:
 	if my == 1:
@@ -920,9 +946,11 @@ func _process(dt: float) -> void:
 	elif (unit.moving_job() or unit.job==Job.BIG_CLEAN) and unit.route:
 		unit.route.sightline(cam)
 	for i in 2:
-		tags[i].visible = not unit.on_road(my) and unit.players[i].position.distance_squared_to(unit.players[my].position)<1600 and not compact and not ledger.visible and not board.visible and not album.screen.visible and not cam.is_position_behind(unit.players[i].global_position) and (i==my or online)
-		tags[i].text = str(i+1)+"P"+("  나" if i==my else "")
-		tags[i].position = cam.unproject_position(unit.players[i].global_position+Vector3.UP*2.17)-Vector2(16,12)
+		tags[i].visible = not unit.seat[i] and not unit.playtime.passenger(i) and unit.players[i].position.distance_squared_to(unit.players[my].position)<1600 and (i!=my or not compact) and not minimap.enlarged and not ledger.visible and not board.visible and not album.screen.visible and not motor_desk.menu.visible and not gestures.menu.visible and not arcade.menu.visible and not dashboard.menu.visible and not cam.is_position_behind(unit.players[i].global_position) and (i==my or online)
+		tags[i].text = CREW[i]+("  나" if i==my else "")
+		if not tags[i].visible:
+			continue
+		tags[i].position = cam.unproject_position(unit.players[i].global_position+Vector3.UP*2.17)-Vector2(tags[i].size.x*0.5,12)
 
 func smoke(dt: float) -> void:
 	test_age += dt

@@ -27,39 +27,269 @@ var style_button: Button
 var auto_button: Button
 var next_duo := 0
 var last_duo := 0
+var details := {}
+var date_field: LineEdit
+var time_field: LineEdit
+var memo_field: LineEdit
+var save_button: Button
+var undo_button: Button
+var restore_button: Button
+var draft: PhotoFrame
 
 func setup(g) -> void:
 	font = g.font
-	panel_buttons = g.panel(19,648,265,58)
+	panel_buttons = g.panel(16,657,265,58)
+	panel_buttons.scale = Vector2.ONE*0.84
 	g.btn(panel_buttons,"촬영  P",9,6,105,manual)
 	button_album = g.btn(panel_buttons,"추억 앨범  J",122,6,132,toggle)
-	notice = g.label_at(g.ui,"",306,663,18,"ffffff")
+	notice = g.label_at(g.ui,"",255,671,16,"ffffff")
 	notice.add_theme_color_override("font_outline_color",INK)
 	notice.add_theme_constant_override("outline_size",7)
 	panel_buttons.hide()
-	screen = g.panel(220,38,840,644)
+	screen = g.panel(135,34,1010,652)
 	screen.hide()
 	g.label_at(screen,"우리의 추억",26,19,26)
-	g.btn(screen,"저장 폴더",447,15,127,open_folder)
-	g.btn(screen,"닫기",706,15,105,toggle)
-	style_button = g.btn(screen,"프레임   ·   햇살",245,15,189,cycle_theme)
-	auto_button = g.btn(screen,"자동  ON",581,15,118,toggle_auto)
+	g.btn(screen,"저장 폴더",713,15,144,open_folder)
+	g.btn(screen,"닫기",870,15,112,toggle)
+	style_button = g.btn(screen,"프레임   ·   햇살",358,15,192,cycle_theme)
+	auto_button = g.btn(screen,"자동  ON",562,15,138,toggle_auto)
 	slide = TextureRect.new()
-	slide.position = Vector2(35,73)
-	slide.size = Vector2(770,493)
+	slide.position = Vector2(24,82)
+	slide.size = Vector2(664,457)
 	slide.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	slide.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	screen.add_child(slide)
-	caption = g.label_at(screen,"",205,588,17)
-	g.btn(screen,"이전 사진",28,579,135,advance.bind(1))
-	g.btn(screen,"다음 사진",676,579,135,advance.bind(-1))
-	g.btn(screen,"집 액자에 걸기",482,579,176,set_picture)
+	draft = PhotoFrame.new()
+	draft.position = slide.position
+	draft.scale = Vector2.ONE*slide.size.x/1536
+	draft.font = font
+	draft.hide()
+	screen.add_child(draft)
+	g.label_at(screen,"촬영 기록",715,86,21,"276b63")
+	restore_button = g.btn(screen,"촬영 당시로",852,74,128,reset_stamp)
+	restore_button.tooltip_text = "촬영 당시 날짜와 시간을 불러옵니다. 메모는 유지해요."
+	g.label_at(screen,"날짜   ·   연-월-일",715,138,15)
+	date_field = entry(g,164,"2026-01-01",10)
+	g.label_at(screen,"시간   ·   시:분:초",715,225,15)
+	time_field = entry(g,251,"09:30:00",8)
+	g.label_at(screen,"메모   ·   최대 40자",715,312,15)
+	memo_field = entry(g,338,"이 순간을 기억할 한마디",40)
+	g.label_at(screen,"입력한 내용은 사진에 미리 보여요.\n저장해도 원본은 그대로 남아요.",715,406,15,"786459")
+	undo_button = g.btn(screen,"변경 취소",715,484,106,load_details)
+	save_button = g.btn(screen,"수정 저장",833,484,146,save_edit)
+	caption = g.label_at(screen,"",28,547,16,"276b63")
+	g.btn(screen,"이전 사진",27,583,127,advance.bind(1))
+	g.btn(screen,"다음 사진",165,583,127,advance.bind(-1))
+	g.btn(screen,"집 액자에 걸기",500,583,188,set_picture)
 	if not g.test and not "--capture" in g.args:
 		load_preferences()
 	if not g.test and not "--capture" in g.args and FileAccess.file_exists("user://picture.txt"):
 		var chosen := FileAccess.get_file_as_string("user://picture.txt")
 		if chosen.begins_with(folder+"/") and chosen.ends_with("_frame.png") and not chosen.contains(".."):
 			g.home.image_path = chosen
+
+func entry(g,y: int,placeholder: String,limit: int) -> LineEdit:
+	var field := LineEdit.new()
+	g.style_input(field)
+	field.placeholder_text = placeholder
+	field.position = Vector2(713,y)
+	field.size = Vector2(268,43)
+	field.max_length = limit
+	field.add_theme_font_size_override("font_size",17)
+	field.text_changed.connect(preview_edit)
+	field.text_submitted.connect(func(_s): field.release_focus())
+	screen.add_child(field)
+	return field
+
+func allow_edits(on: bool):
+	for field in [date_field,time_field,memo_field]:
+		field.editable = on
+	restore_button.disabled = not on
+	undo_button.disabled = not on
+	save_button.disabled = not on
+
+func has_draft() -> bool:
+	if details.is_empty():
+		return false
+	return date_field.text!=details.date.left(10) or time_field.text!=details.date.substr(11,8) or memo_field.text!=str(details.get("memo",details.get("title",""))).left(40)
+
+func editing() -> bool:
+	if busy:
+		return true
+	if screen.visible and has_draft():
+		caption.text = "수정 중인 사진이에요. ‘수정 저장’ 또는 ‘변경 취소’를 먼저 눌러 주세요."
+		return true
+	return false
+
+func reset_stamp():
+	if busy or details.is_empty():
+		return
+	var initial := str(details.get("captured_at",details.date))
+	date_field.text = initial.left(10)
+	time_field.text = initial.substr(11,8)
+	preview_edit("")
+
+func preview_edit(_text: String):
+	if details.is_empty() or busy or file_list.is_empty():
+		return
+	if not has_draft():
+		draft.hide()
+		caption.text = "%d / %d   ·   %s"%[moment_index+1,file_list.size(),str(details.get("job",""))]
+		return
+	var stamp := timestamp(date_field.text.strip_edges(),time_field.text.strip_edges())
+	if stamp.is_empty():
+		caption.text = "날짜와 시간을 확인해 주세요.   예) 2026-01-01   14:30"
+		return
+	if not draft.texture:
+		var stem := file_list[moment_index].trim_suffix("_frame.png")
+		var original := Image.load_from_file(stem+"_original.png")
+		if not original or original.is_empty():
+			caption.text = "원본 사진을 열 수 없어요"
+			return
+		draft.texture = ImageTexture.create_from_image(original)
+	draft.when = display_stamp(stamp)
+	draft.style = maxi(0,THEMES.find(details.get("frame","")))
+	draft.desc = memo_field.text.strip_edges()
+	draft.show()
+	draft.queue_redraw()
+	caption.text = "미리보기   ·   저장 전"
+
+static func display_stamp(stamp: String) -> String:
+	return stamp.left(10).replace("-",".")+"   "+stamp.substr(11,8)
+
+func load_details():
+	if busy:
+		return
+	draft.hide()
+	draft.texture = null
+	details.clear()
+	allow_edits(false)
+	for field in [date_field,time_field,memo_field]:
+		field.text = ""
+	if file_list.is_empty() or not slide.texture:
+		return
+	var stem := file_list[moment_index].trim_suffix("_frame.png")
+	var path := stem+".json"
+	if not FileAccess.file_exists(path) or not FileAccess.file_exists(stem+"_original.png"):
+		caption.text = "원본 또는 촬영 기록을 찾을 수 없어 보기만 가능해요"
+		return
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path))!=OK or not json.data is Dictionary or not json.data.get("date") is String:
+		caption.text = "촬영 기록을 읽을 수 없어요"
+		return
+	details = json.data
+	date_field.text = details.date.left(10)
+	time_field.text = details.date.substr(11,8)
+	memo_field.text = str(details.get("memo",details.get("title","")))
+	caption.text = "%d / %d   ·   %s"%[moment_index+1,file_list.size(),str(details.get("job",""))]
+	allow_edits(true)
+
+static func timestamp(date: String,clock: String) -> String:
+	for ch in date.replace("-","")+clock.replace(":",""):
+		if ch<"0" or ch>"9":
+			return ""
+	if date.length()!=10 or date[4]!="-" or date[7]!="-" or clock.length() not in [5,8] or clock[2]!=":" or (clock.length()==8 and clock[5]!=":"):
+		return ""
+	if clock.length()==5:
+		clock += ":00"
+	if date.count("-")!=2 or clock.count(":")!=2:
+		return ""
+	var year := int(date.left(4))
+	var month := int(date.substr(5,2))
+	var day := int(date.right(2))
+	if year<1 or month<1 or month>12 or day<1 or day>31 or int(clock.left(2))>23 or int(clock.substr(3,2))>59 or int(clock.right(2))>59:
+		return ""
+	var raw := date+" "+clock
+	# Reject invalid dates before calling Time (including Feb 29 in a non-leap year).
+	var leap := year%4==0 and (year%100!=0 or year%400==0)
+	if day>[31,29 if leap else 28,31,30,31,30,31,31,30,31,30,31][month-1]:
+		return ""
+	return raw
+
+func save_edit():
+	if busy or details.is_empty() or file_list.is_empty():
+		return
+	var stamp := timestamp(date_field.text.strip_edges(),time_field.text.strip_edges())
+	if stamp.is_empty():
+		caption.text = "날짜와 시간을 확인해 주세요.   예) 2026-01-01   14:30"
+		return
+	var path := file_list[moment_index]
+	var stem := path.trim_suffix("_frame.png")
+	if not FileAccess.file_exists(stem+"_original.png"):
+		caption.text = "원본 사진이 없어요"
+		return
+	var original := Image.load_from_file(stem+"_original.png")
+	if not original or original.is_empty():
+		caption.text = "원본 사진을 열 수 없어요"
+		return
+	var data := details.duplicate(true)
+	data.captured_at = data.get("captured_at",data.date)
+	data.captured_unix = data.get("captured_unix",data.get("unix",0))
+	data.date = stamp
+	data.unix = Time.get_unix_time_from_datetime_string(stamp)-int(data.get("offset_minutes",0))*60
+	data.memo = memo_field.text.strip_edges()
+	busy = true
+	allow_edits(false)
+	caption.text = "프레임을 다시 만들고 있어요…"
+	var decorated := await render_frame(original,data)
+	var ok := false
+	if decorated and not decorated.is_empty():
+		worker = Thread.new()
+		if worker.start(store_pair.bind(stem,decorated,data))==OK:
+			while worker.is_alive():
+				await get_tree().process_frame
+			ok = worker.wait_to_finish()
+	busy = false
+	allow_edits(true)
+	if not ok:
+		caption.text = "수정할 수 없어요. 저장 공간과 권한을 확인해 주세요"
+		return
+	var g = get_parent()
+	if g.home.space and g.home.image_path==path:
+		g.home.space.photo(path)
+	slide.texture = ImageTexture.create_from_image(decorated)
+	load_details()
+	caption.text = "저장했어요   ·   "+stamp
+
+# The path stays fixed so an existing home frame keeps pointing at this photo.
+# Stage both files, restoring the old pair on a failed rename.
+static func store_pair(stem: String,decorated: Image,data: Dictionary) -> bool:
+	var paths := [stem+".json",stem+"_frame.png"]
+	var tmp := stem+"_"+str(Time.get_ticks_usec())
+	var fresh := [tmp+".json.tmp",tmp+".png.tmp"]
+	if decorated.save_png(fresh[1])!=OK:
+		return false
+	var f := FileAccess.open(fresh[0],FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data))
+		f.flush()
+	var ok := f!=null and f.get_error()==OK
+	if f:
+		f.close()
+	var backed := []
+	var replaced := []
+	for i in 2:
+		if ok and FileAccess.file_exists(paths[i]):
+			ok = DirAccess.rename_absolute(paths[i],fresh[i]+".old")==OK
+			if ok:
+				backed.append(i)
+	for i in 2:
+		if ok:
+			ok = DirAccess.rename_absolute(fresh[i],paths[i])==OK
+			if ok:
+				replaced.append(i)
+	if not ok:
+		for i in replaced:
+			DirAccess.remove_absolute(paths[i])
+		for i in backed:
+			DirAccess.rename_absolute(fresh[i]+".old",paths[i])
+	else:
+		for i in backed:
+			DirAccess.remove_absolute(fresh[i]+".old")
+	for p in fresh:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+	return ok
 
 func load_preferences():
 	var cfg := ConfigFile.new()
@@ -111,7 +341,7 @@ func moment(g) -> String:
 	return ["꼭 안아 주던 날","우리 둘의 하이파이브","오늘도 고생했어","둘만의 춤","손잡고 한 걸음","오늘은 내가 업어 줄게","내 품에 쏙"][Play.PAIR.find(kind)]
 
 func set_picture() -> void:
-	if file_list.is_empty() or not slide.texture:
+	if editing() or file_list.is_empty() or not slide.texture:
 		return
 	var g = get_parent()
 	var chosen := file_list[moment_index]
@@ -131,10 +361,13 @@ func open_folder() -> void:
 	OS.shell_open(ProjectSettings.globalize_path(folder))
 
 func toggle() -> void:
+	if editing():
+		return
 	var g = get_parent()
 	g.cam.release_cursor()
 	g.board.hide()
 	g.ledger.hide()
+	g.minimap.enlarged = false
 	screen.visible = not screen.visible
 	if screen.visible:
 		file_list.clear()
@@ -149,6 +382,10 @@ func toggle() -> void:
 		advance(0)
 
 func advance(step: int) -> void:
+	if editing():
+		return
+	slide.texture = null
+	load_details()
 	if file_list.is_empty():
 		slide.texture = null
 		caption.text = "첫 사진을 P로 남겨 보세요"
@@ -161,7 +398,7 @@ func advance(step: int) -> void:
 		caption.text = "사진을 읽을 수 없어요"
 		return
 	slide.texture = ImageTexture.create_from_image(image)
-	caption.text = "%d / %d      ·      %s"%[moment_index+1,file_list.size(),path.get_base_dir().get_file()]
+	load_details()
 
 func manual() -> void:
 	var g = get_parent()
@@ -219,30 +456,17 @@ func capture(title: String) -> void:
 		busy = false
 		announce("저장 공간과 권한을 확인해 주세요")
 		return
-	var target := SubViewport.new()
-	target.disable_3d = true
-	target.size = Vector2i(1536,1056)
-	target.render_target_update_mode = SubViewport.UPDATE_ONCE
-	add_child(target)
-	var design := PhotoFrame.new()
-	design.texture = ImageTexture.create_from_image(picture)
-	design.when = day.replace("-",".")
-	design.style = theme
-	design.desc = title
-	design.font = font
-	target.add_child(design)
-	await RenderingServer.frame_post_draw
-	var decorated := target.get_texture().get_image()
-	target.queue_free()
 	var record := {"date":now,"unix":unix_time,"offset_minutes":zone.bias,"camera":slot+1,
-		"job":place,"title":title,"frame":THEMES[theme]}
-	var files := [stem+"_original.png",stem+"_frame.png",stem+".json"]
+		"captured_at":now,"captured_unix":unix_time,
+		"job":place,"title":title,"memo":title,"frame":THEMES[theme]}
+	var decorated := await render_frame(picture,record)
+
 	if not decorated or decorated.is_empty():
 		busy = false
 		announce("사진 프레임을 만들지 못했어요")
 		return
 	worker = Thread.new()
-	if worker.start(save_images.bind(picture,decorated,record,files))!=OK:
+	if worker.start(save_images.bind(picture,decorated,record,stem))!=OK:
 		busy = false
 		announce("사진 저장을 시작하지 못했어요")
 		return
@@ -252,19 +476,30 @@ func capture(title: String) -> void:
 	busy = false
 	announce("추억 앨범에 저장했어요!" if saved else "사진 저장 공간을 확인해 주세요")
 
+func render_frame(picture: Image,data: Dictionary) -> Image:
+	var target := SubViewport.new()
+	target.disable_3d = true
+	target.size = Vector2i(1536,1056)
+	target.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(target)
+	var design := PhotoFrame.new()
+	design.texture = ImageTexture.create_from_image(picture)
+	design.when = display_stamp(data.date)
+	design.style = maxi(0,THEMES.find(data.get("frame","")))
+	design.desc = data.get("memo",data.get("title",""))
+	design.font = font
+	target.add_child(design)
+	await RenderingServer.frame_post_draw
+	var decorated := target.get_texture().get_image()
+	target.queue_free()
+	return decorated
+
 func _exit_tree() -> void:
 	if worker and worker.is_started():
 		worker.wait_to_finish()
 
-func save_images(original: Image, framed: Image, data: Dictionary, files: Array) -> bool:
-	if original.save_png(files[0])!=OK or framed.save_png(files[1])!=OK:
-		return false
-	var f := FileAccess.open(files[2],FileAccess.WRITE)
-	if not f:
-		return false
-	f.store_string(JSON.stringify(data))
-	f.close()
-	return true
+func save_images(original: Image, framed: Image, data: Dictionary, stem: String) -> bool:
+	return original.save_png(stem+"_original.png")==OK and store_pair(stem,framed,data)
 
 class PhotoFrame:
 	extends Node2D
@@ -317,9 +552,18 @@ class PhotoFrame:
 		var scale_fit := minf(src.x/slot.size.x,src.y/slot.size.y)
 		var region := Rect2((src-slot.size*scale_fit)*0.5,slot.size*scale_fit)
 		draw_texture_rect_region(texture,slot,region)
-		draw_string(font,Vector2(70,945),desc,HORIZONTAL_ALIGNMENT_LEFT,1050,48,ink)
+		var size := 46
+		while size>26 and font.get_string_size(desc,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>815:
+			size -= 1
+		if font.get_string_size(desc,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>815:
+			var split := ceili(desc.length()*0.5)
+			draw_string(font,Vector2(70,910),desc.left(split),HORIZONTAL_ALIGNMENT_LEFT,815,size,ink)
+			draw_string(font,Vector2(70,947),desc.substr(split),HORIZONTAL_ALIGNMENT_LEFT,815,size,ink)
+		else:
+			draw_string(font,Vector2(70,939),desc,HORIZONTAL_ALIGNMENT_LEFT,815,size,ink)
 		draw_string(font,Vector2(74,1007),"C A T C H    H U N N Y",HORIZONTAL_ALIGNMENT_LEFT,640,26,stamp)
-		draw_string(font,Vector2(1045,978),when,HORIZONTAL_ALIGNMENT_RIGHT,410,49,ink)
+		draw_string(font,Vector2(1075,942),when.left(10),HORIZONTAL_ALIGNMENT_RIGHT,382,46,ink)
+		draw_string(font,Vector2(1075,999),when.right(8),HORIZONTAL_ALIGNMENT_RIGHT,382,34,stamp)
 		for i in 15:
 			draw_circle(Vector2(536+25*i,996+sin(i*0.52)*12),3.4,Color("eaa046"))
 		match style:

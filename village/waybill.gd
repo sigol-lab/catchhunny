@@ -18,7 +18,8 @@ func setup(game):
 	g = game
 	g.ui.add_child(self)
 	mouse_filter = MOUSE_FILTER_STOP
-	position = Vector2(964,112)
+	position = Vector2(1010,80)
+	scale = Vector2.ONE*0.867
 	size = Vector2(293,166)
 	style.bg_color = PAPER
 	style.shadow_size = 5
@@ -33,7 +34,7 @@ func setup(game):
 func update():
 	visible = g.hud.visible and g.roster.busy(g) and not g.minimap.enlarged and not g.ledger.visible and not g.board.visible and not g.album.screen.visible and not g.dashboard.menu.visible and not g.arcade.menu.visible and not g.gestures.menu.visible and not g.motor_desk.menu.visible
 	if visible:
-		position.y = 18 if g.compact and g.hud.size.x<919 else 113
+		position.y = 66 if g.compact else 82
 		var unit = selected()
 		size.y = height_for(unit)+(60 if other() else 0)
 		queue_redraw()
@@ -113,11 +114,11 @@ func partner() -> String:
 		else:
 			role = "마을"
 	var distance := roundi(s.distance(where,unit.players[g.my].position))
-	return "%dP   %s   ·   %d m"%[p+1,role,distance]
+	return "%s   %s   ·   %d m"%[g.CREW[p],role,distance]
 
 func status_row(y: int):
 	var who: int = 1-g.my
-	var tint := Color("e59226") if who==0 else Color("369cd4")
+	var tint := Color(g.COATS[who])
 	draw_circle(Vector2(24,y-5),6,tint,true,-1,true)
 	draw_circle(Vector2(22,y-7),1.8,Color("fffaeb"),true,-1,true)
 	label(Vector2(39,y),partner(),15,SEA,246)
@@ -181,7 +182,7 @@ func _draw():
 		var done: bool = s.delivered(k)
 		var loaded: bool = s.state[j]==s.CARGO
 		var took: int = s.hand.find(j)
-		var status_text := "인계" if done else "적재" if loaded else "%dP"%(took+1) if took>=0 else "창고" if s.state[j]==s.RACK else "바닥"
+		var status_text := "인계" if done else "적재" if loaded else str(g.CREW[took]) if took>=0 else "창고" if s.state[j]==s.RACK else "바닥"
 		chip.bg_color = Color("d7ead9") if done or loaded else Color("ffebc3")
 		draw_style_box(chip,Rect2(231,y-16,47,21))
 		label(Vector2(242,y),status_text,13,SEA if done or loaded else WOOD)

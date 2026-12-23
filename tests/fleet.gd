@@ -40,6 +40,30 @@ func advance(n: int):
 			g.animate(1.0/60)
 			peer.animate(1.0/60)
 
+func check_model(r: Rig):
+	if r.kind==Rig.PICKUP:
+		check(r.pickup!=null,"pickup GLB")
+		return
+	check(r.fleet_model!=null,"requires GLB for "+r.NAMES[r.kind])
+	if not r.fleet_model:
+		return
+	if r.kind==Rig.FORK:
+		check(r.column.name=="mast" and r.plate.name=="carriage" and r.plate.get_parent()==r.column and r.bucket.get_parent()==r.plate,"fork carriage and grab point")
+	if r.kind==Rig.DIGGER:
+		check(r.head.name=="turret" and r.column.get_parent()==r.head and r.beam.get_parent()==r.column and r.bucket.get_parent()==r.beam,"hydraulic arm")
+		var local := r.head.to_local(r.seat_frame(r.pilot).origin)
+		check(local.is_equal_approx(Vector3(-0.5,0.06,-0.08)),"turret seat")
+	if r.kind in [Rig.DIGGER,Rig.DOZER]:
+		var parts: int = 40 if r.kind==Rig.DIGGER else 48
+		check(r.fleet_model.belts.size()==2,"two tracks")
+		for belt in r.fleet_model.belts:
+			check(belt.instance_count==parts and belt.mesh!=null,"track link meshes")
+
+func check_tracks_moved(r: Rig):
+	if r.kind in [Rig.DIGGER,Rig.DOZER] and r.fleet_model:
+		for dist in r.fleet_model.travel:
+			check(dist>0.000001,"track motion "+r.NAMES[r.kind])
+
 func start():
 	view.own_world_3d = true
 	root.add_child(view)
@@ -64,6 +88,7 @@ func start():
 		await advance(4)
 		g.act(pn,"ride")
 		check(g.seat[pn] and r.mounted(pn),"board "+str(r.kind))
+		check_model(r)
 		if r.kind==Rig.TROLLEY:
 			g.players[other].position = r.to_global(Vector3(0,0.08,1.49))
 			g.act(other,"grab")
@@ -82,6 +107,7 @@ func start():
 		await advance(47)
 		g.motion[pn] = Vector2(0.74,-0.64)
 		await advance(13)
+		check_tracks_moved(r)
 		var moved := pos.distance_to(r.position)
 		check(moved>0.62,"road "+str(r.kind)+" "+str(moved))
 		g.motion = [Vector2.ZERO,Vector2.ZERO]

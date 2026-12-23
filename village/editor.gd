@@ -272,7 +272,7 @@ func refresh():
 		st.border_color = Color("594535" if chosen else "d8bc96")
 		st.set_border_width_all(3 if chosen else 1)
 		swatches[i].text = "원" if i==0 else "✓" if chosen else ""
-	night.text = "낮으로" if layout.night else "저녁으로"
+	night.text = "자동 조명" if layout.night else "노을 조명"
 	snap.text = "간격  %s m"%STEPS[step]
 	store.disabled = selection.is_empty() or not selection[L.ID]
 	price = L.price(rows,selection[L.KIND]) if selection and not selection[L.ID] else 0

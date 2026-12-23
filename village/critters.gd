@@ -286,7 +286,7 @@ func receive(data: PackedByteArray):
 			affection[p] = ((state-3)%100)/60.0
 		var a: Dictionary = animals[i]
 		var location := Vector2(data.decode_float(i*12),data.decode_float(i*12+4))
-		if location.is_finite() and absf(location.x)<692 and absf(location.y)<470:
+		if location.is_finite() and preload("res://village/coast.gd").contains(location):
 			a.pos = location
 		a.yaw = data.decode_s16(i*12+8)*0.0001
 		a.pace = data[i*12+10]/80.0

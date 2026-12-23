@@ -89,12 +89,18 @@ func travel(id: int):
 				var c = g.site.rigs[fleet[pn][0]]
 				check(c.pilot==pn and g.seat[pn] and g.mounted_body(pn)==c,"seat lost %d/%d"%[id,pn])
 				check(c.position.z>R.gate(id).y+14,"vehicle moved %d/%d"%[id,pn])
+			var ground: StaticBody3D = g.site.ground
+			var live: Transform3D = PhysicsServer3D.body_get_state(ground.get_rid(),PhysicsServer3D.BODY_STATE_TRANSFORM)
+			check(live.is_equal_approx(ground.global_transform),"stale collision world "+str(id))
 			g.motion = [Vector2.ZERO,Vector2.ZERO]
 			for t in 120:
 				g.tick(DT)
 				await physics_frame
 			for pn in cars.size():
+				var back = g.site.rigs[fleet[pn][0]]
+				check(absf(back.position.y)<0.07,"return height %d/%d at %s"%[id,pn,back.position])
 				g.decide(pn,"ride")
+				check(absf(g.players[pn].position.y)<0.22,"exit height %d/%d"%[id,pn])
 				check(not g.seat[pn],"leave vehicle %d/%d"%[id,pn])
 			print("ran ",id," / ",cars.size())
 	await physics_frame

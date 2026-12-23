@@ -23,12 +23,10 @@ func strip(a: Vector2,b: Vector2,width:=3.64):
 	var shape := BoxShape3D.new()
 	var q := PhysicsShapeQueryParameters3D.new()
 	var p := a.lerp(b,0.5)
-	var size := (a-b).abs()
-	var horizontal := size.x>size.y
-	shape.size = Vector3(size.x if horizontal else width,2.48,width if horizontal else size.y)
+	shape.size = Vector3(width,2.48,a.distance_to(b))
 	q.shape = shape
 	q.collision_mask = 1
-	q.transform = Transform3D(Basis.IDENTITY,Vector3(p.x,1.31,p.y))
+	q.transform = Transform3D(Basis(Vector3.UP,atan2(b.x-a.x,b.y-a.y)),Vector3(p.x,1.31,p.y))
 	for hit in g.get_world_3d().direct_space_state.intersect_shape(q,12):
 		var body = hit.collider
 		var i: int = body.shape_find_owner(hit.shape)
@@ -61,7 +59,7 @@ func examine(s):
 					check(roundi(a.y) in R.CROSSINGS and roundi(a.y)==roundi(b.y),"outside bridge "+str(id))
 			check(s.path.streets.get_point_count()==s.path.nodes.size(),"temporary vertex")
 			paths += 1
-	for z in R.CROSSINGS:
+	for z in R.CROSSINGS+R.Coast.WATER_GATES:
 		var path: PackedVector2Array = s.path.trace(Vector2(50,z),Vector2(74,z))
 		check(path.size()==2,"lost bridge %s"%z)
 	var detour: PackedVector2Array = s.path.trace(Vector2(51,47),Vector2(74,47))
@@ -83,7 +81,7 @@ func run():
 	g.free()
 	await process_frame
 	if errors==0 and paths==96:
-		print("PASS drivable clearance over %.1f km (%d sections), all 7 bridges, %d routes from both possible warehouse sites"%[span/1000.0,lanes,paths])
+		print("PASS drivable clearance over %.1f km (%d sections), all 9 bridges, %d routes from both possible warehouse sites"%[span/1000.0,lanes,paths])
 	else:
 		print("FAILED ",errors)
 	quit(int(errors!=0 or paths!=96))

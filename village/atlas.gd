@@ -1,13 +1,19 @@
 extends RefCounted
 ## Navigation only. Clicking the legend or the paper leaves a local pin.
+const Fleet = preload("res://village/fleet.gd")
 const D = preload("res://village/directory.gd")
 const L = preload("res://village/layout.gd")
 const C = L.C
 const R = D.Roads
 const TOGGLE := Rect2(382,11,158,38)
 const CLOSE := Rect2(552,11,102,39)
-const WIDE := Rect2(22,81,644,437.4)
-var regional := false
+const Surfaces = preload("res://village/surfaces.gd")
+const SCALE := 0.313
+var island := PackedVector2Array()
+var winding := []
+const WIDE := Rect2(22,65,792,480)
+var regional := true
+var prefer_region := true
 var addresses := []
 var attention := -1
 var preview_trip := PackedVector2Array()
@@ -25,7 +31,7 @@ var street:
 		return g.roster.selected(g,g.my).street()
 
 func at(p: Vector2) -> Vector2:
-	return WIDE.get_center()+p*0.465 if regional else VIEW.get_center()+p*1.75
+	return WIDE.get_center()+p*SCALE if regional else VIEW.get_center()+p*1.75
 
 func caption(p: Vector2,s: String,size:=16,tint:=INK):
 	map.draw_string(g.font,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,tint)
@@ -38,7 +44,7 @@ func slug(p: Vector2,s: String,tint: Color):
 
 func open_for(game):
 	var p: Vector2 = game.street().map_point(game.players[game.my].position)
-	regional = game.roster.busy(game) or not Rect2(-R.CORE,R.CORE*2).has_point(p)
+	regional = prefer_region or game.roster.busy(game) or not Rect2(-R.CORE,R.CORE*2).has_point(p)
 
 func render(view,game):
 	map = view
@@ -60,19 +66,46 @@ func render(view,game):
 	legend()
 
 func draw_centre():
-	map.draw_rect(VIEW,Color("bada95"))
-	map.draw_rect(Rect2(22,541,644,49),Color("eed39c"))
-	map.draw_rect(Rect2(22,584,644,6),Color("82c7cc"))
-	map.draw_rect(Rect2(at(Vector2(54,-152)),Vector2(28,532)),Color("73c4cc"))
-	for x in D.AVENUES:
-		map.draw_line(at(Vector2(x,-136)),at(Vector2(x,136)),PAPER,14,true)
-	for z in D.BRIDGES:
-		map.draw_line(at(Vector2(-175,z)),at(Vector2(175,z)),PAPER,14,true)
-		map.draw_line(at(Vector2(53,z)),at(Vector2(71,z)),Color("bc8251"),17,true)
+	map.draw_rect(VIEW,Color("b6d28b"))
+	for j in 132:
+		var p := Vector2(33+fposmod(j*131.91,616),68+fposmod(j*56.94,496))
+		map.draw_circle(p,3.4+fposmod(j*3.04,6.7),Color("9ab97477"),true,-1,true)
+	map.draw_rect(Rect2(22,541,644,49),Color("ead098"))
+	map.draw_rect(Rect2(at(Vector2(54,-152)),Vector2(28,532)),Color("69b8c1"))
+	for i in 41:
+		var p := at(Vector2(57+10*fposmod(0.76*i,1.0),-149+i*7.25))
+		map.draw_line(p,p+Vector2(4,0),Color("98dbd7"),1.52,true)
+	shade(VIEW)
 	for obstacle in g.village.index.fixed:
+		var centre := at(obstacle[0])
 		var w: Vector2 = obstacle[1]
-		if VIEW.has_point(at(obstacle[0])) and w.x>3.2 and w.y>2.36 and w.x<6 and w.y<6:
-			map.draw_rect(Rect2(at(obstacle[0]-w),w*3.5),Color("bd875d"))
+		if not VIEW.grow(-10).has_point(centre):
+			continue
+		if w.x<0.8 and w.y<0.8 and (obstacle[2].contains("나무") or obstacle[2].contains("시설")):
+			fir(centre,Color("548765"),5.35)
+		elif w.x>2.6 and w.y>2.04 and w.x<8.45 and w.y<8.45:
+			var house := Rect2(centre-w*1.7,w*3.4)
+			map.draw_rect(house.grow(1.58),Color("7d715389"))
+			map.draw_rect(house,Color("bd7753"))
+			map.draw_rect(Rect2(house.position,house.size*Vector2(1,0.45)),Color("eeac6d"))
+	for j in 36:
+		var tree := Vector2(35+fposmod(j*139.17,606),75+fposmod(j*61.41,472))
+		if absf(tree.x-at(Vector2(62,0)).x)<37:
+			continue
+		for k in 3:
+			fir(tree+Vector2(k*7.41,k%2*6.3),Color("659666" if j%2 else "639677"),6.3-k*0.89)
+	var park := at(Vector2(0,0))
+	map.draw_circle(park,21.3,Color("edc98b"))
+	map.draw_circle(park,16.2,PAPER,false,1.7,true)
+	map.draw_circle(park,6.83,Color("60b5c8"))
+	for x in D.AVENUES:
+		street_line(PackedVector2Array([at(Vector2(x,-152)),at(Vector2(x,152))]),12.2)
+	for z in D.BRIDGES:
+		street_line(PackedVector2Array([at(Vector2(-184,z)),at(Vector2(184,z))]),12.2)
+		map.draw_line(at(Vector2(53,z)),at(Vector2(71,z)),Color("bc8251"),16.0,true)
+		for i in 8:
+			var p := at(Vector2(54+i*2.2,z))
+			map.draw_line(p-Vector2(0,6),p+Vector2(0,6),Color("d79d68"),2)
 	for row in g.village.layout.rows:
 		if row[L.OUT] and VIEW.has_point(at(L.point(row))):
 			map.draw_circle(at(L.point(row)),clampf(C.size(row[L.KIND]).length()*0.74,2.0,7.5),Color(C.color(row[L.KIND],row[L.DYE])))
@@ -123,39 +156,96 @@ func miniature(rect: Rect2,id: int,tint: Color):
 		map.draw_rect(Rect2(pos+Vector2(-1.16,0.7),Vector2(2.33,r-1.6)),Color("825a44"))
 		map.draw_colored_polygon(PackedVector2Array([pos+Vector2(-r,0),pos+Vector2(0,-r*0.89),pos+Vector2(r,0)]),tint)
 
+func street_line(points: PackedVector2Array,width: float):
+	map.draw_polyline(points,Color("ae9e80"),width+1.54,true)
+	map.draw_polyline(points,Color("fff1ce"),width,true)
+	if width>7:
+		map.draw_dashed_line(points[0],points[-1],Color("d6b375"),1.27,5.1,true)
+
+func shade(area: Rect2):
+	map.draw_texture_rect(Surfaces.paper(),area,false,Color(0.89,0.94,0.83,0.19))
+
 func draw_world():
-	map.draw_rect(WIDE,Color("b3d28f"))
-	for j in 94:
-		var p := Vector2(fposmod(78.57*j,618.0)+34,94+fposmod(j*43.61,412.0))
-		if absf(p.x-at(Vector2(62,0)).x)>7.0:
-			fir(p,Color("93b779" if j%3 else "97bf83"),3.92)
-	map.draw_rect(Rect2(at(Vector2(-692,448)),Vector2(644,10.3)),Color("efd096"))
-	map.draw_rect(Rect2(at(Vector2(54,-470)),Vector2(8,437.1)),Color("65b6c7"))
-	var core := Rect2(at(-R.CORE),2*R.CORE*0.465)
-	map.draw_rect(core,Color("f2d898"))
+	R.Coast.prepare()
+	if not island:
+		for p in R.Coast.shore:
+			island.append(at(p))
+		for road in R.Coast.roads:
+			var curve := PackedVector2Array()
+			for p in road:
+				curve.append(at(p))
+			winding.append(curve)
+	map.draw_rect(WIDE,Color("57aeb9"))
+	map.draw_polyline(island,Color("6ebdc1"),23,true)
+	map.draw_polyline(island,Color("95d4ca"),18,true)
+	map.draw_polyline(island,Color("d6eee0"),11,true)
+	map.draw_colored_polygon(island,Color("add086"))
+	map.draw_polyline(island,Color("f6dc98"),6,true)
+	for p in [Vector2(616,-425),Vector2(-540,409),Vector2(812,132),Vector2(-927,-142),Vector2(211,574),Vector2(-361,-201)]:
+		for j in 7:
+			var patch := at(p)+Vector2(18*cos(j),15*sin(j))
+			map.draw_circle(patch,19+j%3*6,Color("699c5921"),true,-1,true)
+	for patch in R.Coast.fields:
+		var strip := PackedVector2Array()
+		for edge in patch.outline:
+			strip.append(at(edge))
+		map.draw_colored_polygon(strip,Color(R.Coast.FIELD_TINT[patch.kind]))
+		for j in [0.23,0.5,0.77]:
+			map.draw_line(strip[0].lerp(strip[3],j),strip[1].lerp(strip[2],j),Color("ffebb296"),0.92,true)
+	for j in 508:
+		var world := Vector2(fposmod(211.71*j,2220.0)-1110, fposmod(j*146.74,1432.0)-716)
+		var p := at(world)
+		if R.Coast.contains(world):
+			if absf(world.x-62)>24:
+				fir(p,Color("6d9e75" if world.y<0 else "83b573"),3.92 if j%5 else 5.48)
+		else:
+			map.draw_line(p,p+Vector2(5,0),Color("a5ddd9"),1.3,true)
+	map.draw_line(at(Vector2(62,-583)),at(Vector2(62,565)),Color("72bec3"),6.57,true)
+	shade(WIDE)
+	var core := Rect2(at(-R.CORE),2*R.CORE*SCALE)
+	map.draw_rect(core,Color("e3d293"))
+	for curve in winding:
+		street_line(curve,3.36)
 	for lane in R.MERIDIANS+R.CENTRAL:
 		var lo: int = R.STREETS[0 if lane in R.MERIDIANS else 1]
 		var hi: int = R.STREETS[-1 if lane in R.MERIDIANS else -2]
-		map.draw_line(at(Vector2(lane,lo)),at(Vector2(lane,hi)),PAPER,5,true)
-	for z in R.CROSSINGS:
-		var right := 195 if z in R.LINKS else 670
-		map.draw_line(at(Vector2(-right,z)),at(Vector2(right,z)),PAPER,5,true)
-		map.draw_line(at(Vector2(53,z)),at(Vector2(71,z)),Color("b97752"),5,true)
+		street_line(PackedVector2Array([at(Vector2(lane,lo)),at(Vector2(lane,hi))]),3.48)
+	for z in R.CROSSINGS+R.Coast.WATER_GATES:
+		if z in R.CROSSINGS:
+			var right := 195 if z in R.LINKS else 670
+			street_line(PackedVector2Array([at(Vector2(-right,z)),at(Vector2(right,z))]),3.48)
+		map.draw_line(at(Vector2(51,z)),at(Vector2(73,z)),Color("af7251"),4,true)
+	for place in R.Coast.STOPS:
+		var marker := at(place[1])
+		var shift := Vector2(7,5)
+		if place[1].x>660:
+			shift = Vector2(-79,5)
+		elif place[1].x< -700:
+			shift = Vector2(9,1)
+		elif place[1].y<0:
+			shift = Vector2(-31,-10)
+		elif place[1].y>500:
+			shift = Vector2(-32,17)
+		var rect := Rect2(marker+shift-Vector2(3,12),Vector2(73,17))
+		map.draw_rect(rect,Color("fff8e5ec"))
+		map.draw_circle(marker,6.1,Color("fff8e5"))
+		map.draw_circle(marker,4.7,TEAL)
+		caption(marker+shift,place[0],12,TEAL)
+		marks.append([rect,marker,place[1]])
 	for row in g.village.layout.rows:
 		if row[L.OUT]:
 			map.draw_circle(at(L.point(row)),1.497,Color(C.color(row[L.KIND],row[L.DYE])))
 	var pointer: Vector2 = map.get_local_mouse_position()
+	attention = address_at(pointer)
 	for row in R.ROWS.size():
 		var tint := Color(R.PALETTE[row])
 		for id in R.ROWS[row]:
 			var box := R.plot(id)
-			var rect := Rect2(at(box.position),box.size*0.465)
+			var rect := Rect2(at(box.position),box.size*SCALE)
 			var pt := at(R.gate(id))+Vector2.UP*6
 			var unit = g.roster.find_job(g,id)
 			var active: bool = unit!=null
-			var hover := rect.has_point(pointer) or pointer.distance_to(pt)<12
-			if hover:
-				attention = id
+			var hover: bool = attention==id
 			var color := (Color("af5033") if unit.hub else TEAL) if active else tint
 			map.draw_rect(rect,color.lightened(0.68))
 			miniature(rect,id,color)
@@ -171,8 +261,18 @@ func draw_world():
 				caption(pt+Vector2(-7.25,4.25),"%02d"%(id+1),12,PAPER)
 			addresses.append([rect,pt,R.gate(id)+Vector2.DOWN*R.BAY,id])
 	caption(at(Vector2(-115,-119)),"광장 · 주민",14,TEAL)
-	caption(Vector2(25,70),"북쪽   /   목장     ·     산장     ·     솔숲     ·     부두",15,TEAL)
-	caption(Vector2(487,70),"동쪽   /   어항과 등대",15,TEAL)
+	var north := Vector2(57,111)
+	map.draw_circle(north,21,Color("f7f5dcdf"),true,-1,true)
+	map.draw_colored_polygon(PackedVector2Array([north+Vector2(0,-16),north+Vector2(8,9),north+Vector2(0,4),north+Vector2(-8,9)]),TEAL)
+	caption(Vector2(52,85),"N",14,PAPER)
+	var scale_bar := Vector2(43,514)
+	map.draw_line(scale_bar,scale_bar+Vector2.RIGHT*200*SCALE,PAPER,3)
+	for j in 3:
+		var tick := scale_bar+Vector2.RIGHT*100*SCALE*j
+		map.draw_line(tick,tick-Vector2.UP*6,PAPER,2)
+	caption(scale_bar+Vector2(9,-7),"200 m",14,Color.WHITE)
+	caption(Vector2(641,89),"해안 순환로  ·  %.2f km"%(R.Coast.loop_length/1000),15,Color.WHITE)
+	caption(Vector2(652,110),"전망대 6곳",14,PAPER)
 	for index in D.FOLK.size():
 		var p := at(D.FOLK[index][2])
 		map.draw_circle(p,2.76,Color("885f43"),true,-1,true)
@@ -180,11 +280,11 @@ func draw_world():
 		map.draw_rect(core,TEAL,false,1.5)
 	var id: int = attention if attention>=0 else street.job_id()
 	if id>=0:
-		caption(Vector2(28,549),R.address(id)+"    ·    "+R.M.TITLE[id],18,INK)
-		caption(Vector2(28,577),R.list_text(id),15,TEAL)
+		caption(Vector2(28,569),R.address(id)+"    ·    "+R.M.TITLE[id],18,INK)
+		caption(Vector2(28,592),R.list_text(id),15,TEAL)
 	else:
-		caption(Vector2(28,549),"번지에 마우스를 올려 주소와 준비물을 확인해요",17,INK)
-		caption(Vector2(28,576),"목적지 클릭  ·  길 표시      마을 주민에게 말을 걸어 의뢰를 받아요",15,TEAL)
+		caption(Vector2(28,569),"번지에 마우스를 올려 주소와 준비물을 확인해요",17,INK)
+		caption(Vector2(28,592),"목적지 클릭  ·  길 표시      마을 주민에게 말을 걸어 의뢰를 받아요",15,TEAL)
 
 func overlays():
 	var area := WIDE if regional else VIEW
@@ -236,18 +336,28 @@ func overlays():
 		if not area.has_point(pt):
 			continue
 		map.draw_circle(pt,7.9,INK,true,-1,true)
-		map.draw_circle(pt,6.0,Color("ffbd34" if not i else "53abfb"),true,-1,true)
+		map.draw_circle(pt,6.0,Color(g.COATS[i]),true,-1,true)
 		map.draw_line(pt,pt+g.street().flat(actor.basis.z)*12,INK,2)
 
 func legend():
 	caption(Vector2(694,40),"마을 사람들",22)
+	var dealer_box := Rect2(831,15,126,34)
+	map.draw_rect(dealer_box,Color("bc592e") if dealer_box.has_point(map.get_local_mouse_position()) else TEAL)
+	caption(dealer_box.position+Vector2(12,23),"토크 · 차량 구매",15,PAPER)
+	var point := Vector2.INF
+	if not regional:
+		var stall := at(Fleet.ENTRY)
+		point = stall+Vector2(-37,19)
+		map.draw_line(stall,point,TEAL,2,true)
+		slug(point,"차",TEAL)
+	marks.append([dealer_box,point,Fleet.ENTRY])
 	for i in D.FOLK.size()+1:
 		var casino := i==D.FOLK.size()
 		var folk: Array = D.FOLK[i] if not casino else ["별밤","오락실",g.street().flat(g.street().stall),4]
 		var pt := at(folk[2])
 		# Keep the three markers around the fountain clear of each other.
 		if not regional and i in [0,1,8]:
-			var adjusted := pt+Vector2(0,-26) if i==0 else pt+Vector2(-26 if i==1 else 27,3)
+			var adjusted := pt+Vector2(0,-32) if i==0 else pt+Vector2(-34 if i==1 else 42,10)
 			map.draw_line(pt,adjusted,TEAL,1.73)
 			pt = adjusted
 		var shade := Color(D.HUES[folk[3]]).darkened(0.246)
@@ -256,22 +366,41 @@ func legend():
 			slug(pt,label,shade)
 		else:
 			pt = Vector2.INF
-		var line := Vector2(705+213*(i/11),81+43*(i%11))
-		var rect := Rect2(line-Vector2(15,18),Vector2(207,37))
+		var line := Vector2(852,76+21.25*i) if regional else Vector2(705+213*(i/11),81+43*(i%11))
+		var rect := Rect2(line-Vector2(16,10.5),Vector2(263,21)) if regional else Rect2(line-Vector2(15,18),Vector2(207,37))
 		if rect.has_point(map.get_local_mouse_position()):
 			map.draw_rect(rect,Color("f2e4c8"))
+			if regional:
+				var pin := at(folk[2])
+				map.draw_circle(pin,12.25,PAPER,true,-1,true)
+				map.draw_circle(pin,9.35,shade,true,-1,true)
 		if regional:
 			map.draw_circle(line,6.4,shade,true,-1,true)
 		else:
 			slug(line,label,shade)
-		caption(line+Vector2(21,6),folk[0]+"  ·  "+("장비·차고·도로" if i==20 else folk[1]),16)
+		caption(line+Vector2(21,6),folk[0]+"  ·  "+folk[1],16)
 		marks.append([rect,pt,folk[2]])
 	for i in 2:
-		var p := Vector2(703+99*i,568)
-		map.draw_circle(p,7,Color("f5aa29" if i==0 else "499bec"))
-		caption(p+Vector2(13,5),str(i+1)+"P"+(" 나" if i==g.my else ""))
-	caption(Vector2(906,574),"우클릭  ·  표시 해제",15,TEAL)
+		var p := Vector2(852+110*i,554) if regional else Vector2(703+99*i,568)
+		map.draw_circle(p,7,Color(g.COATS[i]))
+		caption(p+Vector2(13,5),g.CREW[i]+(" 나" if i==g.my else ""))
+	caption(Vector2(843,588) if regional else Vector2(906,574),"우클릭  ·  표시 해제",15,TEAL)
 	caption(Vector2(972,39),"Tab / N  지도",16,TEAL)
+
+# Some adjacent gates are less than two marker diameters apart. A click
+# should always pick the nearest number, regardless of job ID or draw order.
+func address_at(p: Vector2) -> int:
+	var which := -1
+	var best := INF
+	for id in R.LOTS:
+		var centre := at(R.gate(id))+Vector2.UP*6
+		var distance := p.distance_squared_to(centre)
+		if distance<=144 and distance<best:
+			best = distance
+			which = id
+		elif best==INF and R.plot(id).has_point((p-WIDE.get_center())/SCALE):
+			which = id
+	return which
 
 func click(p: Vector2,button: int):
 	if not g:
@@ -286,6 +415,7 @@ func click(p: Vector2,button: int):
 		return
 	if TOGGLE.has_point(p):
 		regional = not regional
+		prefer_region = regional
 		map.queue_redraw()
 		return
 	for mark in marks:
@@ -294,20 +424,25 @@ func click(p: Vector2,button: int):
 			map.enlarged = false
 			return
 	if regional:
+		var selected := address_at(p)
 		for marker in addresses:
-			if marker[0].has_point(p) or p.distance_to(marker[1])<11:
+			if selected==marker[3]:
 				if g.roster.find_job(g,marker[3]):
 					g.request("track/"+str(marker[3]))
 				else:
 					street.goal = D.point(marker[2])
 				map.enlarged = false
 				return
-		if Rect2(at(-R.CORE),R.CORE*0.93).has_point(p):
+		if Rect2(at(-R.CORE),R.CORE*2*SCALE).has_point(p):
 			regional = false
+			prefer_region = false
 			map.queue_redraw()
 			return
 		if WIDE.has_point(p):
-			street.goal = D.point((p-WIDE.get_center())/0.465)
+			var dest := (p-WIDE.get_center())/SCALE
+			if not R.Coast.contains(dest):
+				return
+			street.goal = D.point(dest)
 	elif VIEW.has_point(p):
 		street.goal = D.point((p-VIEW.get_center())/1.75)
 	map.enlarged = false

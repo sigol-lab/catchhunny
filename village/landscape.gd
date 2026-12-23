@@ -15,6 +15,7 @@ const PARK := [
 	[7,6.6,4.5,0.0],[9,-5.0,4.1,0.0],[1,-11,6.3,PI/2],
 	[0,-46,6.6,PI*0.5],[9,79,65,PI],[1,-101,-65,0.0],[0,117,-51,PI],[7,23,-86,PI]]
 var site
+var surfaces := preload("res://village/surfaces.gd").new()
 var belt := preload("res://village/outskirts.gd").new()
 var rng := RandomNumberGenerator.new()
 var zones := []
@@ -63,34 +64,20 @@ func terrain():
 	var w := T.LIMIT.x
 	var d := T.LIMIT.y
 	site.game.solid(site.ground,Vector3.DOWN*0.51,Vector3(2*w+1,1.02,2*d+1))
-	b(Y*(-0.321),2*w+520,0.42,2*d+520,WATER,Vector3.ZERO,CUBE)
-	for side in [-1,1]:
-		var width: float = w-8-62*side
-		var mid: float = (62+side*(w+8))*0.5
-		b(pt(mid,0,-0.22),width,0.4,d*2,GREEN,Vector3.ZERO,CUBE)
-		b(pt(mid,d-11,-0.106),width,0.19,22,SAND,Vector3.ZERO,CUBE)
-		b(pt(mid,d-4.6,-0.082),width,0.136,9,"f5dba6",Vector3.ZERO,CUBE)
-		site.game.solid(site.ground,pt((w+0.23)*side,0,2),Vector3(0.46,6,d*2+1))
-		site.game.solid(site.ground,pt(0,(d+0.23)*side,2),Vector3(w*2+1,6,0.46))
+	surfaces.terrain(site)
 	# Retain the original beach as a little sandy park beyond the arcade.
 	for x in [-65,127]:
 		b(pt(x,138,-0.106),238 if x<0 else 114,0.19,28,SAND,Vector3.ZERO,CUBE)
-	for i in int(w*0.8):
-		var x := i*2.5-w
-		if x<54 or x>70:
-			var p := pt(x,d+0.012,-0.26)
-			o(p,3.53,0.894+cos(i*0.831)*0.523,1.56,"fbe5af")
-			o(p+Z*(1.31+0.514*sin(i*0.453)),3.76,0.348,1.024,"bbebdf")
-		b(pt(x,d+1.549+sin(i*0.44)*1.47,0.072),1.853,0.033,0.248,"e1fbf5")
-	for i in int(d):
-		var z := i*2.0-d
+	# Preserve distribution of the existing lots and user decorations.
+	for i in 470:
+		var z := i*2.4-586
 		b(pt(62+6.32*sin(i*3.765),z,-0.064),0.33+rng.randf()*1.875,0.016,0.216,"a1e0dc")
 	var bands := []
-	var low := -d
-	for z in Roads.CROSSINGS:
+	var low := -583.0
+	for z in [Roads.Coast.NORTH]+Roads.CROSSINGS+[Roads.Coast.SOUTH]:
 		bands.append([low,z-5.25])
 		low = z+5.25
-	bands.append([low,d])
+	bands.append([low,565])
 	for side in [-1,1]:
 		var x: float = 62+8.05*side
 		for band in bands:
@@ -125,7 +112,7 @@ func roadbed():
 		var mid := (low+high)*0.5
 		var w := 11.5 if x in Roads.MERIDIANS else T.WIDE
 		b(pt(x,mid,-0.062),w+1.46,0.099,high-low+7,SOIL,Vector3.ZERO,CUBE)
-		b(pt(x,mid,-0.054),w,0.094,high-low+6,ROAD2,Vector3.ZERO,CUBE)
+		surfaces.lane(Vector2(x,low-3),Vector2(x,high+3),w,-0.007)
 		index.reserve(Vector2(x,mid),Vector2(w-1,high-low),"차가 다니는 큰길이에요",true)
 		for z in range(low+8,high-7,5):
 			if not Roads.crossroad(x,z):
@@ -136,15 +123,16 @@ func roadbed():
 			for z in [-111,-7,91]:
 				for j in 6:
 					b(pt(x+1.342*(j-2.5),z+side*0.13,0.002),0.674,0.018,1.63,"eee1c9",Vector3.ZERO,CUBE)
-	for z in Roads.CROSSINGS:
+	for z in Roads.CROSSINGS+Roads.Coast.WATER_GATES:
 		var span: float = 195 if z in Roads.LINKS else 670
 		var w := T.WIDE if z in T.BRIDGES else 11.5
-		b(pt(0,z,-0.054),span*2+11,0.089,w+1.33,SOIL,Vector3.ZERO,CUBE)
-		b(pt(0,z,-0.046),span*2+10,0.087,w,ROAD,Vector3.ZERO,CUBE)
-		index.reserve(Vector2(0,z),Vector2(span*2,w-1),"다리와 큰길은 비워 두세요",true)
-		for x in range(-int(span)+8,int(span)-7,5):
-			if absf(x-62)>11 and not Roads.intersection(x,z):
-				b(pt(x,z,0.001),2.513,0.013,0.146,CREAM,Vector3.ZERO,CUBE)
+		if z not in Roads.Coast.WATER_GATES:
+			b(pt(0,z,-0.054),span*2+11,0.089,w+1.33,SOIL,Vector3.ZERO,CUBE)
+			surfaces.lane(Vector2(-span-5,z),Vector2(span+5,z),w,-0.0025)
+			index.reserve(Vector2(0,z),Vector2(span*2,w-1),"다리와 큰길은 비워 두세요",true)
+			for x in range(-int(span)+8,int(span)-7,5):
+				if absf(x-62)>11 and not Roads.intersection(x,z):
+					b(pt(x,z,0.001),2.513,0.013,0.146,CREAM,Vector3.ZERO,CUBE)
 		b(pt(62,z,-0.076),17.6,0.161,10.491,"bb885e",Vector3.ZERO,CUBE)
 		for j in 20:
 			b(pt(53.89+j*0.855,z,0.008),0.769,0.007,10.417,"d5a077" if j%3 else "d6a577",Vector3.ZERO,CUBE)
@@ -331,19 +319,21 @@ func motor_pool():
 		b(q+Y*0.043-Z*6.18,6.7,0.02,0.15,HONEY)
 		site.sign_at(site.land,q+pt(0,-6.2,1.32),"A" if i==0 else "B",INK,0.010)
 	var desk := T.point(Fleet.DESK)
-	block(Fleet.DESK,Vector2(2.77,1.53),1.53,"공동 차고의 접수대예요")
-	b(desk+Y*0.571,2.74,1.148,1.469,MINT)
-	b(desk+Y*1.146,3.058,0.152,1.677,CREAM)
-	b(desk+Y*1.397,0.643,0.405,0.13,INK)
+	block(Fleet.DESK,Vector2(2.77,1.53),1.53,"딜러 토크의 차량 판매대예요")
+	b(desk+pt(0,0.595,0.426),2.74,0.85,0.412,MINT)
+	b(desk+pt(0,0.621,0.864),3.04,0.106,0.551,CREAM)
+	b(desk+pt(0,0.817,0.571),2.53,0.068,0.03,HONEY)
+	b(desk+pt(-0.922,0.554,1.133),0.513,0.405,0.104,INK)
+	b(desk+pt(-0.922,0.615,1.148),0.418,0.273,0.029,"b9e7d5")
+	b(desk+pt(0.945,0.645,0.975),0.512,0.093,0.37,"cf7559")
 	for s in [-1,1]:
-		c(desk+pt(s*1.263,-0.362,1.789),0.131,1.876,WOOD)
+		c(desk+pt(s*1.263,-0.362,1.451),0.114,2.91,WOOD)
 		for j in 3:
-			c(desk+pt(s*1.728,-0.124,0.17+j*0.334),0.928,0.322,INK)
+			c(desk+pt(s*1.951,-0.124,0.17+j*0.334),0.65,0.322,INK)
 	for j in 9:
-		b(desk+pt((j-4)*0.411,0,2.726),0.419,0.26,2.238,HONEY if j%2 else CREAM,X*0.123)
-	b(desk+pt(0,0.72,2.356),2.78,0.594,0.068,CREAM)
-	site.sign_at(site.land,desk+pt(0,0.789,2.36),"공동 차고",INK,0.0061)
-	site.sign_at(site.land,desk+Y*3.89,"공동 차고  ·  차량 구입",INK,0.0068)
+		b(desk+pt((j-4)*0.411,0,2.893),0.419,0.241,1.965,HONEY if j%2 else CREAM,X*0.083)
+	b(desk+pt(0,0.952,2.659),2.31,0.451,0.084,CREAM)
+	site.sign_at(site.land,desk+pt(0,1.005,2.66),"공동 차고",INK,0.0053)
 
 func plaza():
 	b(pt(0.0,0.1,-0.009),29,0.028,14.489,"eac38e",Vector3.ZERO,CUBE)
@@ -508,6 +498,7 @@ func build(field):
 	init(field.game)
 	terrain()
 	roadbed()
+	surfaces.finish()
 	corners()
 	homes()
 	plaza()

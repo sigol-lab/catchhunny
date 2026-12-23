@@ -20,6 +20,13 @@ class Invitations(unittest.TestCase):
                 with self.assertRaises(RoomError):
                     Invite.parse(bad)
 
+    def test_pre_island_room_reports_version(self):
+        for machine in (Invite(os.urandom(12), RELAYS[0]), Invite(os.urandom(12), ip="127.0.0.1")):
+            with patch("net.room.HOST", 0xC0), patch("net.room.DIRECT", 0xCF):
+                legacy = machine.code()
+            with self.assertRaisesRegex(RoomError, "version"):
+                Invite.parse(legacy)
+
     def test_reports(self):
         self.assertTrue(valid_game(b"M" + bytes(16), False))
         self.assertFalse(valid_game(b"M" + bytes(12), False))

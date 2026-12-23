@@ -29,11 +29,11 @@ func setup(game):
 	g = game
 	menu = g.panel(92,56,1096,608)
 	menu.hide()
-	g.label_at(menu,"공동 차고",27,19,26)
-	g.label_at(menu,"바퀴 들녘    /    둘이 함께 쓰는 차 24종",185,29,15,"6c5849")
+	g.label_at(menu,"딜러 토크",27,19,26)
+	g.label_at(menu,"공동 차고    /    둘이 함께 쓰는 차 24종",185,29,15,"6c5849")
 	balance = g.label_at(menu,"",700,23,19,"206e64")
 	g.btn(menu,"닫기   Esc",932,19,138,close).size.y = 40
-	g.label_at(menu,"차를 골라서 살펴보세요",28,77,18,"87563b")
+	g.label_at(menu,"어떤 차가 필요하세요?  한 대씩 둘러보세요.",28,77,18,"87563b")
 	for n in ORDER.size():
 		var k: int = ORDER[n]
 		var b: Button = g.btn(menu,"",27+(n%4)*154,114+(n/4)*70,146,select.bind(k))
@@ -41,7 +41,7 @@ func setup(game):
 		b.add_theme_font_size_override("font_size",15)
 		catalog[k] = b
 	g.label_at(menu,"한 번 구입하면 두 사람 모두 꺼낼 수 있어요.",29,545,16,"226b64")
-	g.label_at(menu,"무료 시승과 실습은 차고 옆 바퀴에게 말을 걸어 보세요.",29,571,14,"795d47")
+	g.label_at(menu,"실습은 옆집 바퀴에게, 의뢰용 무료 대여는 출동 창고에서 할 수 있어요.",29,571,14,"795d47")
 	var card := Panel.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("dfeddd")
@@ -227,7 +227,7 @@ func refresh():
 	if pending:
 		price.text = "차고 확인 중"
 	if not note_until:
-		status.text = "선택한 칸의 차가 차고로 돌아와요." if enough else "공용 코인이 부족해요"
+		status.text = "기존 차량은 보관하고 선택한 차를 꺼내요." if enough else "공용 코인이 부족해요"
 		status.add_theme_color_override("font_color",Color("835c41"))
 	shown_bill = bill
 	shown_version = g.street().revisions[bay]

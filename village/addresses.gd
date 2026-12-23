@@ -3,7 +3,8 @@ extends RefCounted
 ## Rows keep the existing wallet IDs even when neighbouring trades change.
 const M = preload("res://jobs/manifest.gd")
 const V = preload("res://jobs/vehicle_art.gd")
-const LIMIT := Vector2(692,470)
+const Coast = preload("res://village/coast.gd")
+const LIMIT := Coast.EXTENT
 const MERIDIANS := [-670,-395,-195,195,395,670]
 const STREETS := [-450,-186,-12,168,440]
 const CENTRAL := [-124,-20,100,158]

@@ -8,6 +8,7 @@ signal left(reason: String)
 signal book_changed
 var link := RoomLink.new()
 var my := 0
+var calendar := preload("res://village/calendar.gd").new()
 var started := false
 var online := false
 var room_code := ""
@@ -61,6 +62,7 @@ func doll(body: Node3D,idx: int) -> Dictionary:
 func configure_work(next: int, view_only: bool) -> void:
 	if not hub and next==Job.HOME and roster.second:
 		roster.clear(self)
+	calendar.needs_render = true
 	visit.before(self,next)
 	if not view_only:
 		legacy_batch = false
@@ -173,6 +175,7 @@ func animate(dt: float) -> void:
 		roster.animate(self,dt)
 		if street():
 			street().pets.cuddle(street())
+		calendar.light(self)
 
 func init_link() -> void:
 	link.problem.connect(leave_room)
@@ -200,6 +203,8 @@ func open_room(is_host: bool, text: String) -> void:
 		book.path = isolated.path_join("test_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()])
 	if is_host:
 		book.load_book()
+		book.calendar = calendar
+	calendar.restore(book.data.get(calendar.KEY,0.0))
 	round_id = 0
 	var args := OS.get_cmdline_user_args()
 	var practice := "--smoke" in args and not "--scenario=move20" in args
@@ -226,6 +231,8 @@ func open_room(is_host: bool, text: String) -> void:
 
 func leave_room(reason := "") -> void:
 	shifts.save_current(self)
+	calendar.flush(self)
+	calendar.restore(0.0)
 	link.close()
 	view.reset()
 	online = false
@@ -272,6 +279,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				if job==Job.CLEAN:
 					for j in items.size():
 						items[j].freeze = disposed[j] or j in held
+				calendar.transmit(self)
 				sync_book()
 				home.transmit()
 				village.transmit()
@@ -426,6 +434,10 @@ func receive_book(payload: PackedByteArray) -> void:
 func receive_world(body: PackedByteArray) -> void:
 	if body.size()<=110000:
 		var d = JSON.parse_string(body.get_string_from_utf8())
+		if d is Dictionary and d.get("type")=="calendar":
+			if my==1:
+				calendar.receive(d)
+			return
 		if d is Dictionary and d.get("type")=="shifts":
 			shifts.receive(d)
 			return
@@ -741,6 +753,7 @@ func live_frame() -> PackedByteArray:
 	return packet
 
 func simulate(dt: float) -> void:
+	calendar.run(self,dt)
 	var now := Time.get_ticks_msec()
 	if my == 0:
 		next_history(now)

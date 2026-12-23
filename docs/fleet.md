@@ -1,21 +1,60 @@
-# 차량 23종 제작과 검증
+# 차량 26종 제작과 검증
 
-Blender 4.5에서 작업했다. 게임의 앞쪽은 -Z, 위쪽은 +Y다. 차종 번호는 jobs/vehicle_art.gd의 enum을 따른다. 25는 기본 이사 트럭이다. 1, 3, 4는 생성하지 않는다.
+Blender 4.5에서 작업했다. 게임의 앞쪽은 -Z, 위쪽은 +Y다. 차종 번호는 jobs/vehicle_art.gd의 enum을 따른다. 25는 기본 이사 트럭이다. 0부터 25까지 중 1번 픽업트럭만 [별도 제작 절차](pickup.md)를 쓴다. 나머지 25종에는 지게차와 굴삭기도 포함된다.
 
 ```sh
-blender --background --factory-startup --python-exit-code 1 --python tools/build_fleet.py -- 13 14
+blender --background --factory-startup --python-exit-code 1 --python tools/build_fleet.py -- 3 4
 ```
 
-두 번호를 지우면 전체를 다시 만든다. 실행하면 해당 차종의 ../Catch-hunny-Fleet-Blender/*.blend와 assets/vehicles/fleet/*.glb가 덮어써지므로 수작업 수정본은 별도 보관한다. 부품마다 UV를 따로 펼쳤다. 차체 전체가 하나의 텍스처를 공유하려면 UV를 합쳐 다시 패킹해야 한다.
+두 번호를 지우면 전체를 다시 만든다. 실행하면 해당 차종의 ../Catch-hunny-0.19-Blender/*.blend와 assets/vehicles/fleet/*.glb가 덮어써지므로 수작업 수정본은 별도 보관한다. 부품마다 UV를 따로 펼쳤다. 차체 전체가 하나의 텍스처를 공유하려면 UV를 합쳐 다시 패킹해야 한다.
 
+- tools/build_fleet.py는 tools/industrial.py와 tools/fleet_details.py를 불러온다. 조작 가능한 부품은 원점과 계층을 그대로 두고 축, 림, 트레드, 유압 장치, 계기판과 손잡이 등을 붙인다.
+- 3번 지게차는 mast 아래의 carriage가 오르내린다. 4번 굴삭기는 turret → boom → stick → scoop 순서로 연결한다. 운전석은 turret의 로컬 좌표 (-0.5, 0.06, -0.08)를 따른다.
+- 굴삭기와 불도저는 Blender에서 각각 한 쌍의 원본 슈를 두고 Godot에서 한쪽당 각각 40개와 48개를 MultiMesh로 반복한다. 진행 속도와 선회에 따라 좌우 궤도를 따로 보낸다.
 - coach는 차체, enamel은 도장 재질이다. 기본 트럭의 차고 도색은 이 재질만 바꾼다.
 - front와 axle로 시작하는 오브젝트의 중심은 바퀴 축이다. 도어의 자식으로 창문을 유지한다. 조향, 창문, 와이퍼, 등화류는 jobs/fleet_model.gd에서 연결한다.
 - 장비는 Godot의 기존 관절에 메시를 장착한다. 부품의 원점과 로컬 축을 유지한다. 유압 실린더, 일부 링크와 케이블, 물줄기, 물리 충돌과 화물 판정은 게임이 담당한다. Blender 원본에 게임 동작 애니메이션은 들어 있지 않다.
 - Godot의 런타임 GLTFDocument로 읽으므로 에디터의 임포트 캐시는 필요 없다. Windows 패키지에는 GLB 원본이 포함된다.
 
 ```sh
-python tools/verify.py GODOT fleet_film fleet machines dashboard motor_pool freight pickup
+python tools/verify_models.py
+python tools/verify.py GODOT fleet_film fleet machines dashboard motor_pool freight pickup night_drive
 GODOT --path . --resolution 1280x720 --write-movie .tests/fleet_film.avi --fixed-fps 30 --script res://tests/fleet_film.gd
 ```
 
+verify_models.py는 26종의 GLB 구성, 꼭짓점·삼각형·UV·법선, 도장용 재질과 주요 가동축을 확인한다. 설치 폴더도 같은 스크립트에 경로를 덧붙여 확인할 수 있다. GLB 안에는 탈것별 메시와 재질이 있고 충돌체·승하차·하중·화물 상태는 Godot에서 계산한다.
+
 GODOT은 Godot 4.5.1 실행 파일 경로로 바꾼다. 촬영은 차량마다 6초다. 시연용으로 초기 위치, 탑승자, 화물, 수리가 끝난 보트를 준비하고 60Hz로 조작 입력을 보낸다. 장비 작동과 주행은 실제 게임 상태에서 계산한다.
+
+## 영상에서 차종 찾기
+
+[26종 주행 영상](https://github.com/sigol-lab/catchhunny/releases/download/v0.19.0/Catch-hunny-0.19-Fleet.mp4)에는 6초마다 차종별 챕터가 있다. 마을 지도에서 **토크 · 차량 구매**를 누르면 공동 차고로 안내한다. 시승과 장비별 키는 [조작 안내서](../PLAY.md#승하차와-차량-조작판)에서 볼 수 있다.
+
+|시작|차량|영상에 나오는 조작|이용 방법|모델 파일|
+|---|---|---|---|---|
+|00:00|기본 이사 트럭|앞유리 와이퍼|이사 의뢰|[moving.glb](../assets/vehicles/fleet/moving.glb)|
+|00:06|픽업트럭|짐칸 문 열기|기본 제공|[pickup.glb](../assets/vehicles/pickup.glb)|
+|00:12|지게차|팔레트 들어 올리기|기본 제공|[fork.glb](../assets/vehicles/fleet/fork.glb)|
+|00:18|굴삭기|굴착 · 버킷 말기와 선회|1,400 코인|[digger.glb](../assets/vehicles/fleet/digger.glb)|
+|00:24|경차|해치 열기|480 코인|[mini.glb](../assets/vehicles/fleet/mini.glb)|
+|00:30|이삿짐 트럭|리프트 내리기|960 코인|[van.glb](../assets/vehicles/fleet/van.glb)|
+|00:36|골프 카트|뒷문 열기|430 코인|[cart.glb](../assets/vehicles/fleet/cart.glb)|
+|00:42|트랙터|트레일러 분리와 제설판|810 코인|[tractor.glb](../assets/vehicles/fleet/tractor.glb)|
+|00:48|전동 킥보드|방향 전환|210 코인|[scooter.glb](../assets/vehicles/fleet/scooter.glb)|
+|00:54|쇼핑 카트|발로 밀기|100 코인|[trolley.glb](../assets/vehicles/fleet/trolley.glb)|
+|01:00|잔디깎이|회전날 내리기|550 코인|[mower.glb](../assets/vehicles/fleet/mower.glb)|
+|01:06|보트|부두 출항|수상 현장|[boat.glb](../assets/vehicles/fleet/boat.glb)|
+|01:12|이동식 크레인|붐 연장과 선회|1,560 코인|[crane.glb](../assets/vehicles/fleet/crane.glb)|
+|01:18|견인차|경사판과 윈치|1,150 코인|[tow.glb](../assets/vehicles/fleet/tow.glb)|
+|01:24|사다리차|사다리 상승과 연장|1,950 코인|[ladder.glb](../assets/vehicles/fleet/ladder.glb)|
+|01:30|고소작업차|작업대 올리기|1,450 코인|[skylift.glb](../assets/vehicles/fleet/skylift.glb)|
+|01:36|휠로더|버킷 들기와 기울이기|1,730 코인|[loader.glb](../assets/vehicles/fleet/loader.glb)|
+|01:42|덤프트럭|적재함 기울이기|1,280 코인|[tipper.glb](../assets/vehicles/fleet/tipper.glb)|
+|01:48|레미콘|슈트 회전과 배출|2,100 코인|[mixer.glb](../assets/vehicles/fleet/mixer.glb)|
+|01:54|소방 펌프차|방수포 조준과 분사|2,350 코인|[fire.glb](../assets/vehicles/fleet/fire.glb)|
+|02:00|노면 청소차|브러시 회전|1,340 코인|[sweeper.glb](../assets/vehicles/fleet/sweeper.glb)|
+|02:06|진동 롤러|다짐과 진동|1,490 코인|[roller.glb](../assets/vehicles/fleet/roller.glb)|
+|02:12|불도저|블레이드 각도 조절|1,610 코인|[dozer.glb](../assets/vehicles/fleet/dozer.glb)|
+|02:18|집게차|집게로 들어 올리기|2,040 코인|[logger.glb](../assets/vehicles/fleet/logger.glb)|
+|02:24|천공기|드릴 회전과 굴착|2,130 코인|[auger.glb](../assets/vehicles/fleet/auger.glb)|
+|02:30|압축 수거차|들어 올려 압축하기|1,790 코인|[refuse.glb](../assets/vehicles/fleet/refuse.glb)|

@@ -75,7 +75,7 @@ const STORIES := [
 	"공동 주방에 물도 새고 불도 안 들어와. 저녁 식사 전에 부탁해.",
 	"시승장에 차 열두 대가 기다려. 오늘은 둘이서 마음껏 타도 돼!",
 	"꿀바람 마을로 돌아갈까? 하던 일은 맡긴 주민에게 다시 물어봐.",
-	"새 장비 열두 대를 타 볼래? 마음에 들면 내 옆 공동 차고에 들러 봐.",
+	"새 장비 열두 대를 타 볼래? 마음에 들면 내 옆 딜러 토크에게 가 봐.",
 	"장이 파했어. 쓰레기 묶음 열두 개를 눌러서 색깔별로 나눠 줘.",
 	"강둑에 엔진과 폐목재가 쌓였어. 저울 지나 두 하역장까지 한 쌍씩 가져다줘.",
 	"골목 위 별등이 나갔어. 유리 색을 맞춰서 둘이 축제의 밤을 밝혀 줄래?",
@@ -94,6 +94,8 @@ static func resident(job: int) -> int:
 	return -1
 
 static func district(p: Vector3) -> String:
+	if absf(p.x)>680 or absf(p.z)>458:
+		return Roads.Coast.district(Vector2(p.x,p.z))
 	if absf(p.x)>Roads.CORE.x or absf(p.z)>Roads.CORE.y:
 		var town := Roads.name_at(Vector2(p.x,p.z))
 		return "강변 순환로" if town.is_empty() else town

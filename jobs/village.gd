@@ -11,6 +11,7 @@ const D = L.Town
 const C = L.C
 var avenue := District.new()
 var residents: Array[Resident] = []
+var dealer: Resident
 var seated := [-1,-1]
 var seat_index := [0,0]
 var supports := [[],[]]
@@ -27,6 +28,9 @@ func rebase(next: Vector3):
 		return
 	datum = next
 	scenery.position = -datum
+	# A return vote can be followed by driving in the same physics tick.
+	# Move the collision world before unmuting a vehicle at its new coordinates.
+	ground.force_update_transform()
 	intake.position += delta
 	compass.position += delta
 	for i in 2:
@@ -128,6 +132,9 @@ func setup():
 		friend.create(self,j)
 		residents.append(friend)
 		pins.append([friend.origin,friend.friend_name,D.HUES[D.FOLK[j][3]]])
+	dealer = Resident.new()
+	add_child(dealer)
+	dealer.setup_dealer(self,Fleet.DEALER)
 	var streets := get_children()
 	add_child(scenery)
 	for child in streets:
@@ -317,6 +324,7 @@ func animate(dt: float):
 	super.animate(dt)
 	if not game.hub:
 		avenue.spin_now(dt)
+		dealer.live(town_time(),dt)
 		pets.draw(self,dt)
 	var me: int = game.my
 	if game.guest_view and game.my==1:
@@ -343,7 +351,7 @@ func tally(pn: int) -> String:
 	if j>=0:
 		return D.FOLK[j][0]+"  ·  좌클릭으로 대화"
 	if near_desk(pn):
-		return "공동 차고  ·  좌클릭"
+		return "토크   ·   좌클릭으로 차량 구매·출차"
 	if near_arcade(pn):
 		return "별밤 오락실  ·  좌클릭"
 	if nearest_rig(pn):
@@ -428,7 +436,7 @@ func order(pn: int,key: String):
 		return
 	var price := quote(k)
 	if not near_desk(pn):
-		game.village.offer(pn,"공동 차고 접수대 앞에서 골라 주세요")
+		game.village.offer(pn,"차량 딜러 토크 앞에서 골라 주세요")
 		return
 	if int(words[4])!=price or int(words[5])!=revisions[bay]:
 		game.village.offer(pn,"차고가 바뀌었어요. 새 차량과 가격을 확인해 주세요")

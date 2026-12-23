@@ -18,9 +18,19 @@ func at(v: Vector3) -> Vector2:
 func _draw():
 	if not editor.active:
 		return
-	draw_rect(BOX,Color("afd28f"))
-	draw_rect(Rect2(12,146,184,3),Color("edce99"))
-	draw_rect(Rect2(111,24,2,125),Color("56b0bb"))
+	R.Coast.prepare()
+	draw_rect(BOX,Color("77c0c9"))
+	var shape := PackedVector2Array()
+	for p in R.Coast.shore:
+		shape.append(at(D.point(p)))
+	draw_colored_polygon(shape,Color("afd28f"))
+	draw_polyline(shape,Color("f8daa0"),2,true)
+	draw_line(at(Vector3(62,0,-583)),at(Vector3(62,0,565)),Color("56b0bb"),2)
+	for road in R.Coast.roads:
+		var path := PackedVector2Array()
+		for p in road:
+			path.append(at(D.point(p)))
+		draw_polyline(path,Color("fff3cd"),1.32,true)
 	for id in R.LOTS:
 		var zone := R.plot(id)
 		draw_rect(Rect2(at(D.point(zone.position)),zone.size*BOX.size/(R.LIMIT*2)),Color("bf9f70"))
@@ -31,7 +41,7 @@ func _draw():
 	for a in D.FOLK:
 		draw_circle(at(D.point(a[2])),1.0,Color("966342"))
 	for j in 2:
-		draw_circle(at(g.players[j].position+g.street().datum),4.0,Color("ffbb36" if j==0 else "3070b6"))
+		draw_circle(at(g.players[j].position+g.street().datum),4.0,Color(g.COATS[j]))
 	var p := at(editor.focus)
 	var span := Vector2(editor.zoom*0.174,editor.zoom*0.14)
 	draw_rect(Rect2(p-span*0.5,span).intersection(BOX),Color("9d4635"),false,2)

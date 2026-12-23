@@ -198,14 +198,6 @@ func enable(on: bool):
 	mood(on and night)
 
 func mood(evening: bool) -> void:
-	game.day_env.ambient_light_color = Color("bac7ff" if evening else "fffbff")
-	game.day_env.ambient_light_energy = 0.25 if evening else 0.46
-	game.day_sun.light_energy = 0.115 if evening else 0.30
-	game.day_sun.light_color = Color("d3ccff" if evening else "ffffff")
-	game.daylight.sky_top_color = Color("3b3963" if evening else "559bc6")
-	game.daylight.sky_horizon_color = Color("db879e" if evening else "ffeecc")
-	game.daylight.ground_horizon_color = game.daylight.sky_horizon_color
-	game.day_env.fog_light_color = Color("896e99" if evening else "ffefdf")
 	for source in light_cache+lamps.values():
 		source.visible = evening
 
@@ -342,7 +334,8 @@ func apply(plot: Dictionary) -> void:
 					continue
 			remove_piece(uid)
 		put(r)
-	mood(visible and night)
+	game.calendar.needs_render = true
+	mood(visible and (night or game.calendar.darkness()>0.18))
 
 static func world_position(r: Array) -> Vector3:
 	var point := L.point(r)

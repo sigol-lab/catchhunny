@@ -33,6 +33,7 @@ SUITE = {
     "convoy": (),
     "road_return": (),
     "road_clearance": (),
+    "coast_drive": (),
     "fair": (),
     "click": (),
     "dashboard": (),
@@ -43,6 +44,8 @@ SUITE = {
     "tumble": (),
     "pickup": (),
     "memories": (),
+    "album_edit": (),
+    "calendar": (),
     "expansion": (),
     "dividers": (),
     "latency": (),
@@ -61,6 +64,8 @@ SUITE = {
     "polish": (),
     "polish_b": ("--alt",),
     "fleet_film": (),
+    "island_film": (),
+    "night_drive": (),
     "boat": (),
     "boat_b": ("--alt",),
     "park": (),
@@ -96,6 +101,7 @@ SUITE = {
     "restore": ("--restore", "--overnight"),
     "inn": ("--overnight",),
     "repaint": (),
+    "errands": (),
 }
 
 

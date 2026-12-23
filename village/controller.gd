@@ -164,7 +164,7 @@ func command(p: int,key: String):
 		offer(p,"마을에서 차를 내린 뒤 꾸밀 수 있어요")
 		return
 	if key=="town/night":
-		commit(p,[],[],0,"아침 햇살" if layout.night else "저녁 산책")
+		commit(p,[],[],0,"자동 조명" if layout.night else "노을 조명")
 		return
 	if key=="town/undo":
 		undo_one(p)

@@ -25,6 +25,11 @@ func run():
 	g.enter()
 	g.configure_work(41,false)
 	var a = g.album
+	for invalid in [["2027-02-29","09:00"],["1900-02-29","12:00"],["2004-04-31","14:12"],["2026-11-01","24:12"],["2026-01-01","13:68"],["2099-10-31","01:02:60"],["2022-0--10","04:58"],["abcdefghij","10:28"]]:
+		check(a.timestamp(invalid[0],invalid[1]).is_empty(),"reject invalid "+str(invalid))
+	check(a.timestamp("2000-02-29","15:22")=="2000-02-29 15:22:00","century leap date")
+	check(a.timestamp("2028-02-29","23:59:59")=="2028-02-29 23:59:59","seconds")
+
 	a.frame_style = 0
 	a.enabled = true
 	a.toggle()
@@ -78,6 +83,38 @@ func run():
 				var frame_file := Image.load_from_file(stem+"_frame.png")
 				check(frame_file.get_size()==Vector2i(1536,1056) and FileAccess.file_exists(stem+"_original.png"),"both images saved")
 				frame_file.save_png("res://.tests/memory%d.png"%i)
+				var digest := FileAccess.get_md5(stem+"_original.png")
+				var old := FileAccess.get_md5(stem+"_frame.png")
+				var note := "따치와 뭉치의 첫 드라이브" if not i else "예쁜 해 질 녘에 같이 하던 우리 마을 대청소 오늘도 즐거웠다 드라이브!"
+				a.date_field.text = "2023-02-29"
+				await a.save_edit()
+				check(FileAccess.get_md5(stem+"_frame.png")==old and not a.busy,"invalid edit leaves frame alone")
+				a.date_field.text = "2028-02-29"
+				a.time_field.text = "21:04:17"
+				a.memo_field.text = note
+				a.preview_edit(note)
+				check(a.draft.visible and a.draft.desc==note and a.draft.when.ends_with("21:04:17"),"live edit preview")
+				a.advance(1)
+				a.toggle()
+				check(a.screen.visible and a.moment_index==0 and a.memo_field.text==note,"protect unsaved draft")
+				await a.save_edit()
+				check(not a.busy and FileAccess.get_md5(stem+"_original.png")==digest,"photo is immutable")
+				check(FileAccess.get_md5(stem+"_frame.png")!=old,"frame refreshed")
+				a.toggle()
+				a.toggle()
+				check(a.details.date=="2028-02-29 21:04:17" and a.details.captured_at==data.date and a.details.memo==note and a.details.frame==data.frame,"edit survives reopen")
+				check(a.memo_field.text==note and a.time_field.text=="21:04:17","entry text")
+				a.reset_stamp()
+				check(a.date_field.text==data.date.left(10) and a.time_field.text==data.date.right(8) and a.memo_field.text==note,"reset editable timestamp")
+				a.memo_field.text = "discard"
+				a.load_details()
+				check(a.memo_field.text==note,"revert unsaved changes")
+				if i==0:
+					a.react(g)
+					g.field_ui(0.0)
+					await RenderingServer.frame_post_draw
+					root.get_texture().get_image().save_png("res://.tests/album_edit.png")
+
 			a.toggle()
 		a.cycle_theme()
 		g.decide(0,"pose/0")

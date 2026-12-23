@@ -566,10 +566,7 @@ func vehicle_visuals(dt: float) -> void:
 			glass_fx.remove_at(k)
 	cab_turn = lerpf(cab_turn,motion[driver].x if driver>=0 else 0.0,1-exp(-9*dt))
 	helm.rotation = Vector3(0.24,0,cab_turn*0.82)
-	for lamp in stop_lights:
-		lamp.material_override = paint("ffebca" if speed< -0.05 else "ff281c" if last_speed>speed+0.01 else RED)
-	for lamp in lamps:
-		lamp.material_override = paint("fffbd4" if driver>=0 and controls_cab.lights else MILK)
+	controls_cab.lamps(self,lamps,stop_lights,driver>=0 and controls_cab.lights,speed< -0.05,last_speed>speed+0.01 or controls_cab.brake)
 	for k in tires.size():
 		tires[k].scale.y = 0.68 if controls_cab.flat and k==0 else 1.0
 	last_speed = speed

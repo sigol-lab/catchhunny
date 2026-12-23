@@ -24,10 +24,10 @@ var outfit := ""
 func ball(n: Node3D,v: Vector3,d: Vector3,c: String) -> MeshInstance3D:
 	return field.orb(n,v,d,c)
 
-func create(site,i: int):
+func create(site,i: int,profile:=[]):
 	field = site
 	num = i
-	var person: Array = Directory.FOLK[i]
+	var person: Array = profile if profile else Directory.FOLK[i]
 	friend_name = person[0]+" · "+person[1]
 	origin = Directory.point(person[2])
 	position = origin
@@ -92,7 +92,7 @@ func create(site,i: int):
 		var foot := ball(self,Vector3(0.192*s,0.192,0.068),Vector3(0.382,0.389,0.519),"b77b4f" if species!="duck" else "fc8a3d")
 		feet.append(foot)
 	# Hats, apron pockets and messenger bags help pick a friend out at a distance.
-	if i in [2,4,6,7,9,12,17,20]:
+	if i in [-1,2,4,6,7,9,12,17,20]:
 		ball(face,Vector3(0,0.462,-0.012),Vector3(1.001,0.47,0.934),outfit)
 		ball(face,Vector3(0,0.409,0.321),Vector3(1.063,0.081,0.719),outfit)
 		ball(face,Vector3(0,0.528,0.439),Vector3.ONE*0.149,HONEY)
@@ -114,7 +114,29 @@ func create(site,i: int):
 	tag.outline_size = 14
 	tag.visibility_range_end = 24
 
+func setup_dealer(site,profile: Array):
+	create(site,-1,profile)
+	# A stationary attendant doesn't consume an extra networked walker slot.
+	tag.position = Vector3(0,3.6,0.55)
+	tag.visibility_range_end = 35
+	var key: Node3D = field.group(Vector3(0.02,-0.32,0.211),hands[1])
+	var rim := TorusMesh.new()
+	rim.inner_radius = 0.078
+	rim.outer_radius = 0.132
+	field.game.piece(key,rim,Vector3.ZERO,HONEY).rotation.x = PI/2
+	field.box(key,Vector3(0,-0.193,0),Vector3(0.061,0.237,0.056),HONEY)
+	field.box(key,Vector3(0.055,-0.286,0),Vector3(0.144,0.071,0.058),HONEY)
+	field.box(body,Vector3(0.202,0.066,0.404),Vector3(0.199,0.124,0.031),CREAM,0.011)
+	for j in 2:
+		var lens := TorusMesh.new()
+		lens.inner_radius = 0.128
+		lens.outer_radius = 0.152
+		field.game.piece(face,lens,Vector3(0.228*(2*j-1),0.027,0.557),INK).rotation.x = PI/2
+	field.box(face,Vector3(0,0.033,0.575),Vector3(0.17,0.026,0.028),INK)
+
 func stroll(t: float) -> Vector3:
+	if num<0:
+		return origin
 	return origin+Vector3(1.36*sin(t*0.422+num*1.233),0,0.554*sin(t*0.844+num*2.466))
 
 func live(t: float,dt: float):
@@ -137,7 +159,7 @@ func live(t: float,dt: float):
 	var turn := (guest.position-global_position) if dist<7.0 else shift
 	if turn.length_squared()>0.0000002:
 		heading = lerp_angle(heading,atan2(turn.x,turn.z),minf(1,dt*5))
-	rotation.y = heading
+	rotation.y = clampf(heading,-0.7,0.7) if num<0 else heading
 	var jaunty := sin(time*2.981)
 	body.position.y = 0.698+0.026*sin(time)+0.07*walk*absf(jaunty)
 	body.rotation.z = 0.021*sin(time*0.821)+jaunty*0.063*walk
@@ -154,4 +176,4 @@ func live(t: float,dt: float):
 		hands[i].rotation.z = s*(0.303+0.073*sin(time)+wave*(1.83+0.331*cos(time*5.11)))
 	var d := global_position.distance_to(field.actor(field.game.my).position)
 	tag.text = ("●  " if d<Directory.TALK else "")+friend_name
-	tag.visible = d<20.6
+	tag.visible = d<32.0 if num<0 else d<20.6

@@ -435,7 +435,7 @@ func build(where,model: int,origin: Vector3,yaw: float):
 			pickup = null
 	if not pickup:
 		site.game.solid(self,p(0,0.22+high*0.5,0),p(spec[0]-0.04,high,spec[1]-0.04))
-	if kind not in [PICKUP,FORK,DIGGER]:
+	if kind!=PICKUP:
 		fleet_model = preload("res://jobs/fleet_model.gd").new()
 		if not fleet_model.build(self):
 			fleet_model = null

@@ -28,6 +28,8 @@ func build(site,source):
 			front(id,R.PALETTE[row])
 	borders()
 	orchards()
+	terraces()
+	waymarks()
 	compile(field.land,true,null,78.0)
 	supply_yard()
 	choose_depot()
@@ -154,17 +156,238 @@ func front(id: int,tint: String):
 	marker.visibility_range_end = 53
 	posts[id] = marker
 
-func borders():
+func rest_stop(p: Vector2,heading: Vector2,right: Vector2,angle: float,index: int):
+	# The six picnic stops each have a different silhouette on approach.
+	var extras := [
+		[[86,12,4],[80,8,4],[80,7,6],[81,-11,3],[84,-17,7],[82,-13,6]],
+		[[78,12,4],[79,-10,1],[76,-6,7],[77,-9,5],[78,-15,7],[72,6,7]],
+		[[38,14,5],[77,-13,0],[76,-11,3],[76,-14,3],[78,9,4],[90,18,1]],
+		[[37,11,4],[12,-10,4],[12,6,5],[12,17,6],[12,-17,0],[43,-6,8]],
+		[[94,13,4],[79,-11,1],[78,-14,5],[79,10,0],[76,-9,2],[78,16,1]],
+		[[72,11,4],[74,8,4],[72,-10,7],[14,13,8],[75,-13,2],[72,6,9]]]
+	for data in extras[index]:
+		var at := p+right*float(data[1])-heading*float(data[2])
+		art.landmark(data[0],at.x,at.y,angle)
+	for i in [-1,1]:
+		for j in 6:
+			var at: Vector2 = p+right*(4.0+j*1.92)*i-heading*12.0
+			art.landmark(48 if index in [0,3,5] else 53,at.x,at.y,angle)
+			if index in [0,3,5]:
+				art.landmark(11 if index==0 else 8,at.x+heading.x,at.y+heading.y,angle)
+	for j in 38:
+		var at := p-heading*(float(j)*0.69-1.0)
+		if not R.Coast.contains(at-heading*1.8):
+			break
+		if index==4:
+			b(D.point(at)+Y*0.036,4.35,0.083,0.674,"bc8a5a" if j%2 else "d2a066",Y*angle)
+			if j%5==0:
+				for side in [-1,1]:
+					var post := D.point(at+right*2.05*side)
+					c(post+Y*0.52,0.245,1.18,WOOD)
+					c(post+Y*1.048,0.251,0.144,CREAM)
+		if j%4:
+			continue
+		for side in [-1,1]:
+			var pos: Vector2 = at+right*side*(22+sin(j)*2.7)
+			if not R.Coast.contains(pos) or R.Coast.near_lane(pos,10):
+				continue
+			if index in [0,3,5]:
+				art.landmark(12 if index==3 else 14,pos.x,pos.y)
+			else:
+				o(D.point(pos),4.5,1.75+sin(j),3.26,"9c907c")
+	if index==0:
+		for j in 14:
+			var center := D.point(p-heading*18.0+right*(j-6.5)*1.8)
+			b(center,1.67,0.14,8.02,"d69b51" if j%2 else "eec567",Y*angle)
+			for i in 8:
+				var w := center+D.point(heading)*(i-3.5)
+				c(w+Y*0.265,0.073,0.56,"988841")
+				o(w+Y*0.66,0.28,0.49,0.284,"f6d064")
+
+# Low cropped rows can be crossed by a truck. Only the fixed farm machinery
+# and clear roadside marker posts reserve collisions outside the carriageway.
+func terraces():
+	var coast = R.Coast
+	for j in coast.fields.size():
+		var patch: Dictionary = coast.fields[j]
+		var axis: Vector2 = patch.axis
+		var inward: Vector2 = patch.side
+		var centre: Vector2 = patch.mid
+		var rot := atan2(-axis.y,axis.x)
+		var tint: String = coast.FIELD_TINT[patch.kind]
+		var rows := floori(patch.depth*1.69)
+		for i in rows:
+			var along := float(i)*1.09-(rows-1)*0.545
+			var p := D.point(centre+inward*along)
+			var ht := 0.231+0.123*sin(i*0.72)
+			if patch.kind==3:
+				ht *= 0.57
+			b(p+Y*ht*0.24,patch.width*1.92,ht,0.62,tint,Y*rot)
+			if patch.kind==3 or (j+i)%4:
+				continue
+			for n in 6:
+				var at := p+D.point(axis)*(n-2.51)*3.79
+				o(at+Y*ht*0.74,1.477,ht,0.569,"f1cb6a" if patch.kind==0 else "ca98c5" if patch.kind==1 else "a4c461",Y*rot)
+		var barn: Vector2 = centre+inward*(patch.depth+2.8)
+		if j%3==0:
+			art.landmark([86,87,85,84][patch.kind],barn.x,barn.y,rot)
+		else:
+			art.landmark([80,83,81,82][patch.kind],barn.x,barn.y,rot)
+		for i in 4:
+			var v: Vector2 = centre-inward*(patch.depth+0.73)+axis*(float(i)-1.5)*2.681
+			c(D.point(v)+Y*0.407,0.131,0.814,WOOD)
+			if i:
+				for y in [0.36,0.65]:
+					b(D.point(v-axis*1.34)+Y*y,2.78,0.093,0.089,CREAM if j%2 else WOOD,Y*rot)
+
+func direction_board(where: Vector2,towards: Vector2,name: String,tint: String):
+	# Double-sided wooden board, facing the approaching lane.
+	var base_point := D.point(where)
+	var yaw := atan2(towards.x,towards.y)
+	var right := Vector2(towards.y,-towards.x)
 	for s in [-1,1]:
-		for i in 145:
-			var p := Vector3(s*(683+4*cos(i)),0,-459+i*6.332)
-			add_leaf(p,4.317+3.77*absf(sin(i)),LEAF if i%3 else "568f70")
-	for i in 220:
-		var x := -674+i*6.151
-		if absf(x-62)>10:
-			add_leaf(Vector3(x,0,-463+cos(i)*3),7.43+1.79*sin(i*4.779),"488765")
-			if i%5==0:
-				add(model(78),shift(x,0,459+4*cos(i)))
+		var foot := D.point(where+right*s*1.106)
+		c(foot+Y*1.181,0.147,2.361,WOOD)
+		c(foot+Y*0.251,0.244,0.494,IRON)
+		dot(foot+Y*2.55,0.147,CREAM,true)
+	var board := base_point+Y*2.12
+	b(board,3.176,0.864,0.154,CREAM,Y*yaw)
+	b(board,3.013,0.719,0.171,tint,Y*yaw)
+	for side in [-1,1]:
+		var text: Label3D = field.sign_at(field.land,board+D.point(towards)*0.097*side,name,tint,0.0081)
+		text.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		text.rotation.y = yaw+(PI if side<0 else 0.0)
+		text.double_sided = false
+		text.visibility_range_end = 46
+		text.outline_size = 3
+	art.block(where,Vector2(absf(right.x)*2.72+0.12,absf(right.y)*2.72+0.12),2.391,"안내 표지판이에요")
+
+func waymarks():
+	var coast = R.Coast
+	var signs := ["솔안 풍차","북쪽 솔숲","북쪽 솔숲","달빛 등대","달빛 등대","산호 해안","산호 해안","산호 전망대","산호 전망대","봄꽃 쉼터","봄꽃 쉼터","봄꽃 쉼터","노을 해안","노을 부두","노을 부두","솔바람 고개","솔바람 고개","솔바람 고개"]
+	for j in signs.size():
+		var spur: PackedVector2Array = coast.roads[j+1]
+		var n := clampi(floori((spur.size()-1)*0.639),1,spur.size()-2)
+		var direction := spur[n-1].direction_to(spur[n+1])
+		var place := spur[n]+direction.orthogonal()*8.65
+		if (absf(place.x)<695 and absf(place.y)<473) or coast.near_lane(place,7.0):
+			continue
+		direction_board(place,-direction,signs[j],"2d766b" if j%3 else "8e5c3a")
+	# Chevrons alternate on the outside of the tighter turns.
+	var ring: PackedVector2Array = coast.roads[0]
+	for n in range(3,ring.size()-3):
+		var here := ring[n]
+		var tangent := ring[n-2].direction_to(ring[n+2])
+		var bend := ring[n-2].direction_to(here).angle_to(here.direction_to(ring[n+2]))
+		if absf(bend)<0.41 or n%2:
+			continue
+		var sign_pos := here+tangent.orthogonal()*8.15*signf(bend)
+		if coast.near_lane(sign_pos,7.3) or not coast.contains(sign_pos):
+			continue
+		var post := D.point(sign_pos)
+		var yaw := atan2(tangent.x,tangent.y)
+		c(post+Y*0.777,0.082,1.574,IRON)
+		b(post+Y*1.638,1.176,0.593,0.092,HONEY,Y*yaw)
+		for side in [-1,1]:
+			var front: Vector3 = post+D.point(tangent)*0.061*side+Y*1.635
+			for off in [-0.235,0.235]:
+				var pos: Vector3 = front+D.point(tangent.orthogonal())*off
+				for end in [-1,1]:
+					bar(pos+D.point(tangent.orthogonal())*signf(bend)*0.084,pos-D.point(tangent.orthogonal())*signf(bend)*0.098+Y*0.201*end,0.083,INK)
+
+func borders():
+	# The inner grid stays in its old position. Beyond its former fence,
+	# windswept pines and lit overlooks line a single continuous coastal drive.
+	var coast = R.Coast
+	coast.prepare()
+	var random := RandomNumberGenerator.new()
+	random.seed = 496134
+	for index in coast.STOPS.size():
+		var spot: Array = coast.STOPS[index]
+		var p: Vector2 = spot[2]
+		var road: Vector2 = spot[1]
+		var heading := p.direction_to(road)
+		var angle := atan2(heading.x,heading.y)
+		var right := heading.orthogonal()
+		var car_park := road.lerp(p,0.58)
+		art.landmark(spot[3],p.x,p.y,angle)
+		rest_stop(p,heading,right,angle,index)
+		for sign in [-1,1]:
+			var bench: Vector2 = p+right*5.23*sign
+			art.landmark(35 if p.y>150 else 32,bench.x,bench.y,angle)
+			var light_pos: Vector2 = p+right*8.42*sign
+			art.landmark(1,light_pos.x,light_pos.y,angle)
+		for i in 4:
+			b(D.point(car_park)+Vector3((i-1.5)*3.61,0.011,0),0.113,0.015,6.62,CREAM)
+		var board: Vector2 = car_park+Vector2(-6.7,2.6)
+		art.landmark(20,board.x,board.y,angle)
+		var label: Label3D = field.sign_at(field.land,D.point(p)+Y*(10.3 if index in [0,2] else 7.45),spot[0],"2f554c",0.012)
+		label.visibility_range_end = 78
+	var road: PackedVector2Array = coast.roads[0]
+	for i in road.size()-1:
+		var p := road[i]
+		var tangent := p.direction_to(road[i+1])
+		var across := tangent.orthogonal()
+		var station := false
+		for spot in coast.STOPS:
+			if p.distance_squared_to(spot[1])<50*50:
+				station = true
+		if station or absf(p.x-62.0)<26:
+			continue
+		var junction := false
+		for j in range(1,coast.roads.size()):
+			if p.distance_squared_to(coast.roads[j][-1])<27*27 or p.distance_squared_to(coast.roads[j][0])<27*27:
+				junction = true
+				break
+		if junction:
+			continue
+		var shoulder := D.point(p+across*7.19)
+		if i%6==0:
+			var pad: Vector2 = p+across*7.26
+			art.landmark(0,pad.x,pad.y)
+		else:
+			c(shoulder+Y*0.386,0.138,0.778,CREAM)
+			c(shoulder+Y*0.661,0.158,0.148,IRON)
+			dot(shoulder+Y*0.72,0.141,HONEY,true)
+		if i%5==0 and p.y>100:
+			b(shoulder+Y*0.48,0.166,0.19,7.7,IRON,Y*atan2(tangent.x,tangent.y))
+			for s in [-1,1]:
+				c(shoulder+D.point(tangent)*s*3.56+Y*0.3,0.174,0.61,WOOD)
+		for j in 3:
+			var v: Vector2 = p-across*random.randf_range(10.2,43.0)+tangent*random.randf_range(-5,5)
+			if absf(v.x)<702 and absf(v.y)<477 or absf(v.x-62)<14:
+				continue
+			if not coast.contains(v) or coast.near_lane(v,9.5):
+				continue
+			var pos := D.point(v)
+			var h := random.randf_range(3.71,8.26)
+			var tint: String = ["569374","70995d","83ad69","497555"][i%4]
+			if v.y< -390 or v.x< -710:
+				c(pos+Y*h*0.31,0.414,h*0.62,WOOD)
+				for tier in 3:
+					c(pos+Y*h*(0.42+tier*0.212),h*(0.596-tier*0.106),h*0.477,tint if tier!=2 else "79a676",Vector3.ZERO,CONE)
+			else:
+				add_leaf(pos,h,("ffb5b1" if v.y>455 and i%3 else tint))
+			art.block(v,Vector2(0.52,0.52),h*0.52,"해안 숲의 나무예요")
+			o(pos+Vector3(1.2,0.27,0.4),1.72,1.08,1.43,tint)
+			for k in 3:
+				dot(pos+Vector3(k*0.326+1.0,0.63+0.15*cos(k),0.854),0.237,"ed9a76" if i%3 else CREAM)
+	for i in range(1,coast.shore.size()):
+		var a: Vector2 = coast.shore[i-1]
+		var end: Vector2 = coast.shore[i]
+		var along := a.direction_to(end)
+		var sea := along.orthogonal()
+		if absf(a.x-62)<24:
+			continue
+		for j in 5:
+			var rock := D.point(a.lerp(end,j*0.2)+sea*random.randf_range(-1.08,1.89))
+			var h := random.randf_range(0.73,2.31)
+			o(rock-Y*0.149,4.88,h,4.65,"c19e76" if a.y>420 else "85958c")
+			b(rock+D.point(sea)*random.randf_range(10.0,13.6)-Y*0.045,0.38,0.048,random.randf_range(2.33,6.47),"c5efe8",Y*atan2(along.x,along.y))
+		if i%5==1:
+			var island := D.point(a+sea*random.randf_range(63,164))
+			o(island-Y*4,68,22+22*sin(i*0.941),61,"60998b")
+			o(island+D.point(along)*28,39,10,31,"91b887")
 
 func orchard_clear(p: Vector2) -> bool:
 	if p.abs().x<194 and p.abs().y<184:

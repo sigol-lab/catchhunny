@@ -2,6 +2,11 @@ extends Node3D
 const Space = preload("res://jobs/space.gd")
 
 
+# Indexed by network seat. Painting the suit never changes the player identity.
+const CREW := ["따치","뭉치"]
+const COATS := ["398fdd","ffcb32"]
+const TRIMS := ["255586","cf7723"]
+const SOLES := ["24406b","99512a"]
 const MILK := "fff1d0"
 const DARK := "42303a"
 const TEAL := "238e88"
@@ -23,6 +28,19 @@ func paint(hex: String) -> StandardMaterial3D:
 		m.roughness = 0.79
 		mats[hex] = m
 	return mats[hex]
+
+# Do not mutate the shared paint material when a vehicle toggles its lights.
+func lens(hex: String,energy: float) -> StandardMaterial3D:
+	var key := hex+"@"+str(energy)
+	if not mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(hex)
+		m.roughness = 0.25
+		m.emission_enabled = true
+		m.emission = m.albedo_color
+		m.emission_energy_multiplier = energy
+		mats[key] = m
+	return mats[key]
 
 func piece(parent: Node, mesh: Mesh, pos: Vector3, color: String) -> MeshInstance3D:
 	var a := MeshInstance3D.new()
@@ -159,8 +177,8 @@ func curve_sleeve(rig: Node3D, shoulder: Vector3, target: Vector3, side: int, wo
 
 func doll(body: Node3D, index: int) -> Dictionary:
 	var root := group(body)
-	var color := "ffad26" if index == 0 else "4395da"
-	var trim := "c66a22" if index == 0 else "255586"
+	var color := String(COATS[index])
+	var trim := String(TRIMS[index])
 	var face := "ffdab0"
 	ball(root,Vector3(0,0.64,0),Vector3(0.85,0.87,0.72),color)
 	box(root,Vector3(0,0.62,0.32),Vector3(0.36,0.27,0.1),trim,0.05)

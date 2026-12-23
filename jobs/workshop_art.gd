@@ -80,8 +80,9 @@ func init(rig):
 			hinge(r.head,v(0.537,0.39,-0.974),r.column,v(0,-0.26,-2.467),1.39,0.136)
 			hinge(r.column,v(0,0.381,-0.677),r.beam,v(0,0.311,-0.653),1.94,0.137)
 			hinge(r.beam,v(0,-0.245,-0.522),r.bucket,v(0,0.396,-0.291),1.218,0.094)
-			for s in [-1,1]:
-				b(r.bucket,Vector3(s*0.539,-0.068,-0.273),0.086,0.516,0.696,STEEL).rotation.x = 0.27
+			if not r.fleet_model:
+				for s in [-1,1]:
+					b(r.bucket,Vector3(s*0.539,-0.068,-0.273),0.086,0.516,0.696,STEEL).rotation.x = 0.27
 		V.LADDER:
 			ladder()
 		V.SKYLIFT:

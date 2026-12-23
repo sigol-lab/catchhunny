@@ -37,10 +37,12 @@ func update_map() -> void:
 	if town_map():
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		size = Vector2(1140,608)
-		position = Vector2(70,56)
+		scale = Vector2.ONE*1.065
+		position = (Vector2(1280,720)-size*scale)*0.5
 		queue_redraw()
 		return
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scale = Vector2.ONE
 	size = Vector2(440,516)
 	position = Vector2(1260-size.x,113)
 	if g.street_plot:
@@ -145,7 +147,7 @@ func _draw() -> void:
 			continue
 		var spot := at(g.players[i].position)
 		draw_circle(spot,6 if i==g.my else 5,INK)
-		draw_circle(spot,4.5 if i==g.my else 3.5,Color("ffc120" if i==0 else "40b7ff"))
+		draw_circle(spot,4.5 if i==g.my else 3.5,Color(g.COATS[i]))
 	draw_string(host.font,Vector2(14,size.y-14),"적재 %d/4    %s"%[g.packed_count(),"고정" if g.straps_on else "풀림"],HORIZONTAL_ALIGNMENT_LEFT,-1,15,INK)
 
 func draw_field():

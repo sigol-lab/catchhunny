@@ -76,8 +76,8 @@ func bind(g,d: Dictionary,i: int):
 	index = i
 	root = d.root
 	callsign = "Bear" if i==0 else "Hare"
-	coat = "ffad26" if i==0 else "4395da"
-	trim = "c66a22" if i==0 else "255586"
+	coat = g.COATS[i]
+	trim = g.TRIMS[i]
 	skeleton.name = callsign+"Rig"
 	root.add_child(skeleton)
 	bone("Hips",-1,Y*0.407)
@@ -120,9 +120,9 @@ func bind(g,d: Dictionary,i: int):
 		for part in d.hands[k].get_children():
 			part.hide()
 		d.boots[k].rotation = Vector3.ZERO
-		var rubber := "994e2c" if i==0 else "24406b"
+		var rubber := String(g.SOLES[i])
 		g.ball(anchor(toe),Z*0.05,Vector3(0.306,0.132,0.235),rubber)
-		g.ball(d.boots[k],Vector3(0,-0.105,-0.042),Vector3(0.327,0.138,0.35),"994e2c" if i==0 else "24406b")
+		g.ball(d.boots[k],Vector3(0,-0.105,-0.042),Vector3(0.327,0.138,0.35),String(g.SOLES[i]))
 	details(g,d)
 	for n in 5:
 		var star: Node3D = g.group(root)

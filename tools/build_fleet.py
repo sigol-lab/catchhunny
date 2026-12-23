@@ -1,6 +1,6 @@
 """Run in Blender 4.5 with --background --factory-startup --python tools/build_fleet.py.
 Each part is built about its real pivot. Coordinates below use the game's X,Y-up,Z frame.
-Optional arguments after -- are numeric vehicle IDs. Never writes the three supplied slots.
+Optional arguments after -- are numeric vehicle IDs. The supplied pickup has its own preparation script.
 """
 import ast, math, sys, bpy, bmesh
 from mathutils import Matrix, Vector
@@ -9,7 +9,7 @@ from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]
 out=root/'assets/vehicles/fleet'
-edit=root.parent/'Catch-hunny-Fleet-Blender'
+edit=root.parent/'Catch-hunny-0.19-Blender'
 for folder in [out,edit]: folder.mkdir(parents=True,exist_ok=True)
 text=(root/'jobs/vehicle_art.gd').read_text(encoding='utf8')
 data=ast.literal_eval(text.split('const DATA := ')[1].split('const CREAM')[0])
@@ -18,7 +18,7 @@ data.append([2.82,5.18,0,0,0,-1.18,.82,2])
 tones.append('298d83')
 names='mini pickup van fork digger crane tow cart tractor scooter trolley mower boat ladder skylift loader tipper mixer fire sweeper roller dozer logger auger refuse moving'.split()
 P='enamel'; C='vanilla'; D='rubber'; G='graphite'; M='nickel'; L='leather'; A='amber'; R='coral'; W='ash'; B='glass'; X='reflector'; H='deep'
-palette={C:'fff1ce',D:'302b35',G:'4b5965',M:'c4cdd0',L:'a76543',A:'ffae29',R:'dc5145',W:'de9d5f',B:'9bdde8',X:'fff6d3',H:'202734','aqua':'58c4b9','silver':'81949c','red':'a73030'}
+palette={C:'f4e7cd',D:'2a2b31',G:'485564',M:'c9d1d2',L:'a76543',A:'ffae29',R:'dc5145',W:'de9d5f',B:'9bdde8',X:'fff6d3',H:'202734','aqua':'58c4b9','silver':'81949c','red':'a73030'}
 def v(p):return Vector((p[0],-p[2],p[1]))
 def linear(i):
     f=i/255
@@ -31,8 +31,17 @@ def material(name,hexval):
     bs.inputs['Base Color'].default_value=m.diffuse_color
     bs.inputs['Metallic'].default_value=.71 if name in [M,'silver'] else .09 if name==P else 0
     bs.inputs['Roughness'].default_value=.28 if name in [C,P,M] else .58
+    if name==P:
+        bs.inputs['Metallic'].default_value=.24
+        bs.inputs['Roughness'].default_value=.265
+        bs.inputs['Coat Weight'].default_value=.3
+        bs.inputs['Coat Roughness'].default_value=.18
+    if name in [G,H,'iron']:
+        bs.inputs['Metallic'].default_value=.55
+        bs.inputs['Roughness'].default_value=.39
+    if name in [D,'tread']:bs.inputs['Roughness'].default_value=.84
     if name==B:
-        bs.inputs['Alpha'].default_value=.19
+        bs.inputs['Alpha'].default_value=.23
         bs.inputs['Roughness'].default_value=.1
         m.surface_render_method='BLENDED'
     return m
@@ -108,6 +117,7 @@ def rubber(x,z,r,w,steer=False,parent=None):
         for j in range(20):
             a=tau*j/20
             box(x,r+r*cos(a),z+r*sin(a),w*.83,.055,.091,G,.014,a)
+    wheel_details(x,z,r,w)
     group('coach')
 def lamp(x,y,z,index,back=False,size=.17):
     sign=1 if back else -1
@@ -119,7 +129,7 @@ def lamp(x,y,z,index,back=False,size=.17):
     group('coach')
 def nose(w,z,h,farm=False):
     group('coach')
-    box(0,h+.01,z+.08,w*.95,.61,.43,P,.17)
+    box(0,h+.01,z+.08,w*.95,.61,.452,P,.175)
     box(0,h-.294,z-.111,w*.98,.156,.202,M,.065)
     box(0,h-.266,z-.226,.417,.137,.039,A,.013)
     box(0,h+.005,z-.145,w*.437,.302,.045,H,.022)
@@ -149,10 +159,11 @@ def seats(w,y,z,duo=True,roof=True,doors=True,depth=1.78):
     front=z-depth*.5;rear=z+depth*.5
     for s in [-1,1]:
         for end in [front,rear]:
-            box(s*(w/2-.078),y+.956,end,.122,1.134,.126,C if end==front else P,.043)
+            rake=.139 if end==front and doors else 0
+            box(s*(w/2-.078),y+.956,end+.047*(rake>0),.122,1.134,.126,C if end==front else P,.043,rake)
         stripe(s*(w/2-.081),y+1.427,z,.11,.082,depth,C)
-    box(0,y+1.526,z,w+.08,.197,depth+.23,C,.096)
-    box(0,y+1.617,z,w-.246,.072,depth-.103,C,.034)
+    box(0,y+1.526,z,w+.07,.211,depth+.21,C,.103)
+    box(0,y+1.609,z,w-.149,.113,depth-.03,C,.055)
     box(0,y+.542,front+.057,w*.84,.164,.28,G,.077)
     if not doors:return
     for j,s in enumerate([-1,1]):
@@ -169,7 +180,7 @@ def seats(w,y,z,duo=True,roof=True,doors=True,depth=1.78):
         box(x,y+.997,z,.023,.809,depth-.147,B,.01)
         end=front if j==0 else rear
         group('pane'+str(j),(0,y+1,end))
-        box(0,y+1,end,w-.192,.849,.033,B,.014)
+        box(0,y+1,end+.057 if j==0 else end,w-.192,.86,.033,B,.014,.139 if not j else 0)
         group('wiper'+str(j),(w*.219*s,y+.602,front-.054))
         box(w*.219*s-.108,y+.65,front-.054,w*.279,.036,.032,D,.012,.13,'Y')
         group('coach')
@@ -200,7 +211,7 @@ def road():
         lamp(s*w*.373,y*.74,l*.5-.047,i,True,.102)
         box(s*w*.492,y*.654,z+.403,.174,.115,1.042,M,.041)
         for a in axles:
-            box(s*w*.422,radius*2+.05,a,w*.194,.134,radius*2+.177,P,.066)
+            fender(s*(w/2-.106),radius,a,radius,.362 if radius>.4 else .319,P,dual=k in (13,16,17,18,24) and a>0)
         if k not in [0,7,25]:
             box(s*w*.371,.53,.38,.47,.509,1.22,'silver',.155)
             for q in [-.03,.79]:box(s*w*.371,.53,q,.493,.532,.069,D,.032)
@@ -313,8 +324,6 @@ def machinery():
                 cyl(s*1.392,.464,a,.361,.084,P,(1,0,0))
                 cyl(s*1.441,.464,a,.222,.062,G,(1,0,0))
                 bolt(s*1.48,.464,a,s,.097)
-            for j in range(14):
-                for t in [.077,.894]:box(s*1.044,t,.249*(j-6.5),.728,.108,.172,G,.038)
         group('coach')
     else:
         for s in [-1,1]:
@@ -542,7 +551,7 @@ def tools():
                 a=j*tau/3
                 box(s*1.418,1.739+.16*cos(a),1.975+.16*sin(a),.056,.078,.227,C,.016,a+.433)
 
-def finish():
+def assemble():
     objects={}
     mats={label:material(label,c) for label,c in dict(palette,**{P:tones[k]}).items()}
     for name,(pos,parent,verts,fs,idx,smooth,slots) in parts.items():
@@ -578,20 +587,33 @@ def finish():
             bpy.ops.object.modifier_apply(modifier=mod.name)
     bpy.context.view_layer.update()
     bpy.context.preferences.filepaths.save_version=0
-    bpy.ops.wm.save_as_mainfile(filepath=str(edit/(names[k]+'.blend')))
+    return objects
+
+def finish():
+    objects=assemble()
     bpy.ops.export_scene.gltf(filepath=str(out/(names[k]+'.glb')),export_format='GLB',export_yup=True,export_normals=True,export_texcoords=True,export_tangents=True,export_materials='EXPORT',export_extras=False)
+    dress_blend(objects)
+    bpy.ops.wm.save_as_mainfile(filepath=str(edit/(names[k]+'.blend')))
     print('FLEET_READY',names[k],len(objects),flush=True)
 
-ids=list(map(int,sys.argv[sys.argv.index('--')+1:])) if '--' in sys.argv else []
+for script in ['industrial.py','fleet_details.py']:
+    path=root/'tools'/script
+    exec(compile(path.read_text(encoding='utf8'),str(path),'exec'))
+
 cubes={}
-for k in ids or range(26):
-    if k in (1,3,4):continue
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    parts={}
-    Wd,length,_,_,_,seat,height,_=data[k]
-    group('coach')
-    if k in [9,10,12]:light()
-    elif k in [8,11,14,15,20,21]:machinery()
-    else:road()
-    tools()
-    finish()
+if __name__=='__main__':
+    ids=list(map(int,sys.argv[sys.argv.index('--')+1:])) if '--' in sys.argv else []
+    for k in ids or range(26):
+        if k==1:continue
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        parts={}
+        Wd,length,_,_,_,seat,height,_=data[k]
+        group('coach')
+        if k==3:forklift()
+        elif k==4:excavator()
+        elif k in [9,10,12]:light()
+        elif k in [8,11,14,15,20,21]:machinery()
+        else:road()
+        tools()
+        detail_pass()
+        finish()

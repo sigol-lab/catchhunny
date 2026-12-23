@@ -40,7 +40,7 @@ func start():
 	await physics_frame
 	site = g.site
 	data = g.village
-	check(g.bounds.size==Vector2(1384,940),"full extent")
+	check(g.bounds.size==Vector2(2280,1500),"full extent")
 	check(site.residents.size()==21 and site.rigs.size()==10,"residents and rides")
 	check(g.live_frame().size()==1076,"wire budget")
 	guest.on_packet("F",g.live_frame())
@@ -66,7 +66,7 @@ func start():
 		peer.configure_work(0,false)
 	await process_frame
 	if not failed:
-		print("PASS seamless 1384x940 town, resident-only requests, all 96 facilities, live 2P landscaping, quote & conflict, seats, undo and host reload")
+		print("PASS seamless 2280x1500 town, resident-only requests, all 96 facilities, live 2P landscaping, quote & conflict, seats, undo and host reload")
 	quit(mini(1,failed))
 
 func explore():
@@ -120,7 +120,7 @@ func decoration():
 	check(place(0,1.6,1.8).is_empty(),"keep NPC accessible")
 	check(place(0,0,5.8).is_empty(),"keep spawn clear")
 	check(place(0,6.6,4.5).is_empty(),"keep cart clear")
-	check(place(16,690,5).is_empty(),"rotated edge")
+	check(place(16,1138,5).is_empty(),"rotated edge")
 	for i in 4:
 		check(not place(0,1+i*2,19,i%2,0).is_empty(),"free lamps")
 	check(place(0,9,19,1).is_empty(),"no overdraft")

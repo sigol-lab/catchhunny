@@ -1,7 +1,7 @@
 extends "res://tests/showcase.gd"
 ## One six-second take per model. Only the starting scene and props are staged.
-const IDS = [25,0,2,7,8,9,10,11,12,5,6,13,14,15,16,17,18,19,20,21,22,23,24]
-const TASK = ["앞유리 와이퍼","해치 열기","리프트 내리기","뒷문 열기","트레일러 분리와 제설판","방향 전환","발로 밀기","회전날 내리기","부두 출항","붐 연장과 선회","경사판과 윈치","사다리 상승과 연장","작업대 올리기","버킷 들기와 기울이기","적재함 기울이기","슈트 회전과 배출","방수포 조준과 분사","브러시 회전","다짐과 진동","블레이드 각도 조절","집게로 들어 올리기","드릴 회전과 굴착","들어 올려 압축하기"]
+const IDS = [25,1,3,4,0,2,7,8,9,10,11,12,5,6,13,14,15,16,17,18,19,20,21,22,23,24]
+const TASK = ["앞유리 와이퍼","짐칸 문 열기","팔레트 들어 올리기","굴착 · 버킷 말기와 선회","해치 열기","리프트 내리기","뒷문 열기","트레일러 분리와 제설판","방향 전환","발로 밀기","회전날 내리기","부두 출항","붐 연장과 선회","경사판과 윈치","사다리 상승과 연장","작업대 올리기","버킷 들기와 기울이기","적재함 기울이기","슈트 회전과 배출","방수포 조준과 분사","브러시 회전","다짐과 진동","블레이드 각도 조절","집게로 들어 올리기","드릴 회전과 굴착","들어 올려 압축하기"]
 var k: int
 var moving := 0.0
 var load_id := -1
@@ -21,6 +21,14 @@ func prepare():
 		g.driver = 0
 		g.seat = [true,true]
 		check(g.starter_model!=null and g.starter_model.panels.size()>0,"starter")
+	elif k in [3,4]:
+		machine(40,k)
+		if k==4:
+			# Leave a short approach to the rock at the test yard.
+			r.translate_object_local(Vector3(0,0,1.72))
+			r.force_update_transform()
+			r.target_pose = r.transform
+			g.site.reseat()
 	elif k==12:
 		scene(34)
 		g.site.holes[0] = 63
@@ -28,7 +36,7 @@ func prepare():
 		g.site.stable[0] = g.site.LEVEL
 		r = g.site.rigs[0]
 	else:
-		if sequence in [1,9]:
+		if k in [1,0,5]:
 			scene(41)
 		else:
 			var old = g.site.rigs[g.site.Fleet.FIRST]
@@ -51,7 +59,8 @@ func prepare():
 					load_id = j
 					break
 	if k!=25:
-		check(r.fleet_model!=null,"GLB")
+		check((r.pickup!=null if k==1 else r.fleet_model!=null) and r.kind==k,"GLB "+str(k))
+	if k not in [3,4,25]:
 		place(21,-6)
 		if k==10:
 			r.rider = 0
@@ -63,7 +72,7 @@ func prepare():
 	here = r.position
 	moving = 0
 	caption.show()
-	line.text = "%02d / 23     %s   ·   %s"%[sequence+1,"기본 이사 트럭" if k==25 else r.NAMES[k],TASK[sequence]]
+	line.text = "%02d / 26     %s   ·   %s"%[sequence+1,"기본 이사 트럭" if k==25 else r.NAMES[k],TASK[sequence]]
 	caption.size.x = 42+line.get_minimum_size().x
 
 func operate():
@@ -73,6 +82,23 @@ func operate():
 	if k==25:
 		if t in [30,45]:
 			g.decide(0,"dash/%d/-1/1/wipe"%g.round_id)
+		return
+	if k==3:
+		input("fork")
+		if t>=252 and t<=316:
+			g.motion[0] = Vector2(-0.13,0.63)
+		return
+	if k==4:
+		if t<63:
+			g.motion[0] = Vector2.UP
+		elif t<98:
+			g.motion[0] = Vector2.ZERO
+		else:
+			if t==98:
+				g.act(0,"strap")
+			frame -= 98
+			input("digger")
+			frame = t
 		return
 	if k in [9,12,10,11,19,20,21]:
 		g.motion[0] = Vector2(0.098 if t>95 and t<159 else 0.0,-0.61) if t<228 else Vector2.ZERO
@@ -118,8 +144,11 @@ func operate():
 			g.acting[0] = true
 
 func shoot():
+	if k in [3,4]:
+		frame_camera("fork" if k==3 else "digger",smoothstep(0,350,frame))
+		return
 	var t := smoothstep(95,214,frame)
-	var rear := k in [0,2,7,8,5,6,13,16,17,22,23,24]
+	var rear := k in [0,1,2,7,8,5,6,13,16,17,22,23,24]
 	var radius := 8.0 if k not in [7,9,10,11] else 4.55
 	var center := Vector3(0,1.19,0)
 	if k in [2,6,13,17,22,23]:
@@ -151,7 +180,7 @@ func step():
 		out = true
 		g.sound.stop_all()
 		if not errors:
-			print("PASS all 23 fleet drives and equipment")
+			print("PASS all 26 fleet drives and equipment")
 		quit(mini(1,errors))
 		return
 	if not frame:
@@ -169,7 +198,9 @@ func step():
 		check(moving>1.0,"drive "+str(k))
 		match k:
 			25: check(g.controls_cab.wipe==2,"wipers")
-			0,2,7: check(r.open,"cargo")
+			0,1,2,7: check(r.open,"cargo")
+			3: check(r.operating and r.snare==0 and r.height>1.1,"mast")
+			4: check(r.operating and r.snare<0 and absf(r.yaw_arm)>0.5,"boom")
 			8: check(r.blade_down and not r.attached,"plow")
 			5,6: check(r.operating and r.reach>2.5,"extension")
 			11,17,18,19,20,21,23: check(r.blade_down,"active "+str(k))

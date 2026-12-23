@@ -22,7 +22,7 @@ func start():
 	root.add_child(g)
 	g.create_game(true)
 	g.setup_work()
-	g.book.path = "res://.tests/cleanup_%d.json"%OS.get_process_id()
+	g.book.path = "res://.tests/cleanup_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
 	g.configure_work(5,false)
 	nav.init(g)
 	for panel in g.route.panels:
@@ -162,8 +162,12 @@ func run():
 		if done%12==0:
 			print(done," done at ",int(g.elapsed))
 	if g.finished:
+		if g.binned!=60 or g.swept!=24 or g.book.data.rows.size()!=1 or g.book.data.cash!=2500 or g.book.data.cash!=g.Atlas.payment(g.job,g.elapsed):
+			print("FAIL cleanup ",g.binned," items + ",g.swept," spills, ",g.book.data.rows.size()," payments, ",g.book.data.cash," coins")
+			quit(1)
+			return
 		print("PASS full cleanup ",g.binned," items + ",g.swept," spills. Time ",int(g.elapsed)," s, walks ",walked," m")
-		quit(0 if g.book.data.cash==2500 else 1)
+		quit(0)
 	elif frames>last+2400 or frames>=89000:
 		print("FAIL ",int(g.elapsed)," done ",done," phase ",phase," targets ",target," held ",g.held," panes ",g.route.shattered)
 		for p in 2:
