@@ -8,14 +8,20 @@ const BENEFITS := {
 	29:"설치 효과   운전할 때 제동력 향상",
 	30:"설치 효과   세차 분사력과 반동 증가",
 	31:"설치 효과   운반 중 손을 더 오래 유지",
-	32:"J에서 고른 내 사진을 액자에 표시",
+	32:"추억 앨범에서 고른 내 사진을 표시해요.",
 	33:"설치 효과   방지턱 충격 완화",
 	34:"설치 효과   물탱크 용량 50% 증가",
 	41:"둘이 옆에 앉을 수 있어요.",42:"발치에 나란히 앉을 수 있어요.",43:"폭신한 1인용 자리예요.",
 	44:"저녁에는 난롯불이 주변을 밝혀요.",45:"가구 아래에도 깔 수 있어요.",
 	46:"저녁에는 은은한 달빛이 켜져요.",47:"저녁에는 물빛 조명이 켜져요.",
 	48:"시선을 가려 방을 나눌 수 있어요.",57:"저녁에는 화면이 파랗게 빛나요.",
-	60:"둘이 나란히 앉는 그네예요."}
+	60:"둘이 나란히 앉는 그네예요.",
+	72:"게임 시간에 맞춰 시계가 돌아가요.",75:"지구본이 천천히 돌아가요.",
+	79:"마을의 오늘 날짜가 표시돼요.",94:"유리 안에 눈송이가 떠다녀요.",
+	95:"작은 회전목마가 빙글빙글 돌아가요.",100:"작은 촛불 한 쌍이 일렁여요.",
+	105:"장작과 불씨가 저녁을 밝혀요.",106:"혼자 쉬어 가는 접이식 의자예요.",
+	107:"작은 소품을 상판 위에 놓을 수 있어요.",108:"가구 밑에도 깔 수 있어요.",
+	110:"꽃그늘 아래 둘이 나란히 앉아 보세요."}
 var active := false
 var inventory: Panel
 var header: Panel
@@ -31,9 +37,11 @@ var group_id := 0
 var step := 0
 var snap: Button
 var store_button: Button
+var rotate_button: Button
 var selection := []
 var pending := 0
 var flash_until := 0
+var carried := {}
 var preview: Node3D
 var lines: Node3D
 var edges := []
@@ -73,11 +81,10 @@ func setup(game) -> void:
 	total = g.label_at(inventory,"",20,59,17,"267465")
 	small(inventory,"돌아가기",184,17,103,38,close)
 	for i in L.GROUPS.size():
-		var first := i<5
-		var b := small(inventory,L.GROUPS[i],13+56*i if first else 13+141*(i-5),91 if first else 131,54 if first else 137,34,category.bind(i),13 if first else 15)
+		var b := small(inventory,L.GROUPS[i],14+70*(i%4),85+36*(i/4),66,32,category.bind(i),14)
 		tabs.append(b)
 	for j in 11:
-		var b := small(inventory,"",17,176+34*j,272,31,choose.bind(j))
+		var b := small(inventory,"",17,201+32*j,272,30,choose.bind(j))
 		buttons.append(b)
 	message = g.label_at(inventory,"",18,562,15,"9c4936")
 	message.size = Vector2(274,48)
@@ -106,7 +113,7 @@ func setup(game) -> void:
 		b.tooltip_text = L.TINTS[j]
 		swatches.append(b)
 	snap = small(tools,"",375,15,124,42,change_snap)
-	small(tools,"회전  E",509,15,107,42,turn.bind(6))
+	rotate_button = small(tools,"회전  E",509,15,107,42,turn.bind(6))
 	small(tools,"15°",625,15,72,42,turn.bind(1))
 	small(tools,"선택 취소  Esc",706,15,194,42,clear_selection)
 	hide_controls()
@@ -296,16 +303,29 @@ func refresh():
 		color_button(b,L.PIGMENT[j],"382c35" if j in [0,3,6] else "ffffff")
 		b.text = "✓" if not selection.is_empty() and selection[L.DYE]==j else ("↺" if j==0 else "")
 	snap.text = ("간격  %.2fm"%STEPS[step])
+	rotate_button.text = "회전  "+g.binds.label("use")
 	store_button.disabled = selection.is_empty() or selection[L.ID]==0
 	last_point = Vector2.INF
-	if not selection.is_empty() and BENEFITS.has(selection[L.KIND]):
+	if not selection.is_empty() and selection[L.ID] and not pending:
+		var uid: int = selection[L.ID]
+		if uid>g.home.layout.rows.size() or g.home.layout.rows[uid-1][L.REV]!=selection[L.REV]:
+			clear_selection()
+			message.text = "상대가 먼저 옮겼어요."
+			return
+		if carried!=L.contents(g.home.layout,selection):
+			make_model()
+	if not carried.is_empty():
+		message.text = "상판 위 소품 %d개도 함께 옮겨요."%carried.size()
+	elif not selection.is_empty() and BENEFITS.has(selection[L.KIND]):
 		message.text = BENEFITS[selection[L.KIND]]
 		flash_until = 0
+	elif not selection.is_empty() and L.small(selection[L.KIND]):
+		message.text = "책상이나 식탁 위에도 놓을 수 있어요."
 	elif flash_until==0:
 		message.text = "물건을 클릭하면 옮길 수 있어요."
 	if selection.is_empty():
 		status.text = "집 · 작업장 · 차고    %d m²"%L.land(wings).get_area()
-		action.text = "WASD  이동     휠  확대     V  눈금     C  가운데"
+		action.text = g.binds.describe("WASD  이동     휠  확대     V  눈금     C  가운데")
 
 func category(i: int):
 	group_id = i
@@ -325,7 +345,14 @@ func select(row: Array):
 	make_model()
 	refresh()
 
+func restore_contents():
+	for uid in carried:
+		if g.home.space and g.home.space.pieces.has(uid):
+			g.home.space.pieces[uid].show()
+	carried.clear()
+
 func clear_selection():
+	restore_contents()
 	if preview:
 		preview.queue_free()
 		preview = null
@@ -344,6 +371,18 @@ func make_model():
 	var k: int = selection[L.KIND]
 	Art.decorate(g,preview,k,selection[L.DYE])
 	g.batch_props(preview)
+	restore_contents()
+	carried = L.contents(g.home.layout,selection)
+	for uid in carried:
+		var t: Array = g.home.layout.rows[selection[L.ID]-1]
+		var r: Array = carried[uid]
+		var pos := (L.point(r)-L.point(t)).rotated(L.spin(t))
+		var child: Node3D = g.group(preview,Vector3(pos.x,L.table_height(t,r)+.002,pos.y))
+		child.rotation.y = L.spin(r)-L.spin(t)
+		Art.decorate(g,child,r[L.KIND],r[L.DYE])
+		g.batch_props(child)
+		if g.home.space.pieces.has(uid):
+			g.home.space.pieces[uid].hide()
 	var size := L.extent(k)
 	for side in [-1,1]:
 		edges.append(g.box(preview,Vector3(side*(size.x/2+0.049),0.094,0),Vector3(0.071,0.039,size.z+0.18),"51be79",0))
@@ -372,10 +411,10 @@ func change_snap():
 func focused() -> bool:
 	return pointer.x>327 and pointer.y>83 and pointer.y<625
 
-func floor_point() -> Vector2:
+func floor_point(y := .083) -> Vector2:
 	var start: Vector3 = g.cam.project_ray_origin(pointer)
 	var dir: Vector3 = g.cam.project_ray_normal(pointer)
-	var pos := start+dir*((0.083-start.y)/dir.y)
+	var pos := start+dir*((y-start.y)/dir.y)
 	return Vector2(pos.x,pos.z)
 
 func pick():
@@ -402,19 +441,42 @@ func pick():
 	if row:
 		select(row)
 
+func placement_point(k: int) -> Vector2:
+	if L.small(k):
+		# Project the cursor onto the actual tabletop instead of the floor
+		# behind it. Give fine control even when the yard grid is coarse.
+		var best_height := -1.0
+		var where := Vector2.ZERO
+		for t in g.home.layout.rows:
+			if not t[L.OUT] or t[L.KIND] not in L.TOPS:
+				continue
+			var h := L.table_height(t)
+			if h<=best_height:
+				continue
+			var p := floor_point(.085+h)
+			if not L.on_surface(t,p):
+				continue
+			best_height = h
+			var off := (p-L.point(t)).rotated(L.spin(t))
+			if off.length()<.085:
+				off = Vector2.ZERO
+			where = L.point(t)+off.snapped(Vector2.ONE*.05).rotated(-L.spin(t))
+		if best_height>0.0:
+			return where
+	return floor_point().snapped(Vector2.ONE*STEPS[step])
+
 func ghost():
 	if not preview or selection.is_empty():
 		return
 	var k: int = selection[L.KIND]
 	preview.visible = focused()
-	var pointer_at := floor_point() if focused() else Vector2(0,0)
-	var now := pointer_at.snapped(Vector2.ONE*STEPS[step])
+	var now := placement_point(k) if focused() else Vector2.ZERO
 	if now==last_point:
 		return
 	last_point = now
 	selection[L.X] = roundi(now.x*100)
 	selection[L.Z] = roundi(now.y*100)
-	preview.position = Space.world_position(selection)
+	preview.position = Space.world_position(selection,g.home.layout)
 	var problem := L.valid_position(g.home.layout,selection,g.home.space.obstacles())
 	var cost := 0
 	var note := "이동"
@@ -425,6 +487,8 @@ func ghost():
 		note = "보관함에서 꺼내기" if stock else "새로 구매  %d 코인"%cost
 		if cost>g.book.data.cash:
 			problem = "공동 잔액 부족"
+	if preview.position.y>.2:
+		note += "  ·  상판"
 	available = problem.is_empty()
 	for edge in edges:
 		edge.material_override = g.paint("34b56b" if available else "ff4436")
@@ -483,7 +547,7 @@ func update(dt: float):
 	if flash_until and Time.get_ticks_msec()>flash_until:
 		flash_until = 0
 		message.text = "새 물건은 확정할 때 결제돼요."
-	var direction := Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+	var direction: Vector2 = g.binds.stick()
 	if direction.length_squared()>0:
 		var land := L.land(grid_wings)
 		center = (center+direction.normalized()*dt*zoom*0.62).clamp(land.position,land.end)
@@ -495,24 +559,23 @@ func input(event: InputEvent):
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode==KEY_ESCAPE:
 				close_lots()
-			elif event.keycode==KEY_U:
+			elif g.binds.action(event)=="build":
 				close()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
-			KEY_U: close()
-			KEY_ESCAPE:
+		match g.binds.edit_action(event):
+			"build": close()
+			"close":
 				if selection.is_empty():
 					close()
 				else:
 					clear_selection()
-			KEY_E: turn(1 if event.shift_pressed else 6)
-			KEY_V: lines.visible = not lines.visible
-			KEY_C:
-				fit_lot(grid_wings)
-			KEY_Z:
-				if event.ctrl_pressed:
-					undo()
+			"use": turn(1 if event.shift_pressed else 6)
+			"strap": turn(-1 if event.shift_pressed else -6)
+			"store": store_item()
+			"view": lines.visible = not lines.visible
+			"center": fit_lot(grid_wings)
+			"undo": undo()
 			_: return
 		g.get_viewport().set_input_as_handled()
 	if event is InputEventMouse:

@@ -100,8 +100,8 @@ func setup(g) -> void:
 		add_child(lamp)
 		lamp.light_color = Color("ffc78c")
 		lamp.position = pos
-		lamp.light_energy = 2.26
-		lamp.omni_range = 8.2
+		lamp.light_energy = 1.36 if pos.z>0. else 2.26
+		lamp.omni_range = 6.45 if pos.z>0. else 8.2
 		light_cache.append(lamp)
 	enable(false)
 
@@ -263,14 +263,14 @@ func remove_piece(uid: int) -> void:
 	lamps.erase(uid)
 	moving.erase(uid)
 
-func put(r: Array):
+func put(r: Array,plot: Dictionary):
 	var uid: int = r[L.ID]
 	var k: int = r[L.KIND]
 	var b := StaticBody3D.new()
 	add_child(b)
 	b.collision_layer = 1 if visible else 0
 	b.set_meta("piece",uid)
-	b.position = world_position(r)
+	b.position = world_position(r,plot)
 	b.rotation.y = L.spin(r)
 	pieces[uid] = b
 	rows[uid] = r.duplicate()
@@ -280,6 +280,8 @@ func put(r: Array):
 	if k in [44,47,53,60]:
 		var child: Node3D = b.get_node({44:"Embers",47:"Fish",53:"Vinyl",60:"Swing"}[k])
 		moving[uid] = child
+	if k in [72,75,79,94,95]:
+		moving[uid] = b.get_node("Motion")
 	if k==32:
 		var photo := Sprite3D.new()
 		photo.position = Vector3(0,1.326,0.206)
@@ -294,8 +296,8 @@ func put(r: Array):
 		if k in [44,47,57]:
 			lamp.position.z = L.extent(k).z*.5+.225
 		lamp.light_color = Color(L.LAMPS[k][1])
-		lamp.omni_range = 4.5
-		lamp.light_energy = 1.34
+		lamp.omni_range = 2.28 if k==100 else (3.26 if k in [71,99,101,110] else 4.5)
+		lamp.light_energy = .61 if k in [71,99,101,110] else 1.34
 		lamps[uid] = lamp
 
 func hang(sprite: Sprite3D):
@@ -344,15 +346,19 @@ func apply(plot: Dictionary) -> void:
 				if rows[uid]==r:
 					continue
 				if rows[uid][L.KIND]==r[L.KIND] and rows[uid][L.DYE]==r[L.DYE]:
-					pieces[uid].position = world_position(r)
+					pieces[uid].position = world_position(r,plot)
 					pieces[uid].rotation.y = L.spin(r)
 					rows[uid] = r.duplicate()
 					continue
 			remove_piece(uid)
-		put(r)
+		put(r,plot)
 	game.calendar.needs_render = true
 	mood(visible and (night or game.calendar.darkness()>0.18))
 
-static func world_position(r: Array) -> Vector3:
+static func world_position(r: Array,plot: Dictionary={}) -> Vector3:
 	var point := L.point(r)
-	return Vector3(point.x,[0.077,0.124,0.085][L.layer(r[L.KIND])],point.y)
+	var table := L.support(plot,r)
+	var y: float = [0.077,0.124,0.085][L.layer(r[L.KIND])]
+	if not table.is_empty():
+		y += L.table_height(table,r)+.002
+	return Vector3(point.x,y,point.y)

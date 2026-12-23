@@ -19,6 +19,7 @@ var carried := [0,0]
 var seat := [false,false]
 var driver := -1
 var motion := [Vector2.ZERO,Vector2.ZERO]
+var sprinting := [false,false]
 var hit := [0.0,0.0]
 var punch := [0.0,0.0]
 var pulling := [false,false]
@@ -333,6 +334,13 @@ func adjust_step(_i: int, step: Vector3) -> Vector3:
 func walk_speed(i: int) -> float:
 	return 2.45 if carried[i] or pulling[i] else 4.7
 
+func stride(i: int) -> float:
+	var pace := walk_speed(i)
+	# Only boost unrestricted walking. Keep load, work, grip and push speeds.
+	if sprinting[i] and pace>=4.6 and not (seat[i] or pulling.has(true) or carried[i] or carrying_heavy(i)):
+		return pace*1.43
+	return pace
+
 func seat_z() -> float:
 	return -1.16
 
@@ -345,7 +353,7 @@ func walk(i: int, dt: float) -> void:
 		p.position = Space.point(self,truck,Vector3(-0.59 if driver==i else 0.59,1.1,seat_z()))
 		return
 	var dir := Vector3(motion[i].x,0,motion[i].y)
-	var pace := walk_speed(i)
+	var pace := stride(i)
 	var desired := dir*pace
 	if hit[i] > 0.25:
 		desired = Vector3.ZERO

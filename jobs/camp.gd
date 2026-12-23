@@ -133,10 +133,13 @@ func setup():
 		for k in range(10):
 			var h := TAU*k/10
 			orb(land,centre+at(0.7*sin(h),7.12+0.7*cos(h),0.28),Vector3(0.46,0.47,0.46),"82776a")
-		var flame := group(centre+at(0,7.12,0.43),land)
+		for k in 3:
+			post(land,centre+at(0,7.12,.353+k*.05),.09,1.025,"684330").rotation = Vector3(PI/2,k*1.07,0)
+		var flame := preload("res://jobs/firelight.gd").new()
+		flame.ignite(land,centre+at(0,7.12,.385),.99,1.16,i+.34)
+		flame.illuminate(3.18,1.31)
+		flame.hide()
 		wet.append(flame)
-		for k in range(4):
-			orb(flame,at(sin(k*1.56)*0.16,cos(k*1.56)*0.23,0.31),Vector3(0.39,0.94+k*0.073,0.35),GOLD if k%2 else RED)
 		for k in 4:
 			var tree_pos := centre+at((k-1.5)*3.4,-9.38-0.76*sin(i+k))
 			if alt:
@@ -337,7 +340,8 @@ func refresh():
 		covers[i].visible = shade_ready(i)
 		obstacles[i].collision_layer = 1 if pitched(i) else 0
 		wet[i].visible = shade_ready(i) and settled[i]>=1 and state[i*TOOLS+1]==FIXED and state[i*TOOLS+2]==FIXED
-		wet[i].scale.y = 1.0+0.13*sin(game.elapsed*8.5+i)
+		if wet[i].visible:
+			wet[i].flow(1.,false,game.elapsed)
 		tags[i].text = "✓" if wet[i].visible else "%02d"%(i+1)
 		for k in 4:
 			var idx := i*4+k

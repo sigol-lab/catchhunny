@@ -1,6 +1,7 @@
 extends "res://jobs/field.gd"
 ## Both jets use ballistic contact points calculated on the host. The
 ## double-ring fire needs simultaneous hits, never a remembered second shot.
+const Firelight = preload("res://jobs/firelight.gd")
 const LOTS := 9
 const HOT := 7
 const FIRES := LOTS*HOT
@@ -13,11 +14,9 @@ var steam_jets := []
 const SKYLINE := "494955"
 const GOLDEN := "ffb733"
 var ashes := []
-var sparks := []
 var halos := []
 var valves := []
 var lamps := []
-var steam := []
 var hoses := []
 var flowing := 0
 var hit_by := [-1,-1]
@@ -70,24 +69,22 @@ func heat(id: int):
 	for k in 9:
 		var a := k*TAU/9
 		orb(ring,at(cos(a)*1.071*scale,sin(a)*1.071*scale,0.127),Vector3(0.486,0.29,0.437),IRON if (k+id)%2 else "867f70")
-	var flame := group(point)
-	ashes.append(flame)
-	var plume := group(point)
-	steam.append(plume)
-	for k in 6:
-		var a := k*TAU/6
-		var radius := scale*0.496
-		var p := at(radius*cos(a),radius*sin(a),scale*(1.126+sin(k*4.257)*0.194))
-		var fire := orb(flame,p,scale*Vector3(0.733,2.157+0.451*sin(k*2.47),0.665),RED if k%2 else "fc872a")
-		fire.rotation.z = 0.421*sin(a)
-		orb(plume,at(0.504*cos(a),0.593*sin(a),0.687*k),Vector3.ONE*(0.423+k*0.123),"e9e0d4")
-	var core := orb(flame,Vector3.UP*scale*0.853,Vector3(1.856,1.483,1.879)*scale,GOLDEN)
-	core.material_override = glow
-	var flecks := group(point)
-	for k in 5:
-		orb(flecks,at(0.717*cos(k*1.483),0.721*sin(k*1.483),0.316*k),Vector3(0.131,0.289,0.112),GOLDEN).material_override = glow
-	sparks.append(flecks)
+	var flame := Firelight.new()
+	flame.ignite(self,point+Vector3.UP*.151,1.86*scale,2.18*scale,id+.47)
 	if big:
+		flame.illuminate(4.83,1.83)
+	ashes.append(flame)
+	if big:
+		# Leave a low stack of blackened timber on the pad after it cools.
+		for level in 2:
+			for sign0 in [-1,1]:
+				var angle := PI*.5*level+.08*cos(id*2.6+level)
+				var along := Vector3.BACK.rotated(Vector3.UP,angle)
+				var pos := Vector3(.39*sign0,.239+level*.214,0.).rotated(Vector3.UP,angle)
+				var length := 1.95+.128*sin(id+level*3+sign0)
+				post(ring,pos,.118,length,"443733").rotation = Vector3(PI/2,angle,0)
+				for side in [-1.,1.]:
+					post(ring,pos+along*side*length*.5,.097,.019,"91634b").rotation = Vector3(PI/2,angle,0)
 		for x in [-1,1]:
 			halos.append(orb(self,point+at(x*0.471,0,scale*2.69),Vector3.ONE*0.572,OAT))
 	else:
@@ -143,10 +140,9 @@ func overpass(lot: int):
 		var cap := orb(pin,at(0,0.114),Vector3.ONE*0.697,GOLD)
 		cap.material_override = glow
 		cores.append(cap)
-		var puff := group(Vector3.ZERO,pin)
+		var puff := Firelight.new()
+		puff.ignite(pin,Vector3.ZERO,.925,.994,lot*HOT+k+.15,false,true)
 		steam_jets.append(puff)
-		for j in 4:
-			orb(puff,at(0.347*sin(j),0.321*cos(j),0.436*j),Vector3.ONE*(0.176+0.166*j),"eee7df")
 		if k==6:
 			for side in [-1,1]:
 				orb(pin,at(0.311*side,0.12,0.866),Vector3.ONE*0.371,SKY)
@@ -349,28 +345,17 @@ func refresh():
 		var cooled := spray_time[j+FIRES]>=1
 		fan.visible = not cooled
 		cores[j].material_override = game.paint(SKY) if cooled else glow
-		steam_jets[j].visible = hit_by.has(j+FIRES)
+		steam_jets[j].flow(0.,hit_by.has(j+FIRES),game.elapsed)
 		if not cooled:
 			fan.rotation.z = game.elapsed*1.374+spray_time[j+FIRES]*18.25
 			fan.scale = Vector3.ONE*(1.0-0.631*spray_time[j+FIRES])
-			steam_jets[j].position.y = 0.382+fposmod(1.472*game.elapsed,0.422)
-		var heat_left := 1.0-spray_time[j]
-		var flame: Node3D = ashes[j]
-		var spark: Node3D = sparks[j]
-		var smoke: Node3D = steam[j]
-		flame.visible = heat_left>0.001
-		spark.visible = flame.visible
-		smoke.visible = hit_by.has(j)
-		if flame.visible:
-			flame.rotation.y = game.elapsed*(0.722+(j%4)*0.53)
-			flame.scale = Vector3.ONE*maxf(0.02,sqrt(heat_left))
-			flame.scale.y *= 0.857+0.187*sin(9.768*game.elapsed+7.27*j)
-			spark.position.y = 0.726+fposmod(2.416*game.elapsed+0.826*j,1.672)
-			spark.rotation.y = -game.elapsed*2.933
-			spark.scale = Vector3.ONE*maxf(0.02,heat_left)
-			if smoke.visible:
-				smoke.position.y = fposmod(1.217*game.elapsed,0.771)
-				smoke.rotation.y = 3.674*game.elapsed
+		var jet := hit_by.find(j)
+		var push := Vector2.ZERO
+		if jet>=0:
+			push = flat(-rigs[jet].bucket.global_basis.z)
+			if hit_by[1-jet]==j:
+				push = (push+flat(-rigs[1-jet].bucket.global_basis.z))*.5
+		ashes[j].flow(1.-spray_time[j],jet>=0,game.elapsed,push)
 
 func keys(pn: int) -> String:
 	var r := vehicle(pn)

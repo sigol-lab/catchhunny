@@ -61,6 +61,17 @@ func workshop(k: int,t: String):
 		71:
 			cottage(6.45,5.1,3.18,CREAM,t,"garage")
 
+func hearth(parent: Node3D,pose: Transform3D,kind: int):
+	if kind not in [73,74]:
+		return
+	var flame := preload("res://jobs/firelight.gd").new()
+	var phase := pose.origin.x*.313+pose.origin.z*.673
+	if kind==73:
+		flame.ignite(parent,pose*(Vector3.UP*.289),1.024,1.043,phase)
+	else:
+		flame.ignite(parent,pose*(Vector3.UP*1.063),.914,.243,phase,true)
+	flame.basis = pose.basis
+
 func beach(k: int,t: String):
 	match k:
 		72:
@@ -74,9 +85,11 @@ func beach(k: int,t: String):
 			for i in 9:
 				dot(Vector3(0.591,0.165,0).rotated(Y,i*TAU/9),0.456,IRON)
 			for i in 4:
-				b(Y*0.24,1.08,0.205,0.246,DARK,Y*(i*PI/4))
-				o(Vector3(0.25*sin(i*1.57),0.563,0.15*cos(i*1.57)),0.452,0.806,0.447,t if i%2 else HONEY,Z*sin(i)*0.316,true)
-			dot(Y*0.723,0.401,GLOW,true)
+				var yaw := Y*(i*PI/4)
+				c(Y*(.172+i*.046),.196,1.075,DARK,Vector3(PI/2,yaw.y,0))
+				for side in [-1.,1.]:
+					var at: Vector3 = (Z*side*.548).rotated(Y,yaw.y)+Y*(.172+i*.046)
+					c(at,.13,.029,t,Vector3(PI/2,yaw.y,0))
 		74:
 			for side in [-1,1]:
 				b(X*side*0.535+Y*0.561,0.156,1.13,0.613,IRON,Z*side*0.27)

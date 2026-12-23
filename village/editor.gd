@@ -195,6 +195,7 @@ func model():
 		art.base.origin = Vector3(0,5.49,2.535) if kind==84 else Vector3(0,1.7,0.167)
 		art.fan(color,kind==84)
 	art.compile(sample)
+	art.hearth(sample,Transform3D.IDENTITY,kind)
 	var e := L.extent(selection)
 	for side in [-1,1]:
 		edges.append(g.box(sample,Vector3((e.x+0.052)*side,0.109,0),Vector3(0.089,0.054,e.y*2+0.188),"36db8b",0))
@@ -407,7 +408,8 @@ func update(dt: float):
 	var now := Time.get_ticks_msec()
 	if deadline and now>deadline:
 		result("답장이 늦어요. 위치를 확인해 주세요",false)
-	var dir := Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+	var stick: Vector2 = g.binds.stick()
+	var dir := Vector3(stick.x,0,stick.y)
 	if not dir.is_zero_approx():
 		focus += dir.normalized().rotated(Vector3.UP,bearing)*dt*zoom*(1.46 if Input.is_key_pressed(KEY_SHIFT) else 0.651)
 		move_camera()
@@ -416,32 +418,31 @@ func update(dt: float):
 		place()
 	if now>stamp:
 		tip.add_theme_color_override("font_color",Color("227466" if not reason else "a94634"))
-		tip.text = "설치한 시설을 누르면 이동 · 보관할 수 있어요" if not selection else (reason if reason else "클릭으로 확정    ·    Shift + E  15° 회전")
+		tip.text = "설치한 시설을 누르면 이동 · 보관할 수 있어요" if not selection else (reason if reason else "클릭으로 확정    ·    Shift + "+g.binds.label("use")+"  15° 회전")
 		if selection and selection[L.KIND]==24 and can_place and not selection[L.ID]:
 			tip.text = "길을 따라 좌클릭을 누르고 움직여 보세요"
 	if selection:
-		details.text = "WASD 이동    휠 확대    Q / E 회전    우클릭 취소    Ctrl + Z 되돌리기    %d°"%(selection[L.ANGLE]*15)
+		details.text = "%s 이동    휠 확대    %s / %s 회전    우클릭 취소    Ctrl + Z 되돌리기    %d°"%[g.binds.movement_names(),g.binds.label("strap"),g.binds.label("use"),selection[L.ANGLE]*15]
 	else:
-		details.text = "WASD 이동    휠 확대    Q / E 시점    Shift + 클릭 바닥    C 내 위치    작은 지도 클릭으로 이동"
+		details.text = "%s 이동    휠 확대    %s / %s 시점    Shift + 클릭 바닥    %s 내 위치    작은 지도 클릭으로 이동"%[g.binds.movement_names(),g.binds.label("strap"),g.binds.label("use"),g.binds.label("center")]
 
 func input(e: InputEvent):
 	if e is InputEventMouse:
 		cursor = e.position
 	if e is InputEventKey and e.pressed and not e.echo:
-		match e.keycode:
-			KEY_U: close()
-			KEY_ESCAPE:
+		match g.binds.edit_action(e):
+			"build": close()
+			"close":
 				if selection:
 					clear()
 				else:
 					close()
-			KEY_E: turn(1 if e.shift_pressed else 6)
-			KEY_Q: turn(-1 if e.shift_pressed else -6)
-			KEY_DELETE: put_away()
-			KEY_V: grid()
-			KEY_Z:
-				if e.ctrl_pressed: send("town/undo","undo")
-			KEY_C:
+			"use": turn(1 if e.shift_pressed else 6)
+			"strap": turn(-1 if e.shift_pressed else -6)
+			"store": put_away()
+			"view": grid()
+			"undo": send("town/undo","undo")
+			"center":
 				focus = g.players[g.my].position+g.street().datum
 				focus.y = 0
 				move_camera()

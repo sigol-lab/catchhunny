@@ -164,7 +164,7 @@ func _draw():
 		var t: int = b.street().job_id()
 		draw_style_box(style,Rect2(0,h+8,size.x,52))
 		label(Vector2(14,h+30),letter(b)+"    "+R.M.TITLE[t],15,WOOD,204)
-		label(Vector2(210,h+30),"T  전환",14,SEA)
+		label(Vector2(210,h+30),g.binds.label("route")+"  전환",14,SEA)
 		var state := "출동 준비" if not b.street_plot else ("완료" if b.finished else ("작업 중" if b.counting_time() else "잠시 비움"))
 		label(Vector2(37,h+50),state+"   ·   "+R.address(t),13,SUB,248)
 	if summary_only(unit):

@@ -7,7 +7,9 @@ var plugs := []
 var drains := []
 var pit: MeshInstance3D
 var concrete: MeshInstance3D
-var fire: Node3D
+const Firelight = preload("res://jobs/firelight.gd")
+var fire: Firelight
+var pump_truck: Rig
 var water := 0.0
 var pouring := 0.0
 var stake := Vector3.ZERO
@@ -55,10 +57,11 @@ func setup():
 			Rig.FIRE:
 				hose_target = r.tool.liquid_point(r.tool.range_time())
 				hose_target.y = 0.04
-				fire = group(hose_target)
+				pump_truck = r
 				post(land,hose_target,1.165,0.173,IRON)
-				for k in 9:
-					orb(fire,at(0.613*cos(k*0.698),0.592*sin(k*0.698),0.737),Vector3(0.697,1.766+sin(k*2.7)*0.389,0.725),RED if k%2 else GOLD)
+				fire = Firelight.new()
+				fire.ignite(self,hose_target+Vector3.UP*.102,1.94,1.982,3.61)
+				fire.illuminate(4.17,1.55)
 			Rig.SWEEPER:
 				for k in 8:
 					litter.append(box(self,at(x+0.704*cos(k*2.187),14.098-k*1.095,0.124),Vector3(0.46,0.238,0.397),PALETTE[k%6]))
@@ -142,9 +145,8 @@ func refresh():
 	concrete.visible = pouring>0
 	concrete.scale.y = maxf(0.01,pouring)
 	concrete.position.y = 0.041+pouring*0.139
-	fire.visible = water<1.0
-	fire.scale = Vector3.ONE*maxf(0.023,1-water)
-	fire.rotation.y = game.elapsed*2.124
+	var hitting := pump_truck.blade_down and distance(hose_target,pump_truck.tool.contact)<1.437 and (water<1. or fire.fuel>0.)
+	fire.flow(1.-water,hitting,game.elapsed,flat(-pump_truck.bucket.global_basis.z))
 	pit.visible = holes>0
 	if state[4]!=HOOK:
 		compact_load(4,amount[4])

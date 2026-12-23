@@ -58,7 +58,9 @@ func start():
 		fail("incorrect guest save error")
 		return
 	print("PASS cloud pair ",g.my)
-	if "--living" in args:
+	if "--props" in args:
+		await props()
+	elif "--living" in args:
 		await living()
 	elif "--dealer" in args:
 		await dealer()
@@ -284,15 +286,17 @@ func living():
 func furniture(k: int,dye: int) -> bool:
 	var ui = g.planner
 	ui.open()
-	ui.category(5 if k<=50 else 6)
+	ui.category(5+(k-41)/10)
 	ui.choose((k-41)%10)
 	ui.dye(dye)
 	if ui.selection.is_empty() or ui.selection[L.KIND]!=k:
 		return false
 	var targets := PackedVector2Array()
-	if k==60:
+	if k in [60,107]:
 		targets.append(Vector2(4.,3.25))
-	elif k==47:
+	elif k==100:
+		targets.append(Vector2(4.,3.25))
+	elif k in [47,110]:
 		targets.append(Vector2(-4.,6.75))
 	else:
 		for z in range(16,-16,-4):
@@ -300,7 +304,7 @@ func furniture(k: int,dye: int) -> bool:
 				targets.append(Vector2(x,z)*.5)
 	var aisle := L.rectangle(Vector2(4.,4.91),Vector3(3.1,1.,1.44),0.)
 	for pos in targets:
-		ui.pointer = g.cam.unproject_position(Vector3(pos.x,.083,pos.y))
+		ui.pointer = g.cam.unproject_position(Vector3(pos.x,.761 if k==100 else .083,pos.y))
 		ui.ghost()
 		if ui.available and not L.overlap(L.footprint(ui.selection),aisle):
 			ui.place()
@@ -471,3 +475,129 @@ func delivery():
 		fail("incorrect fuel debit")
 		return
 	print("PASS online delivery plus single P2 refuel")
+
+# Dedicated test accounts only. Switch hosts to check that the custom keys
+# stay with the player, while the complete furniture set stays with the town.
+func physical(k: Key,down: bool):
+	var e := InputEventKey.new()
+	e.keycode = k
+	e.physical_keycode = k
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func props():
+	var b = g.binds
+	await wait_until(func():return b.loaded and g.hand_available(),"ready for keys")
+	var personal := KEY_F7 if host!=swap else KEY_F8
+	if not swap:
+		if b.bound.photo!=KEY_F12:
+			fail("fresh profile")
+			return
+		b.open()
+		b.capture("photo")
+		var ev := InputEventKey.new()
+		ev.pressed = true
+		ev.keycode = personal
+		b.key(ev)
+		await b.apply()
+		if b.visible():
+			fail("save "+b.notice.text)
+			return
+		var bad = await g.album.remote.query({"p_action":"controls","p_info":{"use":74,"ride":74}})
+		if bad.get("error","")!="invalid":
+			fail("reject duplicate")
+			return
+		g.album.frame_style = 1 if host else 2
+		await g.album.remote.options()
+	if b.bound.photo!=personal or g.album.frame_style!=(1 if host!=swap else 2):
+		fail("preferences followed wrong player")
+		return
+	print("PASS private capture key ",b.label("photo"),", theme ",g.album.frame_style," swapped=",swap)
+	# Use the non-destructive gesture toggle to acknowledge each input edge
+	# through a normal state snapshot. The guest always holds the key until
+	# the host has seen it, regardless of relay latency.
+	if host:
+		await wait_until(func():return g.sprinting[1] and g.motion[1].length()>.92 and g.stride(1)>6.5 and not g.acting[1],"guest sprint")
+		g.request("gentle")
+		await wait_until(func():return not g.sprinting[1] and g.motion[1].is_zero_approx() and g.stride(1)<4.8,"guest released")
+		g.request("gentle")
+		await wait_until(func():return g.playtime.gentle[1],"guest ready for home")
+	else:
+		physical(KEY_SHIFT,true)
+		physical(KEY_W,true)
+		await wait_until(func():return g.playtime.gentle[0],"sprint acknowledged")
+		physical(KEY_W,false)
+		physical(KEY_SHIFT,false)
+		await wait_until(func():return not g.playtime.gentle[0],"walking acknowledged")
+		g.request("gentle")
+	print("PASS guest Shift+W, release, no false use")
+	if host:
+		if not swap:
+			for j in 3:
+				g.book.begin(3)
+				if not g.book.record(j%2,-1,3):
+					fail("fixture pay")
+					return
+			g.sync_book()
+		for p in 2:
+			g.players[p].position = g.site.residents[1].position+Vector3((float(p)-.5)*1.18,.05,1.19)
+			g.players[p].force_update_transform()
+		await wait_until(func():return g.cloud.queue.is_empty() and g.site.nearby_resident(0)==1,"invitation")
+		g.request("vote6")
+	else:
+		await wait_until(func():return g.votes[0]==6,"guest invite")
+		g.request("vote6")
+	await wait_until(func():return g.job==g.Job.HOME and g.home.space and g.home.space.visible,"enter home")
+	var start_id: int = L.initial().rows.size()+1
+	var pieces := [107,100,110]
+	for k in range(61,111):
+		if k not in pieces:
+			pieces.append(k)
+	if not swap:
+		await wait_until(func():return g.book.data.cash==6300 and g.book.data.rows.size()==3,"three incomes")
+		var expected := 6300
+		for i in 50:
+			var k: int = pieces[i]
+			if g.my==i%2:
+				if not furniture(k,i%7):
+					fail("planner item "+str(k))
+					return
+			expected -= L.price(k)
+			await wait_until(func():return g.home.layout.rev>=i+1 and not g.planner.pending and g.book.data.rows.size()>=i+4 and int(g.book.data.rows[-(i+4)][4])==expected and (not host or g.cloud.confirmed>=i+4),"buy "+str(k))
+			if g.planner.active:
+				g.planner.close()
+		if host:
+			var row: Array = g.home.layout.rows[start_id-1].duplicate()
+			row[L.ANGLE] = 12
+			g.request("home/set,"+",".join(row))
+	await wait_until(func():return g.home.layout.rev==51 and g.book.data.rows.size()==53 and g.book.data.cash==1795 and (not host or g.cloud.queue.is_empty()),"50 purchases and table turn")
+	if g.home.layout.rows.size()!=start_id+49:
+		fail("layout count")
+		return
+	for i in 50:
+		var k: int = pieces[i]
+		var item: Array = g.home.layout.rows[start_id-1+i]
+		var line: Array = g.book.data.rows[49-i]
+		var payer := 1-i%2 if swap else i%2
+		if item[L.KIND]!=k or item[L.DYE]!=i%7 or int(line[1])!=payer or int(line[3])!=-L.price(k) or line[2]!=L.title(k):
+			fail("mismatch "+str(k))
+			return
+	var candles: Node3D = g.home.space.pieces[start_id+1]
+	if not is_equal_approx(candles.position.y,.763) or g.home.layout.rows[start_id][L.ANGLE]!=12:
+		fail("group rotation "+str(candles.position))
+		return
+	print("PASS 50 props, 25 per player, 4505 coins, 53 entries, 1795 balance, two candles on rotated table, swapped=",swap)
+	var uid := start_id+2
+	var bench: Node3D = g.home.space.pieces[uid]
+	if host:
+		for p in 2:
+			g.players[p].position = bench.to_global(Vector3((p-.5)*1.03,.041,1.257))
+			g.players[p].force_update_transform()
+	await wait_until(func():return g.players[g.my].position.distance_to(bench.global_position)<1.51,"at pergola")
+	g.request("grab")
+	await wait_until(func():return g.home.seated==[uid,uid] and g.home.seat_side[0]!=g.home.seat_side[1],"paired pergola")
+	await create_timer(.75).timeout
+	g.request("jump")
+	await wait_until(func():return g.home.seated==[-1,-1],"stand")
+	print("PASS both players on new bench")

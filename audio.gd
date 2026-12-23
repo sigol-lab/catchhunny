@@ -1,13 +1,17 @@
 extends Node
 
 const THEMES := ["morning","lane","fireflies"]
-const SOUNDS := ["click","grab","buckle","order","delivery","cash","splash","snap","hop","bonk","tug","motor","horn","spray","glass","slide","drag"]
+const SOUNDS := ["click","grab","buckle","order","delivery","cash","splash","snap","hop","bonk","tug","motor","horn","spray","glass","slide","drag","hearth","quench"]
 var library := {}
 var music: Array[AudioStreamPlayer] = []
 var screen_position := PackedFloat32Array()
 var roll_cooldown := 0.0
 var motor: AudioStreamPlayer
 var water: AudioStreamPlayer
+var crackle: AudioStreamPlayer
+var steam: AudioStreamPlayer
+var check_heat := 0.0
+var heat := Vector2.ZERO
 var state := 0
 var previous := {}
 var last_clean := 0
@@ -19,7 +23,7 @@ func setup() -> void:
 		var wav := AudioStreamWAV.load_from_file("res://sounds/"+key+".wav")
 		if not wav:
 			continue
-		if key in THEMES or key in ["motor","spray"]:
+		if key in THEMES or key in ["motor","spray","hearth","quench"]:
 			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			wav.loop_begin = 0
 			wav.loop_end = int(wav.get_length()*wav.mix_rate)
@@ -28,6 +32,8 @@ func setup() -> void:
 		music.append(ambient(theme,-24 if theme=="morning" else -80))
 	motor = ambient("motor",-80)
 	water = ambient("spray",-80)
+	crackle = ambient("hearth",-80)
+	steam = ambient("quench",-80)
 
 func ambient(key: String, db: float) -> AudioStreamPlayer:
 	var channel := AudioStreamPlayer.new()
@@ -59,6 +65,38 @@ func rising(name: String, value: bool, sound: String, volume := -18.0) -> void:
 		cue(sound,volume)
 	previous[name] = value
 
+# One warm bed and one steam layer regardless of the number of simultaneous
+# emitters. Use player distance, keeping cameras and neighbouring lots quiet.
+func nearby_fire(g) -> Vector2:
+	var ear: Vector3 = g.players[g.my].global_position
+	var result := Vector2.ZERO
+	for fire in get_tree().get_nodes_in_group(&"hearth_audio"):
+		if not fire.is_visible_in_tree() or not g.is_ancestor_of(fire):
+			continue
+		var gap := ear.distance_squared_to(fire.global_position)
+		if gap>324.:
+			continue
+		var strength := 1.-smoothstep(1.45,12.6,sqrt(gap))
+		result.x = maxf(result.x,strength*fire.fuel*(1.-.57*fire.vapour))
+		result.y = maxf(result.y,fire.vapour*(1.-smoothstep(2.5,18.,sqrt(gap))))
+	return result
+
+func hear_fire(g,dt: float,audible: bool):
+	if DisplayServer.get_name()=="headless":
+		return
+	if not audible:
+		check_heat = 0.
+		heat = Vector2.ZERO
+		crackle.volume_db = -80.
+		steam.volume_db = -80.
+		return
+	check_heat -= dt
+	if check_heat<=0.:
+		check_heat = .13
+		heat = nearby_fire(g)
+	crackle.volume_linear = lerpf(crackle.volume_linear,maxf(.0001,heat.x*.113),1.-exp(-dt*6.))
+	steam.volume_linear = lerpf(steam.volume_linear,maxf(.0001,heat.y*.154),1.-exp(-dt*10.))
+
 func hear(g) -> void:
 	var dt: float = get_process_delta_time()
 	var theme := 0
@@ -74,6 +112,7 @@ func hear(g) -> void:
 		var volume := db_to_linear(loudness if i==theme else -80.0)
 		channel.volume_linear = lerpf(channel.volume_linear,volume,1-exp(-dt*2.8))
 	var audible: bool = g.online and state!=2
+	hear_fire(g,dt,audible)
 	var me: int = g.my
 	var close: bool = g.players[me].position.distance_squared_to(g.players[1-me].position)<24*24
 	var street: bool = g.parked_town!=null and g.on_road(me)

@@ -22,6 +22,7 @@ var rng := RandomNumberGenerator.new()
 var zones := []
 var rotors := []
 var lights := []
+var hearths := {}
 var static_counts := 0
 var wildflowers := {}
 
@@ -195,6 +196,7 @@ func landmark(k: int,x: float,z: float,angle:=0.0,dye:=0):
 	var pos := Vector2(x,z)
 	var pose := shift(x,Roads.Coast.Country.elevation(pos),z,angle)
 	add(model(k,dye),pose)
+	hearth(site.land,pose,k)
 	for foot in C.feet(k):
 		var p: Vector3 = pose*T.point(foot[0])
 		var dim: Vector2 = foot[1]
@@ -207,7 +209,11 @@ func landmark(k: int,x: float,z: float,angle:=0.0,dye:=0):
 	site.game.village.index.reserve(pos,aabb,"기존 시설이 있어요",k in [5,15,54,92])
 	if k in [43,47,84,88]:
 		rotors.append([pose,k,dye])
-	if k<8 or k==73:
+	if k in [73,74]:
+		var glow := pose*(Y*(.64 if k==73 else 1.28))
+		lights.append(glow)
+		hearths[glow] = 1. if k==73 else .36
+	elif k<8:
 		lights.append(pose*(Y*float(C.DATA[k][C.HEIGHT])*0.813))
 
 func homes():

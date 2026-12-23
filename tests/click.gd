@@ -86,7 +86,7 @@ func start():
 	for slot in g.spots:
 		sprayed += slot.value
 	check(g.mouse_hand and g.acting[0] and sprayed>0.05,"left held sprays")
-	key(KEY_B)
+	key(KEY_I)
 	await frames(2)
 	check(g.ledger.visible and not g.acting[0] and not g.mouse_hand,"overlay releases sprayer")
 	mouse(false)
@@ -100,7 +100,7 @@ func start():
 	var r = g.site.rigs[5]
 	g.players[0].position = r.to_global(Vector3(2.23,0.08,r.spec[5]))
 	await frames(5)
-	key(KEY_E)
+	key(KEY_F)
 	key(KEY_Q)
 	mouse(true)
 	await frames(20)
@@ -122,7 +122,7 @@ func start():
 	await frames(3)
 	check(g.board.visible and g.dialogue.friend==0 and not g.mouse_hand,"resident click")
 	key(KEY_ESCAPE)
-	key(KEY_U)
+	key(KEY_B)
 	await frames(2)
 	check(g.town_editor.active and not g.hand_available(),"design mode owns pointer")
 	key(KEY_ESCAPE)

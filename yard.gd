@@ -20,6 +20,8 @@ const Hints = preload("res://jobs/hints.gd")
 var book_button: Button
 var panel_hold := 0.0
 var mouse_hand := false
+var key_hand := false
+var binds := preload("res://controls.gd").new()
 var compact := false
 var ledger: Panel
 var board: Panel
@@ -151,7 +153,7 @@ func _ready() -> void:
 	build_menu()
 	room_ui = panel(869,657,471,58)
 	room_ui.scale = Vector2.ONE*0.84
-	task_button = btn(room_ui,"마을 지도  N",12,6,151,dialogue.task)
+	task_button = btn(room_ui,"마을 지도  M",12,6,151,dialogue.task)
 	room_status = label_at(room_ui,"",180,17,16,"24645e")
 	leave = btn(room_ui,"방 나가기",331,6,128,leave_button)
 	room_ui.hide()
@@ -176,7 +178,7 @@ func _ready() -> void:
 	drawer.scale = Vector2.ONE*0.84
 	drawer.hide()
 	cash = label_at(drawer,"",17,17,17,"17635b")
-	book_button = btn(drawer,"가계부  B",173,7,126,toggle_book)
+	book_button = btn(drawer,"가계부  I",173,7,126,toggle_book)
 	book_button.size.y = 44
 	book_button.add_theme_font_size_override("font_size",15)
 	for i in 2:
@@ -214,7 +216,7 @@ func _ready() -> void:
 	label_at(ledger,"공동 상점    ·    구매 즉시 두 사람에게 적용",28,420,19)
 	for i in 3:
 		btn(ledger,Wallet.ITEMS[i]+"  "+str(Wallet.COST[i]),28+237*i,471,228,buy.bind(i))
-	home_button = btn(drawer,"집 꾸미기  U",312,7,167,open_design)
+	home_button = btn(drawer,"집 꾸미기  B",312,7,167,open_design)
 	home_button.size.y = 44
 	home_button.add_theme_font_size_override("font_size",15)
 	home_button.hide()
@@ -236,6 +238,7 @@ func _ready() -> void:
 	arcade.setup(self)
 	gestures.setup(self)
 	dashboard.setup(self)
+	binds.setup(self)
 	round_started.connect(show_work)
 	if cloud:
 		cloud.setup(self)
@@ -353,6 +356,9 @@ func talk_here() -> bool:
 	return in_village(my) and (motor_desk.open() or dialogue.talk() or arcade.open())
 
 func show_work() -> void:
+	if binds.visible():
+		binds.close()
+	key_hand = false
 	if visit.arriving or visit.homeward:
 		if not roster.second or current(my)==self:
 			panel_hold = 0.0
@@ -376,10 +382,10 @@ func show_work() -> void:
 func work_ui() -> void:
 	var unit: Room = current(my)
 	dialogue.update()
-	task_button.text = "초대 도착" if votes[1-my]>=0 else ("의뢰 관리  Esc" if roster.busy(self) else "마을 지도  N" if unit.job==Job.VILLAGE else "마을로  Esc")
+	task_button.text = "초대 도착" if votes[1-my]>=0 else ("의뢰 관리  Esc" if roster.busy(self) else "마을 지도  "+binds.label("map") if unit.job==Job.VILLAGE else "마을로  Esc")
 	home_button.visible = not compact and (unit.job==Job.HOME or (unit==self and unit.on_road(my)))
-	home_button.text = "마을 꾸미기  U" if unit.on_road(my) else "집 꾸미기  U"
-	keys_label.text = Hints.controls(unit,my)
+	home_button.text = ("마을 꾸미기  " if unit.on_road(my) else "집 꾸미기  ")+binds.label("build")
+	keys_label.text = binds.describe(Hints.controls(unit,my))
 
 func move_hint() -> String:
 	var unit: Room = current(my)
@@ -577,6 +583,9 @@ func enter() -> void:
 	refresh_book()
 
 func show_menu(reason: String) -> void:
+	key_hand = false
+	if binds.visible():
+		binds.close()
 	motor_desk.close()
 	arcade.reset()
 	gestures.close()
@@ -682,7 +691,7 @@ func buy(id: int) -> void:
 	request("buy"+str(id))
 
 func hand_available() -> bool:
-	return hud and hud.visible and not (planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or (arcade.menu.visible or motor_desk.menu.visible) or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (minimap.enlarged and minimap.town_map()))
+	return hud and hud.visible and not (binds.visible() or planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or (arcade.menu.visible or motor_desk.menu.visible) or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (minimap.enlarged and minimap.town_map()))
 
 func _unhandled_input(e: InputEvent) -> void:
 	# Only the 3D view receives a press. Releases are handled globally, even
@@ -698,6 +707,16 @@ func _unhandled_input(e: InputEvent) -> void:
 	request("grab")
 
 func _input(e: InputEvent) -> void:
+	if binds.visible():
+		if e is InputEventKey:
+			binds.key(e)
+			get_viewport().set_input_as_handled()
+		return
+	if e is InputEventKey and not e.pressed:
+		if binds.action(e)=="use":
+			key_hand = false
+		if binds.action(e)=="ride":
+			dashboard.end()
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
 		mouse_hand = false
 	if town_editor.active:
@@ -707,7 +726,8 @@ func _input(e: InputEvent) -> void:
 		planner.input(e)
 		return
 	if hud and hud.visible and not ledger.visible and not board.visible and not gestures.menu.visible and not dashboard.menu.visible and not (arcade.menu.visible or motor_desk.menu.visible) and not album.screen.visible and not (minimap.enlarged and minimap.town_map()):
-		cam.control(e)
+		if not e is InputEventKey:
+			cam.control(e)
 		if e is InputEventMouseMotion and not cam.looking and e.position.y>646:
 			panel_hold = maxf(panel_hold,3.2)
 
@@ -735,85 +755,102 @@ func _notification(what: int) -> void:
 		close_game()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and cam:
 		mouse_hand = false
+		key_hand = false
+		sprinting[my] = false
 		dashboard.held = false
 		town_editor.painting = false
 		cam.release_cursor()
 
 func _unhandled_key_input(e: InputEvent) -> void:
-	if e.pressed and not e.echo and e.keycode==KEY_ESCAPE and waiting_ui.visible:
+	if not e is InputEventKey:
+		return
+	if binds.visible():
+		binds.key(e)
+		return
+	var code := binds.code(e)
+	var cmd := binds.action(e)
+	if e.pressed and not e.echo and code==KEY_ESCAPE and waiting_ui.visible:
 		leave_room()
 		return
-	if e.keycode==KEY_E and not e.pressed:
-		dashboard.end()
+	if not e.pressed:
+		if cmd=="ride":
+			dashboard.end()
+		elif cmd=="use":
+			key_hand = false
 		return
-	if not e.pressed or e.echo or not hud.visible:
+	if e.echo or not hud.visible:
 		return
 	if dashboard.menu.visible:
-		if e.keycode in [KEY_ESCAPE,KEY_E]:
+		if code==KEY_ESCAPE or cmd=="ride":
 			dashboard.close()
 		return
 	if gestures.menu.visible:
-		if e.keycode in [KEY_ESCAPE,KEY_X]:
+		if code==KEY_ESCAPE or cmd=="pose":
 			gestures.close()
 		return
-	if (arcade.menu.visible or motor_desk.menu.visible):
-		if e.keycode==KEY_ESCAPE:
+	if arcade.menu.visible or motor_desk.menu.visible:
+		if code==KEY_ESCAPE:
 			motor_desk.close()
 			arcade.close()
 		return
 	if board.visible:
-		if e.keycode==KEY_ESCAPE:
+		if code==KEY_ESCAPE:
 			dialogue.cancel()
-		elif e.keycode in [KEY_ENTER,KEY_KP_ENTER]:
+		elif code in [KEY_ENTER,KEY_KP_ENTER]:
 			dialogue.accept()
 		return
-	if minimap.enlarged and e.keycode in [KEY_ESCAPE,KEY_N,KEY_TAB]:
+	if minimap.enlarged and (code==KEY_ESCAPE or cmd in ["map","town"]):
 		minimap.enlarged = false
 		return
 	if album.screen.visible:
-		if e.keycode in [KEY_ESCAPE,KEY_J]:
+		if code==KEY_ESCAPE or cmd=="album":
 			album.toggle()
 		return
-	if e.keycode==KEY_M:
+	if e.ctrl_pressed or e.alt_pressed or e.meta_pressed:
+		return
+	if code==KEY_F1:
+		binds.open()
+		return
+	if cmd=="sound":
 		album.announce(sound.cycle())
 		return
-	if e.keycode == KEY_J:
+	if cmd=="album":
 		album.toggle()
 		return
-	if e.keycode == KEY_P:
+	if cmd=="photo":
 		album.manual()
 		return
-	if e.keycode == KEY_B or (ledger.visible and e.keycode == KEY_ESCAPE):
+	if cmd=="book" or (ledger.visible and code==KEY_ESCAPE):
 		toggle_book()
-	elif not ledger.visible and not board.visible:
-		if e.keycode==KEY_X:
-			gestures.open()
-			return
-		if e.keycode==KEY_U:
-			open_design()
-			return
-		if e.keycode==KEY_T and roster.count(self)==2:
-			waybill.cycle()
-			return
-		if e.keycode in [KEY_N,KEY_TAB]:
-			toggle_map(e.keycode==KEY_TAB)
-			return
-		if minimap.enlarged and minimap.town_map():
-			return
-		if e.keycode==KEY_ESCAPE and (job!=Job.VILLAGE or roster.busy(self)):
-			dialogue.task()
-			return
-		if e.keycode==KEY_R:
-			if moving_job() or site or parked_town:
-				request("recover")
-			return
-		if e.keycode in [KEY_F,KEY_E] and talk_here():
-			return
-		if e.keycode==KEY_E and dashboard.begin():
-			return
-		var keys := {KEY_K:"pet",KEY_L:"liftpet",KEY_Q:"strap",KEY_F:"grab",KEY_G:"punch",KEY_H:"pull",KEY_E:"ride",KEY_SPACE:"jump",KEY_R:"reset"}
-		if keys.has(e.keycode):
-			request(keys[e.keycode])
+		return
+	if ledger.visible:
+		return
+	match cmd:
+		"pose": gestures.open()
+		"build": open_design()
+		"route":
+			if roster.count(self)==2:
+				waybill.cycle()
+		"map","town": toggle_map(cmd=="town")
+		_:
+			if minimap.enlarged and minimap.town_map():
+				return
+			if code==KEY_ESCAPE and (job!=Job.VILLAGE or roster.busy(self)):
+				dialogue.task()
+				return
+			match cmd:
+				"view","center": cam.control(e,cmd)
+				"recover":
+					if moving_job() or site or parked_town:
+						request("recover")
+				"use":
+					if not talk_here() and hand_available():
+						key_hand = true
+						request("grab")
+				"ride":
+					if not dashboard.begin():
+						request("ride")
+				"pet","liftpet","strap","punch","pull","jump": request(cmd)
 
 func _physics_process(dt: float) -> void:
 	if closing:
@@ -825,22 +862,25 @@ func _physics_process(dt: float) -> void:
 	if not hud.visible and not planner.active and not town_editor.active:
 		return
 	if town_editor.active or planner.active:
+		key_hand = false
+		sprinting[my] = false
 		motion[my] = Vector2.ZERO
 		acting[my] = false
 	elif not test:
-		if not hand_available():
+		var ready := hand_available()
+		if not ready:
 			mouse_hand = false
-		acting[my] = hand_available() and (mouse_hand or Input.is_key_pressed(KEY_F))
-		var stick := Vector2.ZERO if not hand_available() else Vector2(
-			int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
-			int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).limit_length()
+			key_hand = false
+		acting[my] = ready and (mouse_hand or key_hand)
+		sprinting[my] = ready and binds.held("sprint")
+		var stick := binds.stick() if ready else Vector2.ZERO
 		var unit: Room = current(my)
 		motion[my] = cam.movement(stick,unit.seat[my] or (unit.field_job() and unit.site.fixed_view(my)))
 	if online:
 		simulate(dt)
 
 func button_names(text: String) -> String:
-	return text.replace("F를","좌클릭을").replace("F로","좌클릭으로").replace("F+","좌클릭+").replace("F ","좌클릭 ")
+	return binds.describe(text.replace("F를","좌클릭을").replace("F로","좌클릭으로"))
 
 func prompt() -> String:
 	var unit: Room = current(my)
@@ -929,7 +969,7 @@ func fit_toolbar(label: Label,available: int,base: int):
 func field_ui(dt: float) -> void:
 	var unit: Room = current(my)
 	panel_hold = maxf(0,panel_hold-dt)
-	var menus := ledger.visible or board.visible or album.screen.visible or minimap.enlarged or planner.active or town_editor.active
+	var menus := binds.visible() or ledger.visible or board.visible or album.screen.visible or minimap.enlarged or planner.active or town_editor.active
 	menus = menus or gestures.menu.visible or dashboard.menu.visible or motor_desk.menu.visible or arcade.menu.visible
 	var interrupted := calendar.failed or save_error or shifts.problem or (my==0 and not book.writable) or (my==1 and Time.get_ticks_msec()-last_frame>950)
 	var open := panel_hold>0 or votes!=[-1,-1] or Time.get_ticks_msec()<leave_until

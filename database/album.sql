@@ -16,6 +16,8 @@ create table if not exists hunny.preferences (
   display_picture uuid,
   foreign key(owner_id,display_picture) references hunny.memories(owner_id,picture) on delete set null (display_picture)
 );
+-- Existing players retain their keys until they explicitly change them.
+alter table hunny.preferences add column if not exists controls jsonb not null default '{}';
 alter table hunny.memories enable row level security;
 alter table hunny.preferences enable row level security;
 revoke all on hunny.memories,hunny.preferences from public,anon,authenticated;
@@ -34,7 +36,23 @@ begin
     select coalesce(jsonb_agg(picture order by captured desc),'[]'),coalesce(sum(octet_length(source_image)),0)
       into photo_list,total from hunny.memories where owner_id=who;
     return jsonb_build_object('ids',photo_list,'theme',pref.theme,'automatic',pref.automatic,
-      'picture',pref.display_picture,'used',total);
+      'picture',pref.display_picture,'used',total,'controls',pref.controls);
+  end if;
+  if p_action='controls' then
+    -- Only sparse overrides. Never accept labels, paths or input scripts.
+    if jsonb_typeof(p_info) is distinct from 'object' or octet_length(p_info::text)>1400 then
+      return '{"error":"invalid"}';
+    end if;
+    if exists(select 1 from jsonb_each(p_info) v
+      where v.key not in ('forward','backward','left','right','sprint','jump','view','center',
+        'use','ride','strap','punch','pull','pet','liftpet','pose','map','town','route',
+        'build','book','recover','photo','album','sound')
+        or jsonb_typeof(v.value)<>'number' or v.value::text !~ '^[1-9][0-9]{0,6}$')
+      or (select count(*)<>count(distinct value) from jsonb_each(p_info)) then
+      return '{"error":"invalid"}';
+    end if;
+    update hunny.preferences set controls=p_info where owner_id=who;
+    return '{"ok":true}';
   end if;
   if p_action='options' then
     if (p_info->'theme')::int not between 0 and 2 or jsonb_typeof(p_info->'automatic') is distinct from 'boolean'

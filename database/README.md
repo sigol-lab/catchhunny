@@ -1,4 +1,4 @@
-# Catch hunny 0.20 온라인 데이터 운영
+# Catch hunny 0.21 온라인 데이터 운영
 
 마을은 **함께 들어온 두 게임 계정** 단위로, 앨범은 **개인 계정** 단위로 보관한다. 게임 서버는 Supabase 프로젝트 내 PostgreSQL 함수로 동작한다. 운동, 충돌, 작업 완료 판단은 방장 PC에서 계산하고 DB에서 결제와 기록을 확정한다. 게임 전용 로그인은 프로젝트 관리자 계정 및 Supabase Auth 사용자 목록과 별개다.
 
@@ -26,7 +26,7 @@ limit 100;
 ## 새 프로젝트 설정
 
 1. Supabase의 SQL Editor에서 한 트랜잭션 안에 [game.sql](game.sql), [prices.sql](prices.sql), [album.sql](album.sql)을 순서대로 적용한다. 또는 아래처럼 `psql`에서 실행한다. DB 관리자 접속 정보는 로컬의 PostgreSQL 설정에만 둔다.
-2. [verify.sql](verify.sql)을 실행해 권한과 거래 합계를 확인한다. 현재 정상 결과는 열 순서대로 `14, 2, 0, 0, 8, 258, 0, 0, 0`이다. 첫 두 열은 RLS가 켜진 테이블 수와 운영용 뷰 수다. 게임은 공개 스키마의 RPC 8개만 사용한다. 마지막 세 값은 가계부 잔액 불일치, 공용 지갑 불일치, 지갑 누락 건수다.
+2. [verify.sql](verify.sql)을 실행해 권한과 거래 합계를 확인한다. 현재 정상 결과는 열 순서대로 `14, 2, 0, 0, 8, 308, 0, 0, 0`이다. 첫 두 열은 RLS가 켜진 테이블 수와 운영용 뷰 수다. 게임은 공개 스키마의 RPC 8개만 사용한다. 마지막 세 값은 가계부 잔액 불일치, 공용 지갑 불일치, 지갑 누락 건수다.
 3. [net/service.gd](../net/service.gd)에 해당 프로젝트의 HTTPS 주소와 **publishable** 키만 설정한다. `hunny`는 API 노출 스키마에 추가하지 않는다. DB 비밀번호, 관리자 토큰, `service_role` 또는 비공개 키는 빌드와 저장소에 넣지 않는다. [Supabase API 키 안내](https://supabase.com/docs/guides/api/api-keys)
 4. 가격이나 시작 물품을 바꿨다면 Godot으로 [tools/prices.gd](../tools/prices.gd)를 실행해 SQL을 재생성한다. 구매자에게 적용할 버전과 DB 가격표를 맞춘다. 아래 검사 명령으로 차이를 탐지한다.
 
@@ -35,6 +35,12 @@ psql -v ON_ERROR_STOP=1 --single-transaction -f database/game.sql -f database/pr
 psql -v ON_ERROR_STOP=1 -f database/verify.sql
 godot --headless --path . --script res://tools/prices.gd -- --check
 ```
+
+### 0.20에서 0.21로 업데이트
+
+0.20 온라인 프로젝트는 기존 **hunny** 스키마와 마을을 유지한 채 [prices.sql](prices.sql)과 [album.sql](album.sql)을 적용한다. 신규 가구 코드는 61~110이다. 기존 가구 코드와 초기 집터 데이터 버전 20은 유지한다. 적용 후 [verify.sql](verify.sql)로 308개 가격과 원장 합계를 확인한다.
+
+키는 개인별 `hunny.preferences.controls`에 기본값과 다른 항목만 저장한다. `ch_album`의 `index`가 로그인 계정의 설정을 반환하고 `controls` 요청은 이 열만 갱신한다. 기존 앨범 프레임, 자동 촬영과 집 액자는 그대로 둔다. 사용자는 F1에서 기본값을 복원할 수 있다.
 
 ## 로그인과 쓰기 순서
 
@@ -48,7 +54,7 @@ godot --headless --path . --script res://tools/prices.gd -- --check
 
 ## 테스트
 
-[검증 기록](../docs/qa-0.20.md)을 참고한다. `tools/verify.py`의 시뮬레이션과 `tests/two_pcs.py`는 실제 계정과 독립된 테스트 데이터를 쓴다. 실데이터 연동 검사는 별도 테스트 프로젝트와 임시 계정에서만 실행한다.
+[검증 기록](../docs/qa-0.21.md)을 참고한다. `tools/verify.py`의 시뮬레이션과 `tests/two_pcs.py`는 실제 계정과 독립된 테스트 데이터를 쓴다. 실데이터 연동 검사는 별도 테스트 프로젝트와 임시 계정에서만 실행한다.
 
 - [tests/cloud_api.py](../tests/cloud_api.py)의 `exercise(handles,password,create)`는 빈 마을을 가진 테스트 계정 3개로 가격, 중복 지급, 권한과 복구를 검사한다.
 - [tests/cloud_pair.py](../tests/cloud_pair.py)는 `CH_TEST_CREW`에 쉼표로 나눈 테스트 아이디 2개, `CH_TEST_PASSWORD`에 일회용 비밀번호를 받아 두 게임을 띄운다. `CH_TEST_PROJECT`로 소스 대신 별도 Windows 패키지를 선택할 수 있다. `--create --internet --delivery`는 소파 배송과 주유, `--create --internet --rejoin`은 세 번째 계정 거절과 기존 파트너 재참가를 검사한다. `--create --internet --parallel`은 이사와 세차를 동시에 진행하며 양쪽 현장과 미지급 상태가 복원되는지 검사한다. `--create --internet --dealer`는 두 사람이 고른 차종과 도장, 추가 도색과 결제 내역을 검사한다. `--create --internet --living`은 두 사람이 새 가구 10종씩을 구입해 배치하고, 수족관을 다시 칠하고, 그네에 함께 앉는 과정과 양쪽 도로 통행을 확인한다. 다섯 시나리오 모두 방장 교대를 확인한다. 각각 별도 계정 쌍을 준비한다.

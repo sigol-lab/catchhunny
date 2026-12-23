@@ -59,6 +59,11 @@ func current(p: int):
 func pet_town():
 	return hub.street() if hub else street()
 
+func stride(p: int) -> float:
+	if sprinting[p] and (acting[p] or with_pet(p) or playtime.passenger(p)):
+		return walk_speed(p)
+	return super.stride(p)
+
 func with_pet(p: int) -> bool:
 	var town = pet_town()
 	return town!=null and town.pets.carried[p]>=0
@@ -335,6 +340,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				sofa.freeze = true
 				pulling = [false,false]
 				acting = [false,false]
+				sprinting = [false,false]
 				votes = [-1,-1]
 				physics_pause(true)
 				roster.pause(true)
@@ -349,10 +355,12 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 		"M":
 			if my == 0 and online and body.size()==16:
 				var dir := Vector2(body.decode_float(0),body.decode_float(4))
-				if dir.is_finite() and dir.length_squared()<=1.1:
+				var buttons := body.decode_float(8)
+				if dir.is_finite() and dir.length_squared()<=1.1 and buttons in [0.0,1.0,2.0,3.0]:
 					last_input_ack = body.decode_u32(12)
 					motion[1] = dir.limit_length()
-					acting[1] = body.decode_float(8)==1.0
+					acting[1] = bool(int(buttons)&1)
+					sprinting[1] = bool(int(buttons)&2)
 					last_move = Time.get_ticks_msec()
 		"A":
 			if my == 0 and online:
@@ -809,6 +817,7 @@ func simulate(dt: float) -> void:
 		if now-last_move>450:
 			motion[1] = Vector2.ZERO
 			acting[1] = false
+			sprinting[1] = false
 		tick(dt)
 		shifts.advance(self,dt)
 		if online and Engine.get_physics_frames()%2==0:
@@ -825,6 +834,7 @@ func simulate(dt: float) -> void:
 		if active!=self:
 			active.motion[1] = motion[1]
 			active.acting[1] = acting[1]
+			active.sprinting[1] = sprinting[1]
 			active.view.sequence = view.sequence
 		var packet: PackedByteArray = active.view.motion_frame(active,dt)
 		view.sequence = active.view.sequence

@@ -12,7 +12,7 @@ root = Path(__file__).resolve().parents[1]
 
 def build(godot: Path, out: Path, cache: Path):
     out.mkdir(parents=True, exist_ok=True)
-    files = ["assets/vehicles/pickup.glb", "yard.gd", "yard.tscn", "play.gd", "wallet.gd", "art.gd",
+    files = ["assets/vehicles/pickup.glb", "yard.gd", "controls.gd", "yard.tscn", "play.gd", "wallet.gd", "art.gd",
              "town.gd", "project.godot", "PLAY.md", "ROADBOOK.md", "net/room_link.gd",
              "net/session.gd", "net/guest_view.gd", "net/room.py", "net/vault.py",
              "net/service.gd", "net/cloud.gd", "net/account.gd", "net/gallery.gd", "camera_rig.gd", "work.gd", "shifts.gd", "album.gd", "audio.gd",

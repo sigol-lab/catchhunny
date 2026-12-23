@@ -43,7 +43,7 @@ func release_cursor() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		Input.warp_mouse(cursor)
 
-func control(event: InputEvent) -> void:
+func control(event: InputEvent,command: String="") -> void:
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_RIGHT:
 			if event.pressed:
@@ -52,6 +52,9 @@ func control(event: InputEvent) -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			else:
 				release_cursor()
+		elif event.pressed and event.button_index==MOUSE_BUTTON_MIDDLE:
+			center()
+			elevated = false
 		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_UP:
 			distance = maxf(3.0,distance-0.55)
 		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
@@ -64,9 +67,9 @@ func control(event: InputEvent) -> void:
 			yaw -= event.relative.x*0.005
 		pitch = clampf(pitch+event.relative.y*0.004,0.065,1.32)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode==KEY_V:
+		if command=="view":
 			elevated = not elevated
-		elif event.keycode==KEY_C:
+		elif command=="center":
 			center()
 			elevated = false
 

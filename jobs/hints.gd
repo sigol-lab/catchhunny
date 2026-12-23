@@ -68,7 +68,11 @@ static func controls(unit,pn: int) -> String:
 			if not car.ignition:
 				return "시동 꺼짐    E 꾹  시동"
 			if car.flat or car.service or car.raised or car.brake or car.gear==car.PARK:
-				return car.label()+"    E 꾹  차량 관리"
+				# Gear letters are not keyboard shortcuts.
+				var status: String = car.label()
+				if status==car.GEARS[car.PARK]:
+					status = "주차 기어"
+				return status+"    E 꾹  차량 관리"
 			if car.fuel<8.0:
 				return "연료 %.1f%%    E 꾹  가까운 주유소"%car.fuel
 		if machine:

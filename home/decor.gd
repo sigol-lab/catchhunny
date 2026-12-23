@@ -2,6 +2,10 @@ extends RefCounted
 const L = preload("res://home/layout.gd")
 const Collection = preload("res://home/collection.gd")
 static var workshop: Collection
+const Props = preload("res://home/props.gd")
+const PACKS := [preload("res://home/tea.gd"),preload("res://home/study.gd"),
+	preload("res://home/garden.gd"),preload("res://home/souvenirs.gd"),preload("res://home/outdoor.gd")]
+static var painters := {}
 const Catalog = preload("res://furniture.gd")
 const CREAM := "fff1d0"
 const PLANK := "b2794e"
@@ -16,6 +20,18 @@ const BRICK := "d96452"
 static func decorate(g,root: Node3D,k: int,dye: int) -> void:
 	var size := L.extent(k)
 	var skin: String = L.PIGMENT[dye]
+	if k>=61:
+		var pack := (k-61)/10
+		if not painters.has(pack):
+			painters[pack] = PACKS[pack].new()
+			painters[pack].init(g)
+		painters[pack].create(root,k,skin if dye else "")
+		if k==79:
+			var date: Label3D = root.get_node("Motion")
+			if g.get("font"):
+				date.font = g.font
+			Props.pose_prop(date,k,g.calendar)
+		return
 	if k>=41:
 		if not workshop:
 			workshop = Collection.new()

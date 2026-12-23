@@ -203,6 +203,9 @@ func attach_rider(i: int) -> bool:
 		var pivot := Vector3.UP*2.157
 		pose.y = .35
 		pose = pivot+(pose-pivot).rotated(Vector3.RIGHT,space.Art.Collection.swing_angle(game.calendar.seconds,true))
+	elif kind in [106,110]:
+		pose.y = .306 if kind==106 else .345
+		pose.z = .319
 	elif kind==16:
 		pose.y = 0.57
 	elif kind==14:
@@ -213,8 +216,19 @@ func attach_rider(i: int) -> bool:
 	return true
 
 func animate() -> void:
+	for uid in space.lamps:
+		var lamp: OmniLight3D = space.lamps[uid]
+		var k: int = space.rows[uid][Layout.KIND]
+		if lamp.visible and k in [44,100,105]:
+			var t: float = game.calendar.seconds
+			var base := .57 if k==100 else (1.22 if k==105 else 1.61)
+			lamp.light_energy = base*(1.+.101*sin(t*9.37+uid)+.079*cos(t*16.43+uid*.796))
 	for uid in space.moving:
-		space.Art.Collection.pose(space.moving[uid],game.calendar.seconds,uid in seated)
+		var kind: int = space.rows[uid][Layout.KIND]
+		if kind>=61:
+			space.Art.Props.pose_prop(space.moving[uid],kind,game.calendar)
+		else:
+			space.Art.Collection.pose(space.moving[uid],game.calendar.seconds,uid in seated)
 	for i in 2:
 		if seated[i]<0:
 			continue

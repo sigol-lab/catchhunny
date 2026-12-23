@@ -310,7 +310,7 @@ func draw_world():
 		caption(Vector2(28,569),R.address(id)+"    ·    "+R.M.TITLE[id],18,INK)
 		caption(Vector2(28,592),R.list_text(id),15,TEAL)
 	else:
-		caption(Vector2(28,569),"T  ·  두 의뢰 길 안내 전환" if g.roster.count(g)==2 else "번지에 마우스를 올려 주소와 준비물을 확인해요",17,INK)
+		caption(Vector2(28,569),g.binds.label("route")+"  ·  두 의뢰 길 안내 전환" if g.roster.count(g)==2 else "번지에 마우스를 올려 주소와 준비물을 확인해요",17,INK)
 		caption(Vector2(28,592),"목적지 클릭  ·  길 표시      마을 주민에게 말을 걸어 의뢰를 받아요",15,TEAL)
 
 func overlays():

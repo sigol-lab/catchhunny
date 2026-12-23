@@ -35,6 +35,7 @@ func query(params: Dictionary) -> Dictionary:
 
 func reset():
 	epoch += 1
+	g.binds.reset()
 	ready = false
 	display_id = ""
 	used = 0
@@ -72,6 +73,8 @@ func refresh() -> bool:
 	var response := await query({"p_action":"index"})
 	if response.has("error"):
 		return false
+	if not g.binds.loaded:
+		g.binds.restore(response.get("controls",{}))
 	a.file_list = PackedStringArray(response.ids)
 	a.enabled = response.automatic
 	a.frame_style = int(response.theme)
@@ -179,7 +182,7 @@ func show_one(step: int):
 	saved = {}
 	original = null
 	if a.file_list.is_empty():
-		a.caption.text = "첫 사진을 P로 남겨 보세요."
+		a.caption.text = "첫 사진을 남겨 보세요    ·    "+g.binds.label("photo")
 		a.load_details()
 		return
 	var mark := epoch

@@ -240,6 +240,7 @@ func before_step(g):
 	b.equipment = g.equipment
 	b.motion = g.motion.duplicate()
 	b.acting = g.acting.duplicate()
+	b.sprinting = g.sprinting.duplicate()
 	for p in 2:
 		if not side[p]:
 			copy_body(g,b,p)
@@ -379,6 +380,7 @@ func flush(g):
 		b.online = g.online
 		b.motion[1] = g.motion[1]
 		b.acting[1] = g.acting[1]
+		b.sprinting[1] = g.sprinting[1]
 		b.receive_state(frame.slice(4))
 		if b.target.is_empty() or b.job!=int(job) or b.round_id!=int(n):
 			return
@@ -401,6 +403,7 @@ func pause(on: bool):
 	b.speed = 0.0
 	b.motion = [Vector2.ZERO,Vector2.ZERO]
 	b.acting = [false,false]
+	b.sprinting = [false,false]
 	b.sofa.freeze = on or b.belted or b.finished or b.job!=b.Job.MOVE
 	b.physics_pause(on)
 	if b.job==b.Job.CLEAN:

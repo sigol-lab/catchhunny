@@ -21,6 +21,7 @@ var next_auto := 0
 var previous_hit := [0.0,0.0]
 var was_finished := false
 var button_album: Button
+var button_capture: Button
 var enabled := true
 const Play = preload("res://jobs/playful.gd")
 const THEMES := ["햇살","꽃길","별밤"]
@@ -40,10 +41,10 @@ var draft: PhotoFrame
 
 func setup(g) -> void:
 	font = g.font
-	panel_buttons = g.panel(16,657,265,58)
+	panel_buttons = g.panel(16,657,442,58)
 	panel_buttons.scale = Vector2.ONE*0.84
-	g.btn(panel_buttons,"촬영  P",9,6,105,manual)
-	button_album = g.btn(panel_buttons,"추억 앨범  J",122,6,132,toggle)
+	button_capture = g.btn(panel_buttons,"촬영  F12",9,6,128,manual)
+	button_album = g.btn(panel_buttons,"추억 앨범  P",146,6,146,toggle)
 	notice = g.label_at(g.ui,"",255,671,16,"ffffff")
 	notice.add_theme_color_override("font_outline_color",INK)
 	notice.add_theme_constant_override("outline_size",7)
@@ -338,7 +339,7 @@ func cycle_theme():
 func toggle_auto():
 	enabled = not enabled
 	auto_button.text = "자동  ON" if enabled else "자동  OFF"
-	caption.text = "둘의 동작과 완료 순간을 찍어요" if enabled else "P를 누를 때만 찍어요"
+	caption.text = "둘의 동작과 완료 순간을 찍어요" if enabled else get_parent().binds.label("photo")+" 키를 누를 때만 찍어요"
 	remember()
 
 func moment(g) -> String:
@@ -418,7 +419,7 @@ func advance(step: int) -> void:
 	load_details()
 	if file_list.is_empty():
 		slide.texture = null
-		caption.text = "첫 사진을 P로 남겨 보세요"
+		caption.text = "첫 사진을 남겨 보세요    ·    "+get_parent().binds.label("photo")
 		return
 	moment_index = posmod(moment_index+step,file_list.size())
 	var path := file_list[moment_index]

@@ -28,7 +28,7 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 		reset()
 		sequence = 1
 	var stick: Vector2 = g.motion[1].limit_length()
-	var packet := PackedFloat32Array([stick.x,stick.y,int(g.acting[1])]).to_byte_array()
+	var packet := PackedFloat32Array([stick.x,stick.y,int(g.acting[1])+2*int(g.sprinting[1])]).to_byte_array()
 	packet.resize(16)
 	packet.encode_u32(12,sequence)
 	var steer: bool = not g.field_job() and g.seat[1] and g.driver==1 and (not g.parked or g.finished)
@@ -38,7 +38,7 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 	if g.target.is_empty() or g.playtime.passenger(1) or (g.field_job() and g.site.fixed_view(1)) or (g.seat[1] and not steer) or g.hit[1]>0.1 or g.pulling.has(true) or (g.job==g.Job.HOME and g.home.seated[1]>=0):
 		reset()
 		return packet
-	history.append([sequence,stick,dt])
+	history.append([sequence,stick,dt,0.0 if driving else g.stride(1)])
 	if history.size()>MAX_STEPS:
 		history.pop_front()
 	if driving:
@@ -46,8 +46,8 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 		return packet
 	var accumulated := Vector2.ZERO
 	for entry in history:
-		accumulated += entry[1]*entry[2]
-	var delta := Vector3(accumulated.x,0,accumulated.y)*float(g.walk_speed(1))
+		accumulated += entry[1]*entry[2]*entry[3]
+	var delta := Vector3(accumulated.x,0,accumulated.y)
 	offset = preview_walk(g,delta.limit_length(MAX_LEAD))
 	return packet
 

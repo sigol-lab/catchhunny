@@ -185,9 +185,47 @@ def workshop():
         write(name, pcm)
 
 
+def fire():
+    """Soft burning wood, separate steam. Warm up the filter state over
+    one period so the seam stays quiet even under a held nozzle."""
+    dice = random.Random(35291)
+    for steam, length in [(False, 9.4), (True, 3.73)]:
+        track = blank(length)
+        size = len(track)
+        noise = [dice.uniform(-1, 1) for _ in range(size)]
+        low = mid = air = slow = 0.0
+        for i in range(-size, size):
+            white = noise[i]
+            low += .031 * (white - low)
+            slow += .008 * (low - slow)
+            mid += .196 * (white - mid)
+            air += .720 * (white - air)
+            if i < 0:
+                continue
+            t = T * i / size
+            swell = .8 + .11*sin(2*t) + .07*sin(5*t+2) + .04*sin(17*t+1)
+            if steam:
+                track[i] = ((air-mid)*.32 + (mid-low)*.4)*swell*(1+.06*sin(43*t))
+            else:
+                track[i] = (low-slow)*.84*swell + (mid-low)*.094 + .006*(white-air)
+        if not steam:
+            for _ in range(85):
+                start = dice.random()*length
+                for j in range(dice.randrange(1, 5)):
+                    freq = dice.uniform(440, 3190)
+                    gain = (dice.random()**3*.52+.04) / (1+j*.63)
+                    def pop(t, u):
+                        snap = .44*sin(T*freq*t*(1-.055*u)) + .64*dice.uniform(-1, 1)
+                        return gain * (1-math.exp(-6100*t)) * math.exp(-9*u) * snap
+                    mix(track, start, dice.uniform(.014, .087), pop)
+                    start += dice.uniform(.007, .043)
+        write("quench" if steam else "hearth", track)
+
+
 if __name__ == "__main__":
     melody()
     effects()
     workshop()
     country_lane()
     evening()
+    fire()

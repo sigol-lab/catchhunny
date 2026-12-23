@@ -113,6 +113,8 @@ func bake(tile: Vector2i):
 		blocks[tile].free()
 		blocks.erase(tile)
 		spinning.erase(tile)
+		for point in light_points[tile]:
+			art.hearths.erase(point)
 		light_points.erase(tile)
 	var rows := []
 	for a in game.village.layout.rows:
@@ -130,6 +132,7 @@ func bake(tile: Vector2i):
 	for a in rows:
 		var k: int = a[L.KIND]
 		var trans := L.pose(a)
+		art.hearth(body,trans,k)
 		if k in [43,47,84,88]:
 			rotate_prop(body,trans,k,a[L.DYE],tile)
 		for f in C.feet(k):
@@ -137,7 +140,11 @@ func bake(tile: Vector2i):
 			var size := Vector3(f[1].x,f[2],f[1].y)
 			ids.append(a[L.ID])
 			game.solid(body,pos,size).basis = trans.basis
-		if k<8 or k==73:
+		if k in [73,74]:
+			var glow := trans*(Y*(.64 if k==73 else 1.28))
+			light_points[tile].append(glow)
+			art.hearths[glow] = 1. if k==73 else .36
+		elif k<8:
 			light_points[tile].append(trans*(Y*float(C.DATA[k][C.HEIGHT])*0.803))
 	body.set_meta("plots",ids)
 	for a in rows:
@@ -166,6 +173,13 @@ func spin_now(dt: float):
 				47: n.basis = initial.basis*Basis(Y,t*0.56)
 				84: n.basis = initial.basis*Basis(Vector3.BACK,t*0.586)
 				88: n.basis = initial.basis*Basis(Vector3.BACK,t*3.24)
+	# Share the existing eight nearest lights with streets and buildings.
+	# Campfires can flicker without allocating a light for every hearth.
+	if night_factor>0.02:
+		for light in lamps:
+			if light.visible and art.hearths.has(light.position):
+				var phase: float = light.position.x*.32+light.position.z*.21
+				light.light_energy = art.hearths[light.position]*night_factor*(3.27+.52*sin(10.3*t+phase)+.38*sin(16.4*t-phase))
 	next_check -= dt
 	if next_check>0.0:
 		return
@@ -184,3 +198,8 @@ func spin_now(dt: float):
 		lamps[i].visible = i<near.size()
 		if lamps[i].visible:
 			lamps[i].position = near[i]
+			var flame := art.hearths.has(near[i])
+			lamps[i].light_color = Color("ff8937" if flame else "ffbd6c")
+			lamps[i].omni_range = 4.65 if flame else 9.4
+			if not flame:
+				lamps[i].light_energy = 2.45*night_factor

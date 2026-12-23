@@ -27,7 +27,7 @@ func start():
 	for page in L.KINDS:
 		kinds.append_array(page)
 	kinds.sort()
-	check(kinds==range(61),"exactly one tab per object")
+	check(kinds==range(111),"exactly one tab per object")
 	ui.open()
 	for i in 20:
 		var k := i+41
@@ -90,23 +90,23 @@ func start():
 	await process_frame
 	await process_frame
 	if not failed:
-		print("PASS 61 unique items, 20 purchases, 3910 shared coins, 4 moving parts, lighting, 7 seats, dye, storage and reload")
+		print("PASS 111 unique items, 20 purchases, 3910 shared coins, 4 moving parts, lighting, 7 seats, dye, storage and reload")
 	else:
 		print("FAIL ",failed," living checks")
 	quit(0 if failed==0 else 1)
 
 func seats(k: int):
-	var uid := k-40
+	var uid := k-40 if k<61 else k-60
 	var b: Node3D = g.home.space.pieces[uid]
 	for p in 2:
 		g.players[p].global_position = b.to_global(Vector3((float(p)-.5)*1.04,.03,1.31))
 		g.players[p].force_update_transform()
 	await physics_frame
 	for p in 2:
-		check(g.home.sit(p)==(k!=43 or not p),"seat #%d player %d"%[k,p])
+		check(g.home.sit(p)==(k not in L.SINGLE or not p),"seat #%d player %d"%[k,p])
 	g.tick(1.0/60)
 	g.animate(1.0/60)
-	check(g.home.seated==[uid,-1 if k==43 else uid],"seating "+str(k))
+	check(g.home.seated==[uid,-1 if k in L.SINGLE else uid],"seating "+str(k))
 	if k==60:
 		var before: Vector3 = g.players[0].position
 		var old: int = g.home.layout.rev
@@ -170,7 +170,7 @@ func capture(tag: String):
 	var img := root.get_texture().get_image()
 	check(img.save_png("res://.tests/%s.png"%tag)==OK,"save screenshot "+tag)
 
-func catalogue():
+func catalogue(first:=41,count:=20,path:="res://.tests/collection20.png"):
 	hide_ui()
 	var stage := g.group(g,Vector3(0,75,0))
 	var floor_mesh := g.box(stage,Vector3.DOWN*.13,Vector3(90,.09,90),"f3dcb8")
@@ -183,11 +183,11 @@ func catalogue():
 	price.size = Vector2(480,38)
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	g.cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	var sheet := Image.create(1800,1440,false,Image.FORMAT_RGB8)
-	for i in 20:
-		var k := 41+i
+	var sheet := Image.create(1800,360*ceili(count/5.),false,Image.FORMAT_RGB8)
+	for i in count:
+		var k := first+i
 		name_tag.text = L.title(k)
-		price.text = "%s    ·    %d 코인"%[L.GROUPS[5+int(i/10.)],L.price(k)]
+		price.text = "%s    ·    %d 코인"%[L.GROUPS[5+int((k-41)/10.)],L.price(k)]
 		var stand := g.group(stage)
 		g.planner.Art.decorate(g,stand,k,0)
 		var sz := L.extent(k)
@@ -197,7 +197,7 @@ func catalogue():
 		g.cylinder(stand,Vector3.DOWN*.045,width*.535,.09,"fff3d5")
 		g.cam.size = width*1.59
 		var focus := stage.position+Vector3.UP*(sz.y*.495-.13*width)
-		g.cam.global_position = focus+Vector3(2.8,2.7 if k!=45 else 9.5,6.82)
+		g.cam.global_position = focus+Vector3(2.8,9.5 if k in [45,74,78,108] else 3.65 if k>=61 else 2.7,6.82)
 		g.cam.look_at(focus)
 		await process_frame
 		await RenderingServer.frame_post_draw
@@ -207,4 +207,4 @@ func catalogue():
 		tile.resize(360,360,Image.INTERPOLATE_LANCZOS)
 		sheet.blit_rect(tile,Rect2i(0,0,360,360),Vector2i((i%5)*360,int(i/5.)*360))
 		stand.free()
-	check(sheet.save_png("res://.tests/collection20.png")==OK,"catalogue")
+	check(sheet.save_png(path)==OK,"catalogue")

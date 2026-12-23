@@ -2,16 +2,16 @@ extends "res://tests/click.gd"
 ## Same click and keyboard dispatch as a player. UI and server checks must agree.
 var other = preload("res://net/session.gd").new()
 
-func ekey(down: bool):
+func fkey(down: bool):
 	var e := InputEventKey.new()
-	e.keycode = KEY_E
+	e.keycode = KEY_F
 	e.pressed = down
 	root.push_input(e,true)
 
-func long_e():
-	ekey(true)
+func long_f():
+	fkey(true)
 	await frames(29)
-	ekey(false)
+	fkey(false)
 	await frames(3)
 
 func command(p: int,op: String,id: int=-1):
@@ -68,7 +68,7 @@ func start():
 	for i in 2:
 		g.players[i].position = g.truck.to_global(Vector3(-2.19+4.38*i,0.05,-1.07))
 	await frames(3)
-	await long_e()
+	await long_f()
 	check(g.dashboard.menu.visible and not g.seat[0],"external access")
 	press("door0")
 	press("hood")
@@ -81,12 +81,12 @@ func start():
 	press("hood")
 	key(KEY_ESCAPE)
 	await frames(3)
-	key(KEY_E)
+	key(KEY_F)
 	g.request("dash/%d/-1/1/door0"%g.round_id)
 	g.decide(1,"ride")
 	await frames(8)
 	check(g.driver==0 and g.seat==[true,true] and c.hinge==0,"tap boards")
-	await long_e()
+	await long_f()
 	check(g.dashboard.menu.visible and g.driver==0,"driver panel without getting out")
 	command(1,"r")
 	command(1,"brake")
@@ -108,6 +108,8 @@ func start():
 	check(not c.ignition and g.drive_speed(0,Vector2.UP,DT,1)==0,"engine cuts power")
 	press("start")
 	press("p")
+	g.work_ui()
+	check("주차 기어" in g.keys_label.text and "F 꾹" in g.keys_label.text and "F12" not in g.keys_label.text,"gear is not a binding")
 	check(g.drive_speed(0,Vector2.UP,DT,1)==0,"park")
 	press("r")
 	check(g.drive_speed(0,Vector2.UP,DT,1)==0 and g.drive_speed(0,Vector2.DOWN,DT,1)<0,"reverse")
@@ -125,16 +127,16 @@ func start():
 	g.decide(0,"punch")
 	check(g.cab_damage==2,"closed window can break")
 	snap("window")
-	key(KEY_E)
+	key(KEY_F)
 	c.impact(8.01)
 	c.fuel = 0.0
 	c.ignition = false
 	await frames(2)
-	key(KEY_E)
+	key(KEY_F)
 	g.decide(1,"ride")
 	await frames(3)
 	check(g.driver<0 and c.flat,"both exit with flat")
-	await long_e()
+	await long_f()
 	press("repair")
 	press("refill")
 	command(0,"wheel")
@@ -158,7 +160,7 @@ func start():
 	for i in 2:
 		g.players[i].position = r.to_global(Vector3(-2.164+4.328*i,0.06,r.spec[5]))
 	await frames(3)
-	key(KEY_E)
+	key(KEY_F)
 	g.decide(1,"ride")
 	await frames(4)
 	check(r.pilot==0 and r.rider==1,"board ladder")
@@ -181,7 +183,7 @@ func start():
 	check(r.controls_cab.gear==0 and r.controls_cab.hinge==0,"moving interlock")
 	r.speed = 0
 	await frames(3)
-	await long_e()
+	await long_f()
 	g.cam.follow(g,1.0)
 	await frames(40)
 	await photo("ladderpanel")
@@ -200,5 +202,5 @@ func start():
 	other.configure_work(0,true)
 	await process_frame
 	if not errors:
-		print("PASS press/hold E, dash roles, ignition, gears, windows, sound, repairs, push, old saves, all vehicle bits")
+		print("PASS press/hold F, dash roles, ignition, gears, windows, sound, repairs, push, old saves, all vehicle bits")
 	quit(int(errors!=0))

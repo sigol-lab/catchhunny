@@ -54,7 +54,7 @@ func create(target: Node3D,k: int,tint: String):
 		compile(root)
 	root = null
 
-func moving(label: String,pivot: Vector3):
+func moving(label: String,pivot: Vector3) -> Node3D:
 	compile(root)
 	var detail := Node3D.new()
 	detail.name = label
@@ -149,13 +149,9 @@ func hearth():
 	disk(.478,1.824,.087,.216,.041,CREAM)
 	bar(Vector3(.478,1.824,.111),Vector3(.433,1.893,.111),.018,INK)
 	foliage(Vector3(-.632,1.69,.031))
-	var flames = moving("Embers",Y*.401)
-	for j in 5:
-		var x := (j-2)*.187
-		var h := .535-.056*absf(float(j-2))
-		o(Vector3(x,.452+h*.5,.131),.27,h,.207,"ff692c",Z*(j-2)*.13,true)
-		o(Vector3(x,.426+h*.309,.216),.177,h*.61,.129,"ffc13e",Vector3.ZERO,true)
-	compile(flames)
+	var flames := preload("res://jobs/firelight.gd").new()
+	flames.name = "Embers"
+	flames.ignite(root,Vector3(0,.395,.186),.879,.736,1.763,true)
 
 func daisy():
 	c(Y*.011,1.42,.021,fabric)
@@ -469,4 +465,4 @@ static func pose(n: Node3D,t: float,occupied: bool):
 		&"Vinyl":
 			n.rotation.y = fmod(t*3.49,TAU)
 		&"Embers":
-			n.scale.y = .961+.104*sin(t*4.7)+.062*sin(t*9.38)
+			n.flow(1.,false,t)

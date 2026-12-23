@@ -99,7 +99,7 @@ func start():
 	g.decide(0,"home/set,%d,34,0,0,0,0,0,7"%(uid+1))
 	check(not g.fitted(34),"stored equipment inactive")
 	if failed==0:
-		print("PASS 61 models, placement UI, revisions, joint funds, storage, undo, collisions, sitting, lights and reload")
+		print("PASS 111 models, placement UI, revisions, joint funds, storage, undo, collisions, sitting, lights and reload")
 	else:
 		print("FAIL ",failed," home checks")
 	quit(0 if failed==0 else 1)

@@ -323,6 +323,7 @@ func activate(g) -> void:
 	g.horn = 0.0
 	g.motion = [Vector2.ZERO,Vector2.ZERO]
 	g.acting = [false,false]
+	g.sprinting = [false,false]
 	for pn in 2:
 		if g.playtime.passenger(pn):
 			g.playtime.finish(g,pn)

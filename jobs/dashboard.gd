@@ -190,7 +190,7 @@ func update():
 	note.position.y = 371 if inside else 314
 	if inside:
 		if c.raised or c.service or c.fuel<=0.0 or c.flat:
-			note.text = "둘 다 내린 뒤 차 옆에서 E를 길게 누르면 정비할 수 있어요."
+			note.text = "둘 다 내린 뒤 차 옆에서 "+g.binds.label("ride")+" 키를 길게 누르면 정비할 수 있어요."
 		elif drive:
 			note.text = "정차 후 변속\n자동은 양방향으로 달려요.  N에서 내려 차를 밀 수 있어요."
 		else:

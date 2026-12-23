@@ -37,7 +37,7 @@ def pair(godot,handles,password,swap,create=False,internet=False,extra=()):
                         time.sleep(.12)
             start=time.monotonic()
             while any(p.poll() is None for p in procs):
-                if time.monotonic()-start>(230 if "--delivery" in extra else 160 if "--rejoin" in extra else 95) or any(p.poll() not in (None,0) for p in procs):
+                if time.monotonic()-start>(230 if "--delivery" in extra else 180 if "--props" in extra else 160 if "--rejoin" in extra else 95) or any(p.poll() not in (None,0) for p in procs):
                     raise RuntimeError("pair stopped")
                 time.sleep(.2)
             if any(p.returncode for p in procs):

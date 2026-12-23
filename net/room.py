@@ -17,8 +17,8 @@ from dataclasses import dataclass
 
 import iroh
 
-# The coastline, site geometry and farm clock must match on both peers.
-ALPN = b"sigol-lab/catch-hunny/17"
+# Both peers must agree on the prop catalogue and input flags.
+ALPN = b"sigol-lab/catch-hunny/18"
 DIRECT_PORT = 27561
 MAX_FRAME = 262144
 MAX_GAME = 1080
@@ -26,8 +26,8 @@ MAX_GAME = 1080
 REGIONS = ("aps1-1", "euc1-1", "use1-1", "usw1-1")
 RELAYS = tuple("https://" + region + ".relay.n0.iroh.link./" for region in REGIONS)
 U32 = struct.Struct("!I")
-HOST = 0xE0
-DIRECT = 0xEF
+HOST = 0xF0
+DIRECT = 0xFF
 
 
 class RoomError(Exception):

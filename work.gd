@@ -167,6 +167,7 @@ func configure_work(next: int, view_only: bool) -> void:
 	votes = [-1,-1]
 	work_done = 0
 	acting = [false,false]
+	sprinting = [false,false]
 	aiming = [-1,-1]
 	sprayed = [0.0,0.0]
 	foam_mode = [true,false]
