@@ -31,6 +31,7 @@ var open_mouth: Node3D
 var tongue: Node3D
 var sweat: Node3D
 var heart_sign: Node3D
+var physics := preload("res://jobs/active_body.gd").new()
 var last_kind := 0
 
 func bone(label: String,parent: int,p: Vector3) -> int:
@@ -518,6 +519,11 @@ func animate(g,d: Dictionary,dt: float):
 	var a := smoothstep(0,0.198,t)
 	if n not in Play.LOOP:
 		a *= 1.0-smoothstep(Play.TIMES[n]-0.243,Play.TIMES[n],t)
+	var town = g.pet_town()
+	var held_pet: bool = g.with_pet(p) and not g.seat[p]
+	var pat: float = town.pets.affection[p] if town and not g.seat[p] else 0.0
+	if pat>0:
+		root.rotation.x += 0.18*sin(PI*pat/1.32)
 	var seated: bool = social.seated(g,p)
 	if n:
 		pose_body(g,d,n,u,a,primary)
@@ -577,6 +583,12 @@ func animate(g,d: Dictionary,dt: float):
 				wrist = Vector3(s*0.373,0.948,0.588)
 				if g.acting[p]:
 					wrist += Vector3(s*0.107,0.412,0.218)
+		if held_pet:
+			wrist = Vector3(s*0.284,0.563,0.624)
+		elif pat>0 and k==0 and town.pets.stroking[p]>=0:
+			var animal: Node3D = town.pets.animals[town.pets.stroking[p]].node
+			var touch := root.to_local(animal.head.to_global(Vector3(0,0.286,sin(pat*15)*0.136)))
+			wrist = wrist.lerp(touch,smoothstep(0,0.22,minf(pat,1.32-pat)))
 		if not g.seat[p]:
 			shoulder += (wrist-shoulder).limit_length(1.06)*0.085
 		var reach := (wrist-shoulder).limit_length(0.55)
@@ -593,6 +605,7 @@ func animate(g,d: Dictionary,dt: float):
 		write(base+5,palm)
 		for num in range(base+2,base+6):
 			attachments[num].visible = not curved
+	physics.solve(g,d,self,dt)
 	last_kind = n
 	expression(g,d,n,u,a,dt)
 	effects(g,n,u,a)

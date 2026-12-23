@@ -283,15 +283,15 @@ func basic_action(i: int,key: String) -> void:
 				cab_damage |= 1<<(0 if off.x<0 else 1)
 			elif absf(off.x)<1.34 and off.z< -2.6 and off.z> -3.48:
 				cab_damage |= 4
-		if not seat[j] and not playtime.protects(j) and delta.length()<2.1 and in_reach(p.position,players[j].position):
+		if not seat[j] and hit[j]<=0.0 and not playtime.protects(j) and delta.length()<2.1 and in_reach(p.position,players[j].position):
 			carried[j] = 0
 			pulling = [false,false]
-			hit[j] = 0.72
+			hit[j] = 1.86
 			impulses[j] = delta.normalized()*6 + Vector3.UP*3.3
 	elif key == "pull" and not carried[i]:
 		if pulling[j]:
 			pulling[j] = false
-		elif not seat[j] and not playtime.protects(j) and delta.length()<2.2 and in_reach(p.position,players[j].position):
+		elif not seat[j] and hit[j]<=0.0 and not playtime.protects(j) and delta.length()<2.2 and in_reach(p.position,players[j].position):
 			pulling[i] = not pulling[i]
 			carried[j] = 0
 	elif key == "jump" and p.position.y < 0.08:
@@ -616,7 +616,7 @@ func animate(dt: float) -> void:
 		elif pulling[1-i]:
 			balance += Vector2(reach.z,-reach.x)*minf(0.66,other.length()*0.23)
 		if hit[i]>0.1:
-			balance.y += sin(hit[i]*4.0)*1.27
+			balance.y += sin(hit[i]*8.0)*0.12
 		lean_rate[i] += ((balance-lean[i])*119.0-lean_rate[i]*10.0)*step
 		lean[i] += lean_rate[i]*step
 		var up: bool = players[i].position.y>floor_at(players[i].position)+0.1 and not seat[i]

@@ -41,6 +41,13 @@ var roster := preload("res://village/roster.gd").new()
 func current(p: int):
 	return roster.owner(self,p)
 
+func pet_town():
+	return hub.street() if hub else street()
+
+func with_pet(p: int) -> bool:
+	var town = pet_town()
+	return town!=null and town.pets.carried[p]>=0
+
 func in_village(p: int) -> bool:
 	var active = current(p)
 	return active.on_road(p) and not active.seat[p] and not active.holding_work(p) and active.street() and active.street().hand[p]<0
@@ -59,6 +66,7 @@ func configure_work(next: int, view_only: bool) -> void:
 		legacy_batch = false
 		# Rotate through all six designs across two three-car orders.
 		second_fleet = next in [Job.BIG_WASH,Job.RESTORE,Job.SCRAP] and ((round_id/2)%2==1)
+	strain.fill(0.0)
 	playtime.reset()
 	super.configure_work(next,view_only)
 	home.enter(self)
@@ -77,7 +85,25 @@ func tick(dt: float) -> void:
 	roster.after_step(self,dt)
 	acting = buttons
 
+var strain := [0.0,0.0]
+
 func step_world(dt: float) -> void:
+	for p in 2:
+		if with_pet(p) and not seat[p]:
+			acting[p] = false
+		var j := 1-p
+		if not pulling[j] or not roster.controls(self,p) or seat[p] or playtime.protects(p):
+			strain[p] = 0.0
+			continue
+		var gap: Vector3 = players[j].position-players[p].position
+		gap.y = 0
+		var effort := Vector2(gap.x,gap.z).normalized().dot(motion[j]-motion[p])
+		strain[p] = maxf(0,strain[p]+dt*(clampf((gap.length()-1.16)*1.5,-0.55,1.0)+effort))
+		if strain[p]>0.64 and gap.length()<3.3 and in_reach(players[p].position,players[j].position):
+			stumble(p)
+			hit[p] = 1.69
+			impulses[p] = gap.normalized()*3.6+Vector3.UP*1.27
+			strain[p] = 0.0
 	playtime.before(self,dt)
 	if parked_town:
 		parked_town.tick_roads(dt)
@@ -145,6 +171,8 @@ func animate(dt: float) -> void:
 		d.rig.animate(self,d,dt)
 	if not hub:
 		roster.animate(self,dt)
+		if street():
+			street().pets.cuddle(street())
 
 func init_link() -> void:
 	link.problem.connect(leave_room)
@@ -500,6 +528,11 @@ func dashboard_action(i: int,key: String):
 		car.command(self,i,parts[4])
 
 func decide(i: int,key: String) -> void:
+	if not hub and street() and key in ["pet","liftpet"]:
+		street().pets.interact(street(),i,key)
+		return
+	if with_pet(i) and not current(i).seat[i] and (key in ["grab","punch","pull","strap"] or key.begins_with("pose/")):
+		return
 	if not hub and roster.command(self,i,key):
 		return
 	if key=="decline":

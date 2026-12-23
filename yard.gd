@@ -728,7 +728,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			return
 		if e.keycode==KEY_E and dashboard.begin():
 			return
-		var keys := {KEY_Q:"strap",KEY_F:"grab",KEY_G:"punch",KEY_H:"pull",KEY_E:"ride",KEY_SPACE:"jump",KEY_R:"reset"}
+		var keys := {KEY_K:"pet",KEY_L:"liftpet",KEY_Q:"strap",KEY_F:"grab",KEY_G:"punch",KEY_H:"pull",KEY_E:"ride",KEY_SPACE:"jump",KEY_R:"reset"}
 		if keys.has(e.keycode):
 			request(keys[e.keycode])
 
@@ -765,6 +765,10 @@ func prompt() -> String:
 		return "저장 오류  ·  호스트의 저장 폴더를 확인하세요"
 	if my==1 and Time.get_ticks_msec()-last_frame > 950:
 		return "상대의 신호를 기다리고 있어요…"
+	if street():
+		var pet_hint: String = street().pets.hint(street(),my)
+		if not pet_hint.is_empty():
+			return pet_hint
 	if unit.parked_town and unit.on_road(my):
 		if unit.parked_town.vehicle(my):
 			return unit.parked_town.info(my)

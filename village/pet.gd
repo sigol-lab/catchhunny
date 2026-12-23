@@ -11,6 +11,20 @@ var phase := 0.0
 var rest := 0.0
 var gaze := 0.0
 var maker
+var natural := 1.0
+var held := false
+var heart: Node3D
+
+func love(time: float):
+	heart.visible = time>0
+	if time>0:
+		heart.position.y = 1.18+(1.32-time)*0.3
+		heart.scale = Vector3.ONE*minf(1,time*5)
+		head.rotation.x = -0.28
+		for eye in eyes:
+			eye.scale.y = 0.14
+		tail.rotation.y *= 1.52
+
 const MILK := "fff3d8"
 const INK := "362534"
 
@@ -74,6 +88,11 @@ func build(g,k: int):
 		var z := -sin(j*0.49)*0.155 if k==1 else -j*0.079
 		oval(tail,0,y,z,w,w*1.21,w,patch if k==1 or (k==2 and j>=4) else (MILK if j>4 else coat))
 	scale *= [1.0,0.83,0.94][k]
+	natural = scale.x
+	heart = g.group(self)
+	for signum in [-1,1]:
+		oval(heart,signum*0.046,0,0,0.14,0.238,0.094,"ff5577").rotation.z = -signum*0.66
+	heart.hide()
 	maker = null
 
 func pose(dt: float,t: float,pace: float,look: float):

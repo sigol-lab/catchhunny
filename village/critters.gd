@@ -6,6 +6,127 @@ var animals := []
 var rng := RandomNumberGenerator.new()
 var blocked := {}
 var ready := false
+var carried := [-1,-1]
+var stroking := [-1,-1]
+var affection := [0.0,0.0]
+const NAMES := ["강아지","고양이","너구리"]
+
+func point(s,p: int) -> Vector2:
+	return s.flat(s.game.current(p).players[p].global_position-s.scenery.global_position)
+
+func nearest(s,p: int) -> int:
+	var best := 1.68
+	var found := -1
+	var origin := point(s,p)
+	for i in animals.size():
+		if i in carried or i in stroking:
+			continue
+		var gap := origin.distance_to(animals[i].pos)
+		if gap>=best:
+			continue
+		var dest: Vector2 = animals[i].pos
+		var actor: Vector3 = s.game.players[p].position
+		var where: Vector3 = Vector3(dest.x,0,dest.y)-s.datum
+		if absf(actor.y-where.y)<0.65 and s.game.in_reach(actor,where):
+			best = gap
+			found = i
+	return found
+
+func hint(s,p: int) -> String:
+	var unit = s.game.current(p)
+	if unit.seat[p]:
+		return ""
+	if carried[p]>=0:
+		return NAMES[carried[p]%3]+" 안는 중    L 내려놓기    E 함께 타기"
+	if stroking[p]>=0:
+		return NAMES[stroking[p]%3]+" 쓰다듬는 중"
+	var i := nearest(s,p)
+	if i>=0 and not unit.holding_work(p) and unit.playtime.free_hands(unit,p):
+		return NAMES[i%3]+"    K 쓰다듬기    L 안아 들기"
+	return ""
+
+func release_pet(s,p: int,forced:=false):
+	var i: int = carried[p]
+	if i<0:
+		return
+	var a: Dictionary = animals[i]
+	var unit = s.game.current(p)
+	var facing: float = unit.players[p].rotation.y
+	var origin := point(s,p)
+	for j in 30:
+		var angle := facing+j*2.4
+		var dest := origin+Vector2(sin(angle),cos(angle))*(1.05+j*0.05)
+		if clear_at(s,dest) and s.game.in_reach(s.game.players[p].position,Vector3(dest.x,0,dest.y)-s.datum):
+			a.pos = dest
+			a.home = dest
+			a.yaw = angle+PI
+			a.dir = Vector2.ZERO
+			a.left = 1.4
+			carried[p] = -1
+			return
+	if forced:
+		carried[p] = -1
+
+func interact(s,p: int,key: String):
+	var unit = s.game.current(p)
+	if unit.seat[p] or unit.hit[p]>0.1 or unit.playtime.kind[p]:
+		return
+	if carried[p]>=0:
+		if key=="liftpet":
+			release_pet(s,p)
+		return
+	if unit.holding_work(p) or not unit.playtime.free_hands(unit,p):
+		return
+	var i: int = stroking[p] if stroking[p]>=0 else nearest(s,p)
+	if i<0:
+		return
+	var a: Dictionary = animals[i]
+	var delta: Vector2 = a.pos-point(s,p)
+	if delta.length()>1.7:
+		return
+	unit.players[p].rotation.y = atan2(delta.x,delta.y)
+	a.yaw = unit.players[p].rotation.y+PI
+	a.pace = 0.0
+	a.dir = Vector2.ZERO
+	a.left = 1.46
+	if key=="liftpet":
+		carried[p] = i
+		stroking[p] = -1
+		affection[p] = 0.0
+	else:
+		stroking[p] = i
+		affection[p] = 1.32
+
+func cuddle(s):
+	for p in 2:
+		if carried[p]<0:
+			continue
+		var pet: Node3D = animals[carried[p]].node
+		var unit = s.game.current(p)
+		var root: Node3D = unit.dolls[p].root
+		var seated: bool = unit.seat[p]
+		var driver: bool = seated and unit.mounted_driver(p)
+		var seat := root.global_transform
+		var offset := Vector3(0,0.375,0.572)
+		var size := 0.81
+		var yaw := 1.24
+		if seated:
+			var car = unit.mounted_body(p)
+			var truck: bool = car==unit.truck
+			var spare: bool = driver and (not unit.seat[1-p] if truck else car.two_seats() and car.rider<0)
+			if spare:
+				# The pet never reserves the human passenger slot.
+				seat = car.global_transform*Transform3D(Basis(Vector3.UP,PI),Vector3(0.59,0.86,unit.seat_z())) if truck else car.seat_frame(1-p)
+				offset = Vector3(0,0.26,0.09)
+				yaw = 0.16
+				size = 0.92
+			else:
+				offset = Vector3(-0.35 if driver else 0.35,0.53,0.46)
+				size = 0.52
+				yaw = -0.38 if driver else 0.38
+		pet.global_transform = seat*Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3.ONE*size*pet.natural),offset)
+		pet.visible = root.is_visible_in_tree()
+
 
 func build(s):
 	rng.seed = 3378
@@ -29,12 +150,12 @@ func build(s):
 				break
 			p = HOMES[i]+Vector2.RIGHT.rotated(j*2.4)*sqrt(j)*2
 		pet.position = Vector3(p.x,0.043,p.y)
-		animals.append({node=pet,pos=p,yaw=0.0,pace=0.0,left=0.0,dir=Vector2.ZERO})
+		animals.append({node=pet,pos=p,home=p,yaw=0.0,pace=0.0,left=0.0,dir=Vector2.ZERO})
 		pet.hide()
 	ready = s.game.my==0
 
 func clear_at(s,p: Vector2) -> bool:
-	if absf(p.x)>178 or absf(p.y)>145 or absf(p.x-62)<9:
+	if absf(p.x)>687 or absf(p.y)>465 or absf(p.x-62)<9:
 		return false
 	for rect in blocked.get(Vector2i((p/8).floor()),[]):
 		if rect.has_point(p):
@@ -42,6 +163,15 @@ func clear_at(s,p: Vector2) -> bool:
 	return s.game.village.index.cells.is_empty() or not s.game.village.index.covered(p,0.45)
 
 func move(s,dt: float):
+	for p in 2:
+		var unit = s.game.current(p)
+		if unit.hit[p]>0.1 or unit.pulling[1-p] or unit.holding_work(p) and not unit.seat[p]:
+			release_pet(s,p,true)
+		if stroking[p]>=0:
+			affection[p] = maxf(0,affection[p]-dt)
+			if affection[p]<=0 or unit.seat[p] or unit.hit[p]>0 or point(s,p).distance_to(animals[stroking[p]].pos)>1.72:
+				stroking[p] = -1
+				affection[p] = 0.0
 	var cars := []
 	for car in s.rigs:
 		if car.available:
@@ -49,6 +179,8 @@ func move(s,dt: float):
 	cars.append(s.flat(s.game.truck.position+s.datum))
 	for i in animals.size():
 		var a: Dictionary = animals[i]
+		if i in carried or i in stroking:
+			continue
 		var p: Vector2 = a.pos
 		# A new player-built object can cover an animal while it rests.
 		if not clear_at(s,p):
@@ -74,7 +206,7 @@ func move(s,dt: float):
 				a.dir = Vector2.ZERO
 				a.left = rng.randf_range(1.1,4.2)
 			else:
-				var home: Vector2 = HOMES[i]-p
+				var home: Vector2 = a.home-p
 				a.dir = home.normalized().rotated(rng.randf_range(-0.8,0.8)) if home.length()>24 else Vector2.RIGHT.rotated(rng.randf()*TAU)
 				a.left = rng.randf_range(2.5,7.4)
 		var speed := 2.62 if away.length_squared()>0.4 else 1.07+0.14*(i%3)
@@ -98,6 +230,14 @@ func draw(s,dt: float):
 	for i in animals.size():
 		var a: Dictionary = animals[i]
 		var pet: Node3D = a.node
+		if i in carried:
+			pet.pose(dt,s.town_time()+i,0.0,0.0)
+			pet.love(0)
+			pet.held = true
+			continue
+		if pet.held:
+			pet.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*pet.natural),Vector3(a.pos.x,0.043,a.pos.y))
+			pet.held = false
 		var delta: Vector2 = observer-a.pos
 		var snap := not pet.visible
 		pet.visible = delta.length_squared()<52*52
@@ -108,24 +248,43 @@ func draw(s,dt: float):
 		pet.rotation.y = lerp_angle(pet.rotation.y,a.yaw,blend)
 		var look := angle_difference(a.yaw,atan2(delta.x,delta.y)) if delta.length()<4.2 else 0.0
 		pet.pose(dt,s.town_time()+i*1.97,a.pace,clampf(look,-0.73,0.73))
+		var who := stroking.find(i)
+		pet.love(affection[who] if who>=0 else 0.0)
 
 func packet() -> PackedByteArray:
 	var data := PackedByteArray()
-	data.resize(animals.size()*7)
+	data.resize(animals.size()*12)
 	for i in animals.size():
 		var a: Dictionary = animals[i]
-		data.encode_s16(i*7,roundi(a.pos.x*100))
-		data.encode_s16(i*7+2,roundi(a.pos.y*100))
-		data.encode_s16(i*7+4,roundi(wrapf(a.yaw,-PI,PI)*10000))
-		data[i*7+6] = roundi(a.pace*80)
+		data.encode_float(i*12,a.pos.x)
+		data.encode_float(i*12+4,a.pos.y)
+		data.encode_s16(i*12+8,roundi(wrapf(a.yaw,-PI,PI)*10000))
+		data[i*12+10] = roundi(a.pace*80)
+		if i in carried:
+			data[i*12+11] = carried.find(i)+1
+		elif i in stroking:
+			var p := stroking.find(i)
+			data[i*12+11] = 3+p*100+roundi(affection[p]*60)
 	return data
 
 func receive(data: PackedByteArray):
-	if data.size()!=animals.size()*7:
+	if data.size()!=animals.size()*12:
 		return
+	carried.fill(-1)
+	stroking.fill(-1)
+	affection.fill(0.0)
 	for i in animals.size():
+		var state := data[i*12+11]
+		if state in [1,2]:
+			carried[state-1] = i
+		elif state>=3 and state<203:
+			var p := (state-3)/100
+			stroking[p] = i
+			affection[p] = ((state-3)%100)/60.0
 		var a: Dictionary = animals[i]
-		a.pos = Vector2(data.decode_s16(i*7),data.decode_s16(i*7+2))*0.01
-		a.yaw = data.decode_s16(i*7+4)*0.0001
-		a.pace = data[i*7+6]/80.0
+		var location := Vector2(data.decode_float(i*12),data.decode_float(i*12+4))
+		if location.is_finite() and absf(location.x)<692 and absf(location.y)<470:
+			a.pos = location
+		a.yaw = data.decode_s16(i*12+8)*0.0001
+		a.pace = data[i*12+10]/80.0
 	ready = true

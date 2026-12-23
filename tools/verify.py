@@ -40,6 +40,7 @@ SUITE = {
     "long_save": (),
     "poses": (),
     "critters": (),
+    "tumble": (),
     "memories": (),
     "expansion": (),
     "dividers": (),

@@ -126,7 +126,7 @@ async def until_one(*coroutines):
 def valid_game(data, from_host):
     if from_host:
         return ((data.startswith(b"F") and 2 <= len(data) <= MAX_GAME)
-                or (data.startswith(b"Z") and len(data) == 106)
+                or (data.startswith(b"Z") and len(data) == 181)
                 or (data.startswith(b"B") and 225 <= len(data) <= 1077 and len(data) % 4 == 1)
                 or (data[:1] in (b"T", b"S") and len(data) == 861))
     return data.startswith(b"M") and len(data) == 17

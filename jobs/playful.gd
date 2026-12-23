@@ -99,7 +99,7 @@ func do_action(g,p: int,n: int) -> bool:
 	var j := 1-p
 	var a: CharacterBody3D = g.players[p]
 	var b: CharacterBody3D = g.players[j]
-	if not free_hands(g,p) or kind[p] in HELD:
+	if g.with_pet(p) or g.with_pet(1-p) and n in PAIR or not free_hands(g,p) or kind[p] in HELD:
 		return false
 	var pair: bool = n in PAIR
 	var delta := b.position-a.position
@@ -196,7 +196,7 @@ func before(g,dt: float):
 				continue
 			finish(g,j)
 			g.stumble(j)
-			g.hit[j] = 0.57
+			g.hit[j] = 1.73 if n==Act.KICK else 0.57
 			var strength := 8.6 if n==Act.KICK else 7.72 if n==Act.PUSH else 5.84
 			g.impulses[j] = d.normalized()*strength+Vector3.UP*(3.28 if n==Act.KICK else 1.88)
 			safe[j] = 0.95
