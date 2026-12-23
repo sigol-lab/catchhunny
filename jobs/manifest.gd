@@ -44,7 +44,7 @@ const NOTE := [
 	"흔들의자 · 남겨야 할 각인", "녹슨 재봉대와 다리 · 광택",
 	"온탕 배관과 밸브 · 수압", "싱크대와 새는 배관 · 조명",
 	"탈것 12종 · 무료 시승과 장비","마을 산책 · 주민과 이야기","대형 장비 12대 · 자유 체험",
-	"시장 여섯 골목 · 노면 청소와 압축 수거",
+	"시장 세 골목 · 노면 청소와 압축 수거",
 	"두 갈래 이송대 · 휠로더와 집게차, 덤프트럭",
 	"별등 96개 · 사다리차와 고소작업차",
 	"불도저와 롤러 · 기초 천공, 콘크리트 타설", "강한 진동과 배수층 · 짠물에 부식된 난간",
@@ -71,6 +71,38 @@ const REWARD := [
 	3100,
 	2970, 3380,
 	3200, 3480]
+
+# Only time spent on the property counts. All targets below are seconds.
+# Each additional band lasts half the target time. The base rate never expires.
+const TARGETS := {
+	0:120, 1:75, 2:90,
+	3:660, 4:300, 5:420, 7:330, 8:360, 9:480, 10:780, 11:840,
+	12:270, 13:270, 14:420, 15:420, 16:780, 17:780, 18:300, 19:300,
+	22:420, 23:420, 34:360, 35:360, 36:300, 37:300,
+	38:360, 39:360, 43:480, 46:780, 47:780
+}
+
+static func target_seconds(id: int) -> int:
+	if id<0 or id>=REWARD.size() or not REWARD[id]:
+		return 0
+	return TARGETS.get(id,660)
+
+static func percent(id: int,seconds: float) -> int:
+	var limit := target_seconds(id)
+	if not limit or seconds<0 or not is_finite(seconds):
+		return 0
+	# The HUD and both peers see the same whole second at a boundary.
+	var time := floori(seconds)
+	return 25 if time<=limit else 15 if time<=limit*1.5 else 5 if time<=limit*2 else 0
+
+static func bonus(id: int,seconds: float) -> int:
+	return roundi(REWARD[id]*percent(id,seconds)/100.0) if id>=0 and id<REWARD.size() else 0
+
+static func payment(id: int,seconds: float) -> int:
+	return REWARD[id]+bonus(id,seconds)
+
+static func time_text(seconds: int) -> String:
+	return "%02d:%02d"%[seconds/60,seconds%60]
 
 static func trade(id: int) -> String:
 	if id==43:

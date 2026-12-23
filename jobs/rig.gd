@@ -1,4 +1,5 @@
 extends "res://jobs/vehicle_art.gd"
+const Space = preload("res://jobs/space.gd")
 ## One independent vehicle per body. Pilot, rider and trolley pusher are crew
 ## roles, never peer IDs. All collisions and tool contacts run on the host.
 const SIZE := 14
@@ -136,7 +137,7 @@ func exit_place(pn: int) -> Vector3:
 	var v: float = spec[1]*0.5
 	for offset_z in [float(spec[5]),0.0,v*0.72,-v*0.72,v+0.76,-v-0.76]:
 		for k in [side,-side]:
-			var spot: Vector3 = to_global(p(k*(spec[0]*0.5+0.82 if absf(offset_z)<=v else 0.29),0.04,offset_z))
+			var spot: Vector3 = Space.point(site,self,p(k*(spec[0]*0.5+0.82 if absf(offset_z)<=v else 0.29),0.04,offset_z))
 			if not g.bounds.grow(-0.54).has_point(site.flat(spot)):
 				continue
 			if not g.seat[1-pn] and site.distance(spot,g.players[1-pn].position)<0.93:
@@ -389,7 +390,7 @@ func bumper():
 	for k in 2:
 		if g.seat[k] or g.hit[k]>0 or pusher==k:
 			continue
-		var off := to_local(g.players[k].position)
+		var off := to_local(g.players[k].global_position)
 		var d: float = -off.z*signf(speed)-spec[1]*0.5
 		if absf(off.x)<spec[0]*0.5+0.28 and d> -0.24 and d<0.39:
 			g.stumble(k)
@@ -446,7 +447,7 @@ func update_gear():
 			head.rotation.y = yaw_arm
 			column.rotation.x = 0.68
 			beam.position.z = -reach/cos(column.rotation.x)+0.24
-			var here := hoist.global_position
+			var here := Space.point(site,hoist)
 			bucket.position = Vector3(here.x+sway.x,height,here.z+sway.y)
 			site.stretch(wire,here,bucket.position+Vector3.UP*0.22)
 			plate.visible = magnetic
@@ -457,9 +458,9 @@ func update_gear():
 			plate.rotation.x = 0.241 if operating else 0.
 			plate.position.y = 0.743 if operating else 0.86
 			tail.rotation.x = -0.085 if operating else -1.37
-			var anchor := plate.to_global(Vector3(0,0.43,-1.78))
+			var anchor := Space.point(site,plate,Vector3(0,0.43,-1.78))
 			if snare<0:
-				tow_pos = to_global(p(sin(tilt)*reach,0.41 if operating else 1.0,2.05+cos(tilt)*reach if operating else -0.44))
+				tow_pos = Space.point(site,self,p(sin(tilt)*reach,0.41 if operating else 1.0,2.05+cos(tilt)*reach if operating else -0.44))
 			bucket.position = tow_pos
 			site.stretch(wire,anchor,bucket.position)
 		VAN:

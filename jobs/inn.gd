@@ -1,4 +1,5 @@
 extends Node3D
+const Space = preload("res://jobs/space.gd")
 # A derelict inn with four rooms facing a shared builders' court.
 const AREA := Rect2(-16,-16,32,32)
 const PLACES := 28
@@ -258,7 +259,7 @@ func splinter(i: int):
 	for k in 14:
 		var v := Vector3(sin(k*3.75),0.77+(k%4)*0.31,0.0)
 		var glass := i%7 in [3,5] and k%2==0
-		var chip: Node3D = game.box(self,node.to_global(v),Vector3(0.26,0.12,0.037) if glass else Vector3(0.63,0.076,0.11),"a8e2e4" if glass else WOOD)
+		var chip: Node3D = game.box(self,Space.point(self,node,v),Vector3(0.26,0.12,0.037) if glass else Vector3(0.63,0.076,0.11),"a8e2e4" if glass else WOOD)
 		shavings.append([chip,Vector3(cos(k*1.61)*1.67,0.93+k%3,sin(k*3.53)*2.21),1.13])
 
 func scatter(dt: float) -> void:
@@ -281,9 +282,9 @@ func sightline(cam: Camera3D,dt: float):
 		var blocked := false
 		var from: Vector3 = n.to_local(cam.position)
 		for actor in game.players:
-			if actor.position.distance_squared_to(cam.position)>196:
+			if actor.global_position.distance_squared_to(cam.position)>196:
 				continue
-			var to: Vector3 = n.to_local(actor.position+Vector3.UP*0.38)
+			var to: Vector3 = n.to_local(actor.global_position+Vector3.UP*0.38)
 			if to.z*from.z>=0:
 				continue
 			var cross := to.lerp(from,-to.z/(from.z-to.z))

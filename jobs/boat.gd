@@ -1,7 +1,7 @@
 extends "res://jobs/field.gd"
 ## Dock repair, load distribution and sea trial on the same floating hulls.
 ## Wind, water and the two passengers all contribute to list.
-const BOATS := 6
+var BOATS := 3
 const PATCHES := 6
 const GATES := 7
 const CAMP := 68.0
@@ -27,10 +27,10 @@ var pulse := [0.0,0.0]
 var pumping := [-1,-1]
 
 func port(i: int) -> Vector3:
-	return at((i-2.5)*18,CAMP)
+	return at((i-(BOATS-1)*0.5)*18,CAMP)
 
 func dock(pt: Vector3) -> int:
-	return clampi(roundi(pt.x/18+2.5),0,BOATS-1)
+	return clampi(roundi(pt.x/18+(BOATS-1)*0.5),0,BOATS-1)
 
 func leak(i: int,k: int) -> Vector3:
 	return port(i)+at((1 if k%2 else -1)*1.21,(k/2-1)*1.58)
@@ -59,6 +59,8 @@ func put_barrel(i: int,t: int) -> Vector3:
 	return port(i)+at((t%2*2-1)*2.25,1.48 if t>=2 else -1.42)
 
 func setup():
+	if game.legacy_batch:
+		BOATS = 6
 	build_land(58,82,"4baec1" if not alt else "50b7ac","pier")
 	controls = "F 양수·짐   Q 패치·회전   G 부착   E 탑승   R 견인   N 지도"
 	box(land,at(0,76.58,0.012),Vector3(116,0.056,10.9),"cc915f")
@@ -175,7 +177,7 @@ func can_carry(pn: int,j: int) -> bool:
 	return super.can_carry(pn,j) and not moored[j/2] and rigs[j/2].pilot<0
 
 func slot_pose(r: Rig,idx: int,_j: int) -> Transform3D:
-	return r.shell.global_transform.translated_local(at((idx%2*2-1)*0.51,-1.42 if idx<2 else 1.54,1.053))
+	return Space.pose(self,r.shell).translated_local(at((idx%2*2-1)*0.51,-1.42 if idx<2 else 1.54,1.053))
 
 func take(pn: int,j: int):
 	# The hull is a single convex solid. Move the held barrel clear of its
@@ -221,7 +223,7 @@ func list_angle(i: int) -> float:
 func drop(pn: int,j: int) -> bool:
 	var i := j/2
 	var r := rigs[i]
-	var rel := r.to_local(goods[j].position)
+	var rel := Space.local(self,r,goods[j].position)
 	if not on_dock(i) or absf(rel.x)>2.53 or absf(rel.z)>2.78 or absf(rel.z)<0.51:
 		return false
 	var seat := int(rel.x>0)+2*int(rel.z>0)
@@ -417,7 +419,7 @@ func refresh():
 			fins[idx].visible = anim>0
 			lanyards[idx].visible = not crew and active
 			if lanyards[idx].visible:
-				stretch(lanyards[idx],pump(i,q)+Vector3.UP*0.44,r.shell.to_global(at(q*2-1,2.06,0.54)))
+				stretch(lanyards[idx],pump(i,q)+Vector3.UP*0.44,Space.point(self,r.shell,at(q*2-1,2.06,0.54)))
 			if anim>0:
 				stretch(fins[idx],pump(i,q)+Vector3.UP*0.64,port(i)+at((q*2-1)*0.75,3.01,0.17*sin(time*11)))
 		for k in PATCHES:
@@ -450,9 +452,9 @@ func tally(pn: int) -> String:
 		ext = ("   ×  " if pulse[pn]>0 else "    ")+label(tool[pn])
 	else:
 		var target := port(i) if trial[i]==GATES else checkpoint(i,trial[i])
-		var rel := rigs[i].to_local(target)
+		var rel := Space.local(self,rigs[i],target)
 		ext = "    %s%s %dm"%["←" if rel.x< -1.32 else "→" if rel.x>1.32 else "","↑" if rel.z<0 else "↓",roundi(rel.length())]
-	return "귀항 %d/6    %02d  "%[moored.count(1),i+1]+show_state(i)+ext
+	return "귀항 %d/%d    %02d  "%[moored.count(1),BOATS,i+1]+show_state(i)+ext
 
 func keys(pn: int) -> String:
 	if vehicle(pn):

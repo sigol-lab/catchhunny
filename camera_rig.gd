@@ -110,7 +110,7 @@ func follow(game, dt: float) -> void:
 				if mount.bucket:
 					aim = mount.global_position.lerp(mount.bucket.global_position,0.5)+Vector3.UP*0.4
 				if mount.tool:
-					var target: Vector3 = mount.tool.contact
+					var target: Vector3 = mount.tool.contact+game.global_position
 					if mount.tool.platform:
 						work_angle = 1.29
 						tilt = maxf(pitch,0.386)
@@ -166,18 +166,18 @@ func follow(game, dt: float) -> void:
 		if game.field_job() and game.site.code=="park" and not looking and not elevated:
 			var panorama: float = 1.0 if game.site.driver==me else (1.0-smoothstep(0.0,4.7,game.elapsed))
 			if panorama>0.0:
-				aim = aim.lerp(Vector3(0,3.14,0) if game.site.alt else Vector3(0,8.26,0),panorama)
+				aim = aim.lerp(game.global_position+(Vector3(0,3.14,0) if game.site.alt else Vector3(0,8.26,0)),panorama)
 				arm = lerpf(arm,26.5 if game.site.alt else 31.4,panorama)
 				tilt = lerpf(tilt,0.264 if game.site.alt else 0.126,panorama)
 				angle = lerp_angle(angle,0.0,panorama)
-	elif game.job==5 and absf(aim.x)>3.4:
+	elif game.job==5 and absf(aim.x-game.global_position.x)>3.4:
 		tilt = maxf(tilt,0.73)
 	elif game.moving_job() and game.grabbing[me]>=0:
 		var load_pos: Vector3 = game.loads[game.grabbing[me]].global_position
 		aim = aim.lerp(load_pos,0.46)
 		arm = maxf(arm,7.35)
 		tilt = maxf(tilt,0.55)
-	elif game.moving_job() and absf(aim.x)>3.5:
+	elif game.moving_job() and absf(aim.x-game.global_position.x)>3.5:
 		tilt = maxf(tilt,0.52)
 		aim += body.basis.z*0.58
 	elif game.carried[me]:
@@ -220,6 +220,7 @@ func follow(game, dt: float) -> void:
 				want += 0.135
 			want = minf(1.43,want+0.08)
 	var zone: Rect2 = game.bounds.grow(0.4)
+	zone.position += Vector2(game.global_position.x,game.global_position.z)
 	var edge := zone.get_center()
 	var margin := minf(zone.size.x/2-absf(focus.x-edge.x),zone.size.y/2-absf(focus.z-edge.y))
 	if not zone.has_point(Vector2(projection_pos.x,projection_pos.z)):
@@ -229,4 +230,5 @@ func follow(game, dt: float) -> void:
 	position = focus + (back*cos(tilt)+Vector3.UP*sin(tilt))*arm
 	look_at(focus)
 	if game.street():
-		game.street().art.belt.sightline(global_position,focus)
+		var street = game.hub.street() if game.hub else game.street()
+		street.art.belt.sightline(global_position,focus)

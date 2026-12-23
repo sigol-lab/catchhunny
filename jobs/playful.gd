@@ -1,4 +1,5 @@
 extends RefCounted
+const Space = preload("res://jobs/space.gd")
 ## The host advances gestures and impulses. A packed timer lets the other
 ## player join an action partway through without adding a second motion stream.
 enum Act { NONE, WAVE, BOW, HEART, CHEER, DANCE, POINT, SIT, FLOP, TUMBLE, PUSH, KICK, SQUIRT, HUG, FIVE, PAT, TOGETHER, LINK, BACK, CRADLE, SPIN }
@@ -40,6 +41,8 @@ func seated(g,p: int) -> bool:
 	return (g.job==g.Job.HOME and g.home.seated[p]>=0) or (g.street() and g.street().seated[p]>=0)
 
 func free_hands(g,p: int) -> bool:
+	if g.get("roster")!=null and not g.roster.controls(g,p):
+		return false
 	if g.hit[p]>0.16 or g.seat[p] or g.carried[p] or g.pulling.has(true) or g.held[p]>=0 or g.acting[p] or seated(g,p):
 		return false
 	if g.moving_job() and g.grabbing[p]>=0:
@@ -222,9 +225,9 @@ func after(g):
 		var a: CharacterBody3D = g.players[p]
 		var b: CharacterBody3D = g.players[1-p]
 		if passenger(p):
-			var goal := b.to_global(Vector3(0,0.638,-0.54) if n==Act.BACK else Vector3(0.446,0.683,0.777))
+			var goal := Space.point(g,b,Vector3(0,0.638,-0.54) if n==Act.BACK else Vector3(0.446,0.683,0.777))
 			var from := b.position+Vector3.UP*1.16
-			var query := PhysicsRayQueryParameters3D.create(from,goal+Vector3.UP*0.53,1|2)
+			var query := Space.ray(g,from,goal+Vector3.UP*0.53,1|2)
 			if not g.bounds.grow(-0.4).has_point(Vector2(goal.x,goal.z)) or g.get_world_3d().direct_space_state.intersect_ray(query):
 				finish(g,p)
 				continue

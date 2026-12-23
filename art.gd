@@ -1,4 +1,5 @@
 extends Node3D
+const Space = preload("res://jobs/space.gd")
 
 
 const MILK := "fff1d0"

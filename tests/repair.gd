@@ -56,7 +56,7 @@ func replace_parts(i: int):
 		action(0,"grab")
 		if n==0:
 			action(1,"grab")
-		check(s.hand[0]==6+i*3+n,"spare")
+		check(s.hand[0]==s.BAYS+i*3+n,"spare")
 		await advance(14)
 		var ta: Vector3 = s.socket(i,s.damaged(i,n))
 		var tb: Vector3 = s.socket(i,s.damaged(i,1))
@@ -66,8 +66,8 @@ func replace_parts(i: int):
 		if n==0:
 			action(1,"grab")
 		await advance(12)
-		check(s.state[6+i*3+n]==s.STOWED,"joint replaced")
-	check(s.state[6+i*3+1]==s.STOWED,"second part")
+		check(s.state[s.BAYS+i*3+n]==s.STOWED,"joint replaced")
+	check(s.state[s.BAYS+i*3+1]==s.STOWED,"second part")
 
 func run():
 	await begin(38)

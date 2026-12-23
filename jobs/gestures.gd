@@ -26,10 +26,10 @@ func setup(game):
 	note = g.label_at(menu,"",26,332,16,"754631")
 
 func open():
-	if g.seat[g.my]:
+	if g.current(g.my).seat[g.my]:
 		g.album.announce("내린 뒤에 동작을 고를 수 있어요")
 		return
-	if g.playtime.passenger(g.my):
+	if g.current(g.my).playtime.passenger(g.my):
 		g.request("pose/0")
 		return
 	g.cam.release_cursor()
@@ -46,14 +46,14 @@ func update():
 	if g.votes[1-g.my]>=0 or not g.online:
 		close()
 		return
-	var s = g.playtime
+	var s = g.current(g.my).playtime
 	var me: int = g.my
 	var other: int = 1-me
 	toggle.text = "장난 끄기" if not s.gentle[me] else "장난 켜기"
 	var p: Vector3 = g.players[me].position
 	var q: Vector3 = g.players[other].position
 	var free: bool = s.free_hands(g,me)
-	var duo: bool = p.distance_to(q)<2.33 and absf(p.y-q.y)<0.64 and s.free_hands(g,other) and g.in_reach(p,q)
+	var duo: bool = p.distance_to(q)<2.33 and absf(p.y-q.y)<0.64 and g.current(other)==g.current(me) and s.free_hands(g.current(me),other) and g.in_reach(p,q)
 	note.text = "분홍은 둘이 가까이서 하는 동작이에요. 업히거나 안긴 사람은 Space로 내려와요."
 	if not free:
 		note.text = "자리에서 일어나고 두 손을 비워 주세요."

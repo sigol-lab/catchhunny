@@ -1,9 +1,9 @@
 extends "res://jobs/field.gd"
 ## The market runs along two kerbs. Both are open, so the crew can split
 ## the route or work one stop at a time with the truck and the sweeper.
-const STOPS := 6
-const BUNDLES := STOPS*4
-const BITS := STOPS*30
+var STOPS := 3
+var BUNDLES := STOPS*4
+var BITS := STOPS*30
 const CAPACITY := 50
 const CHUTES := [56.2,0.0,-56.2]
 const PAPER := "3798c4"
@@ -45,6 +45,10 @@ func market_stall(p: Vector3,tone: String,row: int):
 	game.solid(ground,p+Vector3.UP*0.707,Vector3(1.779,1.414,7.741))
 
 func setup():
+	if game.legacy_batch:
+		STOPS = 6
+		BUNDLES = STOPS*4
+		BITS = STOPS*30
 	build_land(29,65,"c69c73","town")
 	controls = "좌클릭 들기·놓기    G 던지기    E 승하차    Q 장치    N 지도"
 	box(land,at(0,0,0.002),Vector3(18.576,0.012,129.82),"777e7d",0)

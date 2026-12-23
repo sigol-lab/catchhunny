@@ -11,12 +11,14 @@ func _initialize():
 		"",
 		"지도에서 **N → 마을 전체**를 열면 각 현장에 번지가 표시된다. 아래 목록은 북쪽 도로부터 남쪽 도로까지, 각 길에서는 서쪽부터 동쪽 순서다. 주민은 **광장 확대** 지도에서 찾을 수 있다.",
 		"",
-		"주민에게 좌클릭해 의뢰를 제안하고 둘이 수락하면 각자 출발한다. 먼저 도착한 사람은 입구 발판을 밟거나 차량으로 진입해 작업을 시작한다. 다른 사람은 창고에서 장비를 챙겨 나중에 와도 된다. 둘 다 언제든 다시 마을에 다녀올 수 있다.",
+		"주민에게 좌클릭하고 **바로 맡기**로 의뢰를 받는다. 두 건까지 맡고 T로 내 길 안내를 바꾼다. 먼저 도착한 사람은 입구 발판을 밟거나 차량으로 진입해 작업을 시작한다. 다른 사람은 창고에서 장비를 챙겨 나중에 와도 된다. 둘 다 언제든 다시 마을에 다녀올 수 있다.",
 		"",
-		"표에 적힌 차를 빌리거나 같은 차종을 준비해 창고에서 상자를 고정하고 직접 운전한다. 두 대가 필요한 의뢰는 순서대로 상자 하나씩 싣는다. 주차 후 입구 발판에 장비를 인계한다. 인계와 작업이 모두 끝나면 한 번 정산한다. 시승장 두 곳에는 준비물이 없다. [조작 안내](PLAY.md#각자-출발하고-오가기)",
+		"출동표와 같은 글자의 대여대에서 차를 빌리고 상자를 고정해 직접 운전한다. 두 대가 필요한 의뢰는 순서대로 상자 하나씩 싣는다. 주차 후 입구 발판에 장비를 인계한다. 인계와 작업이 모두 끝나면 한 번 정산한다. 시승장 두 곳에는 준비물이 없다. [조작 안내](PLAY.md#각자-출발하고-오가기)",
+		"",
+		"목표 시간까지 25%, 목표의 1.5배까지 15%, 2배까지 5%를 더 받는다. 이후에는 기본 보수 전액을 받는다. 도착 전과 현장이 비어 있는 동안에는 시계를 멈춘다. 최대 금액은 기본 보수를 포함한다.",
 	])
 	for row in R.ROWS.size():
-		guide.append_array(["","## "+DISTRICTS[row],"","|주소|일감|주민|차량|장비|보수|","|---|---|---|---|---|---:|"])
+		guide.append_array(["","## "+DISTRICTS[row],"","|주소|일감|주민|차량|장비|기본|목표|최대|","|---|---|---|---|---|---:|---:|---:|"])
 		for id in R.ROWS[row]:
 			var who := D.resident(id)
 			var fleet := PackedStringArray()
@@ -25,7 +27,9 @@ func _initialize():
 			var vehicle := " + ".join(fleet) if fleet.size() else "자유"
 			var kits := " · ".join(R.kits(id)) if R.kits(id) else "없음"
 			var reward := "%d코인"%R.M.REWARD[id] if R.M.REWARD[id] else "무료 시승"
-			guide.append("|%s|%s|%02d %s|%s|%s|%s|"%[R.address(id),R.M.TITLE[id],who+1,D.FOLK[who][0],vehicle,kits,reward])
+			var target := R.M.time_text(R.M.target_seconds(id)) if R.M.REWARD[id] else "—"
+			var total := "%d코인"%R.M.payment(id,0) if R.M.REWARD[id] else "—"
+			guide.append("|%s|%s|%02d %s|%s|%s|%s|%s|%s|"%[R.address(id),R.M.TITLE[id],who+1,D.FOLK[who][0],vehicle,kits,reward,target,total])
 	var doc := "\n".join(guide)+"\n"
 	if "--check" in OS.get_cmdline_user_args():
 		if not FileAccess.file_exists(FILE) or FileAccess.get_file_as_string(FILE).replace("\r","")!=doc:

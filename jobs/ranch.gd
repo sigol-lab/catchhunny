@@ -441,7 +441,7 @@ func refresh():
 		var id: int = leads[pn]
 		leash[pn].visible = id>=0
 		if id>=0:
-			stretch(leash[pn],hand_point(pn,0),critters[id].to_global(at(0,0.64,0.79)))
+			stretch(leash[pn],hand_point(pn,0),Space.point(self,critters[id],at(0,0.64,0.79)))
 	for i in critters.size():
 		var b := critters[i]
 		if game.guest_view:

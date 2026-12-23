@@ -2,6 +2,7 @@ extends "res://tests/live_drive.gd"
 ## Continue the drive/rejoin exercise with the same pickup. Carry the
 ## sofa round the back and load it where we parked it, clear of the crates.
 var completed := false
+var earnings := 0
 var loaded_sofa := false
 var previous := -1
 
@@ -42,7 +43,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 		g.get_tree().quit(1)
 		return false
 	if g.job==41:
-		if not completed or not loaded_sofa or g.site.ticket>=0 or g.street_plot or g.book.data.cash!=g.Wallet.PAY[0] or g.book.data.rows.size()!=1 or g.players[p].position.distance_to(Vector3(234,0,-23))>6:
+		if not completed or not loaded_sofa or g.site.ticket>=0 or g.street_plot or g.book.data.cash!=earnings or g.book.data.rows.size()!=1 or g.players[p].position.distance_to(Vector3(234,0,-23))>6:
 			print("FAIL payment or return ",report(g,p))
 			g.get_tree().quit(1)
 		else:
@@ -106,7 +107,8 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				send.call("grab")
 				advance(40)
 		40:
-			if g.finished and g.book.data.cash==g.Wallet.PAY[0]:
+			if g.finished and g.book.data.cash==g.Atlas.payment(0,g.elapsed):
+				earnings = g.book.data.cash
 				completed = true
 				advance(41)
 		41:

@@ -180,7 +180,7 @@ func accessible_scrap(p: int) -> int:
 		var pos := litter[j].position
 		var d := point.distance_to(pos)
 		if d<dist:
-			var ray := PhysicsRayQueryParameters3D.create(point,pos,1|2)
+			var ray := Space.ray(self,point,pos,1|2)
 			if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 				dist = d
 				best = j
@@ -262,7 +262,7 @@ func tick(dt: float) -> void:
 	if job!=Job.BIG_CLEAN:
 		super.tick(dt)
 		return
-	if not finished:
+	if counting_time():
 		elapsed += dt
 	for p in 2:
 		var player := players[p]
@@ -275,10 +275,10 @@ func tick(dt: float) -> void:
 			var b := litter[held[p]]
 			var wrist := player.position+Vector3.UP*1.43
 			var pos := wrist+player.basis.z*0.82
-			var ray := PhysicsRayQueryParameters3D.create(wrist,pos+player.basis.z*0.28,1|2)
+			var ray := Space.ray(self,wrist,pos+player.basis.z*0.28,1|2)
 			var collision := get_world_3d().direct_space_state.intersect_ray(ray)
 			if collision:
-				pos = collision.position-player.basis.z*0.31
+				pos = collision.position-global_position-player.basis.z*0.31
 			b.position = pos
 			b.rotation = player.rotation
 			if hit[p]>0.4 or pulling[1-p]:

@@ -63,7 +63,7 @@ func preview_walk(g, delta: Vector3) -> Vector3:
 	# and the truck. Keep the tangential component while rounding a corner.
 	player.collision_mask = (11 if g.carried[1] else 15) | (0 if g.carrying_heavy(1) else 32)
 	for n in 2:
-		if not player.test_move(pose,delta,touch,0.002):
+		if not player.test_move(g.global_transform*pose,delta,touch,0.002):
 			pose.origin += delta
 			break
 		pose.origin += touch.get_travel()
@@ -103,10 +103,10 @@ func preview_drive(g) -> Transform3D:
 		if not is_zero_approx(turn):
 			var next := pose
 			next.basis = next.basis.rotated(Vector3.UP,turn)
-			if not truck.test_move(next,Vector3.ZERO,null,0.001,true):
+			if not truck.test_move(g.global_transform*next,Vector3.ZERO,null,0.001,true):
 				pose = next
 		var travel := -pose.basis.z*speed*dt
-		if truck.test_move(pose,travel,touch):
+		if truck.test_move(g.global_transform*pose,travel,touch):
 			pose.origin += touch.get_travel()
 			break
 		pose.origin += travel

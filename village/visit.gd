@@ -75,7 +75,8 @@ func clear(g):
 	actors.clear()
 	if g.parked_town:
 		g.parked_town.restore_vehicles()
-		g.parked_town.avenue.daylight(0,true)
+		if not g.hub:
+			g.parked_town.avenue.daylight(0,true)
 		g.parked_town.free()
 		g.parked_town = null
 	incoming = false
@@ -130,7 +131,7 @@ func transmit(g):
 		return
 	outside_round = g.round_id
 	outside = street_frame(g)
-	if g.online:
+	if g.online and not g.hub:
 		g.link.send("W",JSON.stringify({"type":"street","round":outside_round,"state":outside.to_byte_array().hex_encode(),"seq":serial}).to_utf8_buffer())
 
 func live_packet(g) -> PackedByteArray:
@@ -192,7 +193,8 @@ func before(g,next: int):
 	incoming = false
 	if homeward:
 		remember(g,centre)
-		g.parked_town.art.belt.preserve(g,incoming_cars)
+		if not g.hub:
+			g.parked_town.art.belt.preserve(g,incoming_cars)
 		collect(g)
 		g.street_plot = false
 		return

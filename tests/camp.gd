@@ -2,13 +2,13 @@ extends "res://tests/field_replay.gd"
 
 func run():
 	await begin(22)
-	for i in [4,5,2,3,0,1]:
+	for i in [2,0,1]:
 		var origin: Vector3 = s.depot(i*3)
 		var cmp: Vector3 = s.camp(i)
 		var side := signf(origin.x)
 		var left := at(-1.96,0)
 		var right := at(1.96,0)
-		if i==4:
+		if i==2:
 			await walk(at(-1.51,41.26),at(1.51,41.26))
 		await walk(at(-1.39,origin.z-1.69),at(1.39,origin.z-1.69))
 		await walk(origin+left+at(0,-1.69),origin+right+at(0,-1.69))
@@ -49,7 +49,7 @@ func run():
 		await walk(roll+left,roll+right)
 		action(0,"grab")
 		action(1,"grab")
-		check(s.hand==[18+i,18+i],"cover")
+		check(s.hand==[s.SITES*s.TOOLS+i,s.SITES*s.TOOLS+i],"cover")
 		var pass_by := at(access.x,roll.z)
 		await walk(pass_by+left,pass_by+right,0.28)
 		await walk(access+left+at(0,1.2),access+right+at(0,1.2),0.28)

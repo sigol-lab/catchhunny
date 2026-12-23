@@ -48,6 +48,12 @@ var disposed := []
 var held := [-1,-1]
 var particle_time := 0.0
 var work_done := 0
+var elapsed := 0.0
+# Old field saves include absolute indexes into their longer equipment arrays.
+const SHORT_BATCH := 1<<17
+var legacy_batch := false
+var second_fleet := false
+var hub # The main room, only set on its additional work site.
 var bin_labels := []
 
 signal round_started
@@ -224,10 +230,13 @@ func act(i: int, key: String) -> void:
 	if key in ["punch","jump","pull"]:
 		super.act(i,key)
 
+func counting_time() -> bool:
+	return not finished and (not street_plot or not on_road(0) or not on_road(1))
+
 func pay_work(i: int) -> void:
 	if finished or save_error:
 		return
-	finished = book.record(i,-1,job)
+	finished = book.record(clampi(i,0,1),-1,job,elapsed)
 	save_error = not finished
 	if finished:
 		sync_book()
@@ -244,7 +253,7 @@ func tick(dt: float) -> void:
 		clean_tick()
 
 func washer_target(i: int) -> int:
-	var from := truck.to_local(players[i].position+Vector3.UP*1.05)
+	var from := Space.local(self,truck,players[i].position+Vector3.UP*1.05)
 	var best := 3.95
 	var index := -1
 	for k in spots.size():
@@ -271,7 +280,7 @@ func wash_tick(dt: float) -> void:
 		var direction := p.basis.z
 		if idx>=0:
 			var entry: Dictionary = spots[idx]
-			direction = p.position.direction_to(truck.to_global(entry.p))
+			direction = p.position.direction_to(Space.point(self,truck,entry.p))
 			p.rotation.y = atan2(direction.x,direction.z)
 			var threshold := 1.0 if foam_mode[i] else 2.0
 			entry.value = minf(threshold,entry.value+dt*2.15)
@@ -282,7 +291,7 @@ func wash_tick(dt: float) -> void:
 		impulses[i] -= p.basis.z*dt*1.25
 		var other := 1-i
 		var gap := players[other].position-p.position
-		if gap.length()<3.6 and gap.normalized().dot(p.basis.z)>0.89 and (idx<0 or gap.length()<p.position.distance_to(truck.to_global(spots[idx].p))):
+		if gap.length()<3.6 and gap.normalized().dot(p.basis.z)>0.89 and (idx<0 or gap.length()<p.position.distance_to(Space.point(self,truck,spots[idx].p))):
 			impulses[other] += p.basis.z*dt*14
 			sprayed[other] = 0.65
 
@@ -375,15 +384,15 @@ func animate(dt: float) -> void:
 			gun.position += Vector3.UP*0.83+p.basis.z*0.43+p.basis.x*0.31
 			var destination := gun.position+p.basis.z*4.0
 			if aiming[i] >=0:
-				destination = truck.to_global(spots[aiming[i]].p)
-			gun.look_at(destination,Vector3.UP,true)
+				destination = Space.point(self,truck,spots[aiming[i]].p)
+			gun.look_at(destination+global_position,Vector3.UP,true)
 		for k in jets[i].size():
 			var drop: MeshInstance3D = jets[i][k]
 			drop.visible = gun.visible and acting[i] and hit[i]<0.25 and not pulling[i]
 			if drop.visible:
 				var end := gun.position+gun.basis.z*4.3
 				if aiming[i]>=0:
-					end = truck.to_global(spots[aiming[i]].p)
+					end = Space.point(self,truck,spots[aiming[i]].p)
 				var t := fposmod(particle_time*2.7+k/13.0,1)
 				drop.position = (gun.position+gun.basis.z*0.5).lerp(end,t)
 				drop.position += Vector3(sin(k*3.0),cos(k*4.0),sin(k*7.0))*t*0.14

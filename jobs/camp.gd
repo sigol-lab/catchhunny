@@ -1,7 +1,7 @@
 extends "res://jobs/field.gd"
 ## The four tie-down lengths drive both canvas shape and the physical
 ## acceptance test. Rain and sloped ground change the matching lengths.
-const SITES := 6
+var SITES := 3
 const TOOLS := 3
 var planted := PackedInt32Array()
 var fixed := PackedInt32Array()
@@ -77,9 +77,11 @@ func shade_stock(i: int) -> Vector3:
 	return camp(i)+at(0,-6.82)
 
 func shade_ready(i: int) -> bool:
-	return state[18+i]==STOWED
+	return state[SITES*TOOLS+i]==STOWED
 
 func setup():
+	if game.legacy_batch:
+		SITES = 6
 	build_land(24,58,"91be74" if not alt else "b0c98a","pier" if alt else "meadow")
 	controls = "F 짐·줄   G 말뚝   Q 장력   E 높이·탑승   N 지도   R 줄 풀기"
 	box(land,at(0,-0.28,0.0),Vector3(9.41,0.022,115.1),"ceab77",0.01)
@@ -207,8 +209,8 @@ func pitched(i: int) -> bool:
 	return state[i*TOOLS]==STOWED
 
 func drop(pn: int,j: int) -> bool:
-	if j>=18:
-		var idx := j-18
+	if j>=SITES*TOOLS:
+		var idx := j-SITES*TOOLS
 		var point := camp(idx)+at(0,6.78)
 		if distance(goods[j].position,point)<1.66 and absf(goods[j].basis.x.x)>0.79:
 			store(j)

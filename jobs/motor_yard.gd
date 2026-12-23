@@ -1,4 +1,5 @@
 extends Node3D
+const Space = preload("res://jobs/space.gd")
 # Hinges, rails, and all workpieces share the same world coordinates.
 const AREA := Rect2(-16,-25,32,40)
 const RUBBER := 0
@@ -356,10 +357,13 @@ func build_part(g,b: RigidBody3D,i: int):
 	tag.visibility_range_end = 6.0
 	belts.append(tag)
 
+func car_style(i: int) -> int:
+	return (i+int(game.second_fleet)*3)%FLEET.size()
+
 func appearance() -> void:
 	stamp.text = "CH %02d"%[stage+1]
 	for i in 4:
-		var tint: Color = Color(PRIMER).lerp(Color(FLEET[stage]),clampf(coats[i],0,1)) if restoring else Color(FLEET[stage]).lerp(Color("a3764f"),0.39)
+		var tint: Color = Color(PRIMER).lerp(Color(FLEET[car_style(stage)]),clampf(coats[i],0,1)) if restoring else Color(FLEET[car_style(stage)]).lerp(Color("a3764f"),0.39)
 		var ink: StandardMaterial3D = game.paint(tint.to_html(false))
 		for shape in paint_nodes[i]:
 			if is_instance_valid(shape):
@@ -375,9 +379,9 @@ func sightline(cam: Camera3D,_dt: float) -> void:
 		var cover := false
 		for person in game.players:
 			var p: Vector3 = person.position
-			if cam.position.distance_squared_to(p)>190.0:
+			if (cam.position-global_position).distance_squared_to(p)>190.0:
 				continue
-			if entry[1].intersects_segment(cam.position,p+Vector3.UP)!=null or entry[1].has_point(cam.position):
+			if entry[1].intersects_segment((cam.position-global_position),p+Vector3.UP)!=null or entry[1].has_point((cam.position-global_position)):
 				cover = true
 				break
 		entry[0].material_override = entry[3] if cover else entry[2]

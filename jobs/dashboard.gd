@@ -40,12 +40,12 @@ func setup(game):
 			buttons[name] = b
 
 func begin() -> bool:
-	current = g.cockpit(g.my)
+	current = g.current(g.my).cockpit(g.my)
 	if not current:
 		return false
 	held = true
-	inside = g.seat[g.my]
-	visit = g.round_id
+	inside = g.current(g.my).seat[g.my]
+	visit = g.current(g.my).round_id
 	seconds = 0
 	return true
 
@@ -53,13 +53,13 @@ func end():
 	if not held:
 		return
 	held = false
-	if seconds<DELAY and g.hand_available() and visit==g.round_id and inside==g.seat[g.my]:
+	if seconds<DELAY and g.hand_available() and visit==g.current(g.my).round_id and inside==g.current(g.my).seat[g.my]:
 		g.request("ride")
 
 func advance(dt: float):
 	if not held:
 		return
-	if not g.hand_available() or visit!=g.round_id or current!=g.cockpit(g.my):
+	if not g.hand_available() or visit!=g.current(g.my).round_id or current!=g.current(g.my).cockpit(g.my):
 		held = false
 		return
 	seconds += dt
@@ -80,7 +80,7 @@ func close():
 		menu.hide()
 
 func select(key: String):
-	if menu.visible and current and current.allow(g,g.my,key):
+	if menu.visible and current and current.allow(g.current(g.my),g.my,key):
 		g.request("dash/%d/%d/%d/%s"%[visit,current.id(),int(inside),key])
 		if key=="push":
 			close()
@@ -128,15 +128,15 @@ func update():
 	if not menu.visible:
 		return
 	var p: int = g.my
-	if not g.online or g.votes[1-p]>=0 or visit!=g.round_id or inside!=g.seat[p] or g.cockpit(p)!=current or g.board.visible or g.ledger.visible or g.album.screen.visible:
+	if not g.online or g.votes[1-p]>=0 or visit!=g.current(g.my).round_id or inside!=g.current(g.my).seat[p] or g.current(g.my).cockpit(p)!=current or g.board.visible or g.ledger.visible or g.album.screen.visible:
 		close()
 		return
 	var c = current
 	var r = c.rig
-	var drive: bool = c.pilot(g)==p
+	var drive: bool = c.pilot(g.current(g.my))==p
 	heading.text = (r.NAMES[r.kind] if r else "중고트럭")+"   ·   "+("운전석" if drive else "조수석" if inside else "외부 정비")
-	values.text = "%s   %d km/h    연료 %d%%   %s"%[c.GEARS[c.gear],roundi(absf(c.speed_now(g))*3.6),ceili(c.fuel),c.label() if c.label()!=c.GEARS[c.gear] else ""]
-	var occupied: bool = c.pilot(g)>=0
+	values.text = "%s   %d km/h    연료 %d%%   %s"%[c.GEARS[c.gear],roundi(absf(c.speed_now(g.current(g.my)))*3.6),ceili(c.fuel),c.label() if c.label()!=c.GEARS[c.gear] else ""]
+	var occupied: bool = c.pilot(g.current(g.my))>=0
 	var glass: bool = not c.doors.is_empty()
 	for key in buttons:
 		var b: Button = buttons[key]
@@ -152,7 +152,7 @@ func update():
 			b.position.y = 91 if line==2 else 145 if line==5 else 199 if line==6 else 253
 		else:
 			b.position.y = 92+line*54
-		b.disabled = not c.allow(g,p,key)
+		b.disabled = not c.allow(g.current(g.my),p,key)
 		b.text = caption(key)
 		var chosen: bool = line==1 and key==SLOTS[1][c.gear]
 		b.get_theme_stylebox("normal").bg_color = Color("b85532" if chosen else "226b64")

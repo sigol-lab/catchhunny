@@ -60,10 +60,16 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             if deliver or scenario == "split":
                 [save_file] = Path(temp).glob("test_*.json")
                 saved = json.loads(save_file.read_text(encoding="utf-8"))
-                if ("outbound" in saved or "visit" in saved or saved["cash"] != 360 or len(saved["rows"]) != 1
-                        or saved["rows"][0][3] != 360):
+                if ("outbound" in saved or "visit" in saved or saved["cash"] not in (378, 414, 450) or len(saved["rows"]) != 1
+                        or saved["rows"][0][3] != saved["cash"] or "빠른 완료" not in saved["rows"][0][2]):
                     raise RuntimeError("Delivery payment or street state mismatch")
-                print("PASS 2PC single payment of 360 coins in shared host save")
+                print("PASS 2PC single payment of", saved["cash"], "coins including bonus in shared host save")
+            if scenario == "parallel":
+                [save_file] = Path(temp).glob("test_*.json")
+                saved = json.loads(save_file.read_text(encoding="utf-8"))
+                if saved["visit"]["job"] != 3 or saved["side"]["visit"]["job"] != 4:
+                    raise RuntimeError("Missing active contract")
+                print("PASS 2PC both jobs persisted independently")
             if scenario == "pool":
                 [save_file] = Path(temp).glob("test_*.json")
                 saved = json.loads(save_file.read_text(encoding="utf-8"))
@@ -122,8 +128,8 @@ if __name__ == "__main__":
     p.add_argument("--render", action="store_true")
     p.add_argument("--rejoin", action="store_true", help="restart a village or active work-site guest on the same invitation")
     a = p.parse_args()
-    if a.rejoin and a.scenario not in ("village", "drive", "split"):
-        p.error("--rejoin needs --scenario village, drive or split")
+    if a.rejoin and a.scenario not in ("village", "drive", "split", "parallel"):
+        p.error("--rejoin needs --scenario village, drive, split or parallel")
     if a.deliver and a.scenario not in ("drive", "split"):
         p.error("--deliver needs --scenario drive")
     run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver)

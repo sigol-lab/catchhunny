@@ -1,4 +1,5 @@
 extends "res://net/session.gd"
+const Room = preload("res://net/session.gd")
 var cam := preload("res://camera_rig.gd").new()
 var ui := CanvasLayer.new()
 var town_editor := preload("res://village/editor.gd").new()
@@ -282,7 +283,7 @@ func open_design():
 		return
 	if job==Job.HOME:
 		planner.open()
-	elif on_road(my):
+	elif current(my).on_road(my) and current(my)==self:
 		town_editor.open()
 
 func toggle_map(village_map:=false):
@@ -297,11 +298,12 @@ func toggle_map(village_map:=false):
 		mouse_hand = false
 
 func talk_here() -> bool:
-	return motor_desk.open() or dialogue.talk() or arcade.open()
+	return in_village(my) and (motor_desk.open() or dialogue.talk() or arcade.open())
 
 func show_work() -> void:
 	if visit.arriving or visit.homeward:
-		dialogue.reset()
+		if not roster.second or current(my)==self:
+			panel_hold = 5.5
 		return
 	mouse_hand = false
 	panel_hold = 5.5
@@ -320,70 +322,73 @@ func show_work() -> void:
 	minimap.enlarged = false
 
 func work_ui() -> void:
+	var unit: Room = current(my)
 	dialogue.update()
-	task_button.text = "초대 도착" if votes[1-my]>=0 else (("출동 취소  Esc" if site.ticket>=0 else "마을 지도  N") if job==Job.VILLAGE else "의뢰 닫기  Esc" if street_plot else "마을로  Esc")
-	home_button.visible = not compact and (job==Job.HOME or on_road(my))
-	home_button.text = "마을 꾸미기  U" if on_road(my) else "집 꾸미기  U"
-	if parked_town and on_road(my) and (not seat[my] or parked_town.vehicle(my)):
-		keys_label.text = parked_town.keys(my).replace("대화·","")
-	elif field_job():
-		keys_label.text = site.keys(my)
-	elif job==Job.REMODEL:
+	task_button.text = "초대 도착" if votes[1-my]>=0 else ("의뢰 관리  Esc" if roster.busy(self) else "마을 지도  N" if unit.job==Job.VILLAGE else "마을로  Esc")
+	home_button.visible = not compact and (unit.job==Job.HOME or (unit==self and unit.on_road(my)))
+	home_button.text = "마을 꾸미기  U" if unit.on_road(my) else "집 꾸미기  U"
+	if unit.parked_town and unit.on_road(my) and (not unit.seat[my] or unit.parked_town.vehicle(my)):
+		keys_label.text = unit.parked_town.keys(my).replace("대화·","")
+	elif unit.field_job():
+		keys_label.text = unit.site.keys(my)
+	elif unit.job==Job.REMODEL:
 		keys_label.text = "WASD  이동    F  잡기·놓기·칠하기    G  철거·수리    Q  롤러    E  던지기·도구 넣기    우클릭  시점    V  전환"
-	elif site:
-		var action := "Q  분사기" if job==Job.RESTORE else "Q  압축기"
+	elif unit.site:
+		var action := "Q  분사기" if unit.job==Job.RESTORE else "Q  압축기"
 		keys_label.text = "WASD  이동     F  잡기·놓기·작업     G  정비     E  던지기·탑승     "+action+"     우클릭  시점     V  전환"
-	elif job==Job.HOME:
+	elif unit.job==Job.HOME:
 		keys_label.text = "WASD  이동     F  앉기·일어나기     E  승하차     Q  낮·저녁     G·H  장난     우클릭  시점"
-	elif moving_job():
+	elif unit.moving_job():
 		keys_label.text = "WASD 이동   F 잡기·놓기   E 높이·탑승   Q 벨트    G·H 장난    우클릭 시점    V 전환    N 지도"
-	elif job==Job.BIG_WASH:
+	elif unit.job==Job.BIG_WASH:
 		keys_label.text = "WASD  이동·운전     F 꾹  도구 사용     Q  도구 전환     E  탑승     G·H  장난     우클릭  시점     V  전환"
-	elif job==Job.WASH:
+	elif unit.job==Job.WASH:
 		keys_label.text = "F 꾹  분사     E  거품·물 전환      WASD  이동      우클릭 드래그  시점      V  내려다보기      C  시점 복원"
-	elif job==Job.BIG_CLEAN:
+	elif unit.job==Job.BIG_CLEAN:
 		keys_label.text = "WASD  이동     F  줍기·놓기   /   꾹  걸레질     E  던지기     G·H  장난     우클릭  시점     V  전환"
-	elif job==Job.CLEAN:
+	elif unit.job==Job.CLEAN:
 		keys_label.text = "F  집기·놓기     E  던지기     WASD  이동      우클릭 드래그  시점      V  내려다보기      C  시점 복원"
 	else:
 		keys_label.text = "WASD  이동·운전     F  잡기     E  탑승     G·H  장난     Space  점프     우클릭  시점     V  전환     C  복원"
 
 func move_hint() -> String:
-	var title := ("언덕집 이사" if job==Job.HILL_MOVE else "담쟁이집 이사" if job==Job.IVY_MOVE else "새집으로 이사")+"     %02d / 20"%work_done
-	if seat[my] or (grabbing[my]<0 and near_truck(my)):
-		var seat_name := "운전석" if driver==my else ("조수석" if seat[my] else "중고 트럭")
-		return "%s      •     %s    적재 %d/4    %s"%[title,seat_name,packed_count(),"벨트 잠김" if straps_on else "벨트 풀림"]
-	var i: int = grabbing[my] if grabbing[my]>=0 else nearest(my)
+	var unit: Room = current(my)
+	var title := ("언덕집 이사" if unit.job==Job.HILL_MOVE else "담쟁이집 이사" if unit.job==Job.IVY_MOVE else "새집으로 이사")+"     %02d / 20"%unit.work_done
+	if unit.seat[my] or (unit.grabbing[my]<0 and unit.near_truck(my)):
+		var seat_name := "운전석" if unit.driver==my else ("조수석" if unit.seat[my] else "중고 트럭")
+		return "%s      •     %s    적재 %d/4    %s"%[title,seat_name,unit.packed_count(),"벨트 잠김" if unit.straps_on else "벨트 풀림"]
+	var i: int = unit.grabbing[my] if unit.grabbing[my]>=0 else unit.nearest(my)
 	if i>=0:
 		return "%s      •     %02d  %s   %d kg"%[title,i+1,Catalog.DATA[i][0],Catalog.DATA[i][1]]
 	return title
 
 func work_hint() -> String:
-	if site:
-		return site.info(my)
-	if job==Job.HOME:
+	var unit: Room = current(my)
+	if unit.site:
+		return unit.site.info(my)
+	if unit.job==Job.HOME:
 		return "우리 집   ·   "+("노을 지는 저녁" if home.layout.night else "햇살 좋은 낮")
-	if moving_job():
+	if unit.moving_job():
 		return move_hint()
-	if job==Job.BIG_WASH:
-		var state := "출고 대기" if van_complete() else ("세차 중" if in_pad() else "입고 대기")
-		var tools := "물 %d%%    %s"%[ceili(water_level[my]*100),TOOLS[nozzle[my]]]
-		return "%d/%d   %s     •    %s   %d/24      •    %s"%[fleet_index+1,FLEET.size(),FLEET[fleet_index],state,work_done-fleet_index*spots.size(),tools]
-	if job==Job.BIG_CLEAN:
-		var thing: String = "  •   "+WASTE[int(held[my])%3] if held[my]>=0 else ""
-		return "축제 뒤 대청소     •     분리수거 %02d/%d    얼룩 %02d/%d"%[binned,SCRAPS,swept,STAINS]+thing
-	if job==Job.WASH:
-		var mode := "거품" if foam_mode[my] else "맑은 물"
-		var tip := "가까운 진흙에 F를 꾹 눌러요" if foam_mode[my] else "하얀 거품을 F로 헹궈요"
-		if aiming[my]<0:
+	if unit.job==Job.BIG_WASH:
+		var state := "출고 대기" if unit.van_complete() else ("세차 중" if unit.in_pad() else "입고 대기")
+		var tools := "물 %d%%    %s"%[ceili(unit.water_level[my]*100),TOOLS[unit.nozzle[my]]]
+		return "%d/%d   %s     •    %s   %d/24      •    %s"%[unit.fleet_index+1,unit.van_count(),FLEET[unit.van_style()],state,unit.work_done-unit.fleet_index*unit.spots.size(),tools]
+	if unit.job==Job.BIG_CLEAN:
+		var thing: String = "  •   "+WASTE[int(unit.held[my])%3] if unit.held[my]>=0 else ""
+		return "축제 뒤 대청소     •     분리수거 %02d/%d    얼룩 %02d/%d"%[unit.binned,SCRAPS,unit.swept,STAINS]+thing
+	if unit.job==Job.WASH:
+		var mode := "거품" if unit.foam_mode[my] else "맑은 물"
+		var tip := "가까운 진흙에 F를 꾹 눌러요" if unit.foam_mode[my] else "하얀 거품을 F로 헹궈요"
+		if unit.aiming[my]<0:
 			tip = "다른 쪽으로 이동하거나 E로 분사를 바꿔요"
-		return "%d / %d    세차    •    %s    %s"%[work_done,spots.size(),mode,tip]
-	if job==Job.CLEAN:
-		var item: int = held[my]
+		return "%d / %d    세차    •    %s    %s"%[unit.work_done,unit.spots.size(),mode,tip]
+	if unit.job==Job.CLEAN:
+		var item: int = unit.held[my]
 		var tip := "물건 옆에서 F로 집으세요"
 		if item>=0:
 			tip = ("초록 종이통" if item%2==0 else "파란 캔 수거함")+" 앞에서 F로 넣거나 E로 던져요"
-		return "%d / %d    분리수거    •    %s"%[work_done,items.size(),tip]
+		return "%d / %d    분리수거    •    %s"%[unit.work_done,unit.items.size(),tip]
 	return ""
 
 func style_input(field: LineEdit) -> void:
@@ -426,7 +431,7 @@ func build_menu() -> void:
 	info.size.x = 440
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
-	label_at(menu,"온라인 2인   /   v0.11",302,521,15,"946849")
+	label_at(menu,"온라인 2인   /   v0.14",302,521,15,"946849")
 	manual = panel(50,130,498,446)
 	manual.hide()
 	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)
@@ -592,7 +597,7 @@ func toggle_book() -> void:
 func refresh_book() -> void:
 	planner.refresh()
 	cash.text = "%d 코인" % book.data.cash
-	rows.text = "아직 거래가 없어요. 첫 배송은 360 코인!" if book.data.rows.is_empty() else ""
+	rows.text = "아직 거래가 없어요. 첫 배송은 기본 360 코인에 빠른 완료 보너스가 있어요." if book.data.rows.is_empty() else ""
 	for r in book.data.rows.slice(page*7,page*7+7):
 		rows.text += "%s       %dP       %-16s        %+d          %d\n" % [r[0],r[1]+1,r[2],r[3],r[4]]
 	for child in ledger.get_children():
@@ -704,12 +709,15 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		if e.keycode==KEY_U:
 			open_design()
 			return
+		if e.keycode==KEY_T and roster.count(self)==2:
+			waybill.cycle()
+			return
 		if e.keycode in [KEY_N,KEY_TAB]:
 			toggle_map(e.keycode==KEY_TAB)
 			return
 		if minimap.enlarged and minimap.town_map():
 			return
-		if e.keycode==KEY_ESCAPE and (job!=Job.VILLAGE or site.ticket>=0):
+		if e.keycode==KEY_ESCAPE and (job!=Job.VILLAGE or roster.busy(self)):
 			dialogue.task()
 			return
 		if e.keycode==KEY_R:
@@ -743,7 +751,8 @@ func _physics_process(dt: float) -> void:
 		var stick := Vector2.ZERO if not hand_available() else Vector2(
 			int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
 			int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).limit_length()
-		motion[my] = cam.movement(stick,seat[my] or (field_job() and site.fixed_view(my)))
+		var unit: Room = current(my)
+		motion[my] = cam.movement(stick,unit.seat[my] or (unit.field_job() and unit.site.fixed_view(my)))
 	if online:
 		simulate(dt)
 
@@ -751,55 +760,60 @@ func button_names(text: String) -> String:
 	return text.replace("F를","좌클릭을").replace("F로","좌클릭으로").replace("F+","좌클릭+").replace("F ","좌클릭 ")
 
 func prompt() -> String:
-	if save_error or not book.writable or shifts.problem:
+	var unit: Room = current(my)
+	if save_error or (roster.second and roster.second.save_error) or not book.writable or shifts.problem:
 		return "저장 오류  ·  호스트의 저장 폴더를 확인하세요"
 	if my==1 and Time.get_ticks_msec()-last_frame > 950:
 		return "상대의 신호를 기다리고 있어요…"
-	if parked_town and on_road(my):
-		if parked_town.vehicle(my):
-			return parked_town.info(my)
-		if not seat[my]:
-			var local: String = parked_town.tally(my)
-			if not finished or parked_town.close_to_counter(my) or parked_town.hand[my]>=0:
+	if unit.parked_town and unit.on_road(my):
+		if unit.parked_town.vehicle(my):
+			return unit.parked_town.info(my)
+		if not unit.seat[my]:
+			var local: String = unit.parked_town.tally(my)
+			if not unit.finished or unit.parked_town.close_to_counter(my) or unit.parked_town.hand[my]>=0:
 				return local
-	if finished:
-		if street_plot:
-			return "%s 완료!   +%d 코인    •    각자 마을길로 나가세요"%[Wallet.JOBS[job],Wallet.PAY[job]]
-		return "%s 완료!   +%d 코인    •    Esc로 함께 마을로 돌아가요"%[Wallet.JOBS[job],Wallet.PAY[job]]
-	if visit.waiting_for>=0:
+	if unit.finished:
+		var bonus := Atlas.bonus(unit.job,unit.elapsed)
+		var total := "%s 완료!   +%d 코인"%[Wallet.JOBS[unit.job],Atlas.payment(unit.job,unit.elapsed)]
+		if bonus:
+			total += "  (빠른 완료 +%d)"%bonus
+		if unit.job==Job.REMODEL:
+			return total+"    ·    떠나기 전에도 Q로 색을 바꿔 다시 칠할 수 있어요"
+		return total+("    ·    각자 마을길로 나가세요" if unit.street_plot else "    ·    Esc로 함께 마을로 돌아가요")
+	if unit.visit.waiting_for>=0:
 		return "작업 완료    ·    남은 장비를 인계하면 공용 코인이 들어와요"
-	if job!=Job.MOVE:
+	if unit.job!=Job.MOVE:
 		return work_hint()
-	if parked:
-		if seat[my]:
+	if unit.parked:
+		if unit.seat[my]:
 			return "주차 완료!    •    E로 내려서 트럭 양쪽에 서세요"
-		if belted:
+		if unit.belted:
 			return "두 사람이 모두 내리면 고정 벨트가 풀려요"
-		if not carried[my]:
+		if not unit.carried[my]:
 			return "F로 소파를 다시 잡고 트럭 뒤 주황색 러그로 옮겨요"
-		if not carried[1-my]:
+		if not unit.carried[1-my]:
 			return "상대가 반대쪽을 잡을 때까지 기다려요"
-		var offset := RUG-sofa.position
+		var offset := RUG-unit.sofa.position
 		if absf(offset.x)<1.1 and absf(offset.z)<0.95:
 			return "러그 위예요!  둘 다 멈추고 F로 살짝 내려놓으세요"
 		var stick := Vector2(offset.x,offset.z).rotated(0 if cam.elevated else cam.yaw)
 		var direction := ("D" if stick.x>0 else "A") if absf(stick.x)>absf(stick.y) else ("W" if stick.y<0 else "S")
 		return "함께 %s 방향으로    •    주황색 러그까지 %.1f m"%[direction,stick.length()]
-	if seat[my]:
-		if my != driver:
+	if unit.seat[my]:
+		if my != unit.driver:
 			return "조수석    •    정차 후 E로 내려요"
-		return "W 가속   S 후진   A/D 조향   Space 경적   •   초록 깃발 사이에 정차하세요" if belted else "정차 후 E로 내려서 먼저 소파를 실어 주세요"
-	if belted:
+		return "W 가속   S 후진   A/D 조향   Space 경적   •   초록 깃발 사이에 정차하세요" if unit.belted else "정차 후 E로 내려서 먼저 소파를 실어 주세요"
+	if unit.belted:
 		return "고정 완료!    •    트럭 옆에서 E로 탑승하세요. 먼저 탄 사람이 운전해요"
-	if not truck.visible:
+	if not unit.truck.visible:
 		return "소파 양끝의 노란 점을 잡고 물건을 옮겨요    ·    트럭 도착 전"
-	if carried[my]:
-		if not carried[1-my]:
+	if unit.carried[my]:
+		if not unit.carried[1-my]:
 			return "반대쪽 사람이 F로 잡을 때까지 기다려요"
-		var dz := truck.to_local(sofa.position).z-1.05
+		var dz := Space.local(unit,unit.truck,unit.sofa.position).z-1.05
 		if absf(dz)<0.65:
 			return "지금!   이동을 멈추고 둘 다 F로 내려놓으세요"
-		var toward := truck.global_position - sofa.global_position + truck.basis.z*1.05
+		var toward := unit.truck.global_position - unit.sofa.global_position + unit.truck.basis.z*1.05
 		var relative := Vector2(toward.x,toward.z).rotated(0 if cam.elevated else cam.yaw)
 		var key := ("D" if relative.x>0 else "A") if absf(relative.x)>absf(relative.y) else ("W" if relative.y<0 else "S")
 		return "함께 %s로 트럭 양옆을 따라 걸어요    •    적재함 중심까지 %.1f m"%[key,Vector2(toward.x,toward.z).length()]
@@ -819,12 +833,13 @@ func fit_toolbar(label: Label,available: int,base: int):
 	label.add_theme_font_size_override("font_size",size)
 
 func field_ui(dt: float) -> void:
+	var unit: Room = current(my)
 	# Work sites keep their name, physical state and tally in view. A pointer
 	# at either edge brings back the buttons without stealing the movement keys.
 	panel_hold = maxf(0,panel_hold-dt)
 	var menus := ledger.visible or board.visible or album.screen.visible
 	var interrupted := save_error or shifts.problem or not book.writable or (my==1 and Time.get_ticks_msec()-last_frame>950)
-	var quiet := (job in Shifts.JOBS or job==Job.VILLAGE) and panel_hold<=0 and not menus and not interrupted and not finished
+	var quiet := (unit.job in Shifts.JOBS or unit.job==Job.VILLAGE) and panel_hold<=0 and not menus and not interrupted and not unit.finished
 	quiet = quiet and votes==[-1,-1] and Time.get_ticks_msec()>=leave_until
 	if (arcade.menu.visible or motor_desk.menu.visible):
 		quiet = true
@@ -833,7 +848,7 @@ func field_ui(dt: float) -> void:
 		keys_label.visible = not quiet
 		cash.visible = not quiet
 		book_button.visible = not quiet
-		home_button.visible = not quiet and (job==Job.HOME or on_road(my))
+		home_button.visible = not quiet and (unit.job==Job.HOME or (unit==self and unit.on_road(my)))
 		hint.add_theme_font_size_override("font_size",17 if quiet else 20)
 		hint.set_meta("limit",0)
 		hint.position = Vector2(16,10) if quiet else Vector2(22,11)
@@ -860,7 +875,8 @@ func _process(dt: float) -> void:
 	move_visuals(my)
 	minimap.update_map()
 	waybill.update()
-	sound.hear(self)
+	var unit: Room = current(my)
+	sound.hear(unit)
 	planner.update(dt)
 	town_editor.update(dt)
 	if (town_editor.active or planner.active) and votes[1-my]>=0:
@@ -878,8 +894,8 @@ func _process(dt: float) -> void:
 	work_ui()
 	hint.text = button_names(prompt())
 	keys_label.text = button_names(keys_label.text)
-	if seat[my]:
-		var car = cockpit(my)
+	if unit.seat[my]:
+		var car = unit.cockpit(my)
 		if car:
 			keys_label.text += "    E 꾹 차량"
 			if not car.label().is_empty():
@@ -887,22 +903,22 @@ func _process(dt: float) -> void:
 	elif keys_label.text.length()<77:
 		keys_label.text += "    X 동작"
 	field_ui(dt)
-	timer_hint.text = ("출동 중" if site.ticket>=0 else "마을 산책") if job==Job.VILLAGE else "우리 집" if job==Job.HOME else "%02d분 %02d초"%[int(elapsed)/60,int(elapsed)%60]
+	timer_hint.text = ("%d건 진행 중"%roster.count(self) if roster.busy(self) else "마을 산책") if unit.job==Job.VILLAGE else "우리 집" if unit.job==Job.HOME else "%02d분 %02d초"%[int(unit.elapsed)/60,int(unit.elapsed)%60]
 	room_status.text = quality
 	leave.text = "정말 나가기?" if Time.get_ticks_msec()<leave_until else "방 나가기"
-	cam.follow(self,dt)
-	if job==Job.HOME:
-		home.space.see_inside(cam,players)
-	elif parked_town and on_road(my):
-		parked_town.sightline(cam,dt)
-	elif site:
-		site.sightline(cam,dt)
-	elif (moving_job() or job==Job.BIG_CLEAN) and route:
-		route.sightline(cam)
+	cam.follow(unit,dt)
+	if unit.job==Job.HOME:
+		home.space.see_inside(cam,unit.players)
+	elif unit.parked_town and unit.on_road(my):
+		unit.parked_town.sightline(cam,dt)
+	elif unit.site:
+		unit.site.sightline(cam,dt)
+	elif (unit.moving_job() or unit.job==Job.BIG_CLEAN) and unit.route:
+		unit.route.sightline(cam)
 	for i in 2:
-		tags[i].visible = not on_road(my) and players[i].position.distance_squared_to(players[my].position)<1600 and not compact and not ledger.visible and not board.visible and not album.screen.visible and not cam.is_position_behind(players[i].position) and (i==my or online)
+		tags[i].visible = not unit.on_road(my) and unit.players[i].position.distance_squared_to(unit.players[my].position)<1600 and not compact and not ledger.visible and not board.visible and not album.screen.visible and not cam.is_position_behind(unit.players[i].global_position) and (i==my or online)
 		tags[i].text = str(i+1)+"P"+("  나" if i==my else "")
-		tags[i].position = cam.unproject_position(players[i].position+Vector3.UP*2.17)-Vector2(16,12)
+		tags[i].position = cam.unproject_position(unit.players[i].global_position+Vector3.UP*2.17)-Vector2(16,12)
 
 func smoke(dt: float) -> void:
 	test_age += dt
@@ -913,6 +929,13 @@ func smoke(dt: float) -> void:
 	if not online and test_phase != 10 and not (pilot and pilot.phase==16):
 		return
 	test_clock += dt
+	if "--scenario=parallel" in args:
+		if not pilot:
+			pilot = load("res://tests/live_parallel.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC concurrent contracts")
+			get_tree().quit(0)
+		return
 	if "--scenario=split" in args:
 		if not pilot:
 			pilot = load("res://tests/live_split.gd").new()
@@ -973,7 +996,7 @@ func smoke(dt: float) -> void:
 		if not pilot:
 			pilot = load("res://tests/live_jobs.gd").new()
 		if pilot.step(self,my,dt,request):
-			print("PASS 2PC 6-van job, spray, votes, glass break, throw and two saved jobs resumed")
+			print("PASS 2PC 3-van job, spray, votes, glass break, throw and two saved jobs resumed")
 			get_tree().quit(0)
 		return
 	if move_test:
@@ -1055,7 +1078,7 @@ func smoke(dt: float) -> void:
 				request("buy"+str(my))
 				test_phase = 9
 		9:
-			if book.data.cash==150 and book.data.rows.size()==3:
+			if book.data.cash==240 and book.data.rows.size()==3:
 				test_clock = 0
 				test_phase = 10
 		10:
@@ -1064,7 +1087,7 @@ func smoke(dt: float) -> void:
 					var saved = Wallet.new()
 					saved.path = book.path
 					saved.load_book()
-					if saved.data.cash != 150 or saved.record(0,0) or saved.record(1,2):
+					if saved.data.cash != 240 or saved.record(0,0) or saved.record(1,1):
 						get_tree().quit(1)
 						return
 				print("PASS 2PC delivery and ledger ",book.data)
@@ -1099,7 +1122,7 @@ func work_smoke(dt: float) -> void:
 			if test_clock>1.8 or (test_clock>0.95 and goal.distance_to(pos)<0.25):
 				step_index += 1
 				test_clock = 0
-			if finished and book.data.cash==300:
+			if finished and book.data.cash==375:
 				acting[my] = false
 				motion[my] = Vector2.ZERO
 				test_phase = 3
@@ -1135,7 +1158,7 @@ func work_smoke(dt: float) -> void:
 			elif since_action>0.46:
 				request("grab" if pickup else "ride")
 				since_action = 0
-			if finished and book.data.cash==620:
+			if finished and book.data.cash==775:
 				test_clock = 0
 				test_phase = 10
 		10:

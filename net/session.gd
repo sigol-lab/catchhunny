@@ -36,6 +36,14 @@ const Shifts = preload("res://shifts.gd")
 var shifts := Shifts.new()
 const Visit = preload("res://village/visit.gd")
 var visit := Visit.new()
+var roster := preload("res://village/roster.gd").new()
+
+func current(p: int):
+	return roster.owner(self,p)
+
+func in_village(p: int) -> bool:
+	var active = current(p)
+	return active.on_road(p) and not active.seat[p] and not active.holding_work(p) and active.street() and active.street().hand[p]<0
 
 func doll(body: Node3D,idx: int) -> Dictionary:
 	var d := super.doll(body,idx)
@@ -44,15 +52,32 @@ func doll(body: Node3D,idx: int) -> Dictionary:
 	return d
 
 func configure_work(next: int, view_only: bool) -> void:
+	if not hub and next==Job.HOME and roster.second:
+		roster.clear(self)
 	visit.before(self,next)
+	if not view_only:
+		legacy_batch = false
+		# Rotate through all six designs across two three-car orders.
+		second_fleet = next in [Job.BIG_WASH,Job.RESTORE,Job.SCRAP] and ((round_id/2)%2==1)
 	playtime.reset()
 	super.configure_work(next,view_only)
 	home.enter(self)
 	visit.after(self)
+	roster.align(self)
 	if not street():
 		fair.ready_at = [0.0,0.0]
 
 func tick(dt: float) -> void:
+	if not roster.second or hub:
+		step_world(dt)
+		return
+	var buttons := acting.duplicate()
+	roster.before_step(self)
+	step_world(dt)
+	roster.after_step(self,dt)
+	acting = buttons
+
+func step_world(dt: float) -> void:
 	playtime.before(self,dt)
 	if parked_town:
 		parked_town.tick_roads(dt)
@@ -71,7 +96,12 @@ func tick(dt: float) -> void:
 	if my==0 and online and not legacy_test:
 		visit.advance(self,dt)
 
+func counting_time() -> bool:
+	return visit.waiting_for<0 and super.counting_time()
+
 func pay_work(i: int) -> void:
+	if finished or save_error:
+		return
 	if parked_town and not parked_town.supplied():
 		if visit.waiting_for<0:
 			visit.waiting_for = clampi(i,0,1)
@@ -79,8 +109,20 @@ func pay_work(i: int) -> void:
 				village.offer(pn,"작업 완료  ·  남은 장비를 인계하면 정산돼요")
 		return
 	super.pay_work(i)
+	if finished and street_plot:
+		var root = hub if hub else self
+		var reward := Atlas.bonus(job,elapsed)
+		var receipt := "%s  ·  +%d 코인"%[Atlas.TITLE[job],Atlas.payment(job,elapsed)]
+		if reward>0:
+			receipt += "  (빠른 완료 +%d)"%reward
+		for p in 2:
+			village.offer(p,receipt,true)
+		if root.roster.second:
+			root.shifts.save_current(root)
 
 func walk(i: int,dt: float) -> void:
+	if not roster.controls(self,i):
+		return
 	if parked_town:
 		if parked_town.vehicle(i):
 			hit[i] = maxf(0,hit[i]-dt)
@@ -101,6 +143,8 @@ func animate(dt: float) -> void:
 		home.animate()
 	for d in dolls:
 		d.rig.animate(self,d,dt)
+	if not hub:
+		roster.animate(self,dt)
 
 func init_link() -> void:
 	link.problem.connect(leave_room)
@@ -115,6 +159,7 @@ func open_room(is_host: bool, text: String) -> void:
 	room_code = ""
 	book = Wallet.new()
 	shifts = Shifts.new()
+	roster.reset(self)
 	visit.clear(self)
 	home.reset()
 	village.reset()
@@ -131,11 +176,11 @@ func open_room(is_host: bool, text: String) -> void:
 	var args := OS.get_cmdline_user_args()
 	var practice := "--smoke" in args and not "--scenario=move20" in args
 	var start := Job.VILLAGE
-	legacy_test = "--smoke" in args and not ("--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args or "--scenario=split" in args)
+	legacy_test = "--smoke" in args and not ("--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args or "--scenario=split" in args or "--scenario=parallel" in args)
 	if "--scenario=machines" in args and "--smoke" in args:
 		start = Job.MACHINES
 		practice = false
-	if "--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args or "--scenario=split" in args:
+	if "--scenario=village" in args or "--scenario=pool" in args or "--scenario=drive" in args or "--scenario=split" in args or "--scenario=parallel" in args:
 		practice = false
 	if "--scenario=move20" in args or "--scenario=home" in args:
 		start = Job.HOME if "--scenario=home" in args else Job.BIG_MOVE
@@ -163,6 +208,7 @@ func leave_room(reason := "") -> void:
 	target.clear()
 	motion = [Vector2.ZERO,Vector2.ZERO]
 	round_id = 0
+	roster.clear(self)
 	visit.clear(self)
 	configure_work(0,true)
 	sofa.freeze = true
@@ -194,6 +240,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				fair.last_ticket[1] = -1
 				sofa.freeze = belted or finished or job!=Job.MOVE
 				physics_pause(false)
+				roster.pause(false)
 				if job==Job.CLEAN:
 					for j in items.size():
 						items[j].freeze = disposed[j] or j in held
@@ -201,6 +248,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				home.transmit()
 				village.transmit()
 				visit.transmit(self)
+				roster.transmit(self)
 			joined.emit()
 		"-":
 			if my == 1:
@@ -214,6 +262,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				acting = [false,false]
 				votes = [-1,-1]
 				physics_pause(true)
+				roster.pause(true)
 				shifts.save_current(self)
 				for obj in items:
 					obj.freeze = true
@@ -242,6 +291,12 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			if my == 1 and online and body.size()>=224:
 				receive_state(body.slice(4))
 				view.confirm(body.decode_u32(0))
+				if roster.second:
+					roster.second.view.confirm(body.decode_u32(0))
+				roster.flush(self)
+		"B","S":
+			if my==1 and online:
+				roster.receive(self,kind,body)
 		"T":
 			if my==1 and online:
 				visit.receive_packet(self,body)
@@ -253,7 +308,12 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				receive_world(body)
 
 func sync_book(recent_only:=0) -> void:
+	if hub:
+		hub.sync_book(recent_only)
+		return
 	decorate()
+	if roster.second:
+		roster.second.decorate()
 	if my==0:
 		shifts.refresh(self)
 	if job==Job.HOME and home.space:
@@ -325,6 +385,8 @@ func receive_book(payload: PackedByteArray) -> void:
 	if first or recent:
 		book.data = {"cash":int(d.cash),"owned":d.owned,"rows":guest_rows}
 		decorate()
+		if roster.second:
+			roster.second.decorate()
 		if job==Job.HOME and home.space:
 			home.space.apply(home.layout)
 	if first or recent or d.last:
@@ -356,6 +418,15 @@ func request(key: String) -> void:
 		link.send("A",key.to_ascii_buffer())
 
 func vote(i: int, choice: int) -> void:
+	if not hub and online and not legacy_test and choice in [Job.VILLAGE,roster.CLOSE_B] and street():
+		var room = roster.second if choice==roster.CLOSE_B else self
+		if not room or not room.street() or room.street().ticket<0 or (votes[1-i]>=0 and votes[1-i]!=choice):
+			return
+		votes[i] = -1 if votes[i]==choice else choice
+		if votes==[choice,choice]:
+			votes = [-1,-1]
+			roster.close_job(room)
+		return
 	if choice>=Shifts.RESUME:
 		var id := choice-Shifts.RESUME
 		if id==job or not shifts.cards.has(id):
@@ -370,10 +441,10 @@ func vote(i: int, choice: int) -> void:
 				return
 			if votes[1-i]>=0 and votes[1-i]!=choice:
 				return
-		elif job==Job.VILLAGE and site.ticket>=0:
-			village.offer(i,"먼저 출동 중인 의뢰를 마치거나 Esc로 취소해 주세요")
+		elif street() and (roster.count(self)>=2 or (choice==Job.HOME and roster.busy(self)) or roster.find_job(self,choice%100)):
+			village.offer(i,"진행 중인 의뢰를 확인해 주세요")
 			return
-		elif job!=Job.VILLAGE:
+		elif not street():
 			return
 		elif votes[1-i]>=0:
 			if votes[1-i]!=choice:
@@ -381,30 +452,14 @@ func vote(i: int, choice: int) -> void:
 		else:
 			var requested := choice%Shifts.RESUME
 			var resident := Residents.resident(requested)
-			if resident<0 or site.nearby_resident(i)!=resident:
+			if resident<0 or not in_village(i) or street().nearby_resident(i)!=resident:
 				return
 	votes[i] = -1 if votes[i]==choice else choice
 	if votes[0]>=0 and votes[0]==votes[1]:
-		if online and not legacy_test:
-			if job==Job.VILLAGE and choice==Job.VILLAGE and site.ticket>=0:
-				votes = [-1,-1]
-				var reason: String = site.cancel_reason()
-				if reason:
-					for pn in 2:
-						village.offer(pn,reason)
-				else:
-					site.end_trip()
-				return
-			if job==Job.VILLAGE and Visit.R.LOTS.has(choice%Shifts.RESUME):
-				votes = [-1,-1]
-				site.assign(choice)
-				return
-			if street_plot and choice==Job.VILLAGE and not visit.gate_ready(self):
-				votes = [-1,-1]
-				visit.mark_exit(self)
-				for pn in 2:
-					village.offer(pn,visit.exit_hint(self))
-				return
+		if online and not legacy_test and street() and Visit.R.LOTS.has(choice%Shifts.RESUME):
+			votes = [-1,-1]
+			roster.take(self,1-i,choice)
+			return
 		shifts.agree(self,choice)
 
 func cockpit(i: int):
@@ -426,7 +481,7 @@ func cockpit(i: int):
 		return controls_cab
 	if not near_truck(i):
 		return null
-	var line := PhysicsRayQueryParameters3D.create(players[i].position+Vector3.UP,truck.position+Vector3.UP,1)
+	var line := Space.ray(self,players[i].position+Vector3.UP,truck.position+Vector3.UP,1)
 	if not get_world_3d().direct_space_state.intersect_ray(line).is_empty():
 		return null
 	return controls_cab
@@ -442,6 +497,8 @@ func dashboard_action(i: int,key: String):
 		car.command(self,i,parts[4])
 
 func decide(i: int,key: String) -> void:
+	if not hub and roster.command(self,i,key):
+		return
 	if key=="decline":
 		votes = [-1,-1]
 	elif key.begins_with("dash/"):
@@ -487,7 +544,7 @@ func encode_state() -> PackedByteArray:
 		fields.append_array([v.x,v.y,v.z,q.x,q.y,q.z,q.w])
 	fields.append_array([carried[0],carried[1],int(seat[0]),int(seat[1]),driver,
 		int(belted),int(finished),speed,motion[0].x,motion[0].y,hit[0],hit[1],
-		punch[0],punch[1],playtime.packing(0,pulling[0]),playtime.packing(1,pulling[1]),int(save_error)|(Visit.STREET_BIT if street_plot else 0)|(controls_cab.reserve()<<1)|((controls_cab.bits()>>14)<<11),
+		punch[0],punch[1],playtime.packing(0,pulling[0]),playtime.packing(1,pulling[1]),int(save_error)|(0 if legacy_batch else SHORT_BATCH)|(int(second_fleet)<<18)|(Visit.STREET_BIT if street_plot else 0)|(controls_cab.reserve()<<1)|((controls_cab.bits()>>14)<<11),
 		int(parked)|(cab_damage<<1)|((controls_cab.bits()&16383)<<5)])
 	fields.append_array([job,round_id,votes[0],votes[1],int(acting[0]),int(acting[1]),work_done,horn,elapsed])
 	if site:
@@ -540,6 +597,8 @@ func receive_state(payload: PackedByteArray) -> void:
 		return
 	if new_job!=job or int(f[47])!=round_id or (my==1 and bool(int(f[44])&Visit.STREET_BIT)!=street_plot):
 		round_id = int(f[47])
+		legacy_batch = not bool(int(f[44])&SHORT_BATCH)
+		second_fleet = bool(int(f[44])&(1<<18))
 		visit.incoming = bool(int(f[44])&Visit.STREET_BIT)
 		configure_work(new_job,true)
 		target.clear()
@@ -658,8 +717,17 @@ func simulate(dt: float) -> void:
 			link.send("F",live_frame())
 			if parked_town and online:
 				link.send("T",visit.live_packet(self))
+			roster.transmit(self)
 	else:
-		var packet := view.motion_frame(self,dt)
+		var active = current(1)
+		if active!=self:
+			active.motion[1] = motion[1]
+			active.acting[1] = acting[1]
+			active.view.sequence = view.sequence
+		var packet: PackedByteArray = active.view.motion_frame(active,dt)
+		view.sequence = active.view.sequence
+		if roster.second:
+			roster.opposite(active).view.reset()
 		if motion[1]!=Vector2.ZERO or motion[1]!=last_direction or now-last_sent>=33:
 			last_direction = motion[1]
 			last_sent = now

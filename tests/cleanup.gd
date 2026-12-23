@@ -163,7 +163,7 @@ func run():
 			print(done," done at ",int(g.elapsed))
 	if g.finished:
 		print("PASS full cleanup ",g.binned," items + ",g.swept," spills. Time ",int(g.elapsed)," s, walks ",walked," m")
-		quit(0 if g.book.data.cash==2000 else 1)
+		quit(0 if g.book.data.cash==2500 else 1)
 	elif frames>last+2400 or frames>=89000:
 		print("FAIL ",int(g.elapsed)," done ",done," phase ",phase," targets ",target," held ",g.held," panes ",g.route.shattered)
 		for p in 2:

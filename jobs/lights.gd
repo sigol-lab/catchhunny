@@ -115,7 +115,7 @@ func sightline(cam,dt: float):
 				active = r.machine_id*SPANS+k
 				best = dist
 	for index in frames.size():
-		var visible_frame := active<0 or active==index or distance(cam.position,lights[index].position)>8.25
+		var visible_frame := active<0 or active==index or distance(cam.position-global_position,lights[index].position)>8.25
 		frames[index].visible = visible_frame
 		for i in range(index*EACH,index*EACH+EACH):
 			lanterns[i].visible = visible_frame
@@ -190,7 +190,7 @@ func nearest_lantern(r: Rig) -> int:
 	if r.rider<0 or not r.operating:
 		return -1
 	var lane := r.machine_id
-	var point := r.bucket.global_position+Vector3.UP*1.106
+	var point := Space.point(self,r.bucket)+Vector3.UP*1.106
 	var best := 1.199 if lane==0 else 0.964
 	var choice := -1
 	for i in range(lane*EACH*SPANS,(lane+1)*EACH*SPANS):
@@ -259,7 +259,7 @@ func refresh():
 			indicators[lane].material_override = hues[clampi(tool[pn],0,2)]
 		beams[lane].visible = i>=0 and pn>=0
 		if i>=0 and pn>=0:
-			stretch(beams[lane],indicators[lane].global_position,lanterns[i].position)
+			stretch(beams[lane],Space.point(self,indicators[lane]),lanterns[i].position)
 			beams[lane].material_override = game.paint(RED if flash[lane]>0.03 else OAT)
 
 func keys(pn: int) -> String:
@@ -278,7 +278,7 @@ func seat_pose(pn: int,d: Dictionary):
 	var lane := r.machine_id
 	var i: int = focus[lane]
 	if i>=0:
-		var diff: Vector3 = lanterns[i].position-r.bucket.global_position
+		var diff: Vector3 = lanterns[i].position-Space.point(self,r.bucket)
 		d.root.global_basis = Basis(Vector3.UP,atan2(diff.x,diff.z)).scaled(Vector3.ONE*0.91)
 		d.head.rotation.x = -clampf((diff.y-1.14)*0.41,-0.29,0.37)
 		if game.acting[pn]:
@@ -286,7 +286,7 @@ func seat_pose(pn: int,d: Dictionary):
 				var hand: Node3D = d.hands[k]
 				var pos: Vector3 = lanterns[i].position+d.root.global_basis.x*(k-0.5)*0.325
 				pos.y += 0.053*sin(14.36*game.clock_time+PI*k)
-				var arm := pos-hand.global_position
+				var arm := pos+global_position-Space.point(self,hand)
 				hand.global_basis = Basis(Quaternion(Vector3.DOWN,arm.normalized())).scaled(Vector3(1.0,clampf(arm.length()/0.31,1,5.82),1.0))
 	elif lane:
 		d.root.global_basis = Basis(Vector3.UP,PI/2).scaled(Vector3.ONE*0.91)

@@ -351,7 +351,7 @@ func custom(pn: int,key: String) -> bool:
 
 func hand_point(pn: int,k: int) -> Vector3:
 	if driver==pn:
-		return crank.to_global(at(0.14*(2*k-1),0,0.43))
+		return Space.point(self,crank,at(0.14*(2*k-1),0,0.43))
 	if game.acting[pn] and hand[pn]<0:
 		var where := support(int(here(pn).x>0))
 		if distance(here(pn),where)<1.56:
@@ -402,7 +402,7 @@ func refresh():
 	for i in COUNT:
 		var cabin: Node3D = suspended[i]
 		var j := paired[i]
-		cabin.position = rotor.to_global(fixture(i))
+		cabin.position = Space.point(self,rotor,fixture(i))
 		var turn := phase+DELTA*i
 		if alt:
 			cabin.position.y += sin(turn*3.0)*0.292

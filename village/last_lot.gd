@@ -8,6 +8,8 @@ var number := -1
 func capture(g,pairs: Array):
 	number = g.job
 	var skip := {}
+	if g.roster.second:
+		skip[g.roster.second] = true
 	for node in [g.parked_town,g.players[0],g.players[1]]:
 		skip[node] = true
 	for pair in pairs:

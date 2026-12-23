@@ -2,6 +2,7 @@ extends "res://jobs/motor_yard.gd"
 # Loose parts are authoritative rigid bodies. FIXED and READY are distinct
 # to let the two players unbolt, lift, fit and tighten in different orders.
 enum { FIXED, READY, LOOSE, BANKED }
+const CARS := 3
 const GROUP := 32
 const WIRE_SIZE := 16+8*12
 const PAINT_POS := [Vector3(-1.36,1.14,0),Vector3(1.36,1.14,0),Vector3(0,1.02,-2.56),Vector3(0,1.19,2.52)]
@@ -37,7 +38,7 @@ func init(g) -> void:
 	stacks = g.group(self)
 	for j in 6:
 		var stack: Node3D = g.group(stacks,Vector3(-7.06,0.32+j*0.54,-4.55))
-		g.box(stack,Vector3.ZERO,Vector3(2.7,0.49,3.25),FLEET[j],0.19)
+		g.box(stack,Vector3.ZERO,Vector3(2.7,0.49,3.25),FLEET[car_style(j)],0.19)
 		for s in [-1,1]:
 			g.box(stack,Vector3(0.75*s,0,0),Vector3(0.114,0.55,3.31),IRON)
 			g.box(stack,Vector3(0.39*s,0,1.58),Vector3(0.33,0.15,0.16),CREAM)
@@ -163,7 +164,7 @@ func seat_ready(i: int) -> bool:
 
 func anchor_point(i: int,k: int) -> Vector3:
 	if i==POWER:
-		return ware[i].to_global(Vector3(0.62*k,0.0,0))
+		return Space.point(self,ware[i],Vector3(0.62*k,0.0,0))
 	return ware[i].position
 
 func nearest(p: int,reach := 1.94, hit_only := false) -> int:
@@ -187,7 +188,7 @@ func nearest(p: int,reach := 1.94, hit_only := false) -> int:
 			dist *= 0.72
 		if dist>=reach:
 			continue
-		var ray := PhysicsRayQueryParameters3D.create(at,ware[j].position,1)
+		var ray := Space.ray(self,at,ware[j].position,1)
 		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			continue
 		best = j
@@ -449,9 +450,9 @@ func paint_car(p: int,dt: float):
 
 func advance() -> void:
 	last_latch += 1
-	if stage+1>=FLEET.size():
+	if stage+1>=CARS:
 		machine = 0
-		game.work_done = FLEET.size()*(SPEC.size()+1)
+		game.work_done = (stage+1)*(SPEC.size()+1)
 		game.pay_work(last_actor)
 		return
 	spawn_car(stage+1)
@@ -465,7 +466,7 @@ func tick(dt: float) -> void:
 				return_time += dt
 				if return_time>0.43:
 					last_actor = game.driver
-					if stage+1<FLEET.size():
+					if stage+1<CARS:
 						for p in 2:
 							if game.in_cab(p):
 								game.players[p].position = Vector3(2.43*game.SIDES[p],0.07,-19.4)
@@ -553,18 +554,18 @@ func animate(dt: float) -> void:
 			gun.transform = game.players[p].transform
 			gun.position += gun.basis.z*0.59+Vector3.UP*0.85
 			if idx>=0 and gun.position.distance_to(PAINT_POS[idx])>0.02:
-				gun.look_at(PAINT_POS[idx],Vector3.UP,true)
+				gun.look_at(PAINT_POS[idx]+global_position,Vector3.UP,true)
 		for k in chips[p].size():
 			var chip: MeshInstance3D = chips[p][k]
 			chip.visible = idx>=0 and gun.visible
 			if chip.visible:
 				var fraction := fposmod(channel*2.23+k/11.0,1.0)
-				chip.material_override = game.paint(FLEET[stage])
+				chip.material_override = game.paint(FLEET[car_style(stage)])
 				chip.position = (gun.position+gun.basis.z*0.44+Vector3.UP*0.18).lerp(PAINT_POS[idx],fraction)
 				chip.position += Vector3(sin(k*2.2),cos(k*2.07),sin(k*4.35))*fraction*0.31
 
 func info(p: int) -> String:
-	var section: String = NAMES[stage]+"호   %d/%d   •   "%[stage+1,FLEET.size()]
+	var section: String = NAMES[car_style(stage)]+"호   %d/%d   •   "%[stage+1,maxi(CARS,stage+1)]
 	var j: int = hand[p] if hand[p]>=0 else nearest(p)
 	if ready_count()==SPEC.size():
 		if restoring:

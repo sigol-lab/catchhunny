@@ -23,7 +23,7 @@ func step():
 			var saved := g.Wallet.new()
 			saved.path = g.book.path
 			saved.load_book()
-			if saved.data.cash!=g.Wallet.PAY[0] or saved.data.rows.size()!=1 or saved.data.has("outbound") or saved.data.has("visit"):
+			if saved.data.cash!=drivers[0].earnings or drivers[0].earnings<=360 or saved.data.rows.size()!=1 or saved.data.has("outbound") or saved.data.has("visit"):
 				fail("ledger or ticket")
 				return
 			print("PASS uninterrupted route from proposal through shared delivery to the same street and saved payment in ",total," ticks")

@@ -31,8 +31,8 @@ func setup():
 			box(skin[pl],at(k*0.335,0,-0.053),Vector3(0.159,0.28,1.47),PLANK)
 	box(skin[pl],at(0,0,0.489),Vector3(1.46,0.57,1.22),GOLD)
 	item(at(10,-8.22),Vector3(0.94,0.791,0.78),27,IRON,"",RACK)
-	item(rigs[Rig.TOW].to_global(at(0,4.46)),Vector3(0.78,0.75,0.66),9,RED,"",RACK)
-	var hook: Vector3 = rigs[Rig.CRANE].bucket.global_position
+	item(Space.point(self,rigs[Rig.TOW],at(0,4.46)),Vector3(0.78,0.75,0.66),9,RED,"",RACK)
+	var hook: Vector3 = Space.point(self,rigs[Rig.CRANE].bucket)
 	item(at(hook.x,hook.z),Vector3(1.75,0.83,0.86),32,SEA,"",RACK)
 	item(at(-9.1,2),Vector3(0.71,0.56,0.69),5,GOLD,"",RACK)
 	pair_start(at(0,3.12),1.05)

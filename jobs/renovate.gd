@@ -9,6 +9,8 @@ var damage := []
 var stock: Array[int] = []
 var color := []
 var painted := []
+var undercoat := []
+var last_roller := [-1,-1]
 var valves_fixed := [false,false,false,false]
 var hand := [-1,-1]
 var side := [-1,1]
@@ -32,6 +34,7 @@ func init(g):
 		damage.append(false)
 		color.append(0)
 		painted.append(0.0)
+		undercoat.append(-1)
 
 func enter(_repair: bool) -> void:
 	visible = true
@@ -48,6 +51,7 @@ func enter(_repair: bool) -> void:
 	hand = [-1,-1]
 	delay = [0.0,0.0]
 	roller = [-1,-1]
+	last_roller = [-1,-1]
 	spray = [-1,-1]
 	slip = [Vector3.ZERO,Vector3.ZERO]
 	complete = [0,0,0,0,0]
@@ -61,6 +65,7 @@ func enter(_repair: bool) -> void:
 		damage[j] = false
 		color[j] = 0
 		painted[j] = 0
+		undercoat[j] = -1
 		visual_state[j] = -1
 		assign(j,ABSENT)
 	animate(0)
@@ -114,7 +119,7 @@ func near_slot(point: Vector3,eligible: Array,reach: float,span := 0.96) -> int:
 	for j in PLACES:
 		if state[j] not in eligible:
 			continue
-		var off := panel_bodies[j].to_local(point)
+		var off := Space.local(self,panel_bodies[j],point)
 		if absf(off.x)>1.46:
 			continue
 		off.y = 0
@@ -149,7 +154,7 @@ func closest(p: int,reach := 1.96) -> int:
 		var distance := d.length()*(0.8 if stock[j]==TIMBER else 1.0)
 		if distance>=reach:
 			continue
-		var ray := PhysicsRayQueryParameters3D.create(wrist,planks[j].position,1)
+		var ray := Space.ray(self,wrist,planks[j].position,1)
 		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			reach = distance
 			best = j
@@ -180,7 +185,7 @@ func take(p: int):
 		return
 	hand[p] = i
 	var b := planks[i]
-	side[p] = -1 if b.to_local(person.position).x<0 else 1
+	side[p] = -1 if Space.local(self,b,person.position).x<0 else 1
 	if hand[1-p]==i:
 		side[p] = -side[1-p]
 	person.add_collision_exception_with(b)
@@ -201,12 +206,12 @@ func unhold(p: int) -> void:
 func wall_clear(j: int,exclude: int) -> bool:
 	var panel := panel_bodies[j]
 	for body in game.players:
-		var foot := panel.to_local(body.position)
+		var foot := Space.local(self,panel,body.position)
 		if absf(foot.x)<1.64 and absf(foot.z)<0.48:
 			return false
 	for i in PLACES:
 		if i!=exclude and stock[i]!=ABSENT:
-			var gap := panel.to_local(planks[i].position)
+			var gap := Space.local(self,panel,planks[i].position)
 			if absf(gap.x)<1.68 and absf(gap.z)<0.62:
 				return false
 	return true
@@ -252,15 +257,17 @@ func strike(p: int,j: int):
 	last_chip = j
 	splinter(j)
 	var pos := panel.position+Vector3.UP*1.09
-	var normal := panel.basis.z*signf(panel.to_local(game.players[p].position).z)
+	var normal := panel.basis.z*signf(Space.local(self,panel,game.players[p].position).z)
 	assign(idx,SCRAP,pos)
 	planks[idx].rotation.y = panel.rotation.y
 	planks[idx].linear_velocity = normal*0.69
 	planks[idx].angular_velocity.y = 0.35
 
 func consume(p: int,key: String) -> bool:
-	if game.hit[p]>0.22 or game.finished:
+	if game.hit[p]>0.22:
 		return key in ["grab","ride","strap","recover"]
+	if game.finished and key not in ["strap","ride"]:
+		return key in ["grab","recover"]
 	if key=="recover":
 		recover(p)
 		return true
@@ -304,7 +311,7 @@ func hand_point(p: int,k: int) -> Vector3:
 	if i<0:
 		return rollers[p].position+rollers[p].basis.z*(k*0.19) if roller[p]>=0 else Vector3.INF
 	if hand[1-p]==i:
-		return planks[i].to_global(Vector3(side[p]*1.17,0,(k*2-1)*0.21))
+		return Space.point(self,planks[i],Vector3(side[p]*1.17,0,(k*2-1)*0.21))
 	return planks[i].position+game.players[p].basis.x*(k*2-1)*0.31
 
 func adjust(p: int,step: Vector3) -> Vector3:
@@ -352,22 +359,43 @@ func carry(i: int,dt: float):
 			unhold(p)
 
 func stroke(p: int,dt: float):
+	var fresh_press: bool = last_roller[p]!=roller[p]
+	last_roller[p] = -1
 	spray[p] = -1
 	if roller[p]<0 or not game.acting[p] or game.hit[p]>0.2 or game.pulling[p]:
 		return
 	var actor: CharacterBody3D = game.players[p]
-	var j := near_slot(actor.position,[NAILED],1.63)
+	# A new press or a deliberate roller change can repaint a finished
+	# panel. Walking past it while holding the brush cannot erase it.
+	var j := near_slot(actor.position,[NAILED,FINISH],1.63)
 	if j<0:
+		last_roller[p] = roller[p]
 		return
 	var panel := panel_bodies[j]
-	if painted[j]<=0:
+	var other := 1-p
+	if spray[other]==j and game.acting[other] and roller[other]==color[j] and roller[p]!=color[j]:
+		return
+	if state[j]==FINISH and painted[j]>=1.0 and color[j]==roller[p]:
+		# Keep the panel reserved until the person lets go of the brush.
+		spray[p] = j
+		last_roller[p] = roller[p]
+		return
+	if color[j]!=roller[p] or painted[j]<=0:
+		if state[j]==FINISH and not fresh_press:
+			last_roller[p] = roller[p]
+			return
+		if state[j]==FINISH and painted[j]>=1.0:
+			undercoat[j] = color[j]
 		color[j] = roller[p]
+		painted[j] = 0.0
+	last_roller[p] = roller[p]
 	spray[p] = j
 	var normal := actor.position.direction_to(panel.position)
 	actor.rotation.y = atan2(normal.x,normal.z)
 	var along := Vector3(game.motion[p].x,0,game.motion[p].y).dot(panel.basis.x)
 	painted[j] = minf(1.0,painted[j]+dt*(0.25+0.57*absf(along)))
 	if painted[j]>=1.0:
+		undercoat[j] = -1
 		state[j] = FINISH
 		last_actor = p
 
@@ -411,7 +439,7 @@ func tick(dt: float):
 func update_wall(j: int):
 	var phase: int = state[j]
 	var step := roundi(painted[j]*16)
-	var code: int = phase+int(damage[j])*8+color[j]*16+step*80
+	var code: int = phase+int(damage[j])*8+color[j]*16+step*80+(undercoat[j]+1)*2048
 	if visual_state[j]==code:
 		return
 	visual_state[j] = code
@@ -422,7 +450,8 @@ func update_wall(j: int):
 	parts[2].visible = phase>=FIT
 	parts[3].visible = phase==FIT
 	if phase>=FIT:
-		var tint := Color(PATCH).lerp(Color(PALETTE[color[j]]),step/16.0)
+		var base := Color(PALETTE[undercoat[j]]) if undercoat[j]>=0 else Color(PATCH)
+		var tint := base.lerp(Color(PALETTE[color[j]]),step/16.0)
 		for board in parts[4]:
 			board.material_override = game.paint(tint.to_html(false))
 
@@ -452,13 +481,19 @@ func animate(dt: float):
 				var aim := panel_bodies[spray[p]].position+Vector3.UP*(1.22+0.68*sin(time*9))
 				brush.position = brush.position.lerp(aim,0.53)
 				if absf(brush.position.x-aim.x)+absf(brush.position.z-aim.z)>0.01:
-					brush.look_at(aim,Vector3.UP,true)
+					brush.look_at(aim+global_position,Vector3.UP,true)
 				buckets[p].rotate_y(dt*7)
 
 func info(p: int) -> String:
 	var held: int = hand[p]
 	var text: String = "별빛 여관   ·   고친 벽 %02d/28   ·   수도 %d/4"%[complete[3],complete[4]]
 	if roller[p]>=0:
+		var target := near_slot(game.players[p].position,[NAILED,FINISH],1.63)
+		if target>=0:
+			var hint: String = "덧칠" if state[target]==FINISH else "도장"
+			if painted[target]>0 and color[target]!=roller[p]:
+				return text+"   ·   "+PAINTS[color[target]]+" → "+PAINTS[roller[p]]+"   좌클릭 꾹 덧칠"
+			return text+"   ·   "+PAINTS[roller[p]]+" "+hint+" %d%%   Q 색 바꾸기"%floori(painted[target]*100)
 		return text+"   ·   "+PAINTS[roller[p]]+" 롤러"
 	if held>=0:
 		return text+"   ·   "+("새 벽판  21 kg" if stock[held]==TIMBER else "폐목재  9 kg")
@@ -481,6 +516,7 @@ func pack(f: PackedFloat32Array) -> void:
 	f.append_array([flags,hand[0],hand[1],side[0],side[1],roller[0],roller[1],spray[0],spray[1],last_latch,cracked,last_chip])
 	for i in PLACES:
 		var bits: int = state[i]|(int(damage[i])<<3)|(stock[i]<<4)|(int(color[i])<<6)|(floori(painted[i]*255)<<8)
+		bits |= (undercoat[i]+1)<<16
 		var p := planks[i].position
 		var q := planks[i].quaternion
 		f.append_array([bits,p.x,p.y,p.z,pair(q.x,q.y),pair(q.z,q.w)])
@@ -508,6 +544,7 @@ func unpack(f: PackedFloat32Array) -> void:
 			assign(i,kind)
 		color[i] = (bits>>6)&3
 		painted[i] = ((bits>>8)&255)/255.0
+		undercoat[i] = clampi((bits>>16)-1,-1,3)
 		panel_bodies[i].collision_layer = 0 if state[i]==OPEN else 1
 		if kind!=ABSENT:
 			var a := int(f[t+4])

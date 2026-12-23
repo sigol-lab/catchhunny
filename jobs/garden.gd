@@ -45,7 +45,7 @@ func bin_label(j: int) -> String:
 	return "조약돌" if j%2==0 else "장난감"
 
 func tip(j: int,k: int) -> Vector3:
-	return goods[j].to_global(at((k*2-1)*0.83,0))
+	return Space.point(self,goods[j],at((k*2-1)*0.83,0))
 
 func setup():
 	build_land(24,68,"cbb66e" if alt else "98c975","meadow" if alt else "town")
@@ -214,7 +214,7 @@ func vehicle_tick(r: Rig,dt: float):
 		return
 	for j in SIDE:
 		if state[j] in [LOOSE,RACK]:
-			var off := r.to_local(goods[j].position)
+			var off := Space.local(self,r,goods[j].position)
 			if absf(off.x)<1.44 and absf(off.z)<1.41 and off.y<0.99:
 				r.blade_down = false
 				r.speed *= 0.12
@@ -222,7 +222,7 @@ func vehicle_tick(r: Rig,dt: float):
 				spin = 1.03
 				return
 	for x in range(-2,3):
-		var pt := r.to_global(at(x*0.489,-0.12))
+		var pt := Space.point(self,r,at(x*0.489,-0.12))
 		var row := floori(54-pt.z)
 		var col := floori(pt.x+6)
 		if col<0 or col>=W or row<0 or row>=LENGTH:
@@ -259,7 +259,7 @@ func leaf_tick(dt: float):
 				motion += (here(pn)+dir*1.42-pos)*5.76
 			else:
 				motion += dir.lerp(gap.normalized(),0.23)*(6.34-dist*0.91)
-		var near := mower.to_local(pos)
+		var near := Space.local(self,mower,pos)
 		if absf(near.x)<1.69 and absf(near.z)<1.37 and absf(mower.speed)>0.23:
 			motion -= mower.basis.z*mower.speed*0.93
 		if alt and drift[j].length()>0.2:

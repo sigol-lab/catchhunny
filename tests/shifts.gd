@@ -94,7 +94,7 @@ func start():
 	g.pay_work(1)
 	choose(6)
 	reload_save()
-	check(g.book.data.cash==2100 and g.book.data.rows.size()==1 and not g.shifts.cards.has(3),"exactly one payment, no completed shift")
+	check(g.book.data.cash==2625 and g.book.data.rows.size()==1 and not g.shifts.cards.has(3),"exactly one payment, no completed shift")
 	choose(4)
 	check(g.fleet_index==0 and g.work_done==0 and not g.shifts.cards.has(4),"fresh start")
 	choose(6)
@@ -102,7 +102,7 @@ func start():
 	draft.shifts["5"].frame = "00".repeat(300)
 	g.book.save(draft)
 	reload_save()
-	check(not g.shifts.cards.has(5) and g.book.data.cash==2100,"bad snapshot never replaces wallet")
+	check(not g.shifts.cards.has(5) and g.book.data.cash==2625,"bad snapshot never replaces wallet")
 	g.started = false
 	if errors==0:
 		print("PASS automatic checkpoint, holding, driving, stains, glass, guest, fresh and resume votes, single payout, corrupt data")

@@ -153,7 +153,7 @@ func store(j: int):
 	pin(j,STOWED,start_pose[j])
 
 func clear_path(a: Vector3,b: Vector3,mask:=1) -> bool:
-	var ray := PhysicsRayQueryParameters3D.create(a+Vector3.UP*0.99,b+Vector3.UP*0.99,mask)
+	var ray := Space.ray(self,a+Vector3.UP*0.99,b+Vector3.UP*0.99,mask)
 	return game.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 func heavy(j: int) -> bool:
@@ -181,7 +181,7 @@ func nearest(pn: int) -> int:
 			if not heavy(j) and state[j]==LOOSE:
 				var eye := here(pn)+Vector3.UP*0.76
 				var half := dims[j]*0.5
-				var edge := goods[j].to_global(goods[j].to_local(eye).clamp(-half,half))
+				var edge := Space.point(self,goods[j],Space.local(self,goods[j],eye).clamp(-half,half))
 				dist = minf(dist,0.53+edge.distance_to(eye)*0.79)
 			if state[j]==CARGO:
 				dist *= 0.66
@@ -236,7 +236,7 @@ func hand_point(pn: int,k: int) -> Vector3:
 		if not r.available:
 			continue
 		if r.pusher==pn:
-			return r.to_global(at(side*0.33,0.98,1.26))
+			return Space.point(self,r,at(side*0.33,0.98,1.26))
 	return Vector3.INF
 
 func speed(pn: int) -> float:
@@ -315,25 +315,25 @@ func traction(_r: Rig) -> float:
 func slot_pose(r: Rig,idx: int,j: int) -> Transform3D:
 	if r.kind==Rig.DIGGER or r.kind>=Rig.LADDER:
 		return r.tool.slot_at(idx,j)
-	var base := r.global_transform
+	var base := Space.pose(self,r)
 	var y := dims[j].y*0.5
 	var off := Vector3.ZERO
 	match r.kind:
 		Rig.FORK:
-			return r.bucket.global_transform.translated_local(Vector3.UP*(y-0.072))
+			return Space.pose(self,r.bucket).translated_local(Vector3.UP*(y-0.072))
 		Rig.CRANE:
 			return Transform3D(Basis(Vector3.UP,r.rotation.y+r.yaw_arm),r.bucket.position-Vector3.UP*(y+0.26))
 		Rig.TOW:
-			return r.plate.global_transform.translated_local(Vector3.UP*(y+0.18))
+			return Space.pose(self,r.plate).translated_local(Vector3.UP*(y+0.18))
 		Rig.TRACTOR:
-			base = r.trail.global_transform
+			base = Space.pose(self,r.trail)
 			off = at((idx%2-0.5)*0.91,(idx/2-0.5)*0.91,0.846+y)
 		Rig.TROLLEY:
 			off = at(0,(idx-0.5)*0.69,0.52+y)
 		Rig.BOAT:
 			off = at((idx%2-0.5)*1.05,-1.21 if idx<2 else 1.44,0.58+y)
 		_:
-			base = r.plate.global_transform
+			base = Space.pose(self,r.plate)
 			var depth := 0.97 if r.kind in [Rig.PICKUP,Rig.VAN] else 0.0
 			off = at((idx%2-0.5)*0.92,depth*(idx/2-0.5) if r.kind!=Rig.VAN else depth*(idx/2-1.0),0.116+y)
 			if r.kind==Rig.MINI:
@@ -398,7 +398,7 @@ func try_cargo(pn: int,j: int) -> bool:
 		if id<0:
 			continue
 		var ref := r.trail if r.kind==Rig.TRACTOR else r.plate if r.plate else r
-		var local: Vector3 = ref.to_local(goods[j].position)
+		var local: Vector3 = Space.local(self,ref,goods[j].position)
 		if r.kind==Rig.TIPPER:
 			local.z += 1.788
 		var length := 2.79 if r.kind==Rig.VAN else 2.344 if r.kind==Rig.TIPPER else 1.81 if r.kind in [Rig.PICKUP,Rig.TRACTOR] else 1.22
@@ -435,7 +435,7 @@ func tool_action(r: Rig,pn: int) -> bool:
 		for i in goods.size():
 			if state[i] not in [LOOSE,RACK,RESTING] or hand.has(i) or not can_grip(r,i):
 				continue
-			var diff := r.bucket.to_local(goods[i].position)
+			var diff := Space.local(self,r.bucket,goods[i].position)
 			if r.kind==Rig.FORK:
 				if absf(diff.x)>0.5 or absf(diff.z)>0.79 or absf(diff.y)>0.48 or absf(goods[i].basis.x.dot(r.basis.x))<0.82:
 					continue

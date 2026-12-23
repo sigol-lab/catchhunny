@@ -1,7 +1,7 @@
 extends "res://jobs/field.gd"
 ## A wing can be braced from either end. The bucket must touch the marked
 ## joint, never the sign that belongs to the owner. Each board falls free.
-const SECTIONS := 7
+var SECTIONS := 3
 const WALLS := 6
 const ALL := 7
 var pads := []
@@ -40,6 +40,8 @@ func support(stage_no: int,side: int) -> Vector3:
 	return center(stage_no)+at(5.69*side,0.3)
 
 func setup():
+	if game.legacy_batch:
+		SECTIONS = 7
 	build_land(20,55,"dac4a2" if alt else "cab084","town" if alt else "meadow")
 	controls = "F 운반   G 철거선·지렛대   Q 받침   E 승하차   N 지도   R 복구"
 	for stage_no in SECTIONS:
@@ -217,7 +219,7 @@ func custom(pn: int,key: String) -> bool:
 func tool_action(r: Rig,pn: int) -> bool:
 	if r.kind==Rig.FORK:
 		for i in WALLS:
-			if state[i]==RESTING and r.bucket.global_position.distance_to(goods[i].position)<2:
+			if state[i]==RESTING and Space.point(self,r.bucket).distance_to(goods[i].position)<2:
 				return true
 	return super.tool_action(r,pn)
 
@@ -248,7 +250,7 @@ func step(dt: float):
 		machine = 0
 	if dig.operating and dig.pilot>=0 and game.acting[dig.pilot] and dig.height<1.1:
 		for i in WALLS:
-			if distance(dig.bucket.global_position,goods[i].position)<1.06:
+			if distance(Space.point(self,dig.bucket),goods[i].position)<1.06:
 				fall(i,-goods[i].basis.z)
 	for i in ALL:
 		if state[i]==LOOSE and not hand.has(i):

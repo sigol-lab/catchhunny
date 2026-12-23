@@ -137,7 +137,7 @@ func sightline(cam: Camera3D, points: Array[Vector3]) -> void:
 		var block := AABB(leaves[i].position-Vector3(0.19,0.0,1.3),Vector3(0.38,2.32,2.6))
 		var show_art := true
 		for v in points:
-			if block.intersects_segment(cam.position,v)!=null:
+			if block.intersects_segment(cam.position-global_position,v)!=null:
 				show_art = false
 				break
 		faces[i].visible = show_art

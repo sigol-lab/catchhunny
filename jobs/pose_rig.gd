@@ -314,7 +314,7 @@ func pose_hand(g,p: int,k: int,n: int,phase: float,primary: bool,idle: Vector3) 
 	var t := phase*TAU
 	var other: Node3D = g.players[1-p]
 	var player: Node3D = g.players[p]
-	var mid := (player.position+other.position)*0.5
+	var mid := (player.global_position+other.global_position)*0.5
 	match n:
 		A.WAVE:
 			if k: return Vector3(0.712+0.211*cos(t*4),1.54+0.12*sin(t*4),0.268)
@@ -349,13 +349,13 @@ func pose_hand(g,p: int,k: int,n: int,phase: float,primary: bool,idle: Vector3) 
 				var outward := player.basis.x*s
 				var point := mid+outward*0.507+Y*(1.174+0.302*sin(phase*PI))
 				var stretch := 0.3+0.7*smoothstep(0.07,0.405,phase)*(1.0-smoothstep(0.59,0.973,phase))
-				var rest := player.position+outward*0.638+Y*0.786
+				var rest := player.global_position+outward*0.638+Y*0.786
 				return root.to_local(rest.lerp(point-player.basis.z*0.111,stretch))
 		A.PAT:
 			if k and primary:
-				return root.to_local(other.position+Y*(1.591+0.058*cos(t*5))+X*0.094*sin(t*3))
+				return root.to_local(other.global_position+Y*(1.591+0.058*cos(t*5))+X*0.094*sin(t*3))
 		A.LINK:
-			var l := player.to_local(other.position)
+			var l := player.to_local(other.global_position)
 			if signf(l.x)==s or (absf(l.x)<0.008 and s==(1 if primary else -1)):
 				return root.to_local(mid+Y*(0.615+0.046*sin(t*8)))
 		A.BACK:

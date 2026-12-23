@@ -106,7 +106,7 @@ func start():
 	await rest(50)
 	print("Replay delivered ",g.work_done," items over ",trips," trips in ",int(g.elapsed)," s. Distance ",int(dist)," m")
 	if start_at==0 and through>=6:
-		if g.work_done!=20 or not g.finished or g.book.data.cash!=g.Wallet.PAY[g.job] or g.book.data.rows.size()!=1:
+		if g.work_done!=20 or not g.finished or g.book.data.cash!=g.Atlas.payment(g.job,g.elapsed) or g.book.data.rows.size()!=1:
 			failed("payment after full delivery")
 			return
 		print("PASS complete 20-item household, 7 journeys, paid once")

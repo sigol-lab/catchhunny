@@ -1,7 +1,7 @@
 extends "res://jobs/field.gd"
 ## Eight dry joints per set. The notch must face the brass peg and somebody
 ## must take the load at the opposite clamp while the screw is seated.
-const SETS := 8
+var SETS := 3
 const PARTS := 8
 const FULL := 8
 const WOODS := ["bb7045","edb778","af7451","e3965f"]
@@ -127,6 +127,8 @@ func workshop():
 			box(n,at(j*2.1,0.28,1.42),Vector3(1.52,1.36,0.09),SKY)
 
 func setup():
+	if game.legacy_batch:
+		SETS = 8
 	build_land(25,27,"e2c798","town")
 	workshop()
 	controls = "F 놓기·꾹 고정   Q 회전·받침   G 체결   E 높이   R 복구   N 지도"

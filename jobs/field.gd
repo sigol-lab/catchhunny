@@ -99,7 +99,7 @@ func nearest_rig(pn: int,radius:=1.65) -> Rig:
 	for r in rigs:
 		if not r.available:
 			continue
-		var relative := r.to_local(here(pn))
+		var relative := Space.local(self,r,here(pn))
 		var delta := Vector2(absf(relative.x)-r.spec[0]*0.5,absf(relative.z)-r.spec[1]*0.5).maxf(0.0)
 		if delta.length()<best and clear_path(here(pn),r.position):
 			best = delta.length()
@@ -127,6 +127,10 @@ func reseat():
 		game.speed = 0.0
 	for pn in 2:
 		var r := vehicle(pn)
+		if game.hub or game.get("roster")!=null:
+			if not r and not game.roster.controls(game,pn):
+				actor(pn).collision_layer = 0
+				continue
 		if street and not r and previous[pn]<0:
 			continue
 		if not street and game.parked_town and game.parked_town.vehicle(pn):
@@ -134,7 +138,7 @@ func reseat():
 		game.seat[pn] = r!=null
 		if r:
 			actor(pn).collision_layer = 0
-			actor(pn).position = r.seat_frame(pn).origin
+			actor(pn).global_position = r.seat_frame(pn).origin
 			if r.pilot==pn and not street:
 				game.driver = pn
 				game.speed = r.speed
@@ -200,7 +204,7 @@ func stop_push(pn: int):
 
 func try_push(pn: int) -> bool:
 	for r in rigs:
-		if r.kind==Rig.TROLLEY and r.pusher<0 and distance(here(pn),r.to_global(at(0,1.27)))<1.21:
+		if r.kind==Rig.TROLLEY and r.pusher<0 and distance(here(pn),Space.point(self,r,at(0,1.27)))<1.21:
 			pushing[pn] = r.machine_id
 			r.pusher = pn
 			game.pulling = [false,false]
@@ -294,7 +298,7 @@ func walk_cart(pn: int) -> bool:
 	if pushing[pn]<0:
 		return false
 	var r := rigs[pushing[pn]]
-	var gap := r.to_global(at(0,1.43,0.04))-here(pn)
+	var gap := Space.point(self,r,at(0,1.43,0.04))-here(pn)
 	if gap.length()>2.1 or game.hit[pn]>0.1 or game.pulling.has(true):
 		stop_push(pn)
 		return false

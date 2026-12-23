@@ -105,7 +105,7 @@ func moment(g) -> String:
 	if g.playtime.time[0]<peak:
 		return ""
 	last_duo = kind
-	if Time.get_ticks_msec()<next_duo or not enabled or not g.hand_available() or busy:
+	if Time.get_ticks_msec()<next_duo or not enabled or not get_parent().hand_available() or busy:
 		return ""
 	next_duo = Time.get_ticks_msec()+45000
 	return ["꼭 안아 주던 날","우리 둘의 하이파이브","오늘도 고생했어","둘만의 춤","손잡고 한 걸음","오늘은 내가 업어 줄게","내 품에 쏙"][Play.PAIR.find(kind)]
@@ -180,16 +180,17 @@ func react(g) -> void:
 		screen.hide()
 		return
 	var now := Time.get_ticks_msec()
-	var shared := moment(g)
+	var unit = g.current(g.my)
+	var shared := moment(unit)
 	if enabled and g.hand_available() and not g.test and not "--capture" in g.args:
-		if g.finished and not was_finished:
-			capture(g.Wallet.JOBS[g.job]+" 완료!")
+		if unit.finished and not was_finished:
+			capture(g.Wallet.JOBS[unit.job]+" 완료!")
 		elif not shared.is_empty():
 			capture(shared)
 		elif now>next_auto and (g.hit[0]>previous_hit[0] or g.hit[1]>previous_hit[1]):
 			next_auto = Time.get_ticks_msec()+30000
 			capture("오늘도 우당탕!")
-	was_finished = g.finished
+	was_finished = unit.finished
 	previous_hit = g.hit.duplicate()
 
 func capture(title: String) -> void:
@@ -206,7 +207,7 @@ func capture(title: String) -> void:
 	var stem := path.path_join(filename)
 	var slot: int = g.my
 	var theme := frame_style
-	var place: String = g.Wallet.JOBS[g.job]
+	var place: String = g.Wallet.JOBS[g.current(slot).job]
 	var unix_time := Time.get_unix_time_from_system()
 	var zone := Time.get_time_zone_from_system()
 	await get_tree().process_frame

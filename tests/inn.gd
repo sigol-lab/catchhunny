@@ -246,7 +246,7 @@ func start():
 			await build_wall()
 		if once:
 			break
-	if not once and (not g.finished or g.work_done!=144 or g.book.data.cash!=2500 or g.book.data.rows.size()!=1 or g.book.data.get("shifts",{}).has("9")):
+	if not once and (not g.finished or g.work_done!=144 or g.book.data.cash!=3125 or g.book.data.rows.size()!=1 or g.book.data.get("shifts",{}).has("9")):
 		fail("payout")
 		return
 	if not once:

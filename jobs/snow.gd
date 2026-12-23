@@ -162,7 +162,7 @@ func vehicle_action(r: Rig,pn: int,key: String) -> bool:
 		return true
 	if key!="grab":
 		return false
-	var blade := r.to_global(at(0,-2.22))
+	var blade := Space.point(self,r,at(0,-2.22))
 	var index := nearest_pile(blade)
 	if r.tilt!=0 and absf(blade.x)<3:
 		index = index/2*2+int(r.tilt<0)
@@ -184,7 +184,7 @@ func vehicle_tick(r: Rig,dt: float):
 	grip = maxf(0.0,grip-dt)
 	if not r.blade_down or r.speed<0.063 or held>=LOAD:
 		return
-	var tip := r.to_global(at(0,-2.26))
+	var tip := Space.point(self,r,at(0,-2.26))
 	for k in range(-3,4):
 		if held>=LOAD:
 			break
@@ -386,7 +386,7 @@ func restore_extra(f: PackedFloat32Array,k: int):
 	for j in 3:
 		var secs := f[k+5+j*2]
 		if secs>cast_time[j]:
-			throw_from[j] = driver.blade.global_position if j==2 else here(j)+Vector3.UP*0.73
+			throw_from[j] = Space.point(self,driver.blade) if j==2 else here(j)+Vector3.UP*0.73
 			throw_to[j] = pile(clampi(int(f[k+6+j*2]),0,STOPS-1))
 		cast_time[j] = secs
 	changed = true

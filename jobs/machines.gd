@@ -100,7 +100,7 @@ func attachment_action(r: Rig,pn: int) -> bool:
 	if r.kind not in [Rig.LADDER,Rig.SKYLIFT]:
 		return false
 	var i := r.kind-Rig.LADDER
-	var point: Vector3 = r.bucket.global_position+Vector3.UP
+	var point: Vector3 = Space.point(self,r.bucket)+Vector3.UP
 	if r.rider==pn and point.distance_to(plugs[i].position)<2.26:
 		lamp_bits |= 1<<i
 		latch(pn)

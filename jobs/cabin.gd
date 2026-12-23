@@ -120,7 +120,7 @@ func has_tail() -> bool:
 func door_side(g,i: int) -> int:
 	if g.seat[i]:
 		return 0 if pilot(g)==i else 1
-	return 0 if vehicle.to_local(g.players[i].position).x<0 else 1
+	return 0 if vehicle.to_local(g.players[i].global_position).x<0 else 1
 
 func allow(g,i: int,op: String) -> bool:
 	var inside: bool = g.seat[i]
@@ -205,7 +205,7 @@ func command(g,i: int,op: String) -> bool:
 		"push":
 			# Push along the wheelbase, away from the player. Move in the
 			# physics tick, with normal vehicle collision and inertia.
-			var kick := 1.48 if vehicle.to_local(g.players[i].position).z>=0 else -1.48
+			var kick := 1.48 if vehicle.to_local(g.players[i].global_position).z>=0 else -1.48
 			if rig:
 				rig.speed = kick
 			else:

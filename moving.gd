@@ -28,7 +28,6 @@ var truck_rock := 0.0
 var truck_risk := 0.0
 var last_truck_z := 0.0
 var completed_by := 0
-var elapsed := 0.0
 var warped := 0.0
 var held_exceptions := [-1,-1]
 
@@ -159,7 +158,7 @@ func physics_pause(pause: bool) -> void:
 		guest_view = false
 
 func grip_world(i: int, side: int) -> Vector3:
-	return loads[i].to_global(Vector3(side*Catalog.DATA[i][2].x*0.49,0,0))
+	return Space.point(self,loads[i],Vector3(side*Catalog.DATA[i][2].x*0.49,0,0))
 
 func nearest(p: int, radius := 1.6) -> int:
 	var best := FREE
@@ -182,7 +181,7 @@ func nearest(p: int, radius := 1.6) -> int:
 			if grabbing[1-p]==i:
 				d *= 0.7
 			if d<radius:
-				var ray := PhysicsRayQueryParameters3D.create(wrist,grip_world(i,side),1)
+				var ray := Space.ray(self,wrist,grip_world(i,side),1)
 				if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 					continue
 				best = i
@@ -224,7 +223,7 @@ func available_slot(i: int) -> int:
 		return FREE
 	var mask := used_mask()
 	var space := 1.17
-	var pos := truck.to_local(loads[i].position)
+	var pos := Space.local(self,truck,loads[i].position)
 	if pos.y-Catalog.DATA[i][2].y*0.5 < 0.76:
 		return FREE
 	var large := Catalog.long_load(i)
@@ -281,7 +280,7 @@ func cargo_grab(p: int) -> void:
 		players[p].rotation.y = atan2(dir.x,dir.z)
 	pulling = [false,false]
 	var b := loads[i]
-	grip_side[p] = signi(roundi(b.to_local(players[p].position).x*100))
+	grip_side[p] = signi(roundi(Space.local(self,b,players[p].position).x*100))
 	if grip_side[p]==0:
 		grip_side[p] = SIDES[p]
 	if grabbing[other]==i:
@@ -403,7 +402,7 @@ func carrying_heavy(p: int) -> bool:
 
 func turn_to_load(p: int) -> float:
 	if moving_job() and grabbing[p]>=0 and Catalog.heavy(grabbing[p]):
-		var v := players[p].to_local(grip_world(grabbing[p],grip_side[p]))
+		var v := Space.local(self,players[p],grip_world(grabbing[p],grip_side[p]))
 		return atan2(v.x,v.z)
 	return super.turn_to_load(p)
 
@@ -507,7 +506,7 @@ func catch_in_bed(i: int) -> bool:
 	var b := loads[i]
 	if straps_on or b.position.distance_squared_to(truck.position)>21.0:
 		return false
-	var at := truck.to_local(b.position)
+	var at := Space.local(self,truck,b.position)
 	var bottom: float = at.y-Catalog.DATA[i][2].y*0.5
 	if absf(bottom-0.94)>0.086 or absf(at.x)>1.27 or at.z< -0.22 or at.z>2.48:
 		return false
@@ -579,7 +578,7 @@ func move_tick(dt: float) -> void:
 	var impact := approach if absf(approach)>5.3 and is_zero_approx(speed) else 0.0
 	if absf(v0.length()-absf(speed))>2.5:
 		for k in SIDES:
-			route.hit_glass(truck.to_global(Vector3(0,0,k*2.5)),1.58)
+			route.hit_glass(Space.point(self,truck,Vector3(0,0,k*2.5)),1.58)
 	var accel := truck.basis.inverse()*(-truck.basis.z*speed-v0)/dt
 	var force2 := Vector2(accel.x,accel.z).limit_length(20)
 	truck_rock = move_toward(truck_rock,0,dt*1.7)
@@ -635,7 +634,7 @@ func move_tick(dt: float) -> void:
 		pay_work(completed_by)
 
 func tick(dt: float) -> void:
-	if not finished:
+	if counting_time():
 		elapsed += dt
 	if moving_job():
 		move_tick(dt)

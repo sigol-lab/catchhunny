@@ -1,7 +1,7 @@
 extends "res://jobs/field.gd"
 ## Brush credit comes from tangential travel over the actual finish,
 ## independent of frame rate. Standing still cannot polish a surface.
-const COUNT := 8
+var COUNT := 3
 const EDGES := 16
 const RADIUS := 2.24
 const STROKE := 0.519
@@ -50,6 +50,8 @@ func shade_part(i: int) -> String:
 	return ["b94751","287a71","b88024","356f91","856496","cc6b44","8e5740","92a653"][i]
 
 func setup():
+	if game.legacy_batch:
+		COUNT = 8
 	build_land(54,49,"efc992" if not alt else "d6a97e","town")
 	controls = "F 잡기·문지르기   Q 도구   G 가림·고정   E 높이   R 마감 벗기기   N 지도"
 	pad(Vector3.ZERO,15.4,95,"c38f6a")

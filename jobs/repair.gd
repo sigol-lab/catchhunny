@@ -1,7 +1,7 @@
 extends "res://jobs/field.gd"
 ## No reference solution in the completion check. Traverse actual open
 ## connectors from the valve; both outlets must be wet with no loose end.
-const BAYS := 6
+var BAYS := 3
 const W := 5
 const H := 3
 const TILES := W*H
@@ -74,7 +74,7 @@ func edge(a: int,b: int) -> int:
 	return 1<<[ -W,1,W,-1 ].find(b-a)
 
 func form(i: int,j: int) -> int:
-	var route: Array = ROUTES[(i+(3 if alt else 0))%BAYS]
+	var route: Array = ROUTES[(i+(3 if alt else 0))%ROUTES.size()]
 	var k := route.find(j)
 	var in_port := edge(j,route[k-1]) if k>0 else 8
 	var out_port := edge(j,route[k+1]) if k<TILES-1 else 2
@@ -159,6 +159,8 @@ func tile(i: int,j: int):
 		orb(drips,at(0.31*sin(a),0.29*cos(a),0.57+k*0.121),Vector3(0.179,0.392,0.176),"afeffc")
 
 func setup():
+	if game.legacy_batch:
+		BAYS = 6
 	build_land(31,80,"ccbb99" if alt else "96bbc0","town")
 	controls = "F 받침·밸브   Q 관·압력   G 체결   E 사다리   R 복구   N 지도"
 	for i in BAYS:
@@ -452,14 +454,14 @@ func refresh():
 			droplets[k].rotation.y = game.elapsed*1.56+k
 
 func tally(pn: int) -> String:
-	return "%s   물 %d / 6   이음새 %d / %d    전등 %d / 12"%[label(current(pn)),volume.count(1.0),nuts.count(1),TILES*BAYS,game.work_done-volume.count(1.0)-nuts.count(1)-state.count(STOWED)]
+	return "%s   물 %d / %d   이음새 %d / %d    전등 %d / %d"%[label(current(pn)),volume.count(1.0),BAYS,nuts.count(1),TILES*BAYS,game.work_done-volume.count(1.0)-nuts.count(1)-state.count(STOWED),BAYS*2]
 
 func pack_extra(f: PackedFloat32Array):
 	for i in BAYS:
 		f.append_array([mains[i]+(head[i]<<1)+(lamps[i]<<4),volume[i]])
 	for k in range(0,spin.size(),6):
 		var bits := 0
-		for offset in 6:
+		for offset in mini(6,spin.size()-k):
 			bits |= (spin[k+offset]+nuts[k+offset]*4)<<(offset*3)
 		f.append(bits)
 	f.append_array(climber)
@@ -474,7 +476,7 @@ func restore_extra(f: PackedFloat32Array,k: int):
 		slot[i] = clampi(slot[i],0,1) if state[i]==RESTING else -1
 		k += 2
 	for n in range(0,spin.size(),6):
-		for offset in 6:
+		for offset in mini(6,spin.size()-n):
 			var bits := int(f[k])>>(offset*3)
 			spin[n+offset] = bits&3
 			nuts[n+offset] = (bits>>2)&1

@@ -1,7 +1,7 @@
 extends "res://jobs/field.gd"
 ## Winch length limits the rope, not the distance the car travels per tick.
 ## The front axle, locked rear wheel, lateral guide and deck have distinct roles.
-const COUNT := 9
+var COUNT := 3
 var neutral := PackedInt32Array()
 var brakes := PackedInt32Array()
 var decals := []
@@ -29,6 +29,8 @@ func destination(i: int) -> Vector3:
 	return at(lanes[lane],-38-(2-i/3)*9)
 
 func setup():
+	if game.legacy_batch:
+		COUNT = 9
 	build_land(18,65,"8ab968" if not alt else "e1c08b","meadow" if not alt else "pier")
 	controls = "F 연결·유도   Q 중립   G 잠금   E 승하차   R 복구   N 지도"
 	box(land,at(0,0,0.001),Vector3(31,0.013,128),"acafa1" if alt else "cfac7c",0)
@@ -151,7 +153,7 @@ func unhook(i: int):
 	physical(i)
 
 func lower(i: int,pn: int):
-	var target := winch.to_global(at(0,5.64,dims[i].y*0.5+0.034))
+	var target := Space.point(self,winch,at(0,5.64,dims[i].y*0.5+0.034))
 	if not game.bounds.grow(1.93).has_point(flat(target)):
 		return
 	for n in goods.size():
@@ -169,7 +171,7 @@ func custom(pn: int,key: String) -> bool:
 	var i := nearest_car(pn)
 	if i<0:
 		return false
-	var point := goods[i].to_local(here(pn))
+	var point := Space.local(self,goods[i],here(pn))
 	if key=="strap" and state[i]==CARGO:
 		wheel_lock ^= 1 if point.x<0 else 2
 		latch(pn)
@@ -194,7 +196,7 @@ func custom(pn: int,key: String) -> bool:
 				winch.helper = -1
 			else:
 				winch.helper = pn
-		elif winch.snare<0 and distance(here(pn),eyelets[i].global_position)<1.94:
+		elif winch.snare<0 and distance(here(pn),Space.point(self,eyelets[i]))<1.94:
 			hook(i,pn)
 		return true
 	return false
@@ -235,18 +237,18 @@ func vehicle_tick(r: Rig,dt: float):
 	if j<0 or state[j]!=RESTING:
 		return
 	var car := goods[j]
-	var home := r.to_global(at(0,1.3))
+	var home := Space.point(self,r,at(0,1.3))
 	var forward := home-car.position
 	forward.y = 0
 	var dist := forward.length()
-	var diff := r.to_local(car.position)
+	var diff := Space.local(self,r,car.position)
 	var control_side := r.tilt
 	if r.helper>=0:
 		var helper: int = r.helper
 		if distance(here(helper),car.position)>5.0 or game.seat[helper]:
 			r.helper = -1
 		elif game.acting[helper]:
-			var lead := r.to_local(here(helper))
+			var lead := Space.local(self,r,here(helper))
 			control_side += clampf(lead.x-diff.x,-1,1)*0.48
 	var taut := maxf(0,dist-r.reach)
 	strains = clampf(taut*3.3,0,1)
@@ -260,7 +262,7 @@ func vehicle_tick(r: Rig,dt: float):
 	car.rotation.y = lerp_angle(car.rotation.y,r.rotation.y-control_side*0.38,dt*2.05)
 	car.rotation.z = move_toward(car.rotation.z,0,dt*0.15)
 	car.rotation.x = clampf((diff.z-1.5)*0.113,0,0.24)*clampf((6.0-diff.z)*0.45,0,1)
-	r.tow_pos = eyelets[j].global_position
+	r.tow_pos = Space.point(self,eyelets[j])
 	if diff.z<1.86 and absf(diff.x)<0.41 and absf(wrapf(car.rotation.y-r.rotation.y,-PI,PI))<0.234:
 		mount_item(r,j,0)
 		wheel_lock = 0
@@ -269,7 +271,7 @@ func vehicle_tick(r: Rig,dt: float):
 		r.open = false
 		r.helper = -1
 		r.update_gear()
-		r.tow_pos = eyelets[j].global_position
+		r.tow_pos = Space.point(self,eyelets[j])
 		r.reach = 1.02
 
 func step(dt: float):
@@ -278,7 +280,7 @@ func step(dt: float):
 			goods[k].position.y = move_toward(goods[k].position.y,-1.6,dt*1.32)
 	var i := winch.snare
 	if i>=0 and state[i]==CARGO:
-		winch.tow_pos = eyelets[i].global_position
+		winch.tow_pos = Space.point(self,eyelets[i])
 	else:
 		strains = 0.0 if i<0 else strains
 	for ready in COUNT:
@@ -291,7 +293,7 @@ func step(dt: float):
 		var sz := dims[pending]
 		for x in [-1,1]:
 			for z in [-1,1]:
-				var delta := b.to_global(sz*Vector3(0.5*x,0,0.5*z))-destination(pending)
+				var delta := Space.point(self,b,sz*Vector3(0.5*x,0,0.5*z))-destination(pending)
 				if absf(delta.x)>2.84 or absf(delta.z)>4.02:
 					ok = false
 		tracks[ready] = tracks[ready]+dt if ok and b.linear_velocity.length()<0.14 else 0.0
@@ -315,7 +317,7 @@ func refresh():
 			chocks[i][k].visible = (brakes[i]&(1<<k))!=0
 		var line: Node3D = guide_lines[i]
 		if winch.snare==i and winch.helper>=0:
-			stretch(line,eyelets[i].global_position,here(winch.helper)+Vector3.UP)
+			stretch(line,Space.point(self,eyelets[i]),here(winch.helper)+Vector3.UP)
 		else:
 			line.hide()
 		if stowed:
@@ -326,7 +328,7 @@ func refresh():
 	if winch.snare>=0:
 		if state[winch.snare]==CARGO:
 			goods[winch.snare].transform = slot_pose(winch,0,winch.snare).translated_local(at(0,unsecured*0.79))
-		winch.tow_pos = eyelets[winch.snare].global_position
+		winch.tow_pos = Space.point(self,eyelets[winch.snare])
 		winch.update_gear()
 
 func keys(pn: int) -> String:

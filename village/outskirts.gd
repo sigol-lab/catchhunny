@@ -272,6 +272,8 @@ func supply_yard():
 	board.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	board.double_sided = false
 	board.rotation.y = PI
+	var desk = field.sign_at(depot,Vector3(0,2.461,6.017),"A   ·   장비 대여","21655b",0.0072)
+	desk.visibility_range_end = 27.0
 	field.sign_at(awning,Vector3(0,5.761,6.267),"차량 대여  ·  장비 수령",INK,0.0074)
 	for k in 2:
 		labels.append(field.sign_at(depot,Vector3((k*2-1)*4.891,1.441,-1.716),"",INK,0.0068))

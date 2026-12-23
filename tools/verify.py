@@ -27,6 +27,8 @@ SUITE = {
     "split_shift": (),
     "free_trip": (),
     "independent": (),
+    "two_jobs": (),
+    "parallel_all": (),
     "manifest": (),
     "convoy": (),
     "road_return": (),
@@ -89,6 +91,7 @@ SUITE = {
     "garage": ("--overnight",),
     "restore": ("--restore", "--overnight"),
     "inn": ("--overnight",),
+    "repaint": (),
 }
 
 

@@ -8,7 +8,7 @@ var q: Game.Garage
 var repair := false
 var actors := [0,1]
 var order := [-1,-1]
-var count := 6
+var count := 3
 var label := ""
 var frames := 0
 var failed := false
@@ -316,15 +316,15 @@ func start():
 			await pair(10,-1)
 			await engine()
 			await crush()
-		if visit<5 and q.stage!=visit+1:
+		if visit<2 and q.stage!=visit+1:
 			fail("no next car")
 			return
 		print("Car ",visit+1," progress ",g.work_done," at ",int(g.elapsed))
-	if count==6:
-		if not g.finished or g.work_done!=78 or g.book.data.rows.size()!=1 or g.book.data.cash!=g.Wallet.PAY[g.job]:
+	if count==3:
+		if not g.finished or g.work_done!=39 or g.book.data.rows.size()!=1 or g.book.data.cash!=g.Atlas.payment(g.job,g.elapsed):
 			fail("settlement")
 			return
-		print("PASS full ",g.Wallet.JOBS[g.job]," 72 parts, 6 cars, paid once at ",int(g.elapsed)," s")
+		print("PASS full ",g.Wallet.JOBS[g.job]," 36 parts, 3 cars, paid once at ",int(g.elapsed)," s")
 	if visual:
 		g.get("sound").stop_all()
 		await stop(15)

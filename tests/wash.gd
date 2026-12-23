@@ -1,5 +1,5 @@
 extends SceneTree
-# Full six-car contract with only 2D control vectors and action events.
+# Full three-car contract with only 2D control vectors and action events.
 const Game = preload("res://net/session.gd")
 var g := Game.new()
 var frames := 0
@@ -143,10 +143,10 @@ func run():
 		last_done = g.work_done
 		last_change = frames
 	if g.finished:
-		if g.book.data.cash!=1950 or g.work_done!=144:
+		if g.book.data.cash!=2438 or g.work_done!=72 or g.fleet_index!=2 or g.book.data.rows.size()!=1:
 			quit(1)
 			return
-		print("PASS all 6 vans, 144 spots, 432 passes, payout, %.1f simulated s"%g.elapsed)
+		print("PASS all 3 vans, 72 spots, 216 passes, payout, %.1f simulated s"%g.elapsed)
 		quit()
 	elif frames-last_change>11500 or frames>85000:
 		print("FAIL after ",int(g.elapsed)," at ",car," phase ",phase," stage ",stage," tank ",g.water_level," seat ",g.seat," driver ",g.driver," pos ",g.truck.position," p ",g.players[0].position," ",g.players[1].position)

@@ -1,4 +1,5 @@
 extends Node3D
+const Space = preload("res://jobs/space.gd")
 ## A work site owns all its temporary geometry. The town, dolls and sun stay in the room.
 const RED := "de624b"
 const GOLD := "ffc356"
@@ -225,7 +226,7 @@ func distant_hills(w: float,d: float,cold: bool,rng: RandomNumberGenerator):
 
 func sightline(cam,dt: float) -> void:
 	var eye: Vector3 = cam.position
-	var towards: Vector3 = game.players[game.my].position+Vector3.UP*1.04
+	var towards: Vector3 = game.players[game.my].global_position+Vector3.UP*1.04
 	for row in fade_parts:
 		var n: MeshInstance3D = row[0]
 		if not n.is_visible_in_tree():

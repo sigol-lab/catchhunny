@@ -182,7 +182,7 @@ func end():
 	sync()
 	await advance(12)
 	check(g.finished,"completed")
-	check(g.book.data.rows.size()==1 and g.book.data.cash==g.Wallet.PAY[g.job],"paid exactly once")
+	check(g.book.data.rows.size()==1 and g.book.data.cash==g.Atlas.payment(g.job,g.elapsed),"paid exactly once")
 	check(not g.book.data.get("shifts",{}).has(str(g.job)),"retired save")
 	check(checkpointed,"no checkpoint")
 	if failures==0:

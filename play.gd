@@ -174,14 +174,14 @@ func reset_yard() -> void:
 		punch[i] = 0
 
 func handle_at(s: int) -> Vector3:
-	return sofa.to_global(Vector3(1.16*s,0,0))
+	return Space.point(self,sofa,Vector3(1.16*s,0,0))
 
 func near_truck(i: int) -> bool:
 	# A restoration uses a separate chassis mesh over this body. Only
 	# an unissued or inactive vehicle has no physical layer.
 	if truck.collision_layer==0:
 		return false
-	var pos := truck.to_local(players[i].position)
+	var pos := Space.local(self,truck,players[i].position)
 	return absf(pos.x) < 3.8 and absf(pos.z) < 4.4
 
 func clear_pose(body: CollisionObject3D, pose: Transform3D) -> bool:
@@ -190,7 +190,7 @@ func clear_pose(body: CollisionObject3D, pose: Transform3D) -> bool:
 		if child is CollisionShape3D:
 			var query := PhysicsShapeQueryParameters3D.new()
 			query.shape = child.shape
-			query.transform = pose*child.transform
+			query.transform = global_transform*pose*child.transform
 			query.collision_mask = 1|2|4|8|32
 			query.exclude = [body.get_rid()]
 			if not space.intersect_shape(query,1).is_empty():
@@ -202,12 +202,12 @@ func exit_spot(i: int) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	for z in [1.05,-1.28,2.42,0.0,-2.38,3.32,-3.32]:
 		for side in [SIDES[i],-SIDES[i]]:
-			var exit := truck.to_global(Vector3(2.08*side if absf(z)<3 else 0.71*side,0.02,z))
+			var exit := Space.point(self,truck,Vector3(2.08*side if absf(z)<3 else 0.71*side,0.02,z))
 			if not bounds.grow(-0.42).has_point(Vector2(exit.x,exit.z)):
 				continue
 			if not clear_pose(p,Transform3D(p.basis,exit)):
 				continue
-			var ray := PhysicsRayQueryParameters3D.create(truck.position+Vector3.UP,exit+Vector3.UP,1)
+			var ray := Space.ray(self,truck.position+Vector3.UP,exit+Vector3.UP,1)
 			if space.intersect_ray(ray).is_empty():
 				return exit
 	return Vector3.INF
@@ -216,7 +216,7 @@ func cab_breakable() -> bool:
 	return true
 
 func in_reach(a: Vector3,b: Vector3) -> bool:
-	var sight := PhysicsRayQueryParameters3D.create(a+Vector3.UP*1.18,b+Vector3.UP*1.18,1|2)
+	var sight := Space.ray(self,a+Vector3.UP*1.18,b+Vector3.UP*1.18,1|2)
 	return get_world_3d().direct_space_state.intersect_ray(sight).is_empty()
 
 func in_cab(i: int) -> bool:
@@ -245,7 +245,7 @@ func basic_action(i: int,key: String) -> void:
 				driver = j if in_cab(j) else -1
 				speed = 0
 		elif not seat[i] and (not parked or finished) and near_truck(i) and absf(speed)<0.45:
-			var line := PhysicsRayQueryParameters3D.create(p.position+Vector3.UP,truck.position+Vector3.UP,1)
+			var line := Space.ray(self,p.position+Vector3.UP,truck.position+Vector3.UP,1)
 			if not get_world_3d().direct_space_state.intersect_ray(line).is_empty():
 				return
 			seat[i] = true
@@ -278,7 +278,7 @@ func basic_action(i: int,key: String) -> void:
 	elif key == "punch" and punch[i] <= 0 and not carried[i]:
 		punch[i] = 0.55
 		if cab_breakable():
-			var off := truck.to_local(p.position)
+			var off := Space.local(self,truck,p.position)
 			if absf(off.z+1.18)<0.95 and absf(off.x)<2.69 and not (controls_cab.down & (1<<(0 if off.x<0 else 1))):
 				cab_damage |= 1<<(0 if off.x<0 else 1)
 			elif absf(off.x)<1.34 and off.z< -2.6 and off.z> -3.48:
@@ -316,7 +316,7 @@ func walk(i: int, dt: float) -> void:
 	hit[i] = maxf(0,hit[i]-dt)
 	punch[i] = maxf(0,punch[i]-dt)
 	if seat[i]:
-		p.position = truck.to_global(Vector3(-0.59 if driver==i else 0.59,1.1,seat_z()))
+		p.position = Space.point(self,truck,Vector3(-0.59 if driver==i else 0.59,1.1,seat_z()))
 		return
 	var dir := Vector3(motion[i].x,0,motion[i].y)
 	var pace := walk_speed(i)
@@ -377,7 +377,7 @@ func lift(dt: float) -> void:
 	if pair or carried[0] or carried[1]:
 		rest_time = 0
 		return
-	var at := truck.to_local(sofa.position)
+	var at := Space.local(self,truck,sofa.position)
 	if absf(at.x)<0.29 and absf(at.z-1.05)<1.03 and absf(at.y-1.47)<0.19 and sofa.linear_velocity.length()<0.73 and absf(sofa.basis.x.dot(truck.basis.x))>0.95:
 		rest_time += dt
 		if rest_time>0.28:
@@ -405,7 +405,7 @@ func bumper() -> void:
 	for i in 2:
 		if seat[i] or hit[i]>0 or players[i].collision_layer==0:
 			continue
-		var off := truck.to_local(players[i].position)
+		var off := Space.local(self,truck,players[i].position)
 		if off.y>1.18 or absf(off.x)>1.74 or off.z*heading<2.40 or off.z*heading>2.98:
 			continue
 		var side := signf(off.x) if absf(off.x)>0.05 else float(SIDES[i])
@@ -439,7 +439,7 @@ func steer_truck(dt: float) -> void:
 	controls_cab.advance(speed,dt)
 	var angle := drive_turn(speed,control,dt)
 	truck.rotate_y(angle)
-	if truck.test_move(truck.transform,Vector3.ZERO,null,0.001,true):
+	if truck.test_move(truck.global_transform,Vector3.ZERO,null,0.001,true):
 		truck.rotate_y(-angle)
 	var collision := truck.move_and_collide(-truck.basis.z*speed*dt)
 	if collision:
@@ -472,14 +472,18 @@ func drive(dt: float) -> void:
 		if not belted and not carried[0] and not carried[1] and absf(dist.x)<1.24 and absf(dist.z)<1.03 and absf(dist.y)<0.76 and sofa.linear_velocity.length()<0.4 and sofa.basis.y.y>0.7:
 			hold_time += dt
 			if hold_time>0.55:
-				finished = book.record(collector,-1)
-				save_error = not finished
+				pay_work(collector)
 				hold_time = -3
 				if finished:
 					sofa.freeze = true
-					sync_book()
 		else:
 			hold_time = 0
+
+func pay_work(i: int) -> void:
+	finished = book.record(i,-1)
+	save_error = not finished
+	if finished:
+		sync_book()
 
 func sync_book() -> void:
 	decorate()
@@ -496,7 +500,7 @@ func carrying_heavy(i: int) -> bool:
 func turn_to_load(i: int) -> float:
 	if not carried[i]:
 		return 0
-	var v := players[i].to_local(handle_at(carried[i]))
+	var v := Space.local(self,players[i],handle_at(carried[i]))
 	return atan2(v.x,v.z)
 
 func hand_task(_i: int,_k: int) -> Vector3:
@@ -530,7 +534,7 @@ func vehicle_visuals(dt: float) -> void:
 		pane.visible = not broken
 		if broken and not (last_cab & (1<<i)):
 			for k in 12:
-				var at := pane.to_global(Vector3((k%4-1.5)*0.26,(k/4-1)*0.19,0))
+				var at := Space.point(self,pane,Vector3((k%4-1.5)*0.26,(k/4-1)*0.19,0))
 				var shard := box(self,at,Vector3(0.13,0.17,0.028),"a1e5eb",0.013)
 				glass_fx.append([shard,Vector3(sin(k*2.22)*3,cos(k*1.7)+1.33,sin(k*1.29)*3),0.92])
 	last_cab = cab_damage
@@ -589,7 +593,7 @@ func animate(dt: float) -> void:
 		step_phase[i] = fposmod(step_phase[i]+distance*3.3+stride_gain[i]*dt*2.0,TAU)
 		var cycle: float = step_phase[i]
 		var stride: float = stride_gain[i]
-		var other := players[i].to_local(players[1-i].position)
+		var other := Space.local(self,players[i],players[1-i].position)
 		other.y = 0
 		var reach := other.normalized()
 		var local_move: Vector3 = players[i].basis.inverse()*Vector3(motion[i].x,0,motion[i].y)
@@ -633,7 +637,7 @@ func animate(dt: float) -> void:
 			d.boots[k].position.y = 0.17+maxf(0,sin(cycle)*SIDES[k])*stride*0.14
 			var hand: Node3D = d.hands[k]
 			hand.scale = Vector3.ONE
-			var point := hand.global_position
+			var point := hand.global_position-global_position
 			var task := hand_task(i,k)
 			if carried[i]:
 				point = handle_at(carried[i])+sofa.basis.z*SIDES[k]*float(carried[i])*0.29
@@ -650,11 +654,11 @@ func animate(dt: float) -> void:
 			rig.visible = curved
 			hand.visible = not curved
 			if curved:
-				curve_sleeve(rig,hand.position,rig.to_local(point),SIDES[k],sin(cycle)*stride)
+				curve_sleeve(rig,hand.position,rig.to_local(point+global_position),SIDES[k],sin(cycle)*stride)
 				continue
-			var diff := hand.global_position.direction_to(point)
+			var diff := hand.global_position.direction_to(point+global_position)
 			hand.global_basis = Basis(Quaternion(Vector3.DOWN,diff)) if diff.length()>0.01 else Basis.IDENTITY
-			hand.scale.y = clampf(hand.global_position.distance_to(point)/0.32,1,5.5)
+			hand.scale.y = clampf(hand.global_position.distance_to(point+global_position)/0.32,1,5.5)
 			hand.get_child(1).scale.y = 0.26/hand.scale.y
 		if seat[i]:
 			seated_pose(i,d)

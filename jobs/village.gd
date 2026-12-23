@@ -75,8 +75,46 @@ func finish_roads(dt: float):
 	for r in residents:
 		r.live(town_time(),dt)
 
+func prepare_annex():
+	var shared = game.hub.street()
+	FIRST_KIT = 0
+	HIRES = 0
+	manifest_offset = FIRST+HEADER+RIG_WORDS+2*GOODS_SIZE
+	area = Roads.LIMIT
+	game.bounds = Rect2(-area,2*area)
+	letter.font_names = shared.letter.font_names
+	add_child(scenery)
+	for item_node in [land,ground,avenue,art.belt.depot]:
+		scenery.add_child(item_node)
+	art.belt.depot.add_child(art.belt.awning)
+	art.belt.depot.add_child(art.belt.shelves)
+	art.belt.field = self
+	bind_street(shared)
+	for k in 2:
+		art.belt.labels.append(sign_at(art.belt.depot,at(3.66,4.162,2.22+k*0.55),"", "915242",0.0068))
+		art.belt.labels[k].visibility_range_end = 15
+	var board := sign_at(art.belt.depot,at(3.697,6.017,2.461),"B   ·   장비 대여","a6553a",0.0072)
+	board.visibility_range_end = 27.0
+	var desk := group(at(3.68,6.78,1.364),art.belt.depot)
+	box(desk,Vector3.ZERO,Vector3(2.92,0.199,0.841),"cb6c48",0.075)
+	box(desk,at(0,0,0.21),Vector3(0.63,0.281,0.418),INK)
+	setup_freight()
+	compass = sign_at(self,Vector3.ZERO,"◇","975239",0.0088)
+	compass.visibility_range_end = 0
+	compass.no_depth_test = true
+	compass.hide()
+
+func bind_street(shared):
+	art.belt.closures = shared.art.belt.closures
+	art.belt.fronts = shared.art.belt.fronts
+	art.belt.posts = shared.art.belt.posts
+	art.belt.locate_depot(shared.art.belt.depot_at)
+
 func setup():
 	alt = false
+	if game.hub:
+		prepare_annex()
+		return
 	controls = "F 대화·잡기    E 타기    U 꾸미기    N 지도"
 	game.village.prepare(game)
 	art.build(self)
@@ -137,6 +175,9 @@ func setup():
 	compass.hide()
 
 func leave():
+	if game.hub:
+		super.leave()
+		return
 	if game.my==0 and game.started:
 		var cars := []
 		for r in rigs:
@@ -149,7 +190,7 @@ func redraw_area(before: Array,after: Array):
 	avenue.rebuild(before,after)
 	# Only the host chooses the lot. Guests receive the exact location
 	# with the vehicles, independently of the layout packet ordering.
-	if game.my==0 and ticket<0 and not before and not after:
+	if game.my==0 and not game.roster.busy(game) and not before and not after:
 		art.belt.choose_depot()
 
 func occupied(id: int) -> bool:
@@ -227,6 +268,8 @@ func stand(pn: int):
 	body.position = D.PLAZA-datum+at(game.SIDES[pn],0,0.11)
 
 func custom(pn: int,key: String) -> bool:
+	if game.hub:
+		return freight_action(pn,key)
 	if seated[pn]>=0:
 		if key in ["grab","ride","jump"]:
 			stand(pn)
@@ -259,13 +302,16 @@ func step(dt: float):
 	travel_tick(dt)
 	for r in residents:
 		r.live(town_time(),dt)
+	if game.hub:
+		return
 	for pn in 2:
-		if game.votes[pn]>=0 and game.votes[pn]!=game.Job.VILLAGE and nearby_resident(pn)!=D.resident(game.votes[pn]%100):
+		if game.votes[pn]>=0 and game.votes[pn] not in [game.Job.VILLAGE,game.roster.CLOSE_B] and nearby_resident(pn)!=D.resident(game.votes[pn]%100):
 			game.votes[pn] = -1
 
 func animate(dt: float):
 	super.animate(dt)
-	avenue.spin_now(dt)
+	if not game.hub:
+		avenue.spin_now(dt)
 	var me: int = game.my
 	if game.guest_view and game.my==1:
 		for r in residents:
@@ -273,7 +319,7 @@ func animate(dt: float):
 	update_street()
 	var dest := D.point(path.step)-datum
 	var gap := distance(here(me),dest)
-	compass.visible = game.on_road(me) and not path.route.is_empty() and gap>10.0
+	compass.visible = game.roster.following(game,me) and game.on_road(me) and not path.route.is_empty() and gap>10.0
 	if compass.visible:
 		compass.position = dest+Vector3.UP*4.26
 		compass.text = ("◆ " if path.step==path.destination else "◇ ")+"%d m"%roundi(gap)
@@ -288,7 +334,7 @@ func tally(pn: int) -> String:
 	if freight:
 		return freight
 	var j := nearby_resident(pn)
-	if j>=0 and ticket<0:
+	if j>=0:
 		return D.FOLK[j][0]+"  ·  좌클릭으로 대화"
 	if near_desk(pn):
 		return "공동 차고  ·  좌클릭"
@@ -296,7 +342,7 @@ func tally(pn: int) -> String:
 		return "별밤 오락실  ·  좌클릭"
 	if nearest_rig(pn):
 		return "E  타기"
-	if not find_seat(pn).is_empty():
+	if not game.hub and not find_seat(pn).is_empty():
 		return "좌클릭  앉기"
 	return D.district(here(pn)+datum)
 
@@ -414,6 +460,9 @@ func order(pn: int,key: String):
 	game.village.offer(pn,("A" if bay==0 else "B")+"칸에 "+nameplate+" 준비 완료",true)
 
 func pack_extra(f: PackedFloat32Array):
+	if game.hub:
+		pack_freight(f)
+		return
 	# A walking resident stays within 1.4 m of the doorstep. Two signed
 	# offsets at 1/256 m use 19 bits, inside the state receiver's limit.
 	f.append_array([rigs[Fleet.FIRST].kind+32*rigs[Fleet.FIRST+1].kind,revisions[0],revisions[1],purchases&65535,purchases>>16])
@@ -425,6 +474,10 @@ func pack_extra(f: PackedFloat32Array):
 	pack_freight(f)
 
 func unpack(f: PackedFloat32Array):
+	if game.hub:
+		unpack_freight(f)
+		super.unpack(f)
+		return
 	# Choose the matching machinery before interpreting the rig-specific fields.
 	var k := TRADE_OFFSET
 	var codeword := int(f[k])
@@ -443,6 +496,8 @@ func unpack(f: PackedFloat32Array):
 	super.unpack(f)
 
 func restore_extra(f: PackedFloat32Array,k: int):
+	if game.hub:
+		return
 	k += 5
 	for r in residents:
 		var raw := int(f[k])

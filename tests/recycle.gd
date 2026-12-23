@@ -22,7 +22,7 @@ func run():
 	action(0,"ride")
 	await one(0,at(-5.41,52),0.51,2100)
 	for i in s.STOPS:
-		if i==3:
+		if i==1:
 			save_resume()
 			truck = s.freight
 		var z: float = s.lane(i)

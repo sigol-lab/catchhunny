@@ -1,4 +1,5 @@
 extends "res://jobs/workshop_art.gd"
+const Space = preload("res://jobs/space.gd")
 ## All mechanisms use the existing fourteen-number rig frame. Height, stroke,
 ## yaw, inclination and two auxiliary channels have one meaning per machine.
 const MOBILE := [V.SWEEPER,V.ROLLER,V.DOZER]
@@ -68,7 +69,7 @@ func label() -> String:
 	if not r.operating:
 		return "주행"
 	match r.kind:
-		V.LADDER,V.SKYLIFT: return "작업대  %.1fm"%platform.global_position.y
+		V.LADDER,V.SKYLIFT: return "작업대  %.1fm"%Space.point(site,platform).y
 		V.LOADER: return "버킷 %.1fm"%r.height
 		V.TIPPER: return "덤프  %d°"%roundi(rad_to_deg(r.height))
 		V.MIXER: return "배출  %d%%"%roundi(r.sway.x*100) if r.blade_down else "회전"
@@ -240,14 +241,14 @@ func manual_dig(dt: float,ctrl: Vector2):
 		r.height = clampf(r.height-ctrl.y*dt*1.591,0.349,3.886)
 
 func tip_position() -> Vector3:
-	var center: Vector3 = r.bucket.global_position
+	var center: Vector3 = Space.point(site,r.bucket)
 	match r.kind:
 		V.LOADER,V.DIGGER:
-			return r.bucket.to_global(v(0,0.043,-0.529))
+			return Space.point(site,r.bucket,v(0,0.043,-0.529))
 		V.LOGGER:
 			return center-Y*0.769
 		V.REFUSE:
-			return r.bucket.to_global(Y*0.362)
+			return Space.point(site,r.bucket,Y*0.362)
 	return center
 
 func slot_at(slot: int,j: int) -> Transform3D:
@@ -255,13 +256,13 @@ func slot_at(slot: int,j: int) -> Transform3D:
 	match r.kind:
 		V.TIPPER:
 			var wide: bool = site.dims[j].x>1.38
-			return r.plate.global_transform.translated_local(v(0 if wide else (slot%2-0.5)*1.074,0.158+y,-2.704+slot/2*1.704))
+			return Space.pose(site,r.plate).translated_local(v(0 if wide else (slot%2-0.5)*1.074,0.158+y,-2.704+slot/2*1.704))
 		V.SWEEPER:
-			return r.shell.global_transform.translated_local(v(0,1.28,1.014))
+			return Space.pose(site,r.shell).translated_local(v(0,1.28,1.014))
 		V.LOADER,V.DIGGER:
-			return r.bucket.global_transform.translated_local(v(0,y-0.101,-0.516))
+			return Space.pose(site,r.bucket).translated_local(v(0,y-0.101,-0.516))
 		V.REFUSE:
-			return Transform3D(Basis(Y,r.rotation.y),r.bucket.global_position+Y*y)
+			return Transform3D(Basis(Y,r.rotation.y),Space.point(site,r.bucket)+Y*y)
 		_:
 			return Transform3D(Basis(Y,r.rotation.y+r.yaw_arm),tip_position())
 
@@ -299,7 +300,7 @@ func release_load():
 	for other in site.rigs:
 		if other.kind!=V.TIPPER or other==r or other.height>0.156:
 			continue
-		var where: Vector3 = other.plate.to_local(pos)
+		var where: Vector3 = Space.local(site,other.plate,pos)
 		if absf(where.x)<1.761 and where.z<0.324 and where.z> -3.682 and where.y>0.79:
 			var index: int = site.fit_slot(other,j)
 			if index>=0:
@@ -312,7 +313,7 @@ func empty_bin():
 	for j in site.goods.size():
 		if site.owner_id[j]!=r.machine_id or site.state[j]!=site.CARGO or not site.tool_load(j):
 			continue
-		site.goods[j].position = r.to_global(v((count%3-1)*0.689,0.971,2.814+count/3))
+		site.goods[j].position = Space.point(site,r,v((count%3-1)*0.689,0.971,2.814+count/3))
 		site.loose(j,r.basis.z*1.722)
 		count += 1
 	r.sway.y = 0.9
@@ -320,11 +321,11 @@ func empty_bin():
 func liquid_point(t: float) -> Vector3:
 	var speed: float = r.reach if r.kind==V.FIRE else 1.513
 	var dir: Vector3 = -r.bucket.global_basis.z if r.kind==V.FIRE else r.bucket.global_basis.z
-	return r.bucket.global_position+dir*speed*t-Y*(0.5*PRESSURE*t*t)
+	return Space.point(site,r.bucket)+dir*speed*t-Y*(0.5*PRESSURE*t*t)
 
 func range_time() -> float:
 	var apex: float = -r.bucket.global_basis.z.y*r.reach if r.kind==V.FIRE else r.bucket.global_basis.z.y*1.513
-	return (apex+sqrt(maxf(0.021,apex*apex+2*PRESSURE*r.bucket.global_position.y)))/PRESSURE
+	return (apex+sqrt(maxf(0.021,apex*apex+2*PRESSURE*Space.point(site,r.bucket).y)))/PRESSURE
 
 func position_parts():
 	for leg in r.stands:
@@ -433,7 +434,7 @@ func physics(dt: float):
 				site.compact_load(j,1.0)
 				r.height = 0
 				r.snare = -1
-				site.goods[j].position = r.to_global(v(0,0.887,4.971))
+				site.goods[j].position = Space.point(site,r,v(0,0.887,4.971))
 				site.loose(j,r.basis.z*1.62)
 				site.latch()
 	if r.kind==V.TIPPER and r.height>0.433 and r.open and r.busy<=0:
@@ -441,7 +442,7 @@ func physics(dt: float):
 			if site.owner_id[j]!=r.machine_id or not site.tool_load(j):
 				continue
 			var box: RigidBody3D = site.goods[j]
-			box.position = r.to_global(v((site.slot[j]%2-0.5)*0.971,1.467,3.785))
+			box.position = Space.point(site,r,v((site.slot[j]%2-0.5)*0.971,1.467,3.785))
 			site.loose(j,r.basis.z*(2.112+sin(r.height)*3.172))
 			box.angular_velocity = r.basis.x*1.84
 			r.busy = 0.41
@@ -454,7 +455,7 @@ func physics(dt: float):
 			if site.hand.has(j) or site.state[j] not in [site.RACK,site.LOOSE,site.RESTING]:
 				continue
 			var load: RigidBody3D = site.goods[j]
-			var local: Vector3 = r.bucket.to_local(load.position)
+			var local: Vector3 = Space.local(site,r.bucket,load.position)
 			if r.kind==V.SWEEPER and absf(local.x)<1.983 and absf(local.z)<0.965 and load.mass<=18 and site.cargo_count(r)<7 and site.can_grip(r,j):
 				site.mount_item(r,j,site.cargo_count(r))
 			elif r.kind==V.FIRE and contact.distance_to(load.position)<1.587:

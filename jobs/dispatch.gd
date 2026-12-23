@@ -169,7 +169,7 @@ func tick(dt: float) -> void:
 	if not site:
 		super.tick(dt)
 		return
-	if not finished:
+	if counting_time():
 		elapsed += dt
 	site.tick(dt)
 

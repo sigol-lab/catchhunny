@@ -209,7 +209,7 @@ func clean_and_supply():
 	deliver(0,0)
 	await advance(15)
 	check(s.town_time()>initial+1.04,"town kept running while work ended")
-	check(g.finished and g.book.data.cash==g.Wallet.PAY[2] and g.book.data.rows.size()==1 and g.book.data.rows[0][1]==1,"pay the worker exactly once")
+	check(g.finished and g.book.data.cash==400 and g.book.data.rows.size()==1 and g.book.data.rows[0][1]==1,"pay the worker exactly once")
 	check(not g.book.data.has("visit"),"paid job cannot be resumed after restart")
 	mirror()
 	D.stand(g,0,s.counter()-Vector3.BACK)

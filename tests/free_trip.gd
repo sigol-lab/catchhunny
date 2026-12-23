@@ -39,7 +39,7 @@ func step():
 		g.my = i
 		var send := func(key): g.decide(i,key)
 		if crew[i].step(g,i,DT,send):
-			if not g.finished and g.job==41 and g.site.ticket<0 and g.book.data.cash==360 and g.book.data.rows.size()==1 and crew[1].went_back:
+			if not g.finished and g.job==41 and g.site.ticket<0 and g.book.data.cash==crew[0].earnings and crew[0].earnings>360 and g.book.data.rows.size()==1 and crew[1].went_back:
 				print("PASS first visit, return to depot in a cart, extra vehicle and single sofa payment in %.1fs"%(frame*DT))
 				quit()
 			else:

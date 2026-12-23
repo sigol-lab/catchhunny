@@ -145,7 +145,7 @@ func boom():
 	gondola.rotation.z = atan2(cable[1]-cable[0],12.14)
 	for k in 2:
 		var start := pos+at(6.07*(k*2-1),0,16.27)
-		stretch(wires[k],start,bars[k].global_position+Vector3.UP*0.81)
+		stretch(wires[k],start,Space.point(self,bars[k])+Vector3.UP*0.81)
 		wheels[stage*2+k].rotation.x = cable[k]/0.61
 		lamps[k].material_override = game.paint(RED if absf(cable[0]-cable[1])>1.27 else SEA)
 
@@ -239,7 +239,7 @@ func step(dt: float):
 	for k in 2:
 		if not aboard[k]:
 			continue
-		actor(k).position = gondola.to_global(at(across[k],0.12,0.079))
+		actor(k).position = Space.point(self,gondola,at(across[k],0.12,0.079))
 		actor(k).rotation.y = PI
 		if not game.acting[k]:
 			continue
@@ -286,7 +286,7 @@ func tick(dt: float):
 		boom()
 		for k in 2:
 			if aboard[k]:
-				actor(k).position = gondola.to_global(at(across[k],0.12,0.079))
+				actor(k).position = Space.point(self,gondola,at(across[k],0.12,0.079))
 
 func refresh():
 	boom()
@@ -324,7 +324,7 @@ func refresh():
 		n.position = (pt+grip)*0.5
 		n.scale = Vector3.ONE
 		if n.position.distance_to(pt)>0.01:
-			n.look_at(pt)
+			n.look_at(pt+global_position)
 		n.scale.z = maxf(0.01,pt.distance_to(grip)/1.44)
 
 func tally(pn: int) -> String:

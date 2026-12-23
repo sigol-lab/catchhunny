@@ -30,6 +30,8 @@ func read_frame(book, id: int) -> PackedByteArray:
 	return packet
 
 func refresh(g) -> void:
+	if g.hub:
+		g = g.hub
 	cards.clear()
 	for id in JOBS:
 		var packet := read_frame(g.book,id)
@@ -56,11 +58,28 @@ func receive(data: Dictionary) -> void:
 func outbound(g) -> bool:
 	return g.job==g.Job.VILLAGE and g.site!=null and g.site.ticket>=0
 
+func tidy(next: Dictionary):
+	# An idle village is kept only to locate the partner's car while the
+	# other work site is active. It cannot resurrect a cancelled contract.
+	var a = next.get("outbound")
+	var b = next.get("side",{}).get("outbound") if next.get("side") is Dictionary else null
+	var has_a: bool = next.has("visit") or (a is Dictionary and not a.get("idle",false))
+	var has_b: bool = next.get("side") is Dictionary and (next.side.has("visit") or (b is Dictionary and not b.get("idle",false)))
+	if not has_a and not has_b:
+		next.erase("outbound")
+		next.erase("side")
+	if not next.has("side"):
+		next.erase("crew")
+
 func remove_outbound(g) -> bool:
-	if not g.book.data.has("outbound"):
+	if not (g.book.data.get("side",{}) if g.hub else g.book.data).has("outbound"):
 		return true
 	var next: Dictionary = g.book.data.duplicate(true)
-	next.erase("outbound")
+	if g.hub:
+		next.erase("side")
+	else:
+		next.erase("outbound")
+	tidy(next)
 	problem = not g.book.save(next)
 	return not problem
 
@@ -90,7 +109,7 @@ func restore_visit(g,row: Dictionary) -> bool:
 	var start: int = s.TRADE_OFFSET-s.FIRST
 	var model := int(fields[start])
 	var garage: Array = g.book.data.get("garage",s.Fleet.INITIAL)
-	if row.get("layout")!=g.village.layout.rev or garage!=[int(fields[start+3])+65536*int(fields[start+4]),model&31,(model>>5)&31]:
+	if not g.hub and (row.get("layout")!=g.village.layout.rev or garage!=[int(fields[start+3])+65536*int(fields[start+4]),model&31,(model>>5)&31]):
 		return false
 	s.new_ticket(ticket)
 	s.ready_for_work = true
@@ -121,13 +140,37 @@ func restore_visit(g,row: Dictionary) -> bool:
 	return true
 
 func restore_outbound(g) -> bool:
-	# This state is separate from any previously suspended job. It must
-	# never rewind a shared purchase or replace a completed contract.
 	if g.my!=0 or g.job!=g.Job.VILLAGE or not g.site:
 		return false
-	if g.book.data.get("visit") is Dictionary and restore_visit(g,g.book.data.visit):
+	var data: Dictionary = g.book.data
+	var ok := restore_slot(g,data)
+	if not data.get("side") is Dictionary:
+		return ok
+	var b = g.roster.ensure(g)
+	if not b or not restore_slot(b,data.side):
+		g.roster.clear(g)
+		return ok
+	if g.street().ticket>=0 and g.street().job_id()==b.street().job_id():
+		g.roster.clear(g)
+		return ok
+	g.roster.align(g)
+	var roles = data.get("crew",0)
+	var mask := (int(roles)&3) if roles is float or roles is int else 0
+	for p in 2:
+		var use: bool = b.seat[p] or b.holding_work(p) or (not g.seat[p] and not g.holding_work(p) and bool(mask&(1<<p)))
+		g.roster.side[p] = use
+		if not ok or use:
+			g.roster.copy_body(b,g,p)
+		else:
+			g.roster.copy_body(g,b,p)
+		g.roster.pins[p] = b.street().job_id() if use else g.street().job_id()
+	g.roster.show_crew(g)
+	return true
+
+func restore_slot(g,data: Dictionary) -> bool:
+	if data.get("visit") is Dictionary and restore_visit(g,data.visit):
 		return true
-	var row = g.book.data.get("outbound")
+	var row = data.get("outbound")
 	if not row is Dictionary or row.get("format")!=TRAVEL_VERSION:
 		return false
 	var raw = row.get("frame")
@@ -139,21 +182,21 @@ func restore_outbound(g) -> bool:
 		if not is_finite(v) or absf(v)>1000000:
 			return false
 	var ticket := int(f[s.manifest_offset])
-	if ticket<0 or ticket>=150 or not s.Roads.LOTS.has(ticket%RESUME) or (ticket>=RESUME and read_frame(g.book,ticket%RESUME).is_empty()):
+	var idle: bool = ticket== -1 and row.get("idle",false)==true and g.book.data.get("side") is Dictionary
+	if not idle and (ticket<0 or ticket>=150 or not s.Roads.LOTS.has(ticket%RESUME) or (ticket>=RESUME and read_frame(g.book,ticket%RESUME).is_empty())):
 		return false
 	if f[46]!=g.Job.VILLAGE or f[34]!=0 or int(f[44])&g.Visit.STREET_BIT:
 		return false
 	for i in range(0,28,7):
 		if not is_equal_approx(Quaternion(f[i+3],f[i+4],f[i+5],f[i+6]).length_squared(),1.0):
 			return false
-	var fleet: Array = g.book.data.get("garage",s.Fleet.INITIAL)
-	var start: int = s.TRADE_OFFSET
-	var model := int(f[start])
-	if row.get("layout")!=g.village.layout.rev or fleet!=[int(f[start+3])+65536*int(f[start+4]),model&31,(model>>5)&31]:
-		# A more recent transaction can survive a power outage before the
-		# next travel save. Keep the invitation and the up-to-date town.
-		s.new_ticket(ticket)
-		return true
+	if not g.hub:
+		var fleet: Array = g.book.data.get("garage",s.Fleet.INITIAL)
+		var start: int = s.TRADE_OFFSET
+		var model := int(f[start])
+		if row.get("layout")!=g.village.layout.rev or fleet!=[int(f[start+3])+65536*int(f[start+4]),model&31,(model>>5)&31]:
+			s.new_ticket(ticket)
+			return true
 	f[47] = g.round_id
 	s.snap = true
 	g.target.clear()
@@ -170,7 +213,7 @@ func restore_outbound(g) -> bool:
 	return true
 
 func advance(g,dt: float) -> void:
-	if not g.started or g.my!=0 or g.finished or (g.job not in JOBS and not outbound(g) and not g.street_plot):
+	if not g.started or g.my!=0 or ((g.finished or (g.job not in JOBS and not outbound(g) and not g.street_plot)) and not g.roster.busy(g)):
 		return
 	clock += dt
 	if clock>=PERIOD:
@@ -180,26 +223,47 @@ func store_visit(g,next: Dictionary,raw: String,revision: int):
 	var town: String = g.visit.street_frame(g).to_byte_array().hex_encode()
 	next.visit = {"format":TRAVEL_VERSION,"job":g.job,"collector":g.collector,"work":raw,"town":town,"check":(raw+town).sha256_text(),"layout":revision}
 
-func save_current(g,closing:=false) -> bool:
-	clock = 0
-	if not g.started or g.my!=0 or g.finished:
-		return true
+func capture(g,dest: Dictionary,next: Dictionary,closing: bool,paired: bool) -> void:
+	dest.erase("outbound")
+	dest.erase("visit")
+	if g.finished:
+		return
 	var trip := outbound(g)
 	var live: bool = g.street_plot and g.parked_town!=null
-	if not trip and not live and (g.job not in JOBS or g.elapsed<0.02):
-		return true
+	var idle: bool = paired and not trip and g.job==g.Job.VILLAGE
+	if not trip and not live and not idle and (g.job not in JOBS or g.elapsed<0.02):
+		return
 	var raw: String = g.encode_state().hex_encode()
-	var next: Dictionary = g.book.data.duplicate(true)
-	if trip:
-		next.outbound = {"format":TRAVEL_VERSION,"frame":raw,"check":raw.sha256_text(),"layout":g.village.layout.rev}
+	if trip or idle:
+		dest.outbound = {"format":TRAVEL_VERSION,"frame":raw,"check":raw.sha256_text(),"layout":g.village.layout.rev,"idle":idle}
 	if live and not closing:
-		store_visit(g,next,raw,g.village.layout.rev)
-	else:
-		next.erase("visit")
+		store_visit(g,dest,raw,g.village.layout.rev)
 	if not trip and g.job in JOBS:
 		if not next.get("shifts") is Dictionary:
 			next.shifts = {}
 		next.shifts[str(g.job)] = {"format":VERSION,"frame":raw,"check":raw.sha256_text()}
+
+func save_current(g,closing:=false) -> bool:
+	clock = 0
+	if not g.started or g.my!=0:
+		return true
+	var main = g.hub if g.hub else g
+	var b = main.roster.second
+	var paired: bool = b!=null and main.roster.busy(main)
+	if not paired and (g.finished or (not outbound(g) and not g.street_plot and (g.job not in JOBS or g.elapsed<0.02))):
+		return true
+	var next: Dictionary = g.book.data.duplicate(true)
+	capture(main,next,next,closing and main==g,paired)
+	if paired:
+		next.side = {}
+		capture(b,next.side,next,closing and g==b,true)
+		next.crew = int(main.roster.side[0])+2*int(main.roster.side[1])
+		if next.side.is_empty():
+			next.erase("side")
+	else:
+		next.erase("side")
+		next.erase("crew")
+	tidy(next)
 	problem = not g.book.save(next)
 	return not problem
 
@@ -215,13 +279,17 @@ func agree(g, choice: int) -> void:
 	if id!=g.job and not departure and not save_current(g,true):
 		g.votes = [-1,-1]
 		return
-	# Remove a replaced shift only after both players explicitly choose fresh.
+	# Keep the old shift until the crew actually enters on a fresh ticket.
 	var replace: bool = not resume and id in JOBS and g.book.data.get("shifts") is Dictionary and g.book.data.shifts.has(str(id))
 	if departure or replace:
 		var next: Dictionary = g.book.data.duplicate(true)
-		next.erase("outbound")
+		if g.hub:
+			next.erase("side")
+		else:
+			next.erase("outbound")
 		if replace:
 			next.shifts.erase(str(id))
+		tidy(next)
 		problem = not g.book.save(next)
 		if problem:
 			g.votes = [-1,-1]
@@ -241,7 +309,7 @@ func agree(g, choice: int) -> void:
 			g.visit.resume_at_gate(g)
 	else:
 		g.configure_work(id,false)
-	if g.street_plot:
+	if g.street_plot or g.roster.busy(g):
 		save_current(g)
 	refresh(g)
 

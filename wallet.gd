@@ -63,12 +63,13 @@ func load_book() -> void:
 			data.owned[i] = int(data.owned[i])
 		return
 
-func record(who: int, item: int, job := 0) -> bool:
+func record(who: int, item: int, job := 0, seconds := -1.0) -> bool:
 	if not writable or item < -1 or item >= ITEMS.size():
 		return false
 	if job < 0 or job >= JOBS.size() or (item<0 and PAY[job]==0):
 		return false
-	var change: int = PAY[job] if item == -1 else -COST[item]
+	var extra: int = Atlas.bonus(job,seconds) if item<0 else 0
+	var change: int = PAY[job]+extra if item == -1 else -COST[item]
 	if item >= 0 and (item in data.owned or data.cash + change < 0):
 		return false
 	var next := data.duplicate(true)
@@ -79,9 +80,11 @@ func record(who: int, item: int, job := 0) -> bool:
 		next.shifts.erase(str(job))
 	if item<0 and next.get("visit") is Dictionary and next.visit.get("job")==job:
 		next.erase("visit")
+	if item<0 and next.get("side") is Dictionary and next.side.get("visit") is Dictionary and next.side.visit.get("job")==job:
+		next.erase("side")
 	next.cash += change
 	next.rows.push_front([Time.get_datetime_string_from_system(false,true),who,
-		JOBS[job] if item < 0 else ITEMS[item],change,next.cash])
+		(JOBS[job]+(" · 빠른 완료 +%d"%extra if extra else "")) if item < 0 else ITEMS[item],change,next.cash])
 	return save(next)
 
 func save(next: Dictionary) -> bool:

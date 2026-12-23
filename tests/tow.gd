@@ -38,7 +38,7 @@ func run():
 		await one(1,start+at(2.61,-3.02))
 		g.acting[0] = true
 		await advance(117)
-		if i==3:
+		if i==1:
 			save_resume()
 			r = s.winch
 			car = s.goods[i]

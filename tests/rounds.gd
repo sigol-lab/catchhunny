@@ -183,7 +183,7 @@ func run():
 		check(g.work_done==19 and not g.finished and g.book.data.cash==0,"early pay or inaccessible marker")
 	if frames==360:
 		copy_state()
-		check(g.work_done==20 and g.finished and g.book.data.cash==2100 and g.book.data.rows.size()==1,"pay once")
+		check(g.work_done==20 and g.finished and g.book.data.cash==2625 and g.book.data.rows.size()==1,"pay once")
 		if errors==0:
 			print("PASS all scenes, cargo, window, loading, 19/20, 20/20 and shared payout")
 		else:

@@ -2,6 +2,7 @@ extends "res://moving.gd"
 
 # The truck is driven onto the pad and handed back at the gate. Soap, friction
 # and a clean-water jet change the surface. Progress is never based on waiting.
+const VAN_COUNT := 3
 const FLEET := ["사과 과수원","우유 배달부","가을 호박밭","마을 꽃집","빵집 봉봉","언덕 우체국"]
 const LIVERY := ["d55248","6aadd0","ef992d","d17796","a17752","58a783"]
 const TOOLS := ["거품총","솔","물총"]
@@ -110,9 +111,16 @@ func decorate() -> void:
 	super.decorate()
 	if job==Job.BIG_WASH and van_tops.size()==FLEET.size():
 		for m in truck_parts:
-			m.material_override = paint(LIVERY[fleet_index])
+			m.material_override = paint(LIVERY[van_style()])
 		for j in FLEET.size():
-			van_tops[j].visible = j==fleet_index
+			van_tops[j].visible = j==van_style()
+
+func van_style() -> int:
+	return (fleet_index+VAN_COUNT*int(second_fleet))%FLEET.size()
+
+func van_count() -> int:
+	# An older save may already be on its fourth or later vehicle.
+	return maxi(VAN_COUNT,fleet_index+1)
 
 func next_van(i: int) -> void:
 	fleet_index = i
@@ -168,7 +176,7 @@ func water_gun_visible(i: int) -> bool:
 func pad_target(p: int) -> int:
 	var best := INF
 	var chosen := -1
-	var pos := truck.to_local(players[p].position+Vector3.UP*1.04)
+	var pos := Space.local(self,truck,players[p].position+Vector3.UP*1.04)
 	var close: bool = nozzle[p]==1
 	for k in spots.size():
 		var spot: Dictionary = spots[k]
@@ -212,7 +220,7 @@ func wash_vans(dt: float) -> void:
 			water_level[p] = maxf(0,water_level[p]-dt/(45.0 if fitted(34) else 30.0))
 		if target_index>=0:
 			var spot: Dictionary = spots[target_index]
-			var dir := worker.position.direction_to(truck.to_global(spot.p))
+			var dir := worker.position.direction_to(Space.point(self,truck,spot.p))
 			worker.rotation.y = atan2(dir.x,dir.z)
 			var rate := dt*(0.87 if nozzle[p]==0 else 0.93)*(1.17 if fitted(30) else 1.0)
 			if nozzle[p]==1:
@@ -228,10 +236,10 @@ func wash_vans(dt: float) -> void:
 			var line := worker.basis.z
 			impulses[p] -= line*dt*(4.1 if fitted(30) else 2.75)
 			var gap := players[1-p].position-worker.position
-			if not seat[1-p] and gap.length()<3.55 and gap.normalized().dot(line)>0.90 and (target_index<0 or gap.length()<worker.position.distance_to(truck.to_global(spots[target_index].p))):
+			if not seat[1-p] and gap.length()<3.55 and gap.normalized().dot(line)>0.90 and (target_index<0 or gap.length()<worker.position.distance_to(Space.point(self,truck,spots[target_index].p))):
 				impulses[1-p] += line*dt*21
 	if not finished and van_complete() and truck.position.distance_to(HANDOVER)<2.0 and absf(speed)<0.16 and driver>=0:
-		if fleet_index+1==FLEET.size():
+		if fleet_index+1>=van_count():
 			pay_work(driver)
 		else:
 			next_van(fleet_index+1)
@@ -254,15 +262,15 @@ func animate(dt: float) -> void:
 		brush.transform = body.transform
 		brush.position = body.position+Vector3.UP*0.95+body.basis.z*0.31
 		if aiming[p]>=0 and acting[p]:
-			var aim := truck.to_global(spots[aiming[p]].p)
+			var aim := Space.point(self,truck,spots[aiming[p]].p)
 			if brush.position.distance_squared_to(aim)>0.01:
-				brush.look_at(aim,Vector3.UP,true)
+				brush.look_at(aim+global_position,Vector3.UP,true)
 				brush.scale.z = maxf(0.43,brush.position.distance_to(aim)/0.9)
 
 func tick(dt: float) -> void:
 	if job!=Job.BIG_WASH:
 		super.tick(dt)
 		return
-	if not finished:
+	if counting_time():
 		elapsed += dt
 	wash_vans(dt)

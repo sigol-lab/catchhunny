@@ -1,4 +1,5 @@
 extends Node3D
+const Space = preload("res://jobs/space.gd")
 const Catalog = preload("res://furniture.gd")
 const Screens = preload("res://jobs/dividers.gd")
 const Hillside = preload("res://jobs/hillside.gd")
@@ -200,7 +201,7 @@ func sightline(camera: Camera3D) -> void:
 	var points: Array[Vector3] = []
 	for i in 2:
 		var person: Vector3 = g.players[i].position
-		if g.seat[i] or person.distance_to(camera.position)>14.4:
+		if g.seat[i] or person.distance_to((camera.position-global_position))>14.4:
 			continue
 		points.append(person+Vector3.UP*0.44)
 		points.append(person+Vector3.UP*1.34)
@@ -211,11 +212,11 @@ func sightline(camera: Camera3D) -> void:
 		screens.sightline(camera,points)
 	for item in cutaways:
 		var block: AABB = item[1]
-		if block.get_center().distance_squared_to(camera.position)>420:
+		if block.get_center().distance_squared_to((camera.position-global_position))>420:
 			continue
 		var fade := false
 		for point in points:
-			if block.intersects_segment(camera.position,point)!=null:
+			if block.intersects_segment((camera.position-global_position),point)!=null:
 				fade = true
 				break
 		if item[4]!=fade:
@@ -334,7 +335,7 @@ func hit_glass(pos: Vector3, reach: float) -> bool:
 	for i in panels.size():
 		if shattered & (1<<i):
 			continue
-		var gap := panels[i].to_local(pos)
+		var gap := Space.local(self,panels[i],pos)
 		if absf(gap.x)<reach and absf(gap.z)<1.17 and gap.y<2.2 and gap.y> -0.82:
 			set_glass(shattered|(1<<i),true)
 			return true
@@ -345,7 +346,7 @@ func set_glass(bits: int, effects: bool) -> void:
 		var pane := panels[i]
 		if effects and (bits & (1<<i)) and not (shattered & (1<<i)):
 			for k in 16:
-				var p := pane.to_global(Vector3(0,0.3+0.45*(k/4),-0.84+0.56*(k%4)))
+				var p := Space.point(self,pane,Vector3(0,0.3+0.45*(k/4),-0.84+0.56*(k%4)))
 				var piece: Node3D = g.box(self,p,Vector3(0.05,0.28,0.21),"a5e1e5")
 				var velocity := Vector3(sin(k*3.73)*2.7,1.35+cos(k*2.17),sin(k*1.1))
 				fragments.append([piece,velocity,0.95])

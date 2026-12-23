@@ -236,11 +236,11 @@ func stream_span(r: Rig,t: float) -> float:
 	if i<0:
 		return t
 	var v := -r.bucket.global_basis.z*r.reach
-	var d: Vector3 = vents[i-FIRES].position-r.bucket.global_position
+	var d: Vector3 = vents[i-FIRES].position-Space.point(self,r.bucket)
 	return flat(d).dot(flat(v))/maxf(0.0001,flat(v).length_squared())
 
 func vent_hit(r: Rig) -> int:
-	var nozzle_pos := r.bucket.global_position
+	var nozzle_pos := Space.point(self,r.bucket)
 	var v := -r.bucket.global_basis.z*r.reach
 	var length := flat(v).length_squared()
 	var flight: float = r.tool.range_time()
@@ -343,7 +343,7 @@ func refresh():
 		var source := supply(r)
 		hoses[k].visible = source>=0 and r.operating
 		if hoses[k].visible:
-			stretch(hoses[k],pump(source)+Vector3.UP*0.746,r.to_global(at(0,1.837,1.178)))
+			stretch(hoses[k],pump(source)+Vector3.UP*0.746,Space.point(self,r,at(0,1.837,1.178)))
 	for j in FIRES:
 		var fan: Node3D = rotors[j]
 		var cooled := spray_time[j+FIRES]>=1
