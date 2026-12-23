@@ -118,6 +118,9 @@ func cuddle(s):
 				# The pet never reserves the human passenger slot.
 				seat = car.global_transform*Transform3D(Basis(Vector3.UP,PI),Vector3(0.59,0.86,unit.seat_z())) if truck else car.seat_frame(1-p)
 				offset = Vector3(0,0.26,0.09)
+				if not truck and car.pickup:
+					seat = car.pickup.part("pet_seat").global_transform*Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)
+					offset = Vector3.ZERO
 				yaw = 0.16
 				size = 0.92
 			else:

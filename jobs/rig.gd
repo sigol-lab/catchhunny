@@ -109,6 +109,8 @@ func mounted(pn: int) -> bool:
 	return pn==pilot or pn==rider
 
 func seat_frame(pn: int) -> Transform3D:
+	if pickup:
+		return pickup.chairs[0 if pn==pilot else 1].global_transform*Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)
 	if tool and tool.platform and (operating or tool.raised()) and pn==rider:
 		return tool.platform.global_transform.translated_local(Vector3.UP*0.105)
 	var pos := p(offset(pn==pilot),spec[6],spec[5])
@@ -135,6 +137,11 @@ func exit_place(pn: int) -> Vector3:
 	var g = site.game
 	var side := -1.0 if pn==pilot else 1.0
 	var v: float = spec[1]*0.5
+	if pickup:
+		var door: Node3D = pickup.part("exit_L" if pn==pilot else "exit_R")
+		var dest := Space.point(site,door)
+		if g.bounds.grow(-0.54).has_point(site.flat(dest)) and (g.seat[1-pn] or site.distance(dest,g.players[1-pn].position)>=0.93) and g.clear_pose(g.players[pn],Transform3D(Basis.IDENTITY,dest)) and site.clear_path(position,dest):
+			return dest
 	for offset_z in [float(spec[5]),0.0,v*0.72,-v*0.72,v+0.76,-v-0.76]:
 		for k in [side,-side]:
 			var spot: Vector3 = Space.point(site,self,p(k*(spec[0]*0.5+0.82 if absf(offset_z)<=v else 0.29),0.04,offset_z))
@@ -368,7 +375,7 @@ func steer(dt: float,stick: Vector2):
 		var bump := move_and_collide(vector)
 		if bump:
 			controls_cab.impact(speed)
-			if absf(speed)>5.2 and glass.size()>=4:
+			if absf(speed)>5.2 and (glass.size()>=4 or (pickup and speed>0)):
 				broken |= 4 if speed>0 else 8
 			bounce = minf(0.29,absf(speed)*0.051)
 			speed = -speed*0.11
@@ -415,6 +422,9 @@ func tick(dt: float):
 		steer(dt,Vector2.ZERO)
 	else:
 		steer(dt,controls)
+	if pickup:
+		tail.rotation.x = move_toward(tail.rotation.x,PI*0.49 if open else 0.0,dt*3.4)
+		pickup.sync(self)
 	if kind==CRANE:
 		var old_hook := hoist.global_position
 		update_gear()
@@ -466,7 +476,8 @@ func update_gear():
 		VAN:
 			tail.position.y = -0.86 if open else 0.0
 		MINI,PICKUP,CART:
-			tail.rotation.x = PI*0.49 if open else 0.0
+			if not pickup:
+				tail.rotation.x = PI*0.49 if open else 0.0
 			if kind==MINI:
 				head.rotation.x = PI*0.49 if open else 0.0
 		TRACTOR:
@@ -513,6 +524,10 @@ func animate(dt: float):
 	shell.rotation.z = lerpf(shell.rotation.z,roll,1.0-exp(-dt*7))
 	shell.position.y = rise
 	shell.rotation.x = lerpf(shell.rotation.x,clampf(surge*0.0029,-0.043,0.043),1.0-exp(-dt*8))
+	if pickup:
+		if site.game.guest_view:
+			tail.rotation.x = move_toward(tail.rotation.x,PI*0.49 if open else 0.0,dt*3.4)
+		pickup.sync(self)
 	if tool:
 		tool.visual(dt)
 	chip.visible = not mounted(site.game.my) and (site.code!="village" or site.distance(position,site.here(site.game.my))<3.45)

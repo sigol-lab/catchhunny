@@ -41,6 +41,7 @@ SUITE = {
     "poses": (),
     "critters": (),
     "tumble": (),
+    "pickup": (),
     "memories": (),
     "expansion": (),
     "dividers": (),

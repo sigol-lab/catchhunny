@@ -362,7 +362,7 @@ func seat_pose(pn: int,d: Dictionary):
 	if not r:
 		return
 	var standing := r.kind==Rig.SKATE or (r.kind in [Rig.LADDER,Rig.SKYLIFT] and (r.operating or r.tool.raised()) and r.rider==pn)
-	d.root.global_transform = r.seat_frame(pn).scaled_local(Vector3.ONE*(0.91 if standing else 0.757))
+	d.root.global_transform = r.seat_frame(pn).scaled_local(Vector3.ONE*(0.91 if standing else 0.68 if r.pickup else 0.757))
 	d.head.rotation = Vector3(0.056*sin(game.clock_time*7),0.16*r.wheel_input,0.0)
 	for k in 2:
 		var arm: Node3D = d.hands[k]

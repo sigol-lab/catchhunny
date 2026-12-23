@@ -7,7 +7,7 @@ const NAMES := ["경차","픽업트럭","이삿짐 트럭","지게차","굴삭�
 # width, length, speed, acceleration, steering, seat z, seat floor, cargo count
 const DATA := [
 	[2.10,3.36,8.8,5.8,0.64,-0.24,0.52,3],
-	[2.74,5.26,8.0,5.0,0.43,-1.25,0.81,4],
+	[2.34,5.18,8.0,5.0,0.43,0.143,1.313,4],
 	[2.92,6.55,6.9,3.85,0.32,-2.02,0.98,6],
 	[1.94,2.72,4.2,4.1,0.78,0.09,0.73,1],
 	[2.68,3.22,2.28,2.7,0.86,-0.06,1.17,0],
@@ -44,6 +44,7 @@ var kind := 0
 var tone := ""
 var spec: Array
 var shell := Node3D.new()
+var pickup
 var under := Node3D.new()
 var glass := []
 var controls_cab := preload("res://jobs/cabin.gd").new()
@@ -426,7 +427,12 @@ func build(where,model: int,origin: Vector3,yaw: float):
 	add_child(under)
 	add_child(shell)
 	var high := 0.77 if kind in [SKATE,MOWER,TROLLEY] else 1.44
-	site.game.solid(self,p(0,0.22+high*0.5,0),p(spec[0]-0.04,high,spec[1]-0.04))
+	if kind==PICKUP:
+		pickup = preload("res://jobs/pickup.gd").new()
+		if not pickup.build(self):
+			pickup = null
+	if not pickup:
+		site.game.solid(self,p(0,0.22+high*0.5,0),p(spec[0]-0.04,high,spec[1]-0.04))
 	match kind:
 		FORK,DIGGER,CRANE:
 			industrial()
@@ -439,7 +445,8 @@ func build(where,model: int,origin: Vector3,yaw: float):
 		SKYLIFT,LOADER,ROLLER,DOZER:
 			pass
 		_:
-			road_body()
+			if not pickup:
+				road_body()
 	mode_light = site.group(p(0,2.21 if kind==SKATE else 2.94,0),shell)
 	chip = site.sign_at(mode_light,Vector3.ZERO,NAMES[kind],INK,0.0066)
 	if kind in [FORK,DIGGER,CRANE,TOW,TRACTOR] or kind>=LADDER:

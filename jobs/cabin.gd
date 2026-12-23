@@ -230,12 +230,13 @@ func fit(g,body: Node3D,model,root: Node3D,width: float,length: float,h: float,t
 	beam.hide()
 	if doors.is_empty():
 		return
-	hood = g.group(root,Vector3(0,h+0.65,-length*0.5+0.661))
-	var lid = g.box(hood,Vector3(0,0,-0.298),Vector3(width*0.74,0.089,0.61),tone,0.042)
-	if not rig:
-		g.truck_parts.append(lid)
-	for j in 3:
-		g.box(hood,Vector3(width*0.21,0.045,-0.214-j*0.095),Vector3(0.33,0.023,0.051),"55606a",0.01)
+	if not hood:
+		hood = g.group(root,Vector3(0,h+0.65,-length*0.5+0.661))
+		var lid = g.box(hood,Vector3(0,0,-0.298),Vector3(width*0.74,0.089,0.61),tone,0.042)
+		if not rig:
+			g.truck_parts.append(lid)
+		for j in 3:
+			g.box(hood,Vector3(width*0.21,0.045,-0.214-j*0.095),Vector3(0.33,0.023,0.051),"55606a",0.01)
 	jack = g.group(root,Vector3(-width/2-0.11,0,0))
 	g.box(jack,Vector3(0,0.07,0),Vector3(0.52,0.111,0.68),"503746")
 	for s in [-1,1]:
@@ -264,7 +265,8 @@ func animate(dt: float,occupied: bool,on: bool,horn: float):
 		pivot.rotation.y = move_toward(pivot.rotation.y,1.143*s if hinge&(1<<k) else 0.0,dt*3.69)
 		var pane: Node3D = windows[k]
 		pane.scale.y = move_toward(pane.scale.y,0.021 if down&(1<<k) else 1.0,dt*1.76)
-		pane.position.y = 0.592+0.405*pane.scale.y
+		if not (rig and rig.pickup):
+			pane.position.y = 0.592+0.405*pane.scale.y
 	for arm in wipers:
 		var phase := fmod(timer,3.51) if wipe==1 else timer
 		var arc := absf(sin(phase*3.22)) if wipe==2 or (wipe==1 and phase<PI/3.22) else 0.0

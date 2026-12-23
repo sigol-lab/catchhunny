@@ -12,6 +12,7 @@ const RESTING := 6
 const GOODS_SIZE := 6
 var rigs: Array[Rig] = []
 var vehicle_parts := {}
+var settling := {}
 var goods: Array[RigidBody3D] = []
 var dims: Array[Vector3] = []
 var start_pose: Array[Transform3D] = []
@@ -124,6 +125,7 @@ func physical(j: int):
 	lines[j].visible = state[j]==CARGO
 
 func pin(j: int,mode: int,t: Transform3D):
+	settling.erase(j)
 	for pn in 2:
 		if hand[pn]==j:
 			unhold(pn)
@@ -169,7 +171,7 @@ func nearest(pn: int) -> int:
 	var best := 1.71
 	var found := -1
 	for j in goods.size():
-		if not can_carry(pn,j) or (hand[1-pn]==j and not heavy(j)):
+		if settling.has(j) or not can_carry(pn,j) or (hand[1-pn]==j and not heavy(j)):
 			continue
 		if state[j]==CARGO and absf(rigs[owner_id[j]].speed)>0.44:
 			continue
@@ -313,6 +315,8 @@ func traction(_r: Rig) -> float:
 	return 1.0
 
 func slot_pose(r: Rig,idx: int,j: int) -> Transform3D:
+	if r.pickup and idx in [0,1,2,3]:
+		return r.pickup.slot_at(r,idx,dims[j])
 	if r.kind==Rig.DIGGER or r.kind>=Rig.LADDER:
 		return r.tool.slot_at(idx,j)
 	var base := Space.pose(self,r)
@@ -343,6 +347,8 @@ func slot_pose(r: Rig,idx: int,j: int) -> Transform3D:
 	return base.translated_local(off)
 
 func fit_slot(r: Rig,j: int) -> int:
+	if r.pickup:
+		return r.pickup.fit(r,j)
 	if r.kind==Rig.TIPPER and r.height>0.144:
 		return -1
 	var capacity: int = r.spec[7]
@@ -379,7 +385,11 @@ func fit_slot(r: Rig,j: int) -> int:
 	return -1
 
 func mount_item(r: Rig,j: int,index: int,hook:=false):
+	var from := goods[j].position
 	pin(j,HOOK if hook else CARGO,slot_pose(r,index,j))
+	if r.pickup and not hook and index>=0 and index<4:
+		settling[j] = [r.to_local(from),0.0]
+		goods[j].position = from
 	slot[j] = index
 	owner_id[j] = r.machine_id
 	if hook or r.kind in [Rig.FORK,Rig.CRANE,Rig.TOW]:
@@ -405,6 +415,8 @@ func try_cargo(pn: int,j: int) -> bool:
 		if absf(local.x)>r.spec[0]*0.5+0.45 or absf(local.z)>length or goods[j].position.y<0.59:
 			continue
 		if r.kind==Rig.VAN and not (r.open and local.z>1.36) and not high[pn]:
+			continue
+		if r.pickup and (absf(local.x)>1.38 or absf(local.z)>1.29 or goods[j].position.y<1.31):
 			continue
 		mount_item(r,j,id)
 		return true
@@ -464,8 +476,20 @@ func follow_cargo():
 			var r := rigs[index]
 			if state[j]!=HOOK or r.kind!=Rig.TOW:
 				goods[j].transform = slot_pose(r,slot[j],j)
+				if settling.has(j):
+					var t: float = settling[j][1]
+					var origin: Vector3 = r.to_global(settling[j][0])
+					var end := goods[j].position
+					var peak: float = maxf(origin.y,end.y+0.76)
+					var pos := origin.lerp(end,smoothstep(0.19,0.81,t))
+					pos.y = lerpf(lerpf(origin.y,peak,smoothstep(0,0.25,t)),end.y,smoothstep(0.72,1.0,t))
+					goods[j].position = pos
 
 func cargo_tick(dt: float):
+	for j in settling.keys():
+		settling[j][1] += dt/0.46
+		if settling[j][1]>=1 or state[j]!=CARGO:
+			settling.erase(j)
 	for i in goods.size():
 		free_lag[i] = maxf(0.0,free_lag[i]-dt)
 		if state[i]==LOOSE:

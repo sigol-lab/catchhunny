@@ -2,15 +2,15 @@
 
 > 시골에서 둘이 심부름센터를 열었습니다. 첫 의뢰는 소파 하나. 작은 현관에 걸린 이걸 어떻게 돌려서 빼낼까요?
 
-**0.16 시험판 · 3D 물리 협동 · Windows x64 PC 두 대 · 온라인 2인**
+**0.17 시험판 · 3D 물리 협동 · Windows x64 PC 두 대 · 온라인 2인**
 
-[Windows 실행 파일](https://github.com/sigol-lab/catchhunny/releases/download/v0.16.0/Catch-hunny-0.16.exe)　·　[넘어짐과 동물 동승 영상](https://github.com/sigol-lab/catchhunny/releases/download/v0.16.0/Catch-hunny-Tumble.mp4)　·　[ZIP과 릴리즈 노트](https://github.com/sigol-lab/catchhunny/releases/tag/v0.16.0)　·　[조작과 초대 안내](PLAY.md)
+[Windows 실행 파일](https://github.com/sigol-lab/catchhunny/releases/download/v0.17.0/Catch-hunny-0.17.exe)　·　[픽업트럭 적재와 주행 영상](https://github.com/sigol-lab/catchhunny/releases/download/v0.17.0/Catch-hunny-Pickup.mp4)　·　[ZIP과 릴리즈 노트](https://github.com/sigol-lab/catchhunny/releases/tag/v0.17.0)　·　[조작과 초대 안내](PLAY.md)
 
 ![장비를 싣고 나무다리를 건너 이삿집으로](docs/bridge.png)
 
 ## 먼저 놀러 오세요
 
-1. 두 사람 모두 같은 버전의 `Catch-hunny-0.16.exe`를 실행한다. Godot과 Python 통신 도우미가 포함된 서명 전 시험판이다. ZIP으로 받았다면 각각 새 폴더에 풀어 **Play.cmd**를 실행한다.
+1. 두 사람 모두 같은 버전의 `Catch-hunny-0.17.exe`를 실행한다. Godot과 Python 통신 도우미가 포함된 서명 전 시험판이다. ZIP으로 받았다면 각각 새 폴더에 풀어 **Play.cmd**를 실행한다.
 2. 1P가 **온라인 방 만들기**를 누르고 상대에게만 코드를 보낸다. 2P는 **붙여넣기 → 참가하기**를 누른다. 자동 모드에서는 IP 입력이 필요 없다. 개발용 공개 중계의 상태에 따라 연결이 지연될 수 있다. [직접 연결과 복구](PLAY.md#방-만들기와-참가)도 지원한다.
 3. 광장의 토끼 **보리** 옆에서 좌클릭한다. **다른 이야기**로 짧은 **빵집 소파 배송**을 골라 **바로 맡기**를 누른다. 함께 결정하고 싶을 때는 **동행 제안**으로 친구에게 물어볼 수 있다.
 4. 한 명은 분수 근처 **공용 카트**에 E로 타고 동쪽 다리를 건너 **빵나무로 01번지**로 간다. 입구 발판을 밟고 먼저 들어가서 소파를 옮겨 둔다. 다른 한 명은 **출동 창고** 접수대를 좌클릭해 픽업트럭을 빌린다. **소파 벨트**를 집어 차 옆에서 다시 좌클릭해 고정한다.
@@ -60,6 +60,8 @@
 
 ![굴삭기 3D 미리보기와 두 곳의 출차 칸](docs/garage.png)
 
+픽업트럭은 Blender에서 편집한 [GLB](assets/vehicles/pickup.glb)를 사용한다. 차 옆에서 E를 길게 눌러 뒤판을 연다. 좌클릭으로 상자를 집고 E로 높인 뒤 적재함 뒤에 가까이 서서 좌클릭으로 고정한다. 두 사람이 함께 타고 Q로 뒤판을 닫은 다음 출발한다. [모델 구조와 재생성 안내](docs/pickup.md)
+
 차고에서 다루는 육상 탈것은 **24종**이다. 처음부터 있는 지게차·픽업트럭 외에 22종을 공용 코인으로 구입할 수 있다. 보트는 파도의 의뢰에 별도로 등장한다. 현장에 필요한 장비와 무료 시승은 구매 여부와 관계없이 이용할 수 있다.
 
 - 지게차는 포크를 팔레트에 맞춘 뒤 좌클릭으로 걸고 Q 작업 중 W/S로 승강, A/D로 기울기를 조절한다. 높이 든 채 급회전하면 넘어질 수 있다.
@@ -102,13 +104,13 @@ P는 사진, J는 앨범이다. 실제 촬영 날짜가 들어간 햇살·꽃길
 1. Python 3.10 이상에서 `python tools/runtime.py`를 실행한다. 공식 내장 Python 3.14.11과 iroh 2.0.0 Windows 휠을 프로젝트의 무시된 runtime 폴더에 준비한다. 로컬 Python 환경을 수정하지 않는다.
 2. Godot 4.5.1에서 `project.godot`을 열고 F5를 누른다. 게임 물리는 호스트에서 60Hz로 계산한다. 두 게임은 각자 루프백으로 자기 Python 도우미에만 연결한다. 도우미는 iroh QUIC으로 연결하고 최신 위치는 데이터그램, 명령과 장부는 신뢰 스트림으로 교환한다. 초대 코드는 매 방마다 바뀌며 오타 검사가 포함된다. 호스트가 처리한 이동 입력 번호를 알려 준다. 2P 화면은 아직 반영되지 않은 보행과 조향을 최대 16프레임까지 미리 계산한다. 차량과 적재함을 같은 기준으로 표시하며 충돌, 파손, 하역과 정산은 호스트가 확정한다. 이 번호는 통신 때만 붙여 저장한 의뢰와 분리했다.
 3. `runtime\python.exe tests/test_rooms.py`로 직접 연결을 확인한다. 환경 변수 `CATCH_TEST_INTERNET=1`로 실제 공개 중계 검사를 추가한다. `python tests/two_pcs.py "Godot 실행 파일 경로" --internet`은 별도 장부로 게임 두 개를 실행한다. 옵션을 빼면 127.0.0.1 직접 연결을 시험한다. `--scenario work`를 추가하면 세차와 분리수거를 이어서 플레이하고 620코인 지급을 확인한다. 음악과 효과음은 `python tools/soundtrack.py`로 다시 만들 수 있다.
-4. `python tools/portable.py "Godot 실행 파일 경로" "../Catch-hunny-0.16-Windows"`로 빈 출력 폴더와 ZIP을 만든다. 정식 내보내기 템플릿 대신 로컬 엔진 실행 파일과 소스·고지문을 묶는다. 자동 모드는 [iroh 개발용 중계](https://docs.iroh.computer/about/faq)를 사용한다. 상용 배포 전에 별도 중계 운영 구성이 필요하다.
+4. `python tools/portable.py "Godot 실행 파일 경로" "../Catch-hunny-0.17-Windows"`로 빈 출력 폴더와 ZIP을 만든다. 정식 내보내기 템플릿 대신 로컬 엔진 실행 파일과 소스·고지문을 묶는다. 자동 모드는 [iroh 개발용 중계](https://docs.iroh.computer/about/faq)를 사용한다. 상용 배포 전에 별도 중계 운영 구성이 필요하다.
 
-5. `python tools/windows.py "../Catch-hunny-0.16-Windows.zip" --verify`로 Windows x64 단일 실행 파일을 만든다. 앞 단계에서 출력 폴더 이름을 `Catch-hunny-0.16-Windows`로 지정한다. 처음 푼 폴더와 모든 파일의 해시를 검사한다. .NET Framework 4.x의 C# 컴파일러를 사용한다.
+5. `python tools/windows.py "../Catch-hunny-0.17-Windows.zip" --verify`로 Windows x64 단일 실행 파일을 만든다. 앞 단계에서 출력 폴더 이름을 `Catch-hunny-0.17-Windows`로 지정한다. 처음 푼 폴더와 모든 파일의 해시를 검사한다. .NET Framework 4.x의 C# 컴파일러를 사용한다.
 
 ### 시뮬레이션과 연결 검사
 
-`python tools/verify.py "Godot 콘솔 실행 파일 경로"`로 86개 검사를 실행한다. 실행 파일 경로 뒤에 `balance removal ivy hill garage restore inn`처럼 검사 이름을 지정할 수도 있다. 개별 실행은 저장소 루트에 `.tests` 폴더를 만든 다음 Godot 콘솔 실행 파일에 `--headless --path . --fixed-fps 60 --script res://tests/physics.gd`를 전달한다. 같은 방법으로 아래 스크립트도 실행한다. 프레임을 빠르게 넘기므로 출력하는 게임 시간과 벽시계 시간은 다르다. 개인 저장 데이터는 사용하지 않는다.
+`python tools/verify.py "Godot 콘솔 실행 파일 경로"`로 87개 검사를 실행한다. 실행 파일 경로 뒤에 `balance removal ivy hill garage restore inn`처럼 검사 이름을 지정할 수도 있다. 개별 실행은 저장소 루트에 `.tests` 폴더를 만든 다음 Godot 콘솔 실행 파일에 `--headless --path . --fixed-fps 60 --script res://tests/physics.gd`를 전달한다. 같은 방법으로 아래 스크립트도 실행한다. 프레임을 빠르게 넘기므로 출력하는 게임 시간과 벽시계 시간은 다르다. 개인 저장 데이터는 사용하지 않는다.
 
 <details>
 <summary>검사별 확인 항목</summary>
@@ -126,6 +128,7 @@ P는 사진, J는 앨범이다. 실제 촬영 날짜가 들어간 햇살·꽃길
 |`village_board.gd` · `catalog.gd`|주민별 의뢰, 마을 면적, 다리, 시설 96종, 배치 충돌과 저장, 동시 편집|
 |`click.gd` · `dashboard.gd`|실제 마우스 입력의 잡기·도구·대화 구분, 짧게와 길게 E, 창문, 운전 권한, 주유, 수리와 이전 차량 저장|
 |`fair.gd` · `long_save.gd`|3종 36,000회 추첨, 지출·지급·실패와 중복 요청. 설치물 1,536개 및 거래 12,960건 이상인 저장과 가계부 전송 중 새 거래|
+|`pickup.gd`|GLB 부품과 좌석, 두 상자 운반과 적재, 창문과 문, 조향과 제동|
 |`tumble.gd`|잡아당기기, 주먹, 넘어짐과 회복, 쓰다듬기, 안기와 동승, 하차 및 위치 전송|
 |`critters.gd`|착지와 체중 이동, 동물 15마리 산책과 위치 동기화|
 |`poses.gd` · `memories.gd`|몸과 손 목표점, 20개 동작과 온라인 상태, 놓아주기, 자동 사진 시점과 설정. 그래픽 환경에서 실행하면 서로 다른 프레임의 PNG와 메타데이터도 확인|
