@@ -467,7 +467,7 @@ func build_menu() -> void:
 	info.size.x = 440
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
-	label_at(menu,"0.20",246,521,15,"946849")
+	label_at(menu,str(ProjectSettings.get_setting("application/config/version")),246,521,15,"946849")
 	manual = panel(50,130,498,446)
 	manual.hide()
 	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)

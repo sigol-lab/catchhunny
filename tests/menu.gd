@@ -85,7 +85,9 @@ func start():
 			check(channel.stream_paused,"mute all themes")
 	g.sound.cycle()
 	g.sound.cycle()
-	check(g.sound.library.size()==20 and not g.sound.music[0].stream_paused,"soundtrack loaded")
+	for key in g.sound.THEMES+g.sound.SOUNDS:
+		check(g.sound.library.has(key),"audio loaded "+key)
+	check(g.sound.music.size()==g.sound.THEMES.size() and not g.sound.music[0].stream_paused,"soundtrack resumed")
 	if not failed:
 		print("PASS cycling three houses, following partner, compact controls, reminders, music and practice")
 	quit(mini(1,failed))

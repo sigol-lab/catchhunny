@@ -167,6 +167,9 @@ func exit_place(pn: int) -> Vector3:
 	for offset_z in [float(spec[5]),0.0,v*0.72,-v*0.72,v+0.76,-v-0.76]:
 		for k in [side,-side]:
 			var spot: Vector3 = Space.point(site,self,p(k*(spec[0]*0.5+0.82 if absf(offset_z)<=v else 0.29),0.04,offset_z))
+			# A stopped cab can be below grade after a collision. Keep the
+			# exit on the road and let step_out sample sloping terrain.
+			spot.y = maxf(spot.y,0.04)
 			spot = g.step_out(spot)
 			if not g.bounds.grow(-0.54).has_point(site.flat(spot)):
 				continue
@@ -218,7 +221,7 @@ func steer_clear():
 	for dr in [0.0,0.45,0.88,1.39,1.94,2.66]:
 		for j in 8:
 			var d: Vector3 = Vector3.BACK.rotated(Vector3.UP,j*TAU/8)*dr
-			var desired := Transform3D(Basis(Vector3.UP,angle),position+d)
+			var desired := road_pose(Transform3D(Basis(Vector3.UP,angle),position+d))
 			if not site.game.bounds.grow(-0.6).has_point(site.flat(desired.origin)):
 				continue
 			if not test_move(desired,Vector3.ZERO,null,0.002,true) and site.clear_path(position,desired.origin):
@@ -340,6 +343,11 @@ func turn_rate() -> float:
 	return rate
 
 func road_pose(next: Transform3D) -> Transform3D:
+	# The tow chassis is 22 cm above its wheel datum. Collision recovery
+	# can push it down by that clearance. Start at the same road datum
+	# as a restored snapshot, before applying the grade outside town.
+	if kind==TOW:
+		next.origin.y = 0.0
 	return site.game.road_pose(next,clampf(spec[1]*.342,.51,2.71))
 
 func steer(dt: float,stick: Vector2):

@@ -101,6 +101,7 @@ SUITE = {
     "demo_b": ("--alt",),
     "fleet": (),
     "machines": (),
+    "tow_exit": (),
     "tow": (),
     "tow_b": ("--alt",),
     "removal": ("--overnight",),
