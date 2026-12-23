@@ -297,6 +297,9 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 		"B","S":
 			if my==1 and online:
 				roster.receive(self,kind,body)
+		"Z":
+			if my==1 and online and street():
+				street().pets.receive(body)
 		"T":
 			if my==1 and online:
 				visit.receive_packet(self,body)
@@ -715,6 +718,8 @@ func simulate(dt: float) -> void:
 		shifts.advance(self,dt)
 		if online and Engine.get_physics_frames()%2==0:
 			link.send("F",live_frame())
+			if street() and Engine.get_physics_frames()%6==0:
+				link.send("Z",street().pets.packet())
 			if parked_town and online:
 				link.send("T",visit.live_packet(self))
 			roster.transmit(self)

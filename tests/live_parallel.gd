@@ -25,6 +25,8 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 		print("FAIL parallel step ",phase," p ",p," job ",g.job," second ",b.job if b else -1," pins ",g.roster.pins," roles ",g.roster.side," grips ",g.grabbing," foam ",b.spots[0].value if b else 0)
 		g.get_tree().quit(1)
 		return false
+	if p==1 and g.street() and not g.street().pets.ready:
+		return false
 	if phase==16:
 		return age>(0.65 if p else 1.37)
 	if returning and phase==0:

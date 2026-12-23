@@ -1,6 +1,6 @@
-# Catch hunny 0.14　·　PC 두 대로 함께 노는 법
+# Catch hunny 0.15　·　PC 두 대로 함께 노는 법
 
-**먼저 두 사람 모두 같은 Windows x64 버전을 받는다.** `Catch-hunny-0.14.exe`를 실행하면 게임과 통신 도우미가 첫 실행 때 `%LOCALAPPDATA%\Catch hunny\Versions` 아래 풀린다. 별도로 Godot이나 Python을 설치할 필요가 없다. 코드 서명 전의 시험판이다. ZIP을 쓴다면 새 폴더에 전부 풀고 **Play.cmd**를 실행한다.
+**먼저 두 사람 모두 같은 Windows x64 버전을 받는다.** `Catch-hunny-0.15.exe`를 실행하면 게임과 통신 도우미가 첫 실행 때 `%LOCALAPPDATA%\Catch hunny\Versions` 아래 풀린다. 별도로 Godot이나 Python을 설치할 필요가 없다. 코드 서명 전의 시험판이다. ZIP을 쓴다면 새 폴더에 전부 풀고 **Play.cmd**를 실행한다.
 
 ## 오늘은 무엇을 해 볼까
 

@@ -18,6 +18,7 @@ var stall := D.point(Art.STALL)
 var compass: Label3D
 # Streets, NPC routes and player-built scenery use permanent map coordinates.
 # Mobile bodies share the crew's physics space, including while a lot is open.
+var pets := preload("res://village/critters.gd").new()
 var scenery := Node3D.new()
 
 func rebase(next: Vector3):
@@ -70,6 +71,7 @@ func tick_roads(dt: float):
 	reseat()
 
 func finish_roads(dt: float):
+	pets.move(self,dt)
 	cargo_tick(dt)
 	travel_tick(dt)
 	for r in residents:
@@ -159,6 +161,7 @@ func setup():
 	box(skin[pl],at(0,0,0.489),Vector3(1.46,0.57,1.22),GOLD)
 	item(at(-103,120.76),Vector3(0.86,0.73,0.87),26,IRON,"",RACK)
 	setup_freight()
+	pets.build(self)
 	pair_start(D.PLAZA,0.964)
 	if memo and game.my==0:
 		for i in 2:
@@ -299,6 +302,8 @@ func walk_override(pn: int,_dt: float) -> bool:
 	return true
 
 func step(dt: float):
+	if not game.hub:
+		pets.move(self,dt)
 	travel_tick(dt)
 	for r in residents:
 		r.live(town_time(),dt)
@@ -312,6 +317,7 @@ func animate(dt: float):
 	super.animate(dt)
 	if not game.hub:
 		avenue.spin_now(dt)
+		pets.draw(self,dt)
 	var me: int = game.my
 	if game.guest_view and game.my==1:
 		for r in residents:

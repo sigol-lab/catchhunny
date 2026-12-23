@@ -73,12 +73,12 @@ func start():
 			check(g.hit[1]>0,"impulse "+str(id))
 		for d in g.dolls:
 			var rig = d.rig
-			check(rig.skeleton.get_bone_count()==20,"bone count")
-			for k in 20:
+			check(rig.skeleton.get_bone_count()==28,"bone count")
+			for k in 28:
 				check(rig.skeleton.get_bone_global_pose(k).is_finite(),"finite")
 		if id==14:
-			var left: Vector3 = g.dolls[0].root.to_global(g.dolls[0].rig.local[15].origin)
-			var right: Vector3 = g.dolls[1].root.to_global(g.dolls[1].rig.local[7].origin)
+			var left: Vector3 = g.dolls[0].root.to_global(g.dolls[0].rig.local[21].origin)
+			var right: Vector3 = g.dolls[1].root.to_global(g.dolls[1].rig.local[10].origin)
 			check(left.distance_to(right)<0.287 and left.y>1.32,"high five hand contact")
 		if render:
 			var aim: Vector3 = g.players[0].position.lerp(g.players[1].position,0.5)+Vector3.UP*0.943
@@ -137,5 +137,5 @@ func start():
 	g.online = false
 	peer.online = false
 	if not failed:
-		print("PASS 20-bone rig, 20 actions, matching hands, carried partner, remote poses, gentle play and release")
+		print("PASS 28-bone rig, 20 actions, matching hands, carried partner, remote poses, gentle play and release")
 	quit(mini(1,failed))

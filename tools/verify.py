@@ -39,6 +39,7 @@ SUITE = {
     "motor_pool": (),
     "long_save": (),
     "poses": (),
+    "critters": (),
     "memories": (),
     "expansion": (),
     "dividers": (),

@@ -80,39 +80,48 @@ func bind(g,d: Dictionary,i: int):
 	skeleton.name = callsign+"Rig"
 	root.add_child(skeleton)
 	bone("Hips",-1,Y*0.407)
-	bone("Spine",0,Y*0.646)
-	bone("Neck",1,Y*0.929)
-	bone("Head",2,Y*1.231)
-	torso = anchor(1)
+	bone("Lumbar",0,Y*0.525)
+	bone("Spine",1,Y*0.646)
+	bone("Chest",2,Y*0.79)
+	bone("Neck",3,Y*0.929)
+	bone("Head",4,Y*1.231)
+	torso = anchor(2)
+	var upper_coat := anchor(3)
 	# The outside of the jacket, satchel and buttons follow the spine.
 	for thing in root.get_children():
 		if thing is MeshInstance3D and thing not in d.boots:
-			thing.reparent(torso,false)
-			thing.position.y -= 0.646
+			var high: bool = thing.position.y>0.74
+			thing.reparent(upper_coat if high else torso,false)
+			thing.position.y -= 0.79 if high else 0.646
 	for k in 2:
 		var s := k*2-1
 		var mark := ".L" if k==0 else ".R"
-		var clavicle := bone("Clavicle"+mark,1,Vector3(0.202*s,0.791,0))
+		var blade := bone("Scapula"+mark,3,Vector3(s*0.12,0.76,-0.083))
+		var clavicle := bone("Clavicle"+mark,blade,Vector3(0.202*s,0.791,0))
 		var upper := bone("UpperArm"+mark,clavicle,Vector3(0.39*s,0.786,0))
 		var lower := bone("Forearm"+mark,upper,Vector3(0.46*s,0.568,0.029))
 		var wrist := bone("Wrist"+mark,lower,Vector3(0.472*s,0.412,0.12))
+		var palm := bone("Palm"+mark,wrist,Vector3(0.472*s,0.39,0.12))
 		var thigh := bone("Thigh"+mark,0,Vector3(0.168*s,0.426,0))
 		var shin := bone("Shin"+mark,thigh,Vector3(0.177*s,0.289,0.087))
-		bone("Ankle"+mark,shin,Vector3(0.201*s,0.172,0.036))
-		bone("Ear"+mark,3,Vector3(0.321*s,1.554,0))
+		var ankle := bone("Ankle"+mark,shin,Vector3(0.201*s,0.172,0.036))
+		var toe := bone("Toe"+mark,ankle,Vector3(0.201*s,0.067,0.16))
+		bone("Ear"+mark,5,Vector3(0.321*s,1.554,0))
 		link(g,upper,0.239,coat)
 		link(g,lower,0.231,coat)
 		link(g,thigh,0.259,coat)
 		link(g,shin,0.238,trim)
-		var mitten := anchor(wrist)
+		var mitten := anchor(palm)
 		g.ball(mitten,Vector3.ZERO,Vector3(0.268,0.281,0.27),GLOVE)
 		g.ball(mitten,Vector3(-s*0.091,0.022,0.078),Vector3(0.12,0.131,0.117),GLOVE)
-		g.ball(mitten,Vector3(0,0.088,-0.012),Vector3(0.283,0.096,0.262),trim)
+		g.ball(anchor(wrist),Vector3(0,0.088,-0.012),Vector3(0.283,0.096,0.262),trim)
 		# The two original shoulder handles are retained as seat and tool targets.
 		for part in d.hands[k].get_children():
 			part.hide()
 		d.boots[k].rotation = Vector3.ZERO
-		g.ball(d.boots[k],Vector3(0,-0.105,0.011),Vector3(0.327,0.138,0.458),"994e2c" if i==0 else "24406b")
+		var rubber := "994e2c" if i==0 else "24406b"
+		g.ball(anchor(toe),Z*0.05,Vector3(0.306,0.132,0.235),rubber)
+		g.ball(d.boots[k],Vector3(0,-0.105,-0.042),Vector3(0.327,0.138,0.35),"994e2c" if i==0 else "24406b")
 	details(g,d)
 	for n in 5:
 		var star: Node3D = g.group(root)
@@ -218,7 +227,7 @@ func limb(n: int,source: Vector3,target: Vector3,pole: Vector3,length: float,til
 	var pivot := (source+target)*0.5+out.normalized()*extra
 	span(n,source,pivot)
 	span(n+1,pivot,target)
-	write(n+2,Transform3D(axis(target-pivot) if n in [5,13] else tilt,target))
+	write(n+2,Transform3D(axis(target-pivot) if n in [8,19] else tilt,target))
 
 func pose_body(g,d: Dictionary,n: int,t: float,a: float,primary: bool):
 	var freq := t*TAU
@@ -373,7 +382,7 @@ func pose_hand(g,p: int,k: int,n: int,phase: float,primary: bool,idle: Vector3) 
 func feet(g,d: Dictionary,k: int,phase: float,n: int,a: float,primary: bool,sitting: bool):
 	var side := k*2-1
 	var boot: Node3D = d.boots[k]
-	var hip := Vector3(side*0.161,0.457,0)
+	var hip: Vector3 = local[0]*Vector3(side*0.161,0.05,0)
 	var target := boot.position
 	target.x = 0.2*side
 	var t := phase*TAU
@@ -408,9 +417,18 @@ func feet(g,d: Dictionary,k: int,phase: float,n: int,a: float,primary: bool,sitt
 			# Counter-rotate the planted toe through a lean or landing.
 			var local_height: float = (root.to_global(target)-g.players[p].position).y
 			target.y += clampf(0.169-local_height,-0.12,0.32)*(1.0-maxf(0,sin(cycle)*side)*stride)
+	var plant: bool = not n and not sitting and not g.seat[p] and not g.air[p] and g.stride_gain[p]>0.2 and sin(g.step_phase[p])*side<0
+	var world := root.to_global(target)
+	if plant and sole[k]!=Vector3.INF and world.distance_to(sole[k])<0.51:
+		target = root.to_local(world.lerp(sole[k],0.89))
+		turn *= 0.19
+	else:
+		sole[k] = world if plant else Vector3.INF
 	boot.position = target
 	boot.rotation = Vector3(turn,side*0.087,0.0)
-	limb(8+k*8,hip,target,Vector3(side*0.18,0.02,1),0.174,boot.basis)
+	limb(12+k*11,hip,target,Vector3(side*0.18,0.02,1),0.174,boot.basis)
+	var curl := -turn*0.74 if not n and not sitting else 0.0
+	write(15+k*11,boot.transform*Transform3D(Basis(X,curl),Vector3(0,-0.105,0.094)))
 
 func effects(g,n: int,t: float,a: float):
 	var p := index
@@ -421,7 +439,7 @@ func effects(g,n: int,t: float,a: float):
 			var center := Y*1.92
 			if n==A.FIVE:
 				star.visible = g.playtime.first[index]
-				center = local[15].origin+Z*0.111
+				center = local[21].origin+Z*0.111
 				var angle := (j-2.0)*0.61
 				star.position = center+Vector3(sin(angle),cos(angle),0)*0.464
 			else:
@@ -448,6 +466,46 @@ func effects(g,n: int,t: float,a: float):
 		if spray.visible:
 			spray.position = watergun.position+Vector3(0.13*sin(j*2.51)*h,h*1.091-h*h*1.36+0.124*cos(j*3.4)*h,h*4.777+0.312)
 
+var sole := [Vector3.INF,Vector3.INF]
+var previous := Vector3.INF
+var previous_yaw := 0.0
+var speed := Vector3.ZERO
+var flex := Vector3.ZERO
+var rate := Vector3.ZERO
+var falling := false
+
+# Spring axes are forward bend, compression, and sideways bend.
+func react(g,dt: float,free: bool):
+	var actor: Node3D = g.players[index]
+	var now := actor.position
+	var h := clampf(dt,0.001,0.08)
+	if not free or previous==Vector3.INF or previous.distance_to(now)>1.0:
+		flex = Vector3.ZERO
+		rate = Vector3.ZERO
+		speed = Vector3.ZERO
+		sole.fill(Vector3.INF)
+	else:
+		var v := (now-previous)/h
+		var change := actor.basis.inverse()*(v-speed)
+		var yaw := angle_difference(previous_yaw,actor.rotation.y)
+		var force := Vector3(-change.z,0,change.x).limit_length(5)*0.46
+		force.z += clampf(yaw,-0.22,0.22)*2.4
+		if falling and not g.air[index]:
+			force.y += clampf(-speed.y*0.55,0.6,2.6)
+		rate += force
+		speed = v
+		var goal := Vector3(0.13,0.073,0) if g.carrying_heavy(index) else Vector3.ZERO
+		if g.air[index]:
+			goal += Vector3(-0.08,0.032,0)
+		var steps := ceili(h*120)
+		for j in steps:
+			rate += ((goal-flex)*184.0-rate*17.0)*(h/steps)
+			flex += rate*(h/steps)
+		flex = flex.clamp(Vector3(-0.24,-0.048,-0.23),Vector3(0.3,0.135,0.23))
+	previous = now
+	previous_yaw = actor.rotation.y
+	falling = g.air[index] and free
+
 func animate(g,d: Dictionary,dt: float):
 	var p := index
 	var social = g.playtime
@@ -468,26 +526,36 @@ func animate(g,d: Dictionary,dt: float):
 	var breathe: float = 0.013*sin(2.913*g.clock_time+0.761*p)
 	var leg: float = g.step_phase[p]
 	var stride: float = g.stride_gain[p]
-	var twist := sin(leg)*stride*0.151
-	var pelvis := Transform3D(Basis(Y,-twist*0.56),Y*0.407)
-	var chest := Transform3D(Basis.from_euler(Vector3(breathe*1.2,twist,0.28*breathe)),Y*(0.646+breathe))
-	write(0,pelvis)
-	write(1,chest)
-	write(2,Transform3D(chest.basis,Y*(0.93+breathe)))
-	write(3,Transform3D(d.head.basis.orthonormalized(),d.head.position))
+	react(g,dt,not seated and not g.seat[p] and n not in Play.HELD)
+	var swing := cos(leg)*stride
+	var shift := sin(leg)*stride
+	var hips := Vector3(-0.043*shift,0.407-flex.y,-0.31*flex.y)
+	var pelvis := Basis.from_euler(Vector3(-flex.x*0.36,swing*0.155,shift*0.103))
+	var bend := Vector3(breathe+flex.x,-0.173*swing,flex.z-0.09*shift)
+	var spine := Basis.from_euler(bend*0.63)
+	var chest := Transform3D(Basis.from_euler(bend),hips+spine*Y*(0.383+breathe))
+	write(0,Transform3D(pelvis,hips))
+	write(1,Transform3D(pelvis.slerp(spine,0.55),hips+Y*0.118))
+	write(2,Transform3D(spine,hips+spine*Y*(0.239+breathe)))
+	write(3,chest)
+	var neck := chest*Vector3(0,0.14,0)
+	write(4,Transform3D(chest.basis.slerp(d.head.basis.orthonormalized(),0.48),neck))
+	d.head.position = neck+Y*(d.head.position.y-0.93)
+	d.head.rotation += Vector3(flex.x*0.33-rate.x*0.026,-swing*0.046,flex.z*0.32-rate.z*0.021)
+	write(5,Transform3D(d.head.basis.orthonormalized(),d.head.position))
 	for k in 2:
-		var base := 4+k*8
+		var base := 6+k*11
 		var s := k*2-1
 		feet(g,d,k,u,n,a,primary,seated)
-		write(base+7,local[3]*d.ears[k].transform)
+		write(base+10,local[5]*d.ears[k].transform)
 		var handle: Node3D = d.hands[k]
 		var rig: Node3D = d.sleeves[k]
 		var curved := rig.visible
 		var wrist: Vector3 = rig.get_child(8).position if curved else root.to_local(handle.get_child(1).global_position)
-		var shoulder := chest*Vector3(0.39*s,0.14,0)
+		var shoulder := chest*Vector3(0.39*s,0,0)
 		var pole := Vector3(s*0.84,-0.693,-0.361)
 		if not curved and not g.seat[p] and g.hand_task(p,k)==Vector3.INF and g.punch[p]<0.31:
-			wrist = shoulder+Vector3(0.069*s,-0.381,0.061+0.236*stride*sin(leg)*s)
+			wrist = shoulder+Vector3(0.069*s,-0.381,0.061+0.212*swing*s)
 			if g.air[p]:
 				wrist += Vector3(s*0.203,0.116,-0.165)
 			if seated:
@@ -511,11 +579,19 @@ func animate(g,d: Dictionary,dt: float):
 					wrist += Vector3(s*0.107,0.412,0.218)
 		if not g.seat[p]:
 			shoulder += (wrist-shoulder).limit_length(1.06)*0.085
-		write(base,Transform3D(chest.basis,shoulder-X*s*0.191))
+		var reach := (wrist-shoulder).limit_length(0.55)
+		var blade := chest.basis*Basis(X,reach.y*0.31)
+		write(base,Transform3D(blade,chest*Vector3(s*0.12,-0.03,-0.083)+reach*0.066))
+		write(base+1,Transform3D(blade*Basis(Y,-s*reach.z*0.39),shoulder-X*s*0.191))
+		if curved:
+			g.curve_sleeve(rig,rig.to_local(root.to_global(shoulder)),wrist,s,shift)
 		if n==A.HUG:
 			pole = Vector3(s,0,-0.12)
-		limb(base+1,shoulder,wrist,pole,lerpf(0.221,0.672,a) if n==A.HUG else 0.221)
-		for num in range(base+1,base+4):
+		limb(base+2,shoulder,wrist,pole,lerpf(0.221,0.672,a) if n==A.HUG else 0.221)
+		var palm: Transform3D = local[base+4]
+		palm.basis *= Basis(X,0.15+0.27*s*swing-flex.x)
+		write(base+5,palm)
+		for num in range(base+2,base+6):
 			attachments[num].visible = not curved
 	last_kind = n
 	expression(g,d,n,u,a,dt)

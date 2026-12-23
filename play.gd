@@ -344,10 +344,21 @@ func walk(i: int, dt: float) -> void:
 	if dir.length()>0.01:
 		p.rotation.y = lerp_angle(p.rotation.y,atan2(dir.x,dir.z),minf(1,dt*15))
 	impulses[i].y -= 13*dt
-	p.velocity = adjust_step(i,desired) + impulses[i]
+	var effort: Vector3 = adjust_step(i,desired)
+	# Airborne feet cannot reverse horizontal momentum instantly.
+	if p.position.y>floor_at(p.position)+0.12 and hit[i]<=0 and not pulling[j] and not carried[i]:
+		var glide := Vector3(p.velocity.x-impulses[i].x,0,p.velocity.z-impulses[i].z)
+		effort = glide.move_toward(effort,dt*13.0)
+	p.velocity = effort + impulses[i]
 	p.collision_mask = (11 if carried[i] else 15) | 32
 	p.move_and_slide()
-	impulses[i] = Vector3(impulses[i].x*0.88,p.velocity.y,impulses[i].z*0.88)
+	var recoil: Vector3 = impulses[i]
+	for contact in p.get_slide_collision_count():
+		var normal: Vector3 = p.get_slide_collision(contact).get_normal()
+		if absf(normal.y)<0.2 and recoil.dot(normal)<0:
+			recoil = recoil.slide(normal)
+	var drag: float = pow(0.88,60.0*dt)
+	impulses[i] = Vector3(recoil.x*drag,p.velocity.y,recoil.z*drag)
 	if p.is_on_floor():
 		impulses[i].y = 0
 	p.position.x = clampf(p.position.x,bounds.position.x+0.42,bounds.end.x-0.42)
@@ -633,7 +644,7 @@ func animate(dt: float) -> void:
 			d.eyes[k].scale.y = 0.019 if hit[i]>0.3 or blink>3.84 else 0.113
 			d.ears[k].rotation.z = -SIDES[k]*(0.13+0.1*stride*sin(cycle+1.3))-d.head.rotation.z
 			d.ears[k].rotation.x = 1.5*squash+clampf(lean_rate[i].x*0.064,-0.3,0.3)+0.11*stride*sin(cycle-0.42)
-			d.boots[k].position.z = cos(cycle)*stride*SIDES[k]*0.21
+			d.boots[k].position.z = -cos(cycle)*stride*SIDES[k]*0.27
 			d.boots[k].position.y = 0.17+maxf(0,sin(cycle)*SIDES[k])*stride*0.14
 			var hand: Node3D = d.hands[k]
 			hand.scale = Vector3.ONE
