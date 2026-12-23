@@ -273,7 +273,16 @@ func cab(n: Node3D) -> void:
 		for x in [-0.28,0.28]:
 			ball(n,Vector3(x,0.6,z+0.023*signf(z)),Vector3.ONE*0.041,DARK)
 
+var starter_model
+
 func truck_model(n: Node3D) -> Array:
+	starter_model = preload("res://jobs/fleet_model.gd").new()
+	if starter_model.load_model(25,n):
+		starter_model.bind_cab(controls_cab,panes,lamps,stop_lights)
+		helm = starter_model.part("steering")
+		controls_cab.fit(self,n,null,n,2.76,5.2,0.82,TEAL)
+		return starter_model.wheels
+	starter_model = null
 	var wheels := []
 	box(n,Vector3(0,0.58,0),Vector3(2.82,0.45,5.18),TEAL,0.14)
 	box(n,Vector3(0,0.83,1.04),Vector3(2.76,0.14,2.99),"885639")

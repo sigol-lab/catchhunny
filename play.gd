@@ -119,6 +119,8 @@ func create_game(host: bool) -> void:
 	decorate()
 
 func decorate() -> void:
+	if starter_model:
+		starter_model.repaint(paint("f78c61" if 0 in book.data.owned else TEAL))
 	for m in truck_parts:
 		m.material_override = paint("f78c61" if 0 in book.data.owned else TEAL)
 	for m in sofa_parts:

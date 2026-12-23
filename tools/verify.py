@@ -60,6 +60,7 @@ SUITE = {
     "repair_b": ("--alt",),
     "polish": (),
     "polish_b": ("--alt",),
+    "fleet_film": (),
     "boat": (),
     "boat_b": ("--alt",),
     "park": (),

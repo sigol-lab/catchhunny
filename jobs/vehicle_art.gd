@@ -45,6 +45,7 @@ var tone := ""
 var spec: Array
 var shell := Node3D.new()
 var pickup
+var fleet_model
 var under := Node3D.new()
 var glass := []
 var controls_cab := preload("res://jobs/cabin.gd").new()
@@ -258,8 +259,9 @@ func industrial():
 		bucket = site.group(p(0,0.13,-0.77),plate)
 		return
 	var crane := kind==CRANE
-	if crane:
+	if crane and not fleet_model:
 		road_body()
+	if crane:
 		for side in [-1,1]:
 			for z in [-0.64,1.67]:
 				var leg: Node3D = site.group(p(side*1.14,0.57,z),shell)
@@ -433,20 +435,28 @@ func build(where,model: int,origin: Vector3,yaw: float):
 			pickup = null
 	if not pickup:
 		site.game.solid(self,p(0,0.22+high*0.5,0),p(spec[0]-0.04,high,spec[1]-0.04))
-	match kind:
-		FORK,DIGGER,CRANE:
+	if kind not in [PICKUP,FORK,DIGGER]:
+		fleet_model = preload("res://jobs/fleet_model.gd").new()
+		if not fleet_model.build(self):
+			fleet_model = null
+	if fleet_model:
+		if kind==CRANE:
 			industrial()
-		TRACTOR,MOWER:
-			garden_body()
-		SKATE,TROLLEY:
-			light_body()
-		BOAT:
-			skiff()
-		SKYLIFT,LOADER,ROLLER,DOZER:
-			pass
-		_:
-			if not pickup:
-				road_body()
+	else:
+		match kind:
+			FORK,DIGGER,CRANE:
+				industrial()
+			TRACTOR,MOWER:
+				garden_body()
+			SKATE,TROLLEY:
+				light_body()
+			BOAT:
+				skiff()
+			SKYLIFT,LOADER,ROLLER,DOZER:
+				pass
+			_:
+				if not pickup:
+					road_body()
 	mode_light = site.group(p(0,2.21 if kind==SKATE else 2.94,0),shell)
 	chip = site.sign_at(mode_light,Vector3.ZERO,NAMES[kind],INK,0.0066)
 	if kind in [FORK,DIGGER,CRANE,TOW,TRACTOR] or kind>=LADDER:

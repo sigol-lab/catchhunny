@@ -70,6 +70,8 @@ func start(where,id: int,index: int,pos: Vector3,angle: float):
 	if kind in [FORK,DIGGER] or kind>=LADDER:
 		tool = Attachment.new()
 		tool.setup(self)
+	if fleet_model:
+		fleet_model.tools(self)
 	controls_cab.fit(site.game,self,self,shell,spec[0],spec[1],spec[6],tone)
 	update_gear()
 

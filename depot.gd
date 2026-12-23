@@ -110,6 +110,8 @@ func configure_work(next: int, view_only: bool) -> void:
 func decorate() -> void:
 	super.decorate()
 	if job==Job.BIG_WASH and van_tops.size()==FLEET.size():
+		if starter_model:
+			starter_model.repaint(paint(LIVERY[van_style()]))
 		for m in truck_parts:
 			m.material_override = paint(LIVERY[van_style()])
 		for j in FLEET.size():

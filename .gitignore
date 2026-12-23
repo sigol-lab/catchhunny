@@ -8,3 +8,4 @@ runtime/
 *.uid
 .tests/
 *.zip
+*.glb.import

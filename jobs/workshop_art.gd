@@ -119,6 +119,8 @@ func init(rig):
 			c(body,p-Y*0.123,0.176,0.12,STEEL)
 
 func short_base():
+	if r.fleet_model:
+		return
 	var w: float = r.spec[0]
 	var h: float = r.spec[6]
 	var l: float = r.spec[1]
