@@ -15,6 +15,7 @@ SUITE = {
     "quest_marks": (),
     "roadmap": (),
     "rebuild": ("--tour",),
+    "dual_resume": (),
     "balance": (),
     "elevation": (),
     "drop": (),

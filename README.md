@@ -2,9 +2,9 @@
 
 > 시골에서 둘이 심부름센터를 열었습니다. 첫 의뢰는 소파 하나. 작은 현관에 걸린 이걸 어떻게 돌려서 빼낼까요?
 
-**1.0 RC1 로컬 후보판 · 3D 물리 협동 · Windows x64 PC 두 대 · 온라인 2인**
+**1.0 RC1 공개 후보판 · 3D 물리 협동 · Windows x64 PC 두 대 · 온라인 2인**
 
-Shift + F1로 상황별 출동 안내와 성능 표시를 전환합니다. 두 PC에서 같은 빌드를 사용하세요. [개발 및 검증 기록](docs/qa-1.0-rc.md)
+Shift + F1로 상황별 출동 안내와 성능 표시를 전환합니다. 두 PC에서 같은 빌드를 사용하세요. [기능 목록](docs/features-1.0-rc1.md) · [출시 전 검증](docs/qa-1.0-rc.md) · [배포 후 변칙 검사](docs/qa-post-rc1.md)
 
 [최신 공개 실행판](https://github.com/sigol-lab/catchhunny/releases/latest)　·　[조작과 초대 안내](PLAY.md)　·　[0.22 검증 기록](docs/qa-0.22.md)　·　[0.20 마을 산책과 외곽 드라이브](https://github.com/sigol-lab/catchhunny/releases/tag/v0.20.0)
 
