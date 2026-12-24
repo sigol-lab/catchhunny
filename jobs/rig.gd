@@ -441,6 +441,9 @@ func steer(dt: float,stick: Vector2):
 		acceleration *= 1.7
 	elif absf(speed)>limit and controls_cab.gear!=controls_cab.NEUTRAL:
 		acceleration *= 1.7
+	if site.code=="village" and absf(speed)>4.0 and not skid:
+		var clock = site.game.hub.calendar if site.game.hub else site.game.calendar
+		acceleration *= clock.grip()
 	if controls_cab.flat and absf(desired)<absf(speed):
 		acceleration *= .79
 	if absf(speed)>12 and not skid:

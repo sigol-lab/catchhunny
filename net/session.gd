@@ -608,6 +608,13 @@ func dashboard_action(i: int,key: String):
 	if car and parts[2]==str(car.id()):
 		car.command(self,i,parts[4])
 
+func drive_speed(previous: float, control: Vector2, dt: float, inertia: float, fast:=false) -> float:
+	var factor := 1.
+	if parked_town and absf(previous)>4.:
+		var clock = hub.calendar if hub else calendar
+		factor = clock.grip()
+	return super.drive_speed(previous,control,dt*factor,inertia,fast)
+
 func decide(i: int,key: String) -> void:
 	if key=="offhand":
 		var room = current(i)

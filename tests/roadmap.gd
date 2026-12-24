@@ -67,9 +67,21 @@ func run():
 	host.round_id += 1
 	peer.on_packet("F",host.live_frame())
 	check(peer.site and peer.site.rigs[1].controls_cab.flat,"damage snapshot")
+	for day in [0,59,151,243,334,364,365]:
+		for slot in 5:
+			host.calendar.restore(day*2400+slot*480+90)
+			peer.calendar.receive(JSON.parse_string(host.calendar.packet().get_string_from_utf8()))
+			check(host.calendar.weather()==peer.calendar.weather() and host.calendar.season()==peer.calendar.season(),"forecast sync")
+			check(host.calendar.weather(1)==forecast_at(host.calendar.seconds+480),"forecast boundary")
+	host.calendar.restore(540)
+	check(host.calendar.weather()==host.calendar.SNOW and host.calendar.grip()<.8,"snow traction")
 	host.free()
 	peer.free()
 	remote.free()
 	await process_frame
 	if errors==0: print("PASS ",ProjectSettings.get_setting("application/config/version")," two worlds, interrupted commands and snapshots")
 	quit(int(errors>0))
+
+func forecast_at(t: float) -> int:
+	peer.calendar.restore(t)
+	return peer.calendar.weather()

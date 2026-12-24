@@ -138,9 +138,83 @@ func light(g):
 	sky.ground_bottom_color = Color("9ec5bf").lerp(Color("363e61"),dark)
 	env.fog_light_color = Color("c8e1df" if town else "ffefdf").lerp(Color("f7b494"),glow).lerp(Color("495780"),dark)
 	env.fog_density = (0.00160 if town else 0.003)+0.00092*dark
+	atmosphere(g,env,sun,sky)
 	if at_home:
 		g.home.space.mood(warm or dark>0.18)
 	if town and town.avenue:
 		town.avenue.daylight(maxf(dark,glow*0.84))
 
 var last_light := -1.0
+
+# The date/clock already travels in world packets. The forecast is a pure
+# function of that same time, so reconnects need no extra seed or packet.
+enum { CLEAR, RAIN, MIST, SNOW, WIND }
+const SKY_NAMES := ["맑음","비","안개","눈","강풍"]
+const SEASONS := ["겨울","봄","여름","가을"]
+const INTERVAL := 480
+var flakes: CPUParticles3D
+var effect_kind := -1
+
+func season() -> int:
+	var day := floori(seconds/PERIOD)%365
+	return 0 if day<59 or day>=334 else 1 if day<151 else 2 if day<243 else 3
+
+func weather(ahead:=0) -> int:
+	var slot := floori(seconds/INTERVAL)+ahead
+	var value := posmod(slot*7+slot/5*3,11)
+	if value in [2,7,9]:
+		var day := floori(slot*INTERVAL/float(PERIOD))%365
+		return SNOW if day<59 or day>=334 else RAIN
+	return MIST if value==3 else WIND if value==5 else CLEAR
+
+func intensity() -> float:
+	var t := fposmod(seconds,INTERVAL)
+	return smoothstep(0.,12.,minf(t,INTERVAL-t))
+
+func grip() -> float:
+	var loss: float = [.0,.18,.0,.31,.05][weather()]
+	return 1.-loss*intensity()
+
+func atmosphere(g,env: Environment,sun: DirectionalLight3D,sky: ProceduralSkyMaterial):
+	var outside: bool = g.online and g.current(g.my).on_road(g.my)
+	var kind := weather() if outside else CLEAR
+	var power := intensity() if kind!=CLEAR else 0.
+	env.fog_density += (.014 if kind==MIST else .003)*power
+	sun.light_energy *= 1.-power*.38
+	sky.sky_top_color = sky.sky_top_color.lerp(Color("8899a1").darkened(darkness()*.73),power*.76)
+	if outside:
+		var tint: Color = [Color("c0dfff"),Color("ffe1e7"),Color("fff7d2"),Color("ffcb90")][season()]
+		sun.light_color = sun.light_color.lerp(tint,.2)
+	if DisplayServer.get_name()=="headless": return
+	if kind!=effect_kind or (flakes and not is_instance_valid(flakes)):
+		if is_instance_valid(flakes): flakes.queue_free()
+		flakes = null
+		effect_kind = kind
+		if kind in [RAIN,SNOW,WIND]:
+			var rain := kind==RAIN
+			var snow := kind==SNOW
+			flakes = CPUParticles3D.new()
+			flakes.amount = 380 if rain else 210 if snow else 58
+			flakes.lifetime = 1.1 if rain else 4.9
+			flakes.local_coords = false
+			flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+			flakes.emission_box_extents = Vector3(13,1.6,13)
+			flakes.direction = Vector3.DOWN
+			flakes.spread = 5 if rain else 19
+			flakes.gravity = Vector3(.8,-5.,.3) if rain else Vector3(.5,-.29,.2) if snow else Vector3(2.,-.66,.33)
+			flakes.initial_velocity_min = 15 if rain else 1.9
+			flakes.initial_velocity_max = 18 if rain else 2.7
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(.012,.29,.012) if rain else Vector3.ONE*.047 if snow else Vector3(.105,.026,.068)
+			var material := StandardMaterial3D.new()
+			material.albedo_color = Color("a0c6df") if rain else Color("fffeff") if snow else Color("dca052")
+			mesh.material = material
+			flakes.mesh = mesh
+			flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			g.add_child(flakes)
+	if is_instance_valid(flakes):
+		var u = g.current(g.my)
+		var front: Vector3 = -g.cam.global_basis.z if "cam" in g else Vector3.FORWARD
+		front.y = 0
+		flakes.global_position = u.players[g.my].global_position+Vector3.UP*9+front*5
+		flakes.emitting = power>.05

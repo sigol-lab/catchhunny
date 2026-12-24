@@ -7,7 +7,7 @@ var previous := -1
 func setup(game):
 	g = game
 	game.hud.add_child(self)
-	mouse_filter = MOUSE_FILTER_IGNORE
+	mouse_filter = MOUSE_FILTER_PASS
 	position = Vector2(1064,0)
 	size = Vector2(184,44)
 	box.set_corner_radius_all(16)
@@ -18,13 +18,15 @@ func refresh():
 	var second := floori(g.calendar.seconds)
 	if second!=previous:
 		previous = second
+		var clock = g.calendar
+		tooltip_text = "%s · 지금 %s   /   다음 %s"%[clock.SEASONS[clock.season()],clock.SKY_NAMES[clock.weather()],clock.SKY_NAMES[clock.weather(1)]]
 		queue_redraw()
 
 func _draw():
 	var c = g.calendar
 	var night: bool = c.night()
 	var ink := Color("ffefd1" if night else "274c4a")
-	var date: String = c.date_text()
+	var date: String = c.date_text()+"  "+c.SKY_NAMES[c.weather()]
 	box.bg_color = Color("233956f5" if night else "fff9eaf7")
 	draw_style_box(box,Rect2(Vector2.ZERO,size))
 	var sun := Vector2(22,22)
