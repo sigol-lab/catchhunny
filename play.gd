@@ -555,6 +555,9 @@ func tick(dt: float) -> void:
 		walk(i,dt)
 	lift(dt)
 
+func grip_balance(_p: int) -> Vector2:
+	return Vector2.ZERO
+
 func carrying_heavy(i: int) -> bool:
 	return carried[i]!=0
 
@@ -658,6 +661,7 @@ func animate(dt: float) -> void:
 		var balance := Vector2(local_move.z*0.15,-local_move.x*0.12+sin(cycle)*stride*0.107)
 		if carrying_heavy(i):
 			balance.x = -0.22+local_move.z*0.06
+			balance += grip_balance(i)
 		if pulling[i]:
 			balance.x -= 0.28
 		elif pulling[1-i]:

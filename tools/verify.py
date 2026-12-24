@@ -13,6 +13,7 @@ SUITE = {
     "host_motion": ("--tour",),
     "driving_hud": ("--tour",),
     "quest_marks": (),
+    "roadmap": (),
     "balance": (),
     "elevation": (),
     "drop": (),

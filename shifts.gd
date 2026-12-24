@@ -360,6 +360,8 @@ func activate(g) -> void:
 			if i>=0:
 				g.players[p].add_collision_exception_with(g.loads[i])
 				g.held_exceptions[p] = i
+			if g.spare_grip[p]>=0:
+				g.players[p].add_collision_exception_with(g.loads[g.spare_grip[p]])
 	elif g.job==g.Job.BIG_CLEAN:
 		g.work_done = g.binned+g.swept
 		for j in g.SCRAPS:

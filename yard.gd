@@ -704,6 +704,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not hand_available() or (minimap.visible and minimap.get_global_rect().has_point(e.position)):
 		return
 	get_viewport().set_input_as_handled()
+	if e.ctrl_pressed and current(my).moving_job() and not current(my).on_road(my):
+		request("offhand")
+		return
 	if talk_here():
 		return
 	mouse_hand = true

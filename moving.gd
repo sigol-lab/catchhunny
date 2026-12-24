@@ -16,6 +16,10 @@ var settled := []
 var wobble := []
 var cargo_motion := []
 var lining_up := {}
+# Keep the first occupied grip in grabbing for legacy saves and shared loads.
+var spare_grip := [-1,-1]
+var left_only := [false,false]
+var spare_lag := [0.,0.]
 var grabbing := [-1,-1]
 var grip_side := [0,0]
 var raised := [false,false]
@@ -77,7 +81,7 @@ func setup_cargo() -> void:
 func configure_work(next: int, view_only: bool) -> void:
 	super.configure_work(next,view_only)
 	for p in 2:
-		release_collision(p)
+		unhold(p)
 	elapsed = 0
 	grabbing = [FREE,FREE]
 	grip_side = [0,0]
@@ -160,10 +164,12 @@ func physics_pause(pause: bool) -> void:
 func grip_world(i: int, side: int) -> Vector3:
 	return Space.point(self,loads[i],Vector3(side*Catalog.DATA[i][2].x*0.49,0,0))
 
-func nearest(p: int, radius := 1.6) -> int:
+func nearest(p: int, radius := 1.6, small_only := false) -> int:
 	var best := FREE
 	var wrist := players[p].position+Vector3.UP*1.02
 	for i in loads.size():
+		if spare_grip.has(i) or grabbing[p]==i or (small_only and (Catalog.heavy(i) or Catalog.DATA[i][1]>17)):
+			continue
 		if (bay[i]==DONE and finished) or (bay[i]>=0 and (absf(speed)>0.25 or straps_on)):
 			continue
 		if not Catalog.heavy(i) and grabbing[1-p]==i:
@@ -248,15 +254,48 @@ func release_collision(p: int) -> void:
 		players[p].remove_collision_exception_with(loads[i])
 		held_exceptions[p] = -1
 
+func drop_spare(p: int):
+	if spare_grip[p]>=0:
+		players[p].remove_collision_exception_with(loads[spare_grip[p]])
+	spare_grip[p] = FREE
+	spare_lag[p] = 0.
+
 func unhold(p: int) -> void:
+	drop_spare(p)
+	left_only[p] = false
 	release_collision(p)
 	grabbing[p] = FREE
 	grip_side[p] = 0
 	raised[p] = false
 	stalled[p] = 0
 
-func cargo_grab(p: int) -> void:
+func cargo_grab(p: int, left:=false) -> void:
 	var i: int = grabbing[p]
+	if spare_grip[p]>=0:
+		if left:
+			drop_spare(p)
+		else:
+			release_collision(p)
+			grabbing[p] = spare_grip[p]
+			held_exceptions[p] = spare_grip[p]
+			spare_grip[p] = FREE
+			left_only[p] = true
+			stalled[p] = spare_lag[p]
+			spare_lag[p] = 0.
+		completed_by = p
+		return
+	if i>=0 and left!=left_only[p]:
+		if Catalog.heavy(i) or Catalog.DATA[i][1]>17:
+			return
+		var next := nearest(p,1.65,true)
+		if next<0: return
+		spare_grip[p] = i if left_only[p] else next
+		grabbing[p] = next if left_only[p] else i
+		held_exceptions[p] = grabbing[p]
+		left_only[p] = false
+		players[p].add_collision_exception_with(loads[next])
+		unpack_grip(next)
+		return
 	var other := 1-p
 	if i>=0:
 		var idx := available_slot(i)
@@ -270,11 +309,11 @@ func cargo_grab(p: int) -> void:
 		return
 	if grip_cooldown[p]>0:
 		return
-	i = nearest(p)
+	i = nearest(p,1.6,left)
 	if i<0:
 		return
 	grabbing[p] = i
-	lining_up.erase(i)
+	left_only[p] = left
 	if not Catalog.heavy(i):
 		var dir := players[p].position.direction_to(loads[i].position)
 		players[p].rotation.y = atan2(dir.x,dir.z)
@@ -287,6 +326,11 @@ func cargo_grab(p: int) -> void:
 		grip_side[p] = -grip_side[other]
 	players[p].add_collision_exception_with(b)
 	held_exceptions[p] = i
+	unpack_grip(i)
+
+func unpack_grip(i: int):
+	lining_up.erase(i)
+	var b := loads[i]
 	if bay[i]!=FREE:
 		if bay[i]==DONE:
 			work_done = maxi(0,work_done-1)
@@ -315,8 +359,8 @@ func act(p: int, key: String) -> void:
 		belt_timer = 0.45
 		truck_risk = 0
 		return
-	if not seat[p] and key=="grab" and hit[p]<0.22:
-		cargo_grab(p)
+	if not seat[p] and key in ["grab","offhand"] and hit[p]<0.22:
+		cargo_grab(p,key=="offhand")
 		return
 	if grabbing[p]>=0 and key=="ride" and hit[p]<=0.22:
 		raised[p] = not raised[p]
@@ -392,10 +436,20 @@ func walk_speed(p: int) -> float:
 	if moving_job() and grabbing[p]>=0:
 		var i: int = grabbing[p]
 		var ease := 0.78 if raised[p] else 1.0
+		if spare_grip[p]>=0:
+			return ease*(3.5-.045*(Catalog.DATA[i][1]+Catalog.DATA[spare_grip[p]][1]))
 		if Catalog.heavy(i):
 			return ease*(2.83-Catalog.DATA[i][1]*0.012 if grabbing[1-p]==i else 1.48-Catalog.DATA[i][1]*0.013)
 		return ease*(3.82-Catalog.DATA[i][1]*0.032)
 	return super.walk_speed(p)
+
+func grip_balance(p: int) -> Vector2:
+	if not moving_job() or grabbing[p]<0: return Vector2.ZERO
+	var load_mass: float = Catalog.DATA[grabbing[p]][1]
+	if spare_grip[p]>=0:
+		var second_mass: float = Catalog.DATA[spare_grip[p]][1]
+		return Vector2(-.003*(load_mass+second_mass),.011*(load_mass-second_mass))
+	return Vector2(-.002*load_mass,0)
 
 func carrying_heavy(p: int) -> bool:
 	return grabbing[p]>=0 if moving_job() else super.carrying_heavy(p)
@@ -413,6 +467,8 @@ func hand_task(p: int,k: int) -> Vector3:
 			var half: Vector3 = Catalog.DATA[i][2]*0.5
 			var along := loads[i].basis.z*float(SIDES[k]*grip_side[p])*minf(0.33,half.z*0.75)
 			return grip_world(i,grip_side[p])+along-loads[i].basis.y*maxf(0,half.y-0.66)
+		if spare_grip[p]>=0:
+			return loads[spare_grip[p] if k==0 else i].position-players[p].basis.x*SIDES[k]*.19
 		return loads[i].position+players[p].basis.x*SIDES[k]*0.29
 	return super.hand_task(p,k)
 
@@ -470,7 +526,7 @@ func lift_piece(i: int, dt: float) -> void:
 	if level:
 		b.rotation = Vector3(0,b.rotation.y,0)
 	for p in 2:
-		if grabbing[p]!=i:
+		if grabbing[p]!=i and spare_grip[p]!=i:
 			continue
 		var body := players[p]
 		var grip := grip_world(i,grip_side[p]) if heavy else b.position
@@ -480,6 +536,8 @@ func lift_piece(i: int, dt: float) -> void:
 			goal -= b.basis.x*grip_side[p]*0.69
 		else:
 			goal += body.basis.z*1.15
+			if spare_grip[p]>=0:
+				goal += body.basis.x*(-.65 if spare_grip[p]==i else .65)
 			b.angular_velocity.y = clampf(wrapf(body.rotation.y-b.rotation.y,-PI,PI)*8,-5,5)
 		var near := near_truck(p)
 		goal.y += half_h + (1.35 if near and enough else 0.54 if enough else 0.77)
@@ -497,6 +555,10 @@ func lift_piece(i: int, dt: float) -> void:
 			force = Vector3(lateral.x,force.y,lateral.y)
 		b.apply_force(force.limit_length(510),arm)
 		var horizontal := Vector2(goal.x-grip.x,goal.z-grip.z).length()
+		if spare_grip[p]==i:
+			spare_lag[p] = spare_lag[p]+dt if horizontal>1.47 else 0.
+			if spare_lag[p]>.52: drop_spare(p)
+			continue
 		stalled[p] = stalled[p]+dt if horizontal>1.47 else 0.0
 		if stalled[p]>(0.79 if fitted(31) else 0.52):
 			unhold(p)
@@ -601,14 +663,18 @@ func move_tick(dt: float) -> void:
 			route.screens.shoulder(players[p],motion[p])
 	for i in loads.size():
 		var b := loads[i]
-		if bay[i]==FREE and b.linear_velocity.length()>1.7:
+		if bay[i]==FREE and not b.sleeping and route.shattered!=(1<<route.panels.size())-1 and b.linear_velocity.length_squared()>2.89:
 			for k in SIDES:
-				route.hit_glass(grip_world(i,k),0.48)
+				var reach := clampf(.39+b.mass*b.linear_velocity.length()*.0016,.48,.85)
+				if route.hit_glass(grip_world(i,k),reach):
+					b.linear_velocity *= .84
+					b.angular_velocity *= .78
+					break
 		if bay[i]==DONE:
 			continue
 		if bay[i]>=0:
 			load_motion(i,force2,dt,impact)
-		elif grabbing.has(i):
+		elif grabbing.has(i) or spare_grip.has(i):
 			settled[i] = 0.0
 			lift_piece(i,dt)
 		else:
@@ -649,5 +715,5 @@ func move_visuals(me: int) -> void:
 		bay_markers[k].visible = not (mask&(1<<k))
 	for i in loads.size():
 		route.receiver[i].visible = bay[i]!=DONE
-		cargo_name[i].visible = bay[i]!=DONE and not seat[me] and not grabbing.has(i) and players[me].position.distance_to(loads[i].position)<4.1
+		cargo_name[i].visible = bay[i]!=DONE and not seat[me] and not grabbing.has(i) and not spare_grip.has(i) and players[me].position.distance_to(loads[i].position)<4.1
 		cargo_bands[i].visible = bay[i]>=0 and straps_on

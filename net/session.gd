@@ -609,6 +609,11 @@ func dashboard_action(i: int,key: String):
 		car.command(self,i,parts[4])
 
 func decide(i: int,key: String) -> void:
+	if key=="offhand":
+		var room = current(i)
+		if room.moving_job() and not room.on_road(i) and not room.seat[i] and not with_pet(i) and not room.playtime.kind[i] and not room.finished:
+			room.act(i,key)
+		return
 	if not hub and street() and key in ["pet","liftpet"]:
 		street().pets.interact(street(),i,key)
 		return
@@ -677,7 +682,7 @@ func encode_state() -> PackedByteArray:
 			var q := items[j].quaternion
 			fields.append_array([int(disposed[j]),p.x,p.y,p.z,q.x,q.y,q.z,q.w])
 	elif moving_job():
-		fields.append_array([grabbing[0],grabbing[1],grip_side[0],grip_side[1],int(straps_on) | (int(raised[0])<<1) | (int(raised[1])<<2),truck_risk,truck_rock,route.shattered])
+		fields.append_array([grabbing[0],grabbing[1],grip_side[0],grip_side[1],int(straps_on) | (int(raised[0])<<1) | (int(raised[1])<<2) | ((spare_grip[0]+1)<<3) | ((spare_grip[1]+1)<<8) | (int(left_only[0])<<13) | (int(left_only[1])<<14),truck_risk,truck_rock,route.shattered])
 		for i in loads.size():
 			var p := loads[i].position
 			var q := loads[i].quaternion
@@ -745,6 +750,10 @@ func receive_state(payload: PackedByteArray) -> void:
 		grip_side = [clampi(int(f[57]),-1,1),clampi(int(f[58]),-1,1)]
 		straps_on = bool(int(f[59])&1)
 		raised = [bool(int(f[59])&2),bool(int(f[59])&4)]
+		for p in 2:
+			var id := ((int(f[59])>>(3+p*5))&31)-1
+			spare_grip[p] = id if id>=0 and id<loads.size() and grabbing[p]>=0 and not grabbing.has(id) and not Catalog.heavy(id) and (p==0 or spare_grip[0]!=id) else -1
+			left_only[p] = grabbing[p]>=0 and spare_grip[p]<0 and bool(int(f[59])&(1<<(13+p)))
 		truck_risk = f[60]
 		truck_rock = f[61]
 		if route.shattered!=int(f[62]):
