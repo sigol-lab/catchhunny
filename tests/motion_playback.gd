@@ -5,7 +5,13 @@ var failed := false
 var players := [Node3D.new(),Node3D.new()]
 var sofa := Node3D.new()
 var truck := Node3D.new()
-var seat := [false,false]
+var seat := [true,true]
+var driver := 0
+func moving_job() -> bool:
+	return true
+func seat_z() -> float:
+	return -1.16
+
 var target := [Transform3D.IDENTITY,Transform3D.IDENTITY,Transform3D.IDENTITY,Transform3D.IDENTITY]
 func _initialize():
 	for hz in [60,120,144,165]:
@@ -15,6 +21,11 @@ func _initialize():
 		for i in hz*6:
 			target[2] = Transform3D(Basis.IDENTITY, Vector3(floori(float(i)*30/hz)*0.2,0,0))
 			v.render(self,1.0/hz)
+			for p in 2:
+				var local: Vector3 = truck.transform.affine_inverse()*players[p].position
+				if local.distance_to(Vector3(-.59 if p==driver else .59,1.1,seat_z()))>.001:
+					failed = true
+			if i==hz*3: driver = 1-driver
 			var x:float = truck.position.x
 			if i>=hz:
 				error += pow((x-prev)*hz-6,2)
@@ -36,5 +47,5 @@ func _initialize():
 	players[1].free()
 	truck.free()
 	sofa.free()
-	print("FAIL motion playback" if failed else "PASS 30 Hz snapshots at four display rates, stop and teleport")
+	print("FAIL motion playback" if failed else "PASS 30 Hz snapshots at four display rates, both seats, driver switch, stop and teleport")
 	quit(int(failed))

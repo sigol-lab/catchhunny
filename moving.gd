@@ -6,6 +6,17 @@ const DONE := -2
 const CARGO_LAYER := 32
 const BAY_CENTERS := [Vector3(-0.655,0,0.31),Vector3(0.655,0,0.31),Vector3(-0.655,0,1.71),Vector3(0.655,0,1.71)]
 var packing_pattern := 0
+# Sequence counts physics ticks, including idle ticks. Use the echoed
+# acknowledgement to measure the control loop without synchronized clocks.
+var input_delay := 0.
+var cab_claim := 0.
+var grip_wait := 0.
+
+func sample_delay(seq: int,ack: int):
+	if ack<=0 or seq<ack: return
+	var sample := minf(.85,float(seq-ack)/Engine.physics_ticks_per_second)
+	input_delay = lerpf(input_delay,sample,.08)
+
 
 func origin_slot(i: int) -> int:
 	if packing_pattern&1 and i in [14,18]: return 32-i
@@ -94,6 +105,8 @@ func configure_work(next: int, view_only: bool) -> void:
 	grip_side = [0,0]
 	raised = [false,false]
 	grip_cooldown = [0.0,0.0]
+	cab_claim = 0.
+	grip_wait = 0.
 	stalled = [0.0,0.0]
 	straps_on = false
 	lining_up.clear()
@@ -367,7 +380,12 @@ func act(p: int, key: String) -> void:
 		truck_risk = 0
 		return
 	if not seat[p] and key in ["grab","offhand"] and hit[p]<0.22:
+		var before: int = grabbing[p]
+		if p==1 and key=="grab" and grip_wait>0 and before>=0 and Catalog.heavy(before):
+			return
 		cargo_grab(p,key=="offhand")
+		if p==1 and grabbing[p]!=before:
+			grip_wait = minf(.79,input_delay+.035) if input_delay>.44 and grabbing[p]>=0 and Catalog.heavy(grabbing[p]) else 0.
 		return
 	if grabbing[p]>=0 and key=="ride" and hit[p]<=0.22:
 		raised[p] = not raised[p]
@@ -386,7 +404,15 @@ func act(p: int, key: String) -> void:
 		if route.hit_glass(players[p].position,1.43):
 			punch[p] = 0.55
 			return
+	var boarding: bool = key=="ride" and not seat[p]
+	var vacant := driver<0
 	super.act(p,key)
+	if boarding and seat[p]:
+		if vacant and p==0:
+			cab_claim = clampf(input_delay*.5,.0,.38)
+		elif p==1 and driver==0 and cab_claim>0 and is_zero_approx(speed) and motion[0].is_zero_approx():
+			driver = 1
+			cab_claim = 0.
 	if hit[1-p]>0.22 or pulling[p]:
 		unhold(1-p)
 
@@ -446,7 +472,9 @@ func walk_speed(p: int) -> float:
 		if spare_grip[p]>=0:
 			return ease*(3.5-.045*(Catalog.DATA[i][1]+Catalog.DATA[spare_grip[p]][1]))
 		if Catalog.heavy(i):
-			return ease*(2.83-Catalog.DATA[i][1]*0.012 if grabbing[1-p]==i else 1.48-Catalog.DATA[i][1]*0.013)
+			var together: bool = grabbing[1-p]==i
+			var pace := 1.-.38*smoothstep(.39,.59,input_delay) if together else 1.
+			return pace*ease*(2.83-Catalog.DATA[i][1]*0.012 if together else 1.48-Catalog.DATA[i][1]*0.013)
 		return ease*(3.82-Catalog.DATA[i][1]*0.032)
 	return super.walk_speed(p)
 
@@ -711,6 +739,8 @@ func tick(dt: float) -> void:
 	if counting_time():
 		elapsed += dt
 	if moving_job():
+		cab_claim = maxf(0.,cab_claim-dt) if is_zero_approx(speed) and seat[0] else 0.
+		grip_wait = maxf(0.,grip_wait-dt)
 		move_tick(dt)
 	else:
 		super.tick(dt)

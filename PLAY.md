@@ -1,6 +1,8 @@
-# Catch hunny 1.0 RC1　·　PC 두 대로 함께 노는 법
+# Catch hunny 1.0 RC2　·　PC 두 대로 함께 노는 법
 
-**Windows x64용 게임을 받는다.** `Catch-hunny-1.0.exe`를 실행하면 게임과 통신 도우미가 첫 실행 때 `%LOCALAPPDATA%\Catch hunny\Versions` 아래 풀린다. 별도로 Godot이나 Python을 설치할 필요가 없다. 코드 서명 전의 시험판이다. ZIP을 쓴다면 새 폴더에 전부 풀고 **Play.cmd**를 실행한다.
+**Windows x64용 게임을 받는다.** `Catch-hunny-1.0-RC2.exe`를 실행하면 게임과 통신 도우미가 첫 실행 때 `%LOCALAPPDATA%\Catch hunny\Versions` 아래 풀린다. 별도로 Godot이나 Python을 설치할 필요가 없다. 코드 서명 전의 시험판이다. ZIP을 쓴다면 새 폴더에 전부 풀고 **Play.cmd**를 실행한다.
+
+**1.0 RC2**　두 사람 모두 RC2를 실행하고 새 초대 코드로 접속하세요. 기존 마을은 같은 두 계정으로 이어갑니다. 통신 지연이 커지면 무거운 짐을 같이 들 때 보폭이 줄어듭니다. 정차한 이사 트럭에 거의 동시에 타면 통신 지연을 고려해 운전자를 정합니다.
 
 **1.0 RC1**　Shift + F1을 누를 때마다 현재 출동 단계 안내 → FPS·프레임 시간·연결 상태 → 숨김 순으로 바뀝니다. F1 단독은 키 설정입니다.
 

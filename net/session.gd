@@ -299,6 +299,10 @@ func start_play():
 	last_move = last_frame
 	last_sent = 0
 	last_input_ack = 0
+	input_delay = 0.
+	cab_claim = 0.
+	grip_wait = 0.
+	view.ack_seen = 0
 	view.restart()
 	target.clear()
 	syncing = false
@@ -364,11 +368,16 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			var parts := body.get_string_from_ascii().split(" ")
 			quality = ("중계" if parts[0]=="relay" else "직접")+"  "+parts[1]+" ms"
 		"M":
-			if my == 0 and online and body.size()==16:
+			if my == 0 and online and body.size() in [16,20]:
 				var dir := Vector2(body.decode_float(0),body.decode_float(4))
 				var buttons := body.decode_float(8)
 				if dir.is_finite() and dir.length_squared()<=1.1 and buttons in [0.0,1.0,2.0,3.0]:
-					last_input_ack = body.decode_u32(12)
+					var serial := body.decode_u32(12)
+					if last_input_ack and ((serial-last_input_ack)&0xffffffff)>=0x80000000: return
+					last_input_ack = serial
+					if body.size()==20:
+						sample_delay(last_input_ack,body.decode_u32(16))
+						if roster.second: roster.second.input_delay = input_delay
 					motion[1] = dir.limit_length()
 					acting[1] = bool(int(buttons)&1)
 					sprinting[1] = bool(int(buttons)&2)
@@ -385,7 +394,9 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			if my == 1 and online and body.size()>=224:
 				receive_state(body.slice(4))
 				view.confirm(body.decode_u32(0))
+				sample_delay(view.sequence,view.ack_seen)
 				if roster.second:
+					roster.second.input_delay = input_delay
 					roster.second.view.confirm(body.decode_u32(0))
 				roster.flush(self)
 		"B","S":
@@ -530,7 +541,15 @@ func request(key: String) -> void:
 	if my == 0:
 		decide(0,key)
 	else:
-		link.send("A",key.to_ascii_buffer())
+		link.send("A",intent(key).to_ascii_buffer())
+
+# Bind toggles to what the guest actually saw. Retried pickup and boarding
+# requests must never release cargo or eject an already seated player.
+func intent(key: String) -> String:
+	if key not in ["grab","offhand","ride"]: return key
+	var unit = current(1)
+	if key!="ride" and (not unit.moving_job() or unit.on_road(1)): return key
+	return "intent/%s/%d/%d/%d/%d/%d/%d/%d"%[key,unit.job,unit.round_id,int(unit.on_road(1)),int(unit.seat[1]),unit.grabbing[1],unit.spare_grip[1],int(unit.raised[1])]
 
 func vote(i: int, choice: int) -> void:
 	if not hub and online and not legacy_test and choice in [Job.VILLAGE,roster.CLOSE_B] and street():
@@ -619,6 +638,12 @@ func drive_speed(previous: float, control: Vector2, dt: float, inertia: float, f
 	return super.drive_speed(previous,control,dt*factor,inertia,fast)
 
 func decide(i: int,key: String) -> void:
+	if key.begins_with("intent/"):
+		var action := key.get_slice("/",1)
+		if i!=1 or action not in ["ride","grab","offhand"] or key!=intent(action): return
+		key = action
+		# Explicitly observed grips may be released immediately.
+		if action=="grab": current(i).grip_wait = 0.
 	if key=="offhand":
 		var room = current(i)
 		if room.moving_job() and not room.on_road(i) and not room.seat[i] and not with_pet(i) and not room.playtime.kind[i] and not room.finished:

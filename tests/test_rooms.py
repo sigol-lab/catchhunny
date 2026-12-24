@@ -22,7 +22,7 @@ class Invitations(unittest.TestCase):
 
     def test_pre_island_room_reports_version(self):
         for machine in (Invite(os.urandom(12), RELAYS[0]), Invite(os.urandom(12), ip="127.0.0.1")):
-            for previous in (0xC0, 0xD0, 0xE0):
+            for previous in (0xC0, 0xD0, 0xE0, 0xF0):
                 with patch("net.room.HOST", previous), patch("net.room.DIRECT", previous+15):
                     legacy = machine.code()
                 with self.assertRaisesRegex(RoomError, "version"):
@@ -38,6 +38,9 @@ class Invitations(unittest.TestCase):
 
     def test_reports(self):
         self.assertTrue(valid_game(b"M" + bytes(16), False))
+        self.assertTrue(valid_game(b"M" + bytes(20), False))
+        self.assertFalse(valid_game(b"M" + bytes(19), False))
+        self.assertFalse(valid_game(b"M" + bytes(20), True))
         self.assertFalse(valid_game(b"M" + bytes(12), False))
         self.assertFalse(valid_game(b"M" + bytes(16), True))
         self.assertTrue(valid_game(b"F" + bytes(1079), True))
@@ -218,8 +221,8 @@ class TwoPC(unittest.IsolatedAsyncioTestCase):
         await host.read(b"+", 24)
         await guest.read(b"+")
         await host.send(b"Fpositions")
-        await guest.send(b"M1234567812345678")
-        self.assertEqual(await host.read(b"M"), b"1234567812345678")
+        await guest.send(b"M12345678123456789012")
+        self.assertEqual(await host.read(b"M"), b"12345678123456789012")
         self.assertEqual(await guest.read(b"F"), b"positions")
         print("Selected paths", host.path, guest.path, flush=True)
         await host.send(b"Lledger")

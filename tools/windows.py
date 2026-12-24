@@ -69,7 +69,7 @@ def icon(art):
 
 
 def build(archive, verify):
-    match = re.fullmatch(r"Catch-hunny-(\d+\.\d+(?:\.\d+)?)-Windows\.zip", archive.name)
+    match = re.fullmatch(r"Catch-hunny-(\d+\.\d+(?:\.\d+)?(?:-RC\d+)?)-Windows\.zip", archive.name)
     if not match:
         raise ValueError(archive.name)
     ver = match[1]
@@ -77,7 +77,10 @@ def build(archive, verify):
     compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     with tempfile.TemporaryDirectory(prefix="ch-exe-") as tmp:
         d = Path(tmp)
-        version = (ver.split(".") + ["0", "0"])[:4]
+        base, _, rc = ver.partition("-RC")
+        version = (base.split(".") + ["0", "0"])[:4]
+        if rc:
+            version[3] = rc
         (d / "Build.cs").write_text(
             '[assembly:System.Reflection.AssemblyVersion("' + ".".join(version) + '")]\n'
             'static class Build { public const string Folder = "' + archive.stem + '";'

@@ -16,6 +16,7 @@ SUITE = {
     "roadmap": (),
     "rebuild": ("--tour",),
     "dual_resume": (),
+    "seat_order": (),
     "balance": (),
     "elevation": (),
     "drop": (),

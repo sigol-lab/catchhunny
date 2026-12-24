@@ -1,11 +1,12 @@
 extends RefCounted
 ## Replay the guest's last unacknowledged controls for the local camera and
 ## character only. The host still resolves contacts, grabs, cargo and payments.
-const MAX_STEPS := 16
-const MAX_LEAD := 1.05
+const MAX_STEPS := 60
+const MAX_LEAD := 3.6
 const Track = preload("res://net/motion_track.gd")
 var tracks := [Track.new(),Track.new(),Track.new(),Track.new()]
 var sequence := 0
+var ack_seen := 0
 var history := []
 var offset := Vector3.ZERO
 var wheel_pose := Transform3D.IDENTITY
@@ -27,6 +28,8 @@ func reset() -> void:
 func confirm(ack: int) -> void:
 	if ack > sequence:
 		return
+	if ack<ack_seen: return
+	ack_seen = ack
 	while not history.is_empty() and history[0][0]<=ack:
 		history.pop_front()
 
@@ -35,9 +38,11 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 	if sequence>0xffffffff:
 		reset()
 		sequence = 1
+		ack_seen = 0
 	var stick: Vector2 = g.motion[1].limit_length()
 	var packet := PackedFloat32Array([stick.x,stick.y,int(g.acting[1])+2*int(g.sprinting[1])]).to_byte_array()
-	packet.resize(16)
+	packet.resize(20)
+	packet.encode_u32(16,ack_seen)
 	packet.encode_u32(12,sequence)
 	var steer: bool = not g.field_job() and g.seat[1] and g.driver==1 and (not g.parked or g.finished)
 	if driving!=steer:
@@ -47,7 +52,7 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 		reset()
 		return packet
 	history.append([sequence,stick,dt,0.0 if driving else g.stride(1),g.sprinting[1]])
-	if history.size()>MAX_STEPS:
+	if history.size()>(MAX_STEPS if g.moving_job() else 16):
 		history.pop_front()
 	if driving:
 		wheel_pose = preview_drive(g)
@@ -56,7 +61,7 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 	for entry in history:
 		accumulated += entry[1]*entry[2]*entry[3]
 	var delta := Vector3(accumulated.x,0,accumulated.y)
-	offset = preview_walk(g,delta.limit_length(MAX_LEAD))
+	offset = preview_walk(g,delta.limit_length(MAX_LEAD if g.moving_job() else 1.05))
 	return packet
 
 func preview_walk(g, delta: Vector3) -> Vector3:
@@ -138,6 +143,11 @@ func render(g, dt: float) -> void:
 		elif i==2 and driving:
 			pose = wheel_pose
 		tracks[i].advance(nodes[i],pose,dt,(i==1 and not g.seat[1]) or (i==2 and driving))
+	if g.moving_job():
+		for i in 2:
+			if g.seat[i]:
+				g.players[i].position = g.truck.transform*Vector3(-.59 if g.driver==i else .59,1.1,g.seat_z())
+				tracks[i].clear()
 	for i in cargo:
 		g.loads[i].transform = g.truck.transform*cargo[i]
 	if g.job==g.Job.MOVE and g.belted:

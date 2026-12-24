@@ -15,6 +15,10 @@ var lost := 0
 var host_finished := false
 var guest_finished := false
 var lag := 5
+var stamped := "--intent" in OS.get_cmdline_user_args()
+var slow := "--careful" in OS.get_cmdline_user_args()
+var both := "--both-doors" in OS.get_cmdline_user_args()
+var duplicate := "--repeat-intent" in OS.get_cmdline_user_args()
 var series := 0
 var last_input := -1
 var last_picture := -1
@@ -55,7 +59,10 @@ func start():
 
 func guest_key(key: String):
 	# Commands use the ordered stream. Only transient state reports can drop.
-	actions.append([frames+lag,key])
+	var wire: String = guest.intent(key) if stamped else key
+	actions.append([frames+lag,wire])
+	if duplicate and wire.begins_with("intent/"):
+		actions.append([frames+lag+1,wire])
 
 func host_key(key: String):
 	host.decide(0,key)
@@ -94,6 +101,12 @@ func step():
 			camera_distance = maxf(camera_distance,view.offset.length())
 		guest_finished = pilots[1].step(guest,1,dt,guest_key)
 	host_finished = pilots[0].step(host,0,dt,host_key)
+	if slow or both:
+		for p in 2:
+			var phase: int = pilots[p].phase
+			if phase in [11,12,13,17,18] or (both and phase in [2,3,4]):
+				var unit = host if p==0 else guest
+				unit.motion[p] *= .55
 	host.tick(dt)
 	if host.seat[0] and host.seat[1] and host.speed>1.0:
 		actual_driver = host.driver
@@ -115,7 +128,7 @@ func step():
 		quit(1)
 	elif host_finished and guest_finished:
 		if samples<120 or worst_drift>0.001 or not seen_break or actual_driver!=pilots[0].first_driver or host.work_done!=1 or guest.work_done!=1 or host.bay!=guest.bay or host.route.shattered!=guest.route.shattered:
-			print("FAIL postconditions, samples ",samples," drift ",worst_drift)
+			print("FAIL postconditions, samples ",samples," drift ",worst_drift," driver ",actual_driver," expected ",pilots[0].first_driver," progress ",host.work_done,"/",guest.work_done)
 			quit(1)
 			return
 		print("Rendered cargo error (m) ",worst_drift,", peak local lead on foot (m) ",camera_distance)
