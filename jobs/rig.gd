@@ -5,6 +5,7 @@ const Space = preload("res://jobs/space.gd")
 ## roles, never peer IDs. All collisions and tool contacts run on the host.
 const SIZE := 14
 const Attachment = preload("res://jobs/attachment.gd")
+var contacts := preload("res://jobs/link_contacts.gd").new()
 var tool: Attachment
 var available := true
 var pilot := -1
@@ -86,6 +87,7 @@ func start(where,id: int,index: int,pos: Vector3,angle: float):
 			key = "hire-%d-%d-%d"%[site.job_id(),machine_id-site.HIRES,kind]
 		controls_cab.Fuel.bind(controls_cab,site.game,key)
 	update_gear()
+	contacts.build(self)
 
 func set_finish(shade: int):
 	if shade==finish_id or shade<0 or shade>=GaragePaint.COLORS.size():
@@ -215,6 +217,7 @@ func recover() -> void:
 		if kind in [MIXER,FIRE]:
 			sway.x = tank
 	update_gear()
+	contacts.sync_guard()
 
 func steer_clear():
 	# Righting a jammed body never skips a street. Test short displacements,
@@ -353,6 +356,9 @@ func road_pose(next: Transform3D) -> Transform3D:
 		next.origin.y = 0.0
 	return site.game.road_pose(next,clampf(spec[1]*.342,.51,2.71))
 
+func can_boost() -> bool:
+	return not (operating or blade_down or pinned or brake or kind in [TROLLEY,MOWER,SKATE] or (tool and tool.raised()))
+
 func steer(dt: float,stick: Vector2):
 	var previous := speed
 	stick.y = controls_cab.throttle(stick.y)
@@ -362,6 +368,9 @@ func steer(dt: float,stick: Vector2):
 	var inertia: float = site.inertia(self)
 	var factor: float = site.traction(self)
 	var limit: float = spec[2]*factor
+	var boost: bool = pilot>=0 and stick.y<0 and site.game.sprinting[pilot] and can_boost()
+	if boost:
+		limit *= 2.0
 	var skid := kind==BOAT
 	var desired: float = clampf(-stick.y,-0.68,1.0)*limit
 	var stopping := absf(stick.y)<0.04
@@ -386,6 +395,10 @@ func steer(dt: float,stick: Vector2):
 	if brake or pinned or controls_cab.locked():
 		acceleration = 18.0
 		desired = 0.0
+	if boost:
+		acceleration *= 1.7
+	elif absf(speed)>limit and controls_cab.gear!=controls_cab.NEUTRAL:
+		acceleration *= 1.7
 	speed = move_toward(speed,desired,dt*acceleration/inertia)
 	controls_cab.advance(speed,dt)
 	var rate := turn_rate()
@@ -451,6 +464,9 @@ func bumper():
 			speed *= 0.51
 
 func tick(dt: float):
+	var moving := pilot>=0 or operating or absf(speed)>.01 or blade_down or busy>0 or (tool and tool.raised())
+	if moving:
+		contacts.begin()
 	if pinned:
 		speed = 0
 	busy = maxf(0,busy-dt)
@@ -483,6 +499,8 @@ func tick(dt: float):
 	update_gear()
 	if tool:
 		tool.physics(dt)
+	if moving:
+		contacts.resolve(self,dt)
 	site.vehicle_tick(self,dt)
 
 func update_gear():
@@ -641,3 +659,4 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool):
 	else:
 		sway = Vector2(f[k+11],f[k+12])
 	update_gear()
+	contacts.sync_guard()

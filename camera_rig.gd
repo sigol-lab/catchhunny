@@ -1,7 +1,9 @@
 extends Camera3D
 ## Independent per-PC orbit. The world and steering stay host authoritative.
 var yaw := 0.0
-var pitch := 0.34
+const WALK_PITCH := 0.19
+var pitch := WALK_PITCH
+var free_look := false
 var distance := 6.7
 var elevated := false
 var focus := Vector3.ZERO
@@ -34,11 +36,20 @@ func start_view() -> void:
 func center() -> void:
 	yaw = 0
 	relative_yaw = 0
-	pitch = 0.34
+	pitch = WALK_PITCH
 	distance = 6.7
 
+func walk_mouse(active: bool) -> void:
+	if active and not looking and not free_look and not elevated:
+		cursor = get_viewport().get_mouse_position()
+		free_look = true
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif free_look and (not active or elevated):
+		release_cursor()
+
 func release_cursor() -> void:
-	if looking:
+	if looking or free_look:
+		free_look = false
 		looking = false
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		Input.warp_mouse(cursor)
@@ -47,6 +58,7 @@ func control(event: InputEvent,command: String="") -> void:
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_RIGHT:
 			if event.pressed:
+				if free_look: return
 				looking = true
 				cursor = event.position
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -59,7 +71,7 @@ func control(event: InputEvent,command: String="") -> void:
 			distance = maxf(3.0,distance-0.55)
 		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
 			distance = minf(11.5,distance+0.55)
-	elif event is InputEventMouseMotion and looking:
+	elif event is InputEventMouseMotion and (looking or free_look):
 		elevated = false
 		if seated:
 			relative_yaw -= event.relative.x*0.005
@@ -85,6 +97,9 @@ func follow(game, dt: float) -> void:
 	var anchor := body.get_global_transform_interpolated() if me==0 and dt<0.2 else body.global_transform
 	var aim := anchor.origin + Vector3.UP*1.13
 	var arm := distance
+	if seated and not rider:
+		yaw = vehicle_yaw
+		pitch = WALK_PITCH
 	var angle := yaw
 	var tilt := pitch
 	var work_angle := 0.0
@@ -101,14 +116,14 @@ func follow(game, dt: float) -> void:
 		if not seated:
 			relative_yaw = 0.0
 			vehicle_yaw = pose.basis.get_euler().y
-		if not looking and game.mounted_driver(me):
-			relative_yaw = lerp_angle(relative_yaw,0.0,1-exp(-3.5*dt))
-		vehicle_yaw = lerp_angle(vehicle_yaw,pose.basis.get_euler().y,1-exp(-8*dt))
+		if not looking and (mount==game.truck or not mount.operating):
+			relative_yaw = lerp_angle(relative_yaw,0.0,1-exp(-7.5*dt))
+		vehicle_yaw = lerp_angle(vehicle_yaw,pose.basis.get_euler().y,1-exp(-16*dt))
 		angle = vehicle_yaw+relative_yaw
 		arm += 3.7
-		tilt = maxf(tilt,0.38)
+		tilt = maxf(tilt,0.235)
 		if game.field_job() or mount!=game.truck:
-			tilt = maxf(tilt,0.42 if game.on_road(me) else 0.63)
+			tilt = maxf(tilt,0.25 if game.on_road(me) else 0.32)
 			if mount!=game.truck and mount.operating:
 				arm += 2.42
 				tilt = maxf(tilt,0.91)
@@ -159,13 +174,13 @@ func follow(game, dt: float) -> void:
 		arm += 0.8
 		tilt = maxf(tilt,0.13)
 	elif game.site:
-		tilt = maxf(tilt,0.66)
+		tilt = maxf(tilt,0.24)
 		arm = maxf(arm,8.4)
-		if game.job in [game.Job.LIGHTS,game.Job.BRIGADE,game.Job.BRIGADE_B]:
+		if game.job in [game.Job.LIGHTS,game.Job.BRIGADE,game.Job.BRIGADE_B] and game.acting[me]:
 			tilt = 0.267 if not looking else pitch
 			arm += 3.425
 			aim.y += 1.45
-		if game.job==game.Job.MACHINES:
+		if game.job==game.Job.MACHINES and game.site.fixed_view(me):
 			tilt = maxf(pitch,0.47)
 			arm = maxf(arm,9.81)
 		if game.field_job() and game.site.code=="park" and not looking and not elevated:

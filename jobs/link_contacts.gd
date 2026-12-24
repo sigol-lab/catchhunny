@@ -1,0 +1,174 @@
+extends RefCounted
+## Kinematic links use world-space oriented boxes. Only the host transfers
+## motion. Existing rigid-body and vehicle snapshots carry the result.
+const V = preload("res://jobs/vehicle_art.gd")
+const Road = preload("res://village/road_body.gd")
+const TOOL_LAYER := 1 << 17
+var guard: StaticBody3D
+var links := []
+var query := PhysicsShapeQueryParameters3D.new()
+var touched := {}
+
+func box(node: Node3D,center: Vector3,size: Vector3):
+	if not node: return
+	var shape := BoxShape3D.new()
+	shape.size = size.max(Vector3.ONE*.09)
+	links.append([node,center,shape,Transform3D.IDENTITY])
+
+func build(r):
+	r.collision_mask |= TOOL_LAYER
+	query.exclude = [r.get_rid()]
+	query.collision_mask = 2|4|32|Road.SOFT
+	match r.kind:
+		V.FORK:
+			for side in [-1,1]:
+				box(r.plate,Vector3(side*.44,0,-.79),Vector3(.19,.12,1.59))
+				box(r.column,Vector3(side*.57,1.15,0),Vector3(.16,2.45,.19))
+			box(r.plate,Vector3(0,.33,-.08),Vector3(1.4,.68,.15))
+		V.DIGGER:
+			box(r.column,Vector3(0,0,-1.65),Vector3(.49,.57,3.3))
+			box(r.beam,Vector3(0,0,-1.245),Vector3(.36,.43,2.49))
+			box(r.bucket,Vector3(0,-.29,.31),Vector3(1.21,.3,1.29))
+			box(r.bucket,Vector3(0,.04,-.19),Vector3(1.17,.63,.28))
+		V.CRANE:
+			box(r.column,Vector3(0,0,-1.73),Vector3(.53,.61,3.83))
+			box(r.beam,Vector3(0,0,2.07),Vector3(.34,.34,4.38))
+			box(r.bucket,Vector3.ZERO,Vector3(.5,.68,.47))
+			box(r.plate,Vector3(0,-.18,0),Vector3(1,.3,1))
+		V.TOW:
+			box(r.plate,Vector3.ZERO,Vector3(2.4,.17,4.1))
+			box(r.tail,Vector3(0,0,.61),Vector3(2.4,.14,1.22))
+			box(r.bucket,Vector3.ZERO,Vector3.ONE*.29)
+		V.TRACTOR,V.MOWER:
+			box(r.blade,Vector3.ZERO,Vector3(2.93 if r.kind==V.TRACTOR else 1.68,.5,.38))
+		V.LADDER:
+			for section in [r.column,r.beam,r.tool.shaft]:
+				box(section,Vector3(0,0,2.04),Vector3(.76,.2,4.08))
+			box(r.bucket,Vector3(0,.43,0),Vector3(1.58,1.,1.09))
+		V.SKYLIFT:
+			box(r.bucket,Vector3(0,.49,0),Vector3(1.96,1.14,3.15))
+			for pair in r.tool.arms:
+				box(pair[0],Vector3.ZERO,Vector3(.11,2.32,.11))
+		V.LOADER:
+			for side in [-1,1]:
+				box(r.column,Vector3(side*.94,0,-1.91),Vector3(.21,.27,3.86))
+			box(r.bucket,Vector3(0,.02,-.43),Vector3(2.91,.95,1.21))
+		V.TIPPER:
+			box(r.plate,Vector3(0,0,-2.13),Vector3(2.75,.24,4.32))
+			box(r.tail,Vector3(0,-.62,0),Vector3(2.7,1.32,.14))
+		V.MIXER:
+			box(r.tail,Vector3(0,0,1.11),Vector3(.57,.29,2.22))
+			box(r.beam,Vector3.ZERO,Vector3(2.2,2.1,3.7))
+		V.FIRE:
+			box(r.column,Vector3(0,0,-.71),Vector3(.3,.3,1.52))
+		V.SWEEPER:
+			for drum in r.tool.drums:
+				box(drum,Vector3.ZERO,Vector3(1.02,.48,1.02))
+			box(r.tail,Vector3(0,-.77,0),Vector3(2,1.54,.17))
+		V.ROLLER: box(r.plate,Vector3.ZERO,Vector3(2.25,1.32,1.32))
+		V.DOZER: box(r.bucket,Vector3.ZERO,Vector3(3.24,1.22,.46))
+		V.LOGGER:
+			box(r.column,Vector3(0,0,1.575),Vector3(.38,.42,3.15))
+			box(r.beam,Vector3(0,0,1.45),Vector3(.34,.33,2.9))
+			for jaw in r.tool.arms:
+				box(jaw[0],Vector3(0,-.46,0),Vector3(.3,.92,.72))
+		V.AUGER:
+			box(r.beam,Vector3.ZERO,Vector3(.37,3.15,.37))
+			box(r.bucket,Vector3(0,-.65,0),Vector3(.55,1.61,.55))
+		V.REFUSE:
+			box(r.plate,Vector3(0,-.53,.36),Vector3(1.65,1.13,.2))
+			box(r.bucket,Vector3.ZERO,Vector3(1.63,.22,1.07))
+			box(r.tail,Vector3.ZERO,Vector3(2.34,1.7,.31))
+	for leg in r.stands:
+		box(leg[0],Vector3(leg[1]*.67,0,0),Vector3(1.44,.32,.32))
+
+	# Passive contact on stopped equipment. Vehicles see the guard but
+	# players and quest sensors still use their original interaction volumes.
+	if links.is_empty(): return
+	guard = StaticBody3D.new()
+	guard.collision_layer = TOOL_LAYER
+	guard.collision_mask = 0
+	r.add_child(guard)
+	r.visibility_changed.connect(_visibility.bind(r))
+	r.add_collision_exception_with(guard)
+	for part in links:
+		var volume := CollisionShape3D.new()
+		volume.shape = part[2]
+		guard.add_child(volume)
+		part.append(volume)
+	sync_guard()
+
+func _visibility(r):
+	if is_instance_valid(guard):
+		guard.collision_layer = TOOL_LAYER if r.is_visible_in_tree() and r.available else 0
+
+func sync_guard():
+	if not guard: return
+	var local := guard.global_transform.affine_inverse()
+	for part in links:
+		var volume: CollisionShape3D = part[4]
+		volume.disabled = not part[0].visible
+		volume.transform = local*pose(part)
+
+func pose(part: Array) -> Transform3D:
+	var node: Node3D = part[0]
+	return Transform3D(node.global_basis.orthonormalized(),node.to_global(part[1]))
+
+func begin():
+	for part in links:
+		part[3] = pose(part)
+
+func resolve(r,dt: float):
+	if links.is_empty() or r.site.game.guest_view or dt<=0: return
+	touched.clear()
+	var space: PhysicsDirectSpaceState3D = r.get_world_3d().direct_space_state
+	for part in links:
+		if not part[0].visible: continue
+		var before: Transform3D = part[3]
+		var after := pose(part)
+		var delta := after.origin-before.origin
+		if delta.length_squared()>2.25 or before.is_equal_approx(after): continue
+		query.shape = part[2]
+		var steps := clampi(ceili(delta.length()/.15),1,10)
+		for k in steps:
+			query.transform = after if k==steps-1 else before.interpolate_with(after,float(k+1)/steps)
+			for hit in space.intersect_shape(query,16):
+				var body = hit.collider
+				if not is_instance_valid(body) or touched.has(body): continue
+				var half: Vector3 = part[2].size*.5
+				var pt: Vector3 = (after.affine_inverse()*body.global_position).clamp(-half,half)
+				var point: Vector3 = after*pt
+				var velocity: Vector3 = ((point-before*pt)/dt).limit_length(16.)
+				if velocity.length()<.07: continue
+				var normal: Vector3 = point.direction_to(body.global_position)
+				if velocity.dot(normal)<-.1: continue
+				if body is Road:
+					body.push(velocity.normalized(),velocity.length(),true)
+				elif body is RigidBody3D:
+					# Demolition panels already receive linear and angular impulses
+					# from fall(). A second hit would launch them past the braces.
+					if body.freeze or (r.site.code=="demo" and body in r.site.goods): continue
+					var index: int = r.site.goods.find(body)
+					if index>=0 and r.site.hand.has(index): continue
+					var change: Vector3 = (velocity-body.linear_velocity).limit_length(6.)
+					body.apply_impulse(change*minf(body.mass,85.)*.62,point-body.global_position)
+				elif body is CharacterBody3D and (body is V or body==r.site.game.truck):
+					# Wheeled chassis stay grounded. Move through the collision
+					# solver so a parked car cannot be shoved through a wall.
+					var shove := Vector3(velocity.x,0,velocity.z)
+					if shove.length()<.1: continue
+					var scale := 1.0
+					if body is V:
+						scale = clampf(9.0/(body.spec[0]*body.spec[1]),.39,1.18)
+						if body.brake or body.pinned: scale *= .34
+					var travel: Vector3 = shove.limit_length(10.)*dt*scale
+					body.move_and_collide(travel)
+					if body is V:
+						body.transform = body.road_pose(body.transform)
+						body.bounce = maxf(body.bounce,minf(.23,travel.length()))
+					else:
+						body.transform = r.site.game.road_pose(body.transform,1.705)
+					r.speed *= .94
+				else: continue
+				touched[body] = true
+	sync_guard()

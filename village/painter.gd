@@ -1,6 +1,7 @@
 extends RefCounted
 ## Author shapes in metres. Compile them into small spatial batches, not thousands
 ## of independent Nodes. Only the tile touched by a decoration edit is rebuilt.
+const Foliage = preload("res://village/foliage.gd")
 const C = preload("res://village/catalog.gd")
 const CREAM := "fff1ce"
 const INK := "474153"
@@ -116,9 +117,9 @@ func compile(parent: Node3D,chunk:=false,override: Material=null,span:=TILE,smal
 			var tile := Vector2i(floori(pose.origin.x/span),floori(pose.origin.z/span))
 			bucket.x = tile.x
 			bucket.y = tile.y
-			if pose.basis.get_scale().length_squared()<1.04:
+			if bin<Foliage.GRASS and pose.basis.get_scale().length_squared()<1.04:
 				bucket.z += 16
-		elif small:
+		elif small and bin<Foliage.GRASS:
 			bucket.z += 16
 		if not groups.has(bucket):
 			groups[bucket] = []
@@ -128,7 +129,10 @@ func compile(parent: Node3D,chunk:=false,override: Material=null,span:=TILE,smal
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = flower_mesh if key.z>=16 and key.z%8==BALL else shapes[key.z%8]
+		if key.z>=Foliage.GRASS:
+			mm.mesh = Foliage.mesh(key.z)
+		else:
+			mm.mesh = flower_mesh if key.z>=16 and key.z%8==BALL else shapes[key.z%8]
 		var group: Array = groups[key]
 		mm.instance_count = group.size()
 		for i in group.size():

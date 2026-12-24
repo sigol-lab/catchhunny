@@ -46,7 +46,7 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 	if g.target.is_empty() or g.playtime.passenger(1) or (g.field_job() and g.site.fixed_view(1)) or (g.seat[1] and not steer) or g.hit[1]>0.1 or g.pulling.has(true) or (g.job==g.Job.HOME and g.home.seated[1]>=0):
 		reset()
 		return packet
-	history.append([sequence,stick,dt,0.0 if driving else g.stride(1)])
+	history.append([sequence,stick,dt,0.0 if driving else g.stride(1),g.sprinting[1]])
 	if history.size()>MAX_STEPS:
 		history.pop_front()
 	if driving:
@@ -106,7 +106,7 @@ func preview_drive(g) -> Transform3D:
 	for entry in history:
 		var control: Vector2 = entry[1]
 		var dt: float = entry[2]
-		speed = g.drive_speed(speed,control,dt,inertia)
+		speed = g.drive_speed(speed,control,dt,inertia,entry[4])
 		if is_zero_approx(speed):
 			continue
 		var turn: float = g.drive_turn(speed,control,dt)

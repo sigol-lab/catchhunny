@@ -71,13 +71,20 @@ func bud(p: Vector3,t: String,s:=1.0):
 func tree(k: int,t: String):
 	var h := 2.6 if k==13 else 3.3
 	c(Y*h*0.45,0.49,h*0.93,WOOD,Vector3.ZERO,WEDGE)
+	for i in 5:
+		var root := X.rotated(Y,i*2.4)
+		bar(Y*.57,Y*.053+root*.43,.125,DARK)
+		part(Foliage.GRASS,root*.48,Vector3.ONE*.91,"aecf61",Y*i)
 	if k==14:
 		for i in 3:
+			part(Foliage.NEEDLES,Y*(1.96+i*1.1),Vector3(3.56-.69*i,2.5,3.56-.69*i),"93c278",Y*i)
 			c(Y*(1.96+i*1.1),3.56-0.69*i,2.5,t if i!=2 else "7fb36d",Vector3.ZERO,CONE)
 		return
 	for side in [-1,1]:
 		bar(Y*h*0.45,Y*h*0.81+X*side,0.227,WOOD)
 		o(Y*h*0.91+X*side*0.94,2.16,2.23,2.5,t)
+		part(Foliage.CROWN,Y*h*.91+X*side*.94,Vector3(2.16,2.23,2.5),"ffd9d8" if k==12 else "9fda6d",Y*side)
+	part(Foliage.CROWN,Y*(h+.53),Vector3(2.79,2.71,2.61),"ffdedc" if k==12 else "aada72")
 	o(Y*(h+0.53),2.79,2.71,2.61,t)
 	if k==12:
 		o(Vector3(-0.38,4.24,0.12),2.57,2.11,2.22,"ffcfca")

@@ -19,6 +19,38 @@ var heading := 0.0
 var species := ""
 var friend_name := ""
 var outfit := ""
+var quest: Label3D
+
+func setup_quest():
+	for id in Directory.FOLK[num][5]:
+		if not Directory.Roads.LOTS.has(id):
+			continue
+		quest = Label3D.new()
+		add_child(quest)
+		quest.text = "!"
+		quest.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		quest.font_size = 108
+		quest.outline_size = 18
+		quest.modulate = Color("ffdc58")
+		quest.outline_modulate = Color("693413")
+		quest.shaded = false
+		quest.hide()
+		break
+
+func show_quest(free: bool,active: Array,eye: Vector3,time: float):
+	if not quest: return
+	var distance := global_position.distance_to(eye)
+	var offered := false
+	if free and distance<46.:
+		for id in Directory.FOLK[num][5]:
+			if Directory.Roads.LOTS.has(id) and id not in active:
+				offered = true
+				break
+	quest.visible = offered
+	if offered:
+		quest.pixel_size = clampf(distance*.00048,.008,.018)
+		quest.position.y = (2.65 if species=="bunny" else 2.38)+quest.pixel_size*56.+sin(time*3.+num)*.063
+
 
 func ball(n: Node3D,v: Vector3,d: Vector3,c: String) -> MeshInstance3D:
 	return field.orb(n,v,d,c)

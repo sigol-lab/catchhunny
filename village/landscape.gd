@@ -433,6 +433,7 @@ func meadows():
 		if centre:
 			continue
 		var here := T.point(p)
+		part(Foliage.GRASS,here,Vector3.ONE*(.67+.19*sin(j*2.1)),"a7cb5a" if j%3 else "c5d670",Y*j)
 		if j%5==0:
 			var tile := cell(here)
 			if not wildflowers.has(tile):
@@ -498,6 +499,8 @@ func verge_space(p: Vector2,reserved: Array) -> bool:
 func verge(p: Vector2,tint: String,seed: int):
 	var pos := T.point(p)
 	var h := 0.26+float(seed%5)*0.092
+	for i in 4:
+		part(Foliage.GRASS,pos+X.rotated(Y,i*1.57+seed)*.56,Vector3.ONE*.83,"bedc6b",Y*i)
 	o(pos,1.861,0.083,1.648,"84b565")
 	o(pos+Y*h*0.217,1.198,h,0.97,"58974f" if seed%2 else "76a749")
 	for i in 3:

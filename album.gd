@@ -56,6 +56,7 @@ func setup(g) -> void:
 	g.btn(screen,"닫기",870,15,112,toggle)
 	style_button = g.btn(screen,"프레임   ·   햇살",358,15,192,cycle_theme)
 	auto_button = g.btn(screen,"자동  ON",562,15,138,toggle_auto)
+	auto_button.tooltip_text = "자동 촬영 · 의뢰 완료, 둘이 함께하는 동작, 충격으로 휘청일 때\n끄면 직접 찍은 사진만 남아요."
 	slide = TextureRect.new()
 	slide.position = Vector2(24,82)
 	slide.size = Vector2(664,457)
@@ -339,7 +340,7 @@ func cycle_theme():
 func toggle_auto():
 	enabled = not enabled
 	auto_button.text = "자동  ON" if enabled else "자동  OFF"
-	caption.text = "둘의 동작과 완료 순간을 찍어요" if enabled else get_parent().binds.label("photo")+" 키를 누를 때만 찍어요"
+	caption.text = "의뢰 완료, 둘의 동작, 충격을 받는 순간을 찍어요" if enabled else get_parent().binds.label("photo")+" 키를 누를 때만 찍어요"
 	remember()
 
 func moment(g) -> String:

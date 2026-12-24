@@ -36,7 +36,13 @@ func build(site,source):
 	art = null
 
 func add_leaf(p: Vector3,h: float,leaf: String):
-	b(p+Y*h*0.22,h*0.113,h*0.48,h*0.107,WOOD)
+	c(p+Y*h*.22,h*.119,h*.5,WOOD,Vector3.ZERO,WEDGE)
+	for i in 3:
+		var side := X.rotated(Y,2.094*i+p.x)
+		bar(p+Y*h*.28,p+Y*h*.58+side*h*.223,h*.047,WOOD)
+		part(Foliage.GRASS,p+side*h*.079,Vector3.ONE*.97,"a3bf5b",Y*i)
+	part(Foliage.CROWN,p+Y*h*.61,Vector3(.672,.727,.702)*h,leaf,Y*p.x)
+	part(Foliage.CROWN,p+Y*h*.834+X*h*.074,Vector3(.493,.491,.484)*h,leaf,Y*p.z)
 	o(p+Y*h*0.61,h*0.672,h*0.727,h*0.702,leaf)
 	o(p+Y*h*0.834+X*h*0.074,h*0.493,h*0.491,h*0.484,leaf)
 

@@ -140,6 +140,7 @@ func setup():
 		var friend := Resident.new()
 		add_child(friend)
 		friend.create(self,j)
+		friend.setup_quest()
 		residents.append(friend)
 		pins.append([friend.origin,friend.friend_name,D.HUES[D.FOLK[j][3]]])
 	dealer = Resident.new()
@@ -350,6 +351,13 @@ func animate(dt: float):
 		for i in residents.size():
 			residents[i].sway(contacts.users[contacts.residents+i].lean)
 		dealer.sway(contacts.users[-1].lean)
+	if not game.hub:
+		var active := []
+		for room in game.roster.live(game):
+			active.append(room.street().job_id())
+		var eye: Vector3 = game.current(me).players[me].global_position
+		for friend in residents:
+			friend.show_quest(active.size()<2,active,eye,town_time())
 	update_street()
 	var dest := D.point(path.step)-datum
 	var gap := distance(here(me),dest)

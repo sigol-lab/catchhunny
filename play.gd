@@ -471,14 +471,18 @@ func payload_kg() -> float:
 func truck_inertia() -> float:
 	return 1.0+payload_kg()/535.0 if job_uses_tires() else 1.0
 
-func drive_speed(previous: float, control: Vector2, dt: float, inertia: float) -> float:
+func drive_speed(previous: float, control: Vector2, dt: float, inertia: float, fast := false) -> float:
 	var braking := 14.75 if fitted(29) and job_uses_tires() else 12.0
 	var y := controls_cab.throttle(control.y)
 	if controls_cab.locked():
 		braking = 19.0
 	elif controls_cab.gear==controls_cab.NEUTRAL:
 		braking = 1.66
-	return move_toward(previous,-y*8,dt*(braking if absf(y)<0.05 else 5)/inertia)
+	var boost := fast and y<0.0
+	var force := braking if absf(y)<0.05 else 5.0
+	if boost or (previous>8 and controls_cab.gear!=controls_cab.NEUTRAL):
+		force *= 1.7
+	return move_toward(previous,-y*(16 if boost else 8),dt*force/inertia)
 
 func drive_turn(velocity: float, control: Vector2, dt: float) -> float:
 	return -control.x*clampf(velocity*0.45,-1.45,1.45)*dt
@@ -486,7 +490,7 @@ func drive_turn(velocity: float, control: Vector2, dt: float) -> float:
 func steer_truck(dt: float) -> void:
 	horn = maxf(0,horn-dt)
 	var control: Vector2 = motion[driver] if driver>=0 and (not parked or finished) else Vector2.ZERO
-	speed = drive_speed(speed,control,dt,truck_inertia())
+	speed = drive_speed(speed,control,dt,truck_inertia(),driver>=0 and sprinting[driver])
 	controls_cab.advance(speed,dt)
 	var angle := drive_turn(speed,control,dt)
 	truck.rotate_y(angle)

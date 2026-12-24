@@ -31,6 +31,7 @@ var motor_desk := preload("res://village/motor_desk.gd").new()
 var arcade := preload("res://village/arcade.gd").new()
 var dialogue := preload("res://village/dialogue.gd").new()
 var task_button: Button
+var road_hud := preload("res://village/driving_hud.gd").new()
 var waybill := preload("res://village/waybill.gd").new()
 var keys_label: Label
 var rows: Label
@@ -223,6 +224,7 @@ func _ready() -> void:
 	home_button.hide()
 	dialogue.setup(self)
 	waybill.setup(self)
+	road_hud.setup(self)
 	minimap.setup(self)
 	timer_hint = label_at(room_ui,"",192,5,16,"24645e")
 	room_status.position.y = 27
@@ -729,7 +731,7 @@ func _input(e: InputEvent) -> void:
 	if hud and hud.visible and not ledger.visible and not board.visible and not gestures.menu.visible and not dashboard.menu.visible and not (arcade.menu.visible or motor_desk.menu.visible) and not album.screen.visible and not (minimap.enlarged and minimap.town_map()):
 		if not e is InputEventKey:
 			cam.control(e)
-		if e is InputEventMouseMotion and not cam.looking and e.position.y>646:
+		if e is InputEventMouseMotion and not cam.looking and not cam.free_look and e.position.y>646:
 			panel_hold = maxf(panel_hold,3.2)
 
 func close_game() -> void:
@@ -865,6 +867,7 @@ func _physics_process(dt: float) -> void:
 	if not hud.visible and not planner.active and not town_editor.active:
 		return
 	if town_editor.active or planner.active:
+		cam.release_cursor()
 		key_hand = false
 		sprinting[my] = false
 		motion[my] = Vector2.ZERO
@@ -878,7 +881,9 @@ func _physics_process(dt: float) -> void:
 		sprinting[my] = ready and binds.held("sprint")
 		var stick := binds.stick() if ready else Vector2.ZERO
 		var unit: Room = current(my)
-		motion[my] = cam.movement(stick,unit.seat[my] or (unit.field_job() and unit.site.fixed_view(my)))
+		var fixed: bool = unit.seat[my] or (unit.field_job() and unit.site.fixed_view(my))
+		motion[my] = cam.movement(stick,fixed)
+		cam.walk_mouse(ready and not fixed and not stick.is_zero_approx() and not Input.is_key_pressed(KEY_ALT) and not minimap.enlarged and get_window().has_focus())
 	if online:
 		if my == 0:
 			sample_actors(current(0))
@@ -1046,6 +1051,7 @@ func _process(dt: float) -> void:
 	move_visuals(my)
 	minimap.update_map(dt)
 	waybill.update()
+	road_hud.refresh(dt)
 	var unit: Room = current(my)
 	sound.hear(unit)
 	planner.update(dt)

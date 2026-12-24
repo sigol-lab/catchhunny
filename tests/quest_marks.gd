@@ -1,0 +1,35 @@
+extends "res://tests/two_jobs.gd"
+
+func run():
+	await boot()
+	await step(3)
+	var s = g.street()
+	var bori = s.residents[0]
+	stand(0,g,bori.global_position+Vector3.BACK*1.6)
+	await step(2)
+	check(bori.quest and bori.quest.visible,"available")
+	check(not s.dealer.quest and not s.residents[1].quest,"dealer and home")
+	var all := D.D.FOLK[0][5]
+	bori.show_quest(true,all,bori.global_position,1.)
+	check(not bori.quest.visible,"no unclaimed work")
+	bori.show_quest(true,[],bori.global_position+Vector3.RIGHT*80.,1.)
+	check(not bori.quest.visible,"range")
+	take(0,3)
+	await step(3)
+	check(g.roster.count(g)==1 and bori.quest.visible,"other choices")
+	take(1,4)
+	await step(3)
+	check(g.roster.count(g)==2 and not bori.quest.visible,"both slots busy")
+	join()
+	sync()
+	peer.animate(DT)
+	check(not peer.street().residents[0].quest.visible,"late guest at capacity")
+	g.roster.close_job(b)
+	await step(4)
+	check(g.roster.count(g)==1 and bori.quest.visible,"slot reopened")
+	g.started = false
+	g.free()
+	peer.free()
+	view.free()
+	if not errors: print("PASS quest marks, home, dealer, distance, alternate offer, two slots, late guest and reopening")
+	quit(int(errors>0))

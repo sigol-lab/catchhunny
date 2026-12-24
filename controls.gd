@@ -15,7 +15,7 @@ const DEFAULT := {
 	"recover":KEY_R,"photo":KEY_F12,"album":KEY_P,"sound":KEY_F10}
 const TITLES := {
 	"forward":"앞으로 · 가속","backward":"뒤로 · 후진","left":"왼쪽","right":"오른쪽",
-	"sprint":"달리기  꾹","jump":"점프 · 경적","view":"시점 전환","center":"시점 복귀",
+	"sprint":"달리기 · 가속","jump":"점프 · 경적","view":"시점 전환","center":"시점 복귀",
 	"use":"대화 · 집기 · 사용","ride":"승하차 · 꾹 차량 관리","strap":"특수 장비 · 고정",
 	"punch":"주먹 · 보조 도구","pull":"상대 잡아당기기","pet":"쓰다듬기","liftpet":"안기 · 내려놓기",
 	"pose":"몸짓과 장난","map":"현재 지도","town":"마을 전체 지도","route":"의뢰 길 안내 전환",

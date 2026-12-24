@@ -53,6 +53,8 @@ func mute_vehicle(index: int):
 	if not vehicle_parts.has(index) or not rigs[index].available:
 		return
 	rigs[index].available = false
+	if rigs[index].contacts.guard:
+		rigs[index].contacts.guard.collision_layer = 0
 	for node in vehicle_parts[index]:
 		if not is_instance_valid(node):
 			continue
@@ -65,6 +67,8 @@ func restore_vehicles():
 	working.clear()
 	for r in rigs:
 		r.available = true
+		if r.contacts.guard:
+			r.contacts.guard.collision_layer = r.contacts.TOOL_LAYER
 	for row in muted:
 		if not is_instance_valid(row[0]):
 			continue

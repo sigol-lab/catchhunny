@@ -86,6 +86,10 @@ func talk() -> bool:
 	var choices: Array = D.FOLK[j][5]
 	var choice: int = choices[0]
 	for c in choices:
+		if not g.roster.find_job(g,c):
+			choice = c
+			break
+	for c in choices:
 		if g.shifts.cards.has(c) and not g.roster.find_job(g,c):
 			choice = c
 			break

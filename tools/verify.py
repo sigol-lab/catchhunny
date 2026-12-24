@@ -11,6 +11,8 @@ SUITE = {
     "physics": (),
     "motion_playback": (),
     "host_motion": ("--tour",),
+    "driving_hud": ("--tour",),
+    "quest_marks": (),
     "balance": (),
     "elevation": (),
     "drop": (),

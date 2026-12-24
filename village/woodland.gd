@@ -70,6 +70,21 @@ func form(profile: Array,at: Vector3,w: float,h: float,d: float,color: String,n:
 				distant.append_array(PackedInt32Array([b,a+rise,b+rise]))
 		row0 = row1
 
+# Append near-only foliage. The distant index buffer intentionally keeps
+# just the rounded crowns so a whole hillside is cheap to draw.
+const Foliage = preload("res://village/foliage.gd")
+func sprigs(kind: int,center: Vector3,scale: Vector3,tint: String):
+	var data := Foliage.mesh(kind).surface_get_arrays(0)
+	var first := vertices.size()
+	for p in data[Mesh.ARRAY_VERTEX]:
+		vertices.append(center+scale*p)
+	for n in data[Mesh.ARRAY_NORMAL]:
+		normals.append((n/scale).normalized())
+	for c in data[Mesh.ARRAY_COLOR]:
+		colors.append(c*Color(tint))
+	for i in data[Mesh.ARRAY_INDEX]:
+		indexes.append(first+i)
+
 func species(kind: int) -> ArrayMesh:
 	vertices.clear()
 	normals.clear()
@@ -81,6 +96,7 @@ func species(kind: int) -> ArrayMesh:
 			form(TRUNK,SUN*1.94,.249,3.47,.231,"94634b",8)
 			for k in 4:
 				var half := 2.17-k*.308
+				sprigs(Foliage.NEEDLES,SUN*(2.87+1.46*k),Vector3(half*2.,3.12,half*2.),"76af68")
 				form(CONE,SUN*(1.93+1.46*k),half,2.12-k*.082,half*.973,["337762","408665","599764","73a858"][k],11,Vector2(.1*k,-.07*k))
 		MAPLE,BIRCH:
 			var autumn := kind==MAPLE
@@ -90,6 +106,8 @@ func species(kind: int) -> ArrayMesh:
 				form(TRUNK,SUN*2.91,.158,1.5,.163,"955835" if autumn else "c89c62",6,off)
 				var leafy: String = (["ec692c","ff9734","c7472a","ffa83a"] if autumn else ["83b443","a9c93f","6eab56","9bc64f"])[k]
 				form(ROUND,Vector3(off.x,4.21+k*.36,off.y),1.93,1.693,1.86,leafy,9,Vector2(.17,-.01))
+				sprigs(Foliage.CROWN,Vector3(off.x,4.21+k*.36,off.y),Vector3(3.88,3.49,3.8),leafy)
+			sprigs(Foliage.CROWN,SUN*6.36,Vector3(4.5,3.66,4.28),"ffb346" if autumn else "b6dd67")
 			form(ROUND,SUN*6.36,2.24,1.81,2.113,"f58328" if autumn else "a5c94a",10)
 		ROCK:
 			form(STONE,SUN*.29,1.18,.97,1.086,"98968b",8,Vector2(.071,.39),.19)
@@ -100,9 +118,11 @@ func species(kind: int) -> ArrayMesh:
 				form(STONE,SUN*(.26+j*.881),size,1.13-j*.075,size*.953,["a55d3e","ce7645","ad4f36","e18954"][j],9,Vector2(.174,.01),.154)
 			form(STONE,SUN*3.51,1.47,.411,1.157,"f0ac72",9)
 		BUSH:
+			sprigs(Foliage.CROWN,SUN*.36,Vector3(2.18,1.52,1.31),"a9ce58")
 			for j in 3:
 				form(ROUND,Vector3((j-1)*.56,.24 if j!=1 else .37,sin(j*3.89)*.17),.61,.53 if j!=1 else .771,.603,["66954c","81ac4d","9aba4e"][j],6)
 		BLOOM,REEDS:
+			sprigs(Foliage.GRASS,Vector3.ZERO,Vector3(1.31,1.18,1.31),"adc854")
 			for j in (6 if kind==REEDS else 4):
 				var v := Vector2.from_angle(j*2.399)*.166*sqrt(j+1)
 				var pos := Vector3(v.x,0.,v.y)
