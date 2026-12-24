@@ -93,6 +93,9 @@ func run():
 	check(host.high_pressure() and host.Atlas.grade(3,0)=="S","pressure boost")
 	host.elapsed = 100
 	check(not host.high_pressure() and host.Atlas.grade(3,5000)=="C","pressure reset")
+	var plan = preload("res://home/planner.gd")
+	var base := [4,3,45,25,13,5,1,2]
+	check(plan.blueprint(base,7)==[0,3,0,0,13,5,1,7] and base[0]==4,"clone independent of old uid and revision")
 	host.free()
 	peer.free()
 	remote.free()

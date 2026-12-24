@@ -39,6 +39,14 @@ var snap: Button
 var store_button: Button
 var rotate_button: Button
 var selection := []
+var repeat_after := []
+var fine := Vector2.ZERO
+var checked_rev := -1
+var checked_cash := -1
+
+static func blueprint(row: Array,revision: int) -> Array:
+	return [0,row[L.KIND],0,0,row[L.ANGLE],row[L.DYE],1,revision]
+
 var pending := 0
 var flash_until := 0
 var carried := {}
@@ -148,6 +156,7 @@ func open():
 	build_grid()
 	camera()
 	selection = []
+	repeat_after.clear()
 	pending = 0
 	message.text = "물건을 클릭하면 옮길 수 있어요."
 	refresh()
@@ -352,6 +361,7 @@ func restore_contents():
 	carried.clear()
 
 func clear_selection():
+	fine = Vector2.ZERO
 	restore_contents()
 	if preview:
 		preview.queue_free()
@@ -471,8 +481,11 @@ func ghost():
 	var k: int = selection[L.KIND]
 	preview.visible = focused()
 	var now := placement_point(k) if focused() else Vector2.ZERO
-	if now==last_point:
+	now += fine
+	if now==last_point and checked_rev==g.home.layout.rev and checked_cash==g.book.data.cash:
 		return
+	checked_rev = g.home.layout.rev
+	checked_cash = g.book.data.cash
 	last_point = now
 	selection[L.X] = roundi(now.x*100)
 	selection[L.Z] = roundi(now.y*100)
@@ -493,7 +506,7 @@ func ghost():
 	for edge in edges:
 		edge.material_override = g.paint("34b56b" if available else "ff4436")
 	status.text = "%s     ·     %s     ·     %d°"%[L.title(k),note,selection[L.ANGLE]*15]
-	action.text = "클릭  배치     우클릭  회전     Shift + 우클릭  15°" if available or not focused() else problem
+	action.text = "클릭 배치 · Shift 연속 · Ctrl+D 복제 · 방향키 5cm" if available or not focused() else problem
 
 func submit(command: String):
 	if pending:
@@ -501,7 +514,7 @@ func submit(command: String):
 	pending = Time.get_ticks_msec()+4500
 	g.request(g.home.WIRE+command)
 
-func place():
+func place(again := false):
 	if pending:
 		return
 	if selection.is_empty():
@@ -509,6 +522,7 @@ func place():
 		return
 	ghost()
 	if available:
+		repeat_after = blueprint(selection,g.home.layout.rev) if again else []
 		submit("set,"+",".join(selection))
 
 func store_item():
@@ -526,12 +540,17 @@ func undo():
 		submit("undo")
 
 func replied(text: String,success: bool):
+	var queued := repeat_after
+	repeat_after = []
 	pending = 0
 	if not active:
 		return
 	close_lots()
 	if success or text=="상대가 먼저 옮겼어요":
 		clear_selection()
+	if success and not queued.is_empty():
+		queued[L.REV] = g.home.layout.rev
+		select(queued)
 	message.text = text
 	flash_until = Time.get_ticks_msec()+3200
 	g.sound.cue("order" if success else "bonk",-21.0)
@@ -563,6 +582,16 @@ func input(event: InputEvent):
 				close()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if not pending and not selection.is_empty():
+			if event.ctrl_pressed and event.keycode==KEY_D:
+				select(blueprint(selection,g.home.layout.rev))
+				g.get_viewport().set_input_as_handled()
+				return
+			var steps := {KEY_LEFT:Vector2.LEFT,KEY_RIGHT:Vector2.RIGHT,KEY_UP:Vector2.UP,KEY_DOWN:Vector2.DOWN}
+			if steps.has(event.keycode):
+				fine += steps[event.keycode]*.05
+				g.get_viewport().set_input_as_handled()
+				return
 		match g.binds.edit_action(event):
 			"build": close()
 			"close":
@@ -582,7 +611,7 @@ func input(event: InputEvent):
 		pointer = event.position
 	if event is InputEventMouseButton and event.pressed and focused():
 		if event.button_index==MOUSE_BUTTON_LEFT:
-			place()
+			place(event.shift_pressed)
 		elif event.button_index==MOUSE_BUTTON_RIGHT:
 			turn(1 if event.shift_pressed else 6)
 		elif event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
