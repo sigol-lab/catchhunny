@@ -123,7 +123,21 @@ func btn(base: Node, s: String, x: int,y: int,w: int, fn: Callable) -> Button:
 	base.add_child(b)
 	return b
 
+func open_practice(id:=Job.VILLAGE):
+	if closing or (not solo and (started or (cloud and cloud.finishing))): return
+	if solo and album.busy:
+		album.announce("사진을 저장한 뒤 장소를 바꿔 주세요")
+		return
+	closing = true
+	get_tree().set_meta("practice_job",id)
+	get_tree().call_deferred("reload_current_scene")
+
 func _ready() -> void:
+	if get_tree().has_meta("practice_job") or "--solo" in args:
+		solo = preload("res://net/solo.gd").new()
+		book.memory_only = true
+		album.folder = "user://practice_albums"
+		album.enabled = false
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_tree().auto_accept_quit = false
 	font.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
@@ -236,7 +250,7 @@ func _ready() -> void:
 	timer_hint = label_at(room_ui,"",192,5,16,"24645e")
 	room_status.position.y = 27
 	room_status.add_theme_font_size_override("font_size",13)
-	if not test and not "--tour" in args and not "--capture" in args and (DisplayServer.get_name()!="headless" or "--test-accounts" in args):
+	if not solo and not test and not "--tour" in args and not "--capture" in args and (DisplayServer.get_name()!="headless" or "--test-accounts" in args):
 		cloud = preload("res://net/cloud.gd").new()
 		add_child(cloud)
 	add_child(album)
@@ -250,9 +264,14 @@ func _ready() -> void:
 	dashboard.setup(self)
 	binds.setup(self)
 	round_started.connect(show_work)
+	if solo:
+		solo.setup(self)
+		return
 	if cloud:
 		cloud.setup(self)
 		account.setup(self,cloud)
+		for panel_node in [account.box,menu]:
+			btn(panel_node,"싱글 테스트  ·  저장 안 함",514,527,248,open_practice)
 	if "--capture" in args:
 		book.path = "res://.tests/demo_%d.json"%OS.get_process_id()
 		await RenderingServer.frame_post_draw
@@ -644,7 +663,10 @@ func show_menu(reason: String) -> void:
 func leave_button() -> void:
 	if Time.get_ticks_msec() < leave_until:
 		leave_until = 0
-		leave_room()
+		if solo:
+			close_game()
+		else:
+			leave_room()
 	else:
 		leave_until = Time.get_ticks_msec()+3000
 
@@ -713,7 +735,7 @@ func buy(id: int) -> void:
 	request("buy"+str(id))
 
 func hand_available() -> bool:
-	return hud and hud.visible and not (binds.visible() or planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or (arcade.menu.visible or motor_desk.menu.visible) or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (minimap.enlarged and minimap.town_map()))
+	return hud and hud.visible and not (solo and solo.chooser and solo.chooser.visible) and not (binds.visible() or planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or (arcade.menu.visible or motor_desk.menu.visible) or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (minimap.enlarged and minimap.town_map()))
 
 func _unhandled_input(e: InputEvent) -> void:
 	# Only the 3D view receives a press. Releases are handled globally, even
@@ -752,7 +774,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if hud and hud.visible and not ledger.visible and not board.visible and not gestures.menu.visible and not dashboard.menu.visible and not (arcade.menu.visible or motor_desk.menu.visible) and not album.screen.visible and not (minimap.enlarged and minimap.town_map()):
 		if not e is InputEventKey:
-			cam.control(e)
+			if not solo or not solo.chooser.visible: cam.control(e)
 		if e is InputEventMouseMotion and not cam.looking and not cam.free_look and e.position.y>646:
 			panel_hold = maxf(panel_hold,3.2)
 
@@ -804,6 +826,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			key_hand = false
 		return
 	if e.echo or not hud.visible:
+		return
+	if solo and solo.key(self,code):
+		get_viewport().set_input_as_handled()
 		return
 	if dashboard.menu.visible:
 		if code==KEY_ESCAPE or cmd=="ride":
@@ -883,8 +908,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _physics_process(dt: float) -> void:
 	if closing:
 		return
-	link.poll()
-	if (not online or my!=0) and not previous_positions.is_empty():
+	if not solo: link.poll()
+	if (not online or (my!=0 and not solo)) and not previous_positions.is_empty():
 		clear_actors()
 	dashboard.advance(dt)
 	if test:
@@ -910,8 +935,8 @@ func _physics_process(dt: float) -> void:
 		motion[my] = cam.movement(stick,fixed)
 		cam.walk_mouse(ready and not fixed and not stick.is_zero_approx() and not Input.is_key_pressed(KEY_ALT) and not minimap.enlarged and get_window().has_focus())
 	if online:
-		if my == 0:
-			sample_actors(current(0))
+		if my == 0 or solo:
+			sample_actors(current(my))
 		simulate(dt)
 		for actor in previous_positions:
 			if is_instance_valid(actor) and actor.is_inside_tree() and actor.global_position.distance_squared_to(previous_positions[actor])>4.0:
@@ -1069,7 +1094,7 @@ func strip(line: Label,ypos: int):
 	line.position = Vector2(roundf(624-line.size.x*0.5),ypos)
 
 func _process(dt: float) -> void:
-	if my == 1:
+	if my == 1 and not solo:
 		view.render(self,dt)
 	animate(dt)
 	album.react(self)
@@ -1099,7 +1124,7 @@ func _process(dt: float) -> void:
 	field_ui(dt)
 	timer_hint.text = ("%d건 진행 중"%roster.count(self) if roster.busy(self) else "마을 산책") if unit.job==Job.VILLAGE else "우리 집" if unit.job==Job.HOME else "%02d분 %02d초"%[int(unit.elapsed)/60,int(unit.elapsed)%60]
 	room_status.text = quality
-	leave.text = "정말 나가기?" if Time.get_ticks_msec()<leave_until else "방 나가기"
+	leave.text = "정말 나가기?" if Time.get_ticks_msec()<leave_until else ("연습 종료" if solo else "방 나가기")
 	cam.follow(unit,dt)
 	if unit.job==Job.HOME:
 		home.space.see_inside(cam,unit.players)

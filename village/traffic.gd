@@ -374,7 +374,7 @@ func road_pose(s,i: int,at: float) -> Transform3D:
 
 func draw(s,dt: float):
 	var g = s.game
-	var guest: bool = g.my==1
+	var guest: bool = g.my==1 and not g.solo
 	if guest:
 		if not received:
 			return

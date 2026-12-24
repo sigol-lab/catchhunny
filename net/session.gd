@@ -8,6 +8,7 @@ signal left(reason: String)
 signal book_changed
 var link := RoomLink.new()
 var cloud
+var solo
 var my := 0
 var calendar := preload("res://village/calendar.gd").new()
 var started := false
@@ -205,6 +206,7 @@ func init_link() -> void:
 	link.packet.connect(on_packet)
 
 func open_room(is_host: bool, text: String) -> void:
+	if solo: return
 	if not cloud and "--smoke" not in OS.get_cmdline_user_args():
 		left.emit("session")
 		return
@@ -533,7 +535,14 @@ func receive_world(body: PackedByteArray) -> void:
 func request(key: String) -> void:
 	if not online:
 		return
-	if my == 0:
+	if solo:
+		var active := my
+		my = 0
+		decide(active,key)
+		if key.begins_with("vote") and votes[active]>=0:
+			decide(1-active,key)
+		my = active
+	elif my == 0:
 		decide(0,key)
 	else:
 		link.send("A",intent(key).to_ascii_buffer())
@@ -861,6 +870,17 @@ func live_frame() -> PackedByteArray:
 	return packet
 
 func simulate(dt: float) -> void:
+	if solo:
+		var active := my
+		my = 0
+		last_frame = Time.get_ticks_msec()
+		calendar.run(self,dt)
+		solo.update(self,active)
+		tick(dt)
+		shifts.advance(self,dt)
+		my = active
+		solo.refresh(self)
+		return
 	calendar.run(self,dt)
 	var now := Time.get_ticks_msec()
 	if my == 0:

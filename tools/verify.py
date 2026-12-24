@@ -72,6 +72,8 @@ SUITE = {
     "fair": (),
     "click": (),
     "sofa_controls": (),
+    "solo": (),
+    "solo_entry": ("--test-accounts",),
     "controls": (),
     "dashboard": (),
     "fuel": (),

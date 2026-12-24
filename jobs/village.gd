@@ -339,7 +339,7 @@ func animate(dt: float):
 	if not game.hub:
 		art.belt.rebuild_view(dt)
 		avenue.spin_now(dt)
-		if game.my==1:
+		if game.my==1 and not game.solo:
 			dealer.live(town_time(),dt)
 		pets.draw(self,dt)
 		traffic.draw(self,dt)
@@ -347,7 +347,7 @@ func animate(dt: float):
 	if game.guest_view and game.my==1:
 		for r in residents:
 			r.live(town_time(),dt)
-	if not game.hub and game.my==1:
+	if not game.hub and game.my==1 and not game.solo:
 		contacts.preview(self,dt)
 		for i in residents.size():
 			residents[i].sway(contacts.users[contacts.residents+i].lean)

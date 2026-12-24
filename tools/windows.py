@@ -68,12 +68,12 @@ def icon(art):
     return struct.pack("<HHHBBBBHHII", 0, 1, 1, size, size, 0, 0, 1, 32, len(bmp), 22) + bmp
 
 
-def build(archive, verify):
+def build(archive, verify, solo=False):
     match = re.fullmatch(r"Catch-hunny-(\d+\.\d+(?:\.\d+)?(?:-RC\d+)?)-Windows\.zip", archive.name)
     if not match:
         raise ValueError(archive.name)
     ver = match[1]
-    output = archive.with_name("Catch-hunny-" + ver + ".exe")
+    output = archive.with_name("Catch-hunny-" + ver + ("-Solo.exe" if solo else ".exe"))
     compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     with tempfile.TemporaryDirectory(prefix="ch-exe-") as tmp:
         d = Path(tmp)
@@ -89,6 +89,7 @@ def build(archive, verify):
             art = data.read(archive.stem + "/art.gd").decode("utf-8")
         (d / "pair.ico").write_bytes(icon(art))
         subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/optimize+",
+                        *(["/define:SOLO"] if solo else []),
                         "/target:winexe", "/platform:x64", "/win32icon:pair.ico",
                         "/reference:System.IO.Compression.dll",
                         "/reference:System.IO.Compression.FileSystem.dll",
@@ -116,5 +117,6 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("archive", type=Path)
     cli.add_argument("--verify", action="store_true")
+    cli.add_argument("--solo", action="store_true", help="Launch isolated practice directly")
     args = cli.parse_args()
-    build(args.archive.resolve(), args.verify)
+    build(args.archive.resolve(), args.verify, args.solo)

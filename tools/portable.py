@@ -14,7 +14,7 @@ def build(godot: Path, out: Path, cache: Path):
     out.mkdir(parents=True, exist_ok=True)
     files = ["assets/vehicles/pickup.glb", "yard.gd", "controls.gd", "yard.tscn", "play.gd", "wallet.gd", "art.gd",
              "town.gd", "project.godot", "PLAY.md", "ROADBOOK.md", "net/room_link.gd",
-             "net/session.gd", "net/guest_view.gd", "net/motion_track.gd", "net/room.py", "net/vault.py",
+             "net/session.gd", "net/solo.gd", "net/guest_view.gd", "net/motion_track.gd", "net/room.py", "net/vault.py",
              "net/service.gd", "net/cloud.gd", "net/account.gd", "net/gallery.gd", "camera_rig.gd", "work.gd", "shifts.gd", "album.gd", "audio.gd",
              "moving.gd", "route.gd", "furniture.gd", "map.gd", "depot.gd", "festival.gd", "tests/pilot.gd", "tests/live_jobs.gd", "tests/live_home.gd", "tests/live_garage.gd", "tests/live_inn.gd", "tests/live_village.gd", "tests/live_drive.gd", "tests/live_delivery.gd", "tests/live_split.gd", "tests/live_parallel.gd", "tests/drive_steps.gd", "tests/live_machines.gd", "tests/live_pool.gd", "tests/live_contacts.gd", "tests/live_unload.gd", "tests/live_rural.gd"]
     # Export only the in-game models, not artist backups or experiments.
@@ -39,6 +39,10 @@ def build(godot: Path, out: Path, cache: Path):
     (out / "Play.cmd").write_text(
         '@echo off\ncd /d "%~dp0"\nstart "" "%~dp0Godot.exe" --path .\n',
         encoding="ascii")
+    (out / "Solo.cmd").write_text(
+        '@echo off\ncd /d "%~dp0"\nstart "" "%~dp0Godot.exe" --path . -- --solo\n',
+        encoding="ascii")
+    files.append("Solo.cmd")
     with ZipFile(out.parent / (out.name + ".zip"), "w", ZIP_DEFLATED, compresslevel=5) as z:
         for name in files + ["Godot.exe", "Godot-LICENSE.txt", "Play.cmd"]:
             z.write(out / name, out.name + "/" + name)

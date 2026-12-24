@@ -12,6 +12,7 @@ const PAY := Atlas.REWARD
 var path := "user://farm_v1.json"
 var data := {"cash":0, "owned":[], "rows":[]}
 var writable := true
+var memory_only := false
 var calendar
 var cloud
 
@@ -69,7 +70,7 @@ func restore(value: Variant) -> bool:
 
 # Only offline fixtures use the old file format. A real room never falls back.
 func load_book() -> void:
-	if cloud:
+	if memory_only or cloud:
 		return
 	writable = true
 	from_backup = false
@@ -118,6 +119,9 @@ func save(next: Dictionary,event: Dictionary={}) -> bool:
 		return false
 	if calendar:
 		next[calendar.KEY] = calendar.seconds
+	if memory_only:
+		data = next
+		return true
 	if cloud:
 		if not cloud.enqueue(next,event):
 			return false

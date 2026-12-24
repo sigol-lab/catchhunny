@@ -110,7 +110,12 @@ internal static class Launcher
             if (args.Length != 0) return 2;
             Application.EnableVisualStyles();
             string folder = Prepare();
-            var game = new ProcessStartInfo(Path.Combine(folder, "Godot.exe"), "--path .");
+#if SOLO
+            const string options = "--path . -- --solo";
+#else
+            const string options = "--path .";
+#endif
+            var game = new ProcessStartInfo(Path.Combine(folder, "Godot.exe"), options);
             game.WorkingDirectory = folder;
             game.UseShellExecute = false;
             Process.Start(game);

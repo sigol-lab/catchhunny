@@ -417,7 +417,7 @@ func animate(g,dt: float):
 	var b = second
 	b.my = g.my
 	b.online = g.online
-	if g.my==1:
+	if g.my==1 and not g.solo:
 		b.view.render(b,dt)
 	b.animate(dt)
 	b.move_visuals(g.my)

@@ -150,7 +150,7 @@ func open():
 	draft = bound.duplicate()
 	overlay.move_to_front()
 	overlay.show()
-	refresh("변경한 키는 내 계정에만 적용돼요.  F1, Esc, Enter는 고정입니다.")
+	refresh("연습 중에만 적용됩니다. F2~F5는 싱글 테스트 전용입니다." if g.solo else "변경한 키는 내 계정에만 적용돼요.  F1, Esc, Enter는 고정입니다.")
 
 func close():
 	if saving:
@@ -201,6 +201,9 @@ func key(e: InputEventKey):
 			close()
 		elif k in [KEY_ENTER,KEY_KP_ENTER]:
 			apply()
+		return
+	if g.solo and k in [KEY_F2,KEY_F3,KEY_F4,KEY_F5]:
+		refresh("F2~F5는 싱글 테스트 전용입니다.")
 		return
 	if not allowed(k) or e.ctrl_pressed or e.meta_pressed or e.alt_pressed:
 		refresh("문자, 숫자, 방향키, Shift, Space, Tab, Home, End, F2~F12 중 하나를 눌러 주세요.")
