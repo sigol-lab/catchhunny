@@ -5,6 +5,13 @@ const FREE := -1
 const DONE := -2
 const CARGO_LAYER := 32
 const BAY_CENTERS := [Vector3(-0.655,0,0.31),Vector3(0.655,0,0.31),Vector3(-0.655,0,1.71),Vector3(0.655,0,1.71)]
+var packing_pattern := 0
+
+func origin_slot(i: int) -> int:
+	if packing_pattern&1 and i in [14,18]: return 32-i
+	if packing_pattern&2 and i in [8,9]: return 17-i
+	return i
+
 var route: Route
 var estates := {}
 var loads: Array[RigidBody3D] = []
@@ -138,7 +145,7 @@ func place_at_start(i: int) -> void:
 	var size: Vector3 = Catalog.DATA[i][2]
 	b.freeze = true
 	b.collision_layer = CARGO_LAYER
-	b.transform = Transform3D(Basis.IDENTITY,route.start_map[i]+Vector3.UP*(size.y*0.5+0.03))
+	b.transform = Transform3D(Basis.IDENTITY,route.start_map[origin_slot(i)]+Vector3.UP*(size.y*0.5+0.03))
 	# Commit the new floor before the solver wakes the body. The last vote
 	# can arrive between physics ticks while another move is still active.
 	b.force_update_transform()

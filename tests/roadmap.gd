@@ -84,6 +84,15 @@ func run():
 	check(host.book.standings().trust([3])=="단골" and peer.book.proficiency()==host.book.proficiency(),"trust shared")
 	host.book.data.rows.push_front(["day",1,host.Wallet.JOBS[4],350,950])
 	check(host.book.standings().count==4 and host.book.standings().fast==3,"incremental reputation")
+	host.configure_work(3,false)
+	check(host.origin_slot(14)==18 and host.origin_slot(9)==8,"return visit")
+	host.round_id += 1
+	peer.on_packet("F",host.live_frame())
+	check(peer.loads[14].position.distance_to(host.loads[14].position)<.1,"new layout replicated")
+	host.elapsed = 99
+	check(host.high_pressure() and host.Atlas.grade(3,0)=="S","pressure boost")
+	host.elapsed = 100
+	check(not host.high_pressure() and host.Atlas.grade(3,5000)=="C","pressure reset")
 	host.free()
 	peer.free()
 	remote.free()

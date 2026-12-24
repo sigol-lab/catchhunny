@@ -95,6 +95,9 @@ static func percent(id: int,seconds: float) -> int:
 	var time := floori(seconds)
 	return 25 if time<=limit else 15 if time<=limit*1.5 else 5 if time<=limit*2 else 0
 
+static func grade(id: int,seconds: float) -> String:
+	return {25:"S",15:"A",5:"B"}.get(percent(id,seconds),"C")
+
 static func bonus(id: int,seconds: float) -> int:
 	return roundi(REWARD[id]*percent(id,seconds)/100.0) if id>=0 and id<REWARD.size() else 0
 

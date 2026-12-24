@@ -89,6 +89,9 @@ func configure_work(next: int, view_only: bool) -> void:
 		legacy_batch = false
 		# Rotate through all six designs across two three-car orders.
 		second_fleet = next in [Job.BIG_WASH,Job.RESTORE,Job.SCRAP] and ((round_id/2)%2==1)
+		if next in MOVES:
+			var world = hub if hub else self
+			packing_pattern = (int(world.calendar.seconds/2400)+int(book.standings().history.get(next,0)))%4
 	strain.fill(0.0)
 	playtime.reset()
 	super.configure_work(next,view_only)
@@ -165,7 +168,7 @@ func pay_work(i: int) -> void:
 	if finished and street_plot:
 		var root = hub if hub else self
 		var reward := Atlas.bonus(job,elapsed)
-		var receipt := "%s  ·  +%d 코인"%[Atlas.TITLE[job],Atlas.payment(job,elapsed)]
+		var receipt := "%s  ·  +%d 코인"%[Atlas.grade(job,elapsed)+"  "+Atlas.TITLE[job],Atlas.payment(job,elapsed)]
 		if reward>0:
 			receipt += "  (빠른 완료 +%d)"%reward
 		for p in 2:

@@ -129,10 +129,11 @@ func earnings(unit) -> String:
 	if not unit.street_plot and unit.street().ticket>=100 and g.shifts.cards.has(id):
 		sec = g.shifts.cards[id][1]
 	var time := R.M.time_text(sec)
+	if id==4 and unit.street_plot and unit.high_pressure(): time += " 수압↑"
 	var limit := R.M.target_seconds(id)
 	var rate := R.M.percent(id,sec)
 	if unit.finished:
-		return "완료   "+time+"   ·   +%d 코인"%R.M.payment(id,sec)
+		return R.M.grade(id,sec)+" 완료   "+time+"   ·   +%d 코인"%R.M.payment(id,sec)
 	if not unit.street_plot and not sec:
 		return "목표   %s   ·   빠른 완료 +%d"%[R.M.time_text(limit),R.M.bonus(id,0)]
 	var paused: bool = unit.street_plot and not unit.counting_time()
