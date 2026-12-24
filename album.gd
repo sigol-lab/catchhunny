@@ -5,6 +5,31 @@ const CREAM := Color("fff5da")
 const GREEN := Color("276b63")
 var folder := "user://albums"
 var busy := false
+const PHOTO_FILTER := "user://capture_filter.cfg"
+const LOOKOUTS = preload("res://village/coast.gd").STOPS + preload("res://village/backroads.gd").STOPS
+var triggers := 7
+var filters: MenuButton
+
+static func date_spot(a: Vector2,b: Vector2) -> String:
+	if a.distance_squared_to(b)>16: return ""
+	for place in LOOKOUTS:
+		if a.distance_squared_to(place[1])<=625 and b.distance_squared_to(place[1])<=625:
+			return place[0]
+	return ""
+
+func date_title(unit,title: String) -> String:
+	var town = unit.street()
+	if not town: return title
+	var place := date_spot(town.map_point(town.here(0)),town.map_point(town.here(1)))
+	return title if place.is_empty() else place+" · "+get_parent().calendar.date_text()+" · "+title
+
+func toggle_filter(index: int):
+	triggers ^= 1<<index
+	filters.get_popup().set_item_checked(index,bool(triggers&(1<<index)))
+	var cfg := ConfigFile.new()
+	cfg.set_value("photo","mask",triggers)
+	if cfg.save(PHOTO_FILTER)!=OK: caption.text = "이 PC의 촬영 필터 저장 실패"
+
 var remote
 var export_button: Button
 var worker: Thread
@@ -57,6 +82,25 @@ func setup(g) -> void:
 	style_button = g.btn(screen,"프레임   ·   햇살",358,15,192,cycle_theme)
 	auto_button = g.btn(screen,"자동  ON",562,15,138,toggle_auto)
 	auto_button.tooltip_text = "자동 촬영 · 의뢰 완료, 둘이 함께하는 동작, 충격으로 휘청일 때\n끄면 직접 찍은 사진만 남아요."
+	filters = MenuButton.new()
+	filters.text = "필터 ▾"
+	filters.position = Vector2(216,15)
+	filters.size = Vector2(128,44)
+	filters.add_theme_font_override("font",font)
+	filters.add_theme_color_override("font_color",INK)
+	screen.add_child(filters)
+	var cfg := ConfigFile.new()
+	if cfg.load(PHOTO_FILTER)==OK:
+		var mask = cfg.get_value("photo","mask",7)
+		if mask is int: triggers = mask&7
+	var popup := filters.get_popup()
+	popup.add_theme_font_override("font",font)
+	popup.hide_on_checkable_item_selection = false
+	for label in ["의뢰 완료","커플 동작 · 데이트","충격"]:
+		var index := popup.item_count
+		popup.add_check_item(label,index)
+		popup.set_item_checked(index,bool(triggers&(1<<index)))
+	popup.id_pressed.connect(toggle_filter)
 	slide = TextureRect.new()
 	slide.position = Vector2(24,82)
 	slide.size = Vector2(664,457)
@@ -455,11 +499,11 @@ func react(g) -> void:
 	var unit = g.current(g.my)
 	var shared := moment(unit)
 	if enabled and g.hand_available() and not g.test and not "--capture" in g.args:
-		if unit.finished and not was_finished:
+		if triggers&1 and unit.finished and not was_finished:
 			capture(g.Wallet.JOBS[unit.job]+" 완료!")
-		elif not shared.is_empty():
-			capture(shared)
-		elif now>next_auto and (g.hit[0]>previous_hit[0] or g.hit[1]>previous_hit[1]):
+		elif triggers&2 and not shared.is_empty():
+			capture(date_title(unit,shared))
+		elif triggers&4 and now>next_auto and (g.hit[0]>previous_hit[0] or g.hit[1]>previous_hit[1]):
 			next_auto = Time.get_ticks_msec()+30000
 			capture("오늘도 우당탕!")
 	was_finished = unit.finished

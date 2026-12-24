@@ -96,6 +96,9 @@ func run():
 	var plan = preload("res://home/planner.gd")
 	var base := [4,3,45,25,13,5,1,2]
 	check(plan.blueprint(base,7)==[0,3,0,0,13,5,1,7] and base[0]==4,"clone independent of old uid and revision")
+	var photo = preload("res://album.gd")
+	var point: Vector2 = photo.LOOKOUTS[0][1]
+	check(photo.date_spot(point,point+Vector2.ONE)=="솔안 풍차" and photo.date_spot(point,point+Vector2.RIGHT*15)=="","date requires both people")
 	host.free()
 	peer.free()
 	remote.free()
