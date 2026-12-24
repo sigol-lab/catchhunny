@@ -14,6 +14,7 @@ SUITE = {
     "driving_hud": ("--tour",),
     "quest_marks": (),
     "roadmap": (),
+    "rebuild": ("--tour",),
     "balance": (),
     "elevation": (),
     "drop": (),

@@ -32,6 +32,7 @@ var arcade := preload("res://village/arcade.gd").new()
 var dialogue := preload("res://village/dialogue.gd").new()
 var task_button: Button
 var rank_line: Label
+var project_view: Panel
 var road_hud := preload("res://village/driving_hud.gd").new()
 var waybill := preload("res://village/waybill.gd").new()
 var keys_label: Label
@@ -194,6 +195,7 @@ func _ready() -> void:
 	ledger.hide()
 	label_at(ledger,"우리 집 가계부",28,19,29)
 	btn(ledger,"닫기",640,20,92,toggle_book)
+	btn(ledger,"재건",526,20,101,func(): project_view.visible = not project_view.visible)
 	book_total = label_at(ledger,"",298,28,20,"19695e")
 	rank_line = label_at(ledger,"",29,56,14,"286c61")
 	rank_line.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -653,6 +655,7 @@ func toggle_book() -> void:
 		return
 	album.screen.hide()
 	cam.release_cursor()
+	if project_view: project_view.hide()
 	ledger.visible = not ledger.visible
 	page = 0
 	refresh_book()
@@ -664,6 +667,14 @@ func refresh_book() -> void:
 	var record = book.standings()
 	rank_line.text = record.summary()
 	rank_line.tooltip_text = record.details()
+	if not project_view:
+		project_view = Panel.new()
+		ledger.add_child(project_view)
+		project_view.position = Vector2(18,80)
+		project_view.size = Vector2(724,184)
+		project_view.hide()
+		label_at(project_view,"",24,23,20,"ffefcd")
+	project_view.get_child(0).text = "출동 창고 재건    ·    다음 의뢰와 담당 주민\n\n"+record.report()
 	book_total.text = "공용   %d 코인"%book.data.cash
 	var count: int = book.data.rows.size()
 	book_page.text = "%d / %d 쪽     ·     거래 %d건"%[page+1,maxi(1,ceili(count/7.0)),count]

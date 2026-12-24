@@ -103,6 +103,10 @@ func run():
 	var lanes = preload("res://village/traffic.gd")
 	check(person.excursion(200,0)==0 and person.excursion(200,3)==1 and person.excursion(2100,3)==0,"staggered rest")
 	check(lanes.pace_factor(180,.69)<lanes.pace_factor(900,1.),"snow at rush hour")
+	for id in [45,30,14,31,5]:
+		host.book.data.rows.push_front(["d",1,host.Wallet.JOBS[id],100,100])
+	peer.book.data.rows = JSON.parse_string(JSON.stringify(host.book.data.rows))
+	check(host.book.standings().stages==[3,1,1] and peer.book.standings().report()==host.book.standings().report(),"out-of-order rebuilding and reload")
 	host.free()
 	peer.free()
 	remote.free()

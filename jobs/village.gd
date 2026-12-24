@@ -337,6 +337,7 @@ func step(dt: float):
 func animate(dt: float):
 	super.animate(dt)
 	if not game.hub:
+		art.belt.rebuild_view(dt)
 		avenue.spin_now(dt)
 		if game.my==1:
 			dealer.live(town_time(),dt)

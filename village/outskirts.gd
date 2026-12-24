@@ -12,6 +12,20 @@ var closures := {}
 var active := -1
 var last_lot: Node3D
 var depot := Node3D.new()
+var upgrades := []
+var progress := []
+var refresh_in := 0.
+
+func rebuild_view(dt: float):
+	refresh_in -= dt
+	if refresh_in>0 or not upgrades: return
+	refresh_in = .5
+	var done: Array = field.game.book.standings().stages
+	if progress==done: return
+	progress = done.duplicate()
+	for j in upgrades.size():
+		upgrades[j].visible = j%3<done[j/3]
+
 var awning := Node3D.new()
 var shelves := Node3D.new()
 var labels := []
@@ -509,6 +523,33 @@ func supply_yard():
 	for k in 2:
 		labels.append(field.sign_at(depot,Vector3((k*2-1)*4.891,1.441,-1.716),"",INK,0.0068))
 	compile(awning)
+	for section in 3:
+		for k in 3:
+			var layer := Node3D.new()
+			awning.add_child(layer)
+			upgrades.append(layer)
+			layer.hide()
+			for side in [-1,1]:
+				var x: float = (1.95+1.31*k)*side
+				if section==0:
+					var p := Vector3(x,2.46,7.49)
+					b(p,1.14,.24,.53,WOOD)
+					for j in 4:
+						var stem := p+Vector3(.25*j-.37,.26,.03*sin(j))
+						c(stem,.117,.31,MINT)
+						b(stem+Y*.16,.23,.19,.23,[RED,HONEY,CREAM][(j+k)%3])
+				elif section==1:
+					var p := Vector3((.91+1.85*k)*side,4.41,6.48)
+					b(p,1.81,.11,3.61,INK,X*.146)
+					for j in 4:
+						b(p+Y*.08+Vector3(0,-.126,.86)*(j-1.5),1.72,.067,.8,"386888",X*.146)
+				else:
+					for j in 3:
+						var p := Vector3(side*(3.1+k*.96+j*.306),3.12-.14*sin(j*1.57),4.56)
+						c(p+Y*.18,.044,.42,DARK)
+						c(p,.237,.233,[RED,CREAM,HONEY][j])
+			compile(layer)
+	rebuild_view(0.)
 	field.game.village.index.reserve(R.OFFICE,R.HUB,"출동 창고의 차량 통로예요")
 	reserve_row = field.game.village.index.fixed.back()
 
