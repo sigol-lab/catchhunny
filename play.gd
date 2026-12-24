@@ -479,13 +479,15 @@ func drive_speed(previous: float, control: Vector2, dt: float, inertia: float, f
 	elif controls_cab.gear==controls_cab.NEUTRAL:
 		braking = 1.66
 	var boost := fast and y<0.0
+	if controls_cab.flat: braking *= .79
 	var force := braking if absf(y)<0.05 else 5.0
 	if boost or (previous>8 and controls_cab.gear!=controls_cab.NEUTRAL):
 		force *= 1.7
 	return move_toward(previous,-y*(16 if boost else 8),dt*force/inertia)
 
 func drive_turn(velocity: float, control: Vector2, dt: float) -> float:
-	return -control.x*clampf(velocity*0.45,-1.45,1.45)*dt
+	var cap := minf(1.45,19./maxf(absf(velocity),1.))*(.74 if controls_cab.flat else 1.)
+	return -control.x*clampf(velocity*0.45,-cap,cap)*dt
 
 func steer_truck(dt: float) -> void:
 	horn = maxf(0,horn-dt)

@@ -36,6 +36,40 @@ var tow_pos := Vector3.ZERO
 var playback := preload("res://net/motion_track.gd").new()
 var target_pose: Transform3D
 var body_roll := 0.0
+var springs := []
+var sample_time := 0.
+var travel_pose := Transform3D.IDENTITY
+
+# Wheel travel is local to each axle. Never shift the chassis collision or
+# cargo sockets from the render loop. Both peers sample the same heightfield.
+func suspend(dt: float):
+	if springs.is_empty() or not visible: return
+	var reset := position.distance_squared_to(travel_pose.origin)>9.
+	sample_time -= dt
+	var sample := reset or (sample_time<=0 and transform!=travel_pose)
+	if sample:
+		sample_time = .033
+		travel_pose = transform
+	var step := minf(dt,.08)
+	var count := maxi(1,ceili(step*90))
+	var h := step/count
+	for row in springs:
+		var axle: Node3D = row[0]
+		var rest: Vector3 = row[1]
+		if sample:
+			var foot := transform*Vector3(rest.x,0,rest.z)
+			row[2] = clampf(site.game.floor_at(foot)-foot.y,-.16,.16)
+		var aim: float = row[2]
+		if controls_cab.flat and axle==wheels[0][0]: aim -= .085
+		if reset:
+			row[3] = aim
+			row[4] = 0.
+		if is_equal_approx(row[3],aim) and absf(row[4])<.0001 and is_equal_approx(axle.position.y,rest.y+aim): continue
+		for i in count:
+			row[4] += ((aim-row[3])*330.-row[4]*24.)*h
+			row[3] += row[4]*h
+		axle.position.y = rest.y+clampf(row[3],-.25,.18)
+
 var bounce := 0.0
 var busy := 0.0
 var helper := -1
@@ -88,6 +122,10 @@ func start(where,id: int,index: int,pos: Vector3,angle: float):
 		controls_cab.Fuel.bind(controls_cab,site.game,key)
 	update_gear()
 	contacts.build(self)
+	for w in wheels:
+		if w[0].get_parent()==under and kind not in [BOAT,DIGGER,DOZER]:
+			springs.append([w[0],w[0].position,0.,0.,0.])
+	travel_pose.origin = Vector3.INF
 
 func set_finish(shade: int):
 	if shade==finish_id or shade<0 or shade>=GaragePaint.COLORS.size():
@@ -342,6 +380,10 @@ func turn_rate() -> float:
 	if kind==DIGGER:
 		return -wheel_input*1.28
 	var cap := 2.24 if kind in [SKATE,TROLLEY,MOWER] else 1.35 if kind!=BOAT else 0.96
+	if absf(speed)>14.0:
+		cap = minf(cap,19./absf(speed))
+	if controls_cab.flat:
+		cap *= .74
 	var rate := -wheel_input*clampf(speed*spec[4],-cap,cap)
 	if kind==FORK:
 		# Move the rear, pivot the front axle near the load.
@@ -399,6 +441,10 @@ func steer(dt: float,stick: Vector2):
 		acceleration *= 1.7
 	elif absf(speed)>limit and controls_cab.gear!=controls_cab.NEUTRAL:
 		acceleration *= 1.7
+	if controls_cab.flat and absf(desired)<absf(speed):
+		acceleration *= .79
+	if absf(speed)>12 and not skid:
+		acceleration *= clampf(1.+basis.z.y*signf(speed-desired)*-.6,.74,1.2)
 	speed = move_toward(speed,desired,dt*acceleration/inertia)
 	controls_cab.advance(speed,dt)
 	var rate := turn_rate()
@@ -419,6 +465,8 @@ func steer(dt: float,stick: Vector2):
 		if test_move(global_transform,Vector3.ZERO,null,0.001,true):
 			transform = old
 	var slide := -rate*speed*0.13 if skid or site.code=="snow" else 0.0
+	if not skid and absf(speed)>14.:
+		slide -= rate*speed*smoothstep(14.,29.,absf(speed))*.085
 	lateral = lerpf(lateral,slide,dt*2.8)
 	var vector := (-basis.z*speed+basis.x*lateral)*dt
 	if not vector.is_zero_approx():
@@ -583,6 +631,7 @@ func animate(dt: float):
 	if steering:
 		steering.rotation.z = -wheel_input*0.82
 	var roll := -body_roll*(1.45 if kind==SKATE else 0.59)
+	suspend(dt)
 	var rise := bounce
 	if kind==BOAT:
 		roll += tilt+sin(site.game.elapsed*2.32)*0.046

@@ -52,6 +52,21 @@ func run():
 	host.decide(1,"grab")
 	host.stumble(1)
 	check(host.grabbing[1]<0 and host.spare_grip[1]<0 and not host.players[1].get_collision_exceptions().has(host.loads[9]),"fall releases both")
+	var bend := absf(host.drive_turn(16.,Vector2.RIGHT,dt))
+	check(bend<absf(host.drive_turn(8.,Vector2.RIGHT,dt)),"speed-sensitive steering")
+	host.controls_cab.flat = true
+	check(absf(host.drive_turn(16.,Vector2.RIGHT,dt))<bend,"flat changes steering")
+	host.configure_work(host.Job.TEST_YARD,false)
+	var pickup = host.site.rigs[1]
+	pickup.animate(dt)
+	check(pickup.springs.size()==4,"pickup wheel springs")
+	var y: float = pickup.wheels[0][0].position.y
+	pickup.controls_cab.flat = true
+	for j in 30: pickup.animate(dt)
+	check(pickup.wheels[0][0].position.y<y-.06,"independent flat wheel")
+	host.round_id += 1
+	peer.on_packet("F",host.live_frame())
+	check(peer.site and peer.site.rigs[1].controls_cab.flat,"damage snapshot")
 	host.free()
 	peer.free()
 	remote.free()
