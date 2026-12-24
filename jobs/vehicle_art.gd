@@ -439,6 +439,12 @@ func build(where,model: int,origin: Vector3,yaw: float):
 		if not fleet_model.build(self):
 			fleet_model = null
 	if fleet_model:
+		# The shared road cab in build_fleet.seats extends above the chassis.
+		# Cover just the cab so a boom can still pass above an empty bed.
+		if kind in [MINI,VAN,TOW,CART,LADDER,TIPPER,MIXER,FIRE,REFUSE]:
+			var top: float = spec[6]+1.63
+			var depth := 1.515 if kind in [MINI,CART] else 1.785
+			site.game.solid(self,p(0,(top+1.66)*.5,spec[5]),p(spec[0]*.973,top-1.66,depth))
 		if kind==CRANE:
 			industrial()
 	else:

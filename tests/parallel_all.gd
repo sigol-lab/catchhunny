@@ -7,6 +7,7 @@ const Yard = preload("res://yard.gd")
 const DT := 1.0/60.0
 var g := Yard.new()
 var b
+var foot := "--foot" in OS.get_cmdline_user_args()
 var errors := 0
 var seen := 0
 var cases := 0
@@ -137,7 +138,7 @@ func run():
 			break
 		var s = b.street()
 		check(not g.guide.next_task(g).is_empty(),"dispatch guidance")
-		if not equip(s):
+		if not foot and not equip(s):
 			break
 		place(0,b,s.check_in()-Vector3.BACK*0.51)
 		b.visit.message_time = 0
@@ -145,8 +146,12 @@ func run():
 		g.motion[0] = Vector2.UP
 		await step(64)
 		g.motion[0] = Vector2.ZERO
-		if not check(b.job==id and b.street_plot and b.street().supplied() and g.current(0)==b and not b.on_road(0),"enter"):
+		if not check(b.job==id and b.street_plot and (foot or b.street().supplied()) and g.current(0)==b and not b.on_road(0),"enter"):
 			break
+		if foot:
+			check(not s.issued.has(true) and s.loan_models.is_empty() and not b.seat[0],"arrived on foot")
+			for slot in b.visit.fleet:
+				if slot: check(not slot[0].visible,"no rig delivered")
 		g._process(DT)
 		check(not g.guide.next_task(g).is_empty(),"site guidance")
 		check(g.waybill.visible and g.waybill.selected()==b and g.waybill.other()==g,"card")
@@ -165,6 +170,7 @@ func run():
 		seen += 1
 		if seen%10==0:
 			print("Checked ",seen," jobs")
+	check(seen==D.R.LOTS.size(),"all addresses")
 	g.started = false
 	g.online = false
 	g.free()

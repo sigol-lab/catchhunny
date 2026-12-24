@@ -25,7 +25,7 @@ func ticket(k: int) -> int:
 func hopper(j: int) -> Vector3:
 	var k := j/2
 	if j%2==0:
-		return at(-14.72-fposmod(k*3.37,10.313),LOAD+1.435)
+		return at(-14.72-fposmod(k*3.37,6.24),LOAD+1.435) # Keep both grips clear of the parked loader.
 	var arm := 2.972+fposmod(k*1.738,2.362)
 	var angle := 0.45+fposmod(0.834*k+0.612,1.159)
 	return at(4.29+sin(angle)*arm,LOAD+0.827+cos(angle)*arm)
@@ -123,7 +123,7 @@ func setup():
 		batches.append(unit)
 	dump = spawn(Rig.TIPPER,at(0,LOAD))
 	picker = spawn(Rig.LOGGER,at(4.29,LOAD))
-	loader = spawn(Rig.LOADER,at(-25.717,LOAD+1.435),-PI/2)
+	loader = spawn(Rig.LOADER,at(-27.817,LOAD+1.435),-PI/2)
 	marker(at(-4.18,LOAD-5.68),"검수대",SEA)
 	pins.append([dump.position,"검수대",SEA])
 	for i in 2:

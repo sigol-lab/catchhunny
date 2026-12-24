@@ -63,7 +63,8 @@ func cargo(j: int):
 
 func run():
 	await begin(44)
-	await walk(s.loader.position+at(0,2.462),s.picker.position+at(0,3.958))
+	await walk(s.loader.position+at(0,2.462),s.picker.position+at(-2.04,4.3))
+	await one(1,s.picker.position+at(-2.04,-1.3))
 	action(0,"ride")
 	action(1,"ride")
 	check(s.loader.pilot==0 and s.picker.pilot==1,"two drivers")
@@ -84,7 +85,9 @@ func run():
 		action(1,"strap")
 		await tool(1,"height",0.577,0.542)
 		action(1,"grab")
-		await advance(64)
+		for frame in 180:
+			await advance()
+			if s.stage==i+1: break
 		check(s.stage==i+1,"unloaded pair "+str(i)+" truck "+str(dump.position)+" actual "+str(s.goods[2*i].position)+" / "+str(s.goods[2*i+1].position))
 		print("Pair ",i+1," time ",roundi(g.elapsed)," s")
 		if i+1==s.PAIRS:

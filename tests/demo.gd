@@ -24,17 +24,20 @@ func run():
 	for k in s.SECTIONS:
 		var base: Vector3 = s.center(k)
 		var r: Rig = s.dig
-		if k>0:
+		if foot:
+			await walk(base+at(-2.4,1.91),base+at(8.34,3.88))
+		elif k>0:
 			await walk(r.position+at(-2.14,0),base+at(8.34,3.88))
-		action(0,"ride")
-		if k>0:
-			if r.operating:
-				action(0,"strap")
-			await straight(0,r,base,false,0.18)
-			await advance(7)
-		action(0,"strap")
-		check(r.operating and r.pilot==0,"mode")
-		check("수동 유압" in s.keys(0),"hydraulic control discoverable in both demolition sites")
+		if not foot:
+			action(0,"ride")
+			if k>0:
+				if r.operating:
+					action(0,"strap")
+				await straight(0,r,base,false,0.18)
+				await advance(7)
+			action(0,"strap")
+			check(r.operating and r.pilot==0,"mode")
+			check("수동 유압" in s.keys(0),"hydraulic control discoverable in both demolition sites")
 		await one(1,base+at(6.98,2.1),1.23)
 		action(1,"grab")
 		check(s.hand[1]==6,"sign")
@@ -53,13 +56,30 @@ func run():
 			await one(1,s.support(k,-1))
 			action(1,"strap")
 		await one(1,base+at(-7.22,1.36))
-		for j in range(5,-1,-1):
-			await swing(j)
+		if foot:
+			await one(1,base+at(-1.5,1.11))
+			for j in range(5,-1,-1):
+				var point: Vector3 = s.goods[j].position
+				var dir := (point-base).normalized()
+				dir.y = 0
+				var mid := point-dir*1.51
+				var cross := dir.cross(Vector3.UP)*.61
+				await walk(mid+cross,mid-cross,.09)
+				g.acting[1] = true
+				action(0,"punch")
+				g.acting[1] = false
+				check(s.state[j]==s.LOOSE,"two-person pry "+str(j))
+				await advance(32)
+		else:
+			for j in range(5,-1,-1):
+				await swing(j)
 		await advance(81)
 		if k==2:
 			save_resume()
 			r = s.dig
-		action(0,"ride")
+		if not foot: action(0,"ride")
+		if foot:
+			await one(1,base+at(-6.7,3.25))
 		await one(0,base+at(-2.62,2.91))
 		await one(0,base+at(7.58,2.94))
 		for j in 3:

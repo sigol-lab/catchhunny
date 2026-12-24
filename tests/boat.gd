@@ -11,14 +11,16 @@ func patch_side(i: int,pn: int):
 		var k := pn+m*2
 		await one(pn,s.repair_pad(i,k))
 		for n in 3:
-			if s.tool[pn]!=s.patch_kind(i,k):
+			if not foot and s.tool[pn]!=s.patch_kind(i,k):
 				action(pn,"strap")
 				await advance(8)
 		for n in 545:
 			if s.gauge[i]<0.389:
 				break
 			await advance()
+		g.sprinting[pn] = foot
 		action(pn,"punch")
+		g.sprinting[pn] = false
 		check(s.holes[i]&(1<<k)!=0,"patch")
 		await advance(18)
 	stop(other)

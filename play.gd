@@ -1,5 +1,6 @@
 extends "res://town.gd"
 
+const ToolContacts = preload("res://jobs/link_contacts.gd")
 const RoadUser = preload("res://village/road_body.gd")
 const Wallet = preload("res://wallet.gd")
 const START := Vector3(0,0,-3)
@@ -104,7 +105,7 @@ func create_game(host: bool) -> void:
 		var p := CharacterBody3D.new()
 		add_child(p)
 		p.collision_layer = 8
-		p.collision_mask = 15 | RoadUser.SOFT
+		p.collision_mask = 15 | RoadUser.SOFT | ToolContacts.TOOL_LAYER
 		var hitbox := CollisionShape3D.new()
 		var shape := CapsuleShape3D.new()
 		shape.height = 1.52
@@ -385,7 +386,7 @@ func walk(i: int, dt: float) -> void:
 		var glide := Vector3(p.velocity.x-impulses[i].x,0,p.velocity.z-impulses[i].z)
 		effort = glide.move_toward(effort,dt*13.0)
 	p.velocity = effort + impulses[i]
-	p.collision_mask = (11 if carried[i] else 15) | 32 | RoadUser.SOFT
+	p.collision_mask = (11 if carried[i] else 15) | 32 | RoadUser.SOFT | ToolContacts.TOOL_LAYER
 	var approach := p.velocity
 	p.move_and_slide()
 	var recoil: Vector3 = impulses[i]

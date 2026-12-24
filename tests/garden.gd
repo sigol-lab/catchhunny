@@ -68,6 +68,24 @@ func leaves():
 
 func run():
 	await begin(30)
+	if foot:
+		await walk(at(-6.61,58.14),at(8.1,54))
+		await clear_tools()
+		await leaves()
+		await walk(at(-8,-57),at(8,-57))
+		for col in 6:
+			var side := -1 if col%2==0 else 1
+			var x := 5.5-col
+			await walk(at(-x,57*side),at(x,57*side))
+			g.sprinting = [true,true]
+			g.acting = [true,true]
+			await walk(at(-x,-57*side),at(x,-57*side),.12,3500)
+			g.sprinting = [false,false]
+			stop(0)
+			stop(1)
+			check(s.clippings==0,"empty bag")
+		await end()
+		return
 	r = s.mower
 	await walk(at(-6.61,58.14),at(8.1,54))
 	action(0,"ride")

@@ -18,7 +18,7 @@ func box(node: Node3D,center: Vector3,size: Vector3):
 func build(r):
 	r.collision_mask |= TOOL_LAYER
 	query.exclude = [r.get_rid()]
-	query.collision_mask = 2|4|32|Road.SOFT
+	query.collision_mask = 2|4|8|32|Road.SOFT
 	match r.kind:
 		V.FORK:
 			for side in [-1,1]:
@@ -42,9 +42,13 @@ func build(r):
 		V.TRACTOR,V.MOWER:
 			box(r.blade,Vector3.ZERO,Vector3(2.93 if r.kind==V.TRACTOR else 1.68,.5,.38))
 		V.LADDER:
-			for section in [r.column,r.beam,r.tool.shaft]:
-				box(section,Vector3(0,0,2.04),Vector3(.76,.2,4.08))
-			box(r.bucket,Vector3(0,.43,0),Vector3(1.58,1.,1.09))
+			for i in 3:
+				var section: Node3D = [r.column,r.beam,r.tool.shaft][i]
+				var width := 1.05-.167*i
+				box(section,Vector3(0,0,1.921),Vector3(width+.169,.112,4.039))
+				for side in [-1,1]:
+					box(section,Vector3(side*width*.5,.373,1.921),Vector3(.132,.132,4.039))
+			box(r.bucket,Vector3(0,.51,-.012),Vector3(1.84,1.17,1.42))
 		V.SKYLIFT:
 			box(r.bucket,Vector3(0,.49,0),Vector3(1.96,1.14,3.15))
 			for pair in r.tool.arms:
@@ -82,8 +86,8 @@ func build(r):
 	for leg in r.stands:
 		box(leg[0],Vector3(leg[1]*.67,0,0),Vector3(1.44,.32,.32))
 
-	# Passive contact on stopped equipment. Vehicles see the guard but
-	# players and quest sensors still use their original interaction volumes.
+	# Passive contact on stopped equipment. Players and vehicles see the guard.
+	# Interaction queries keep their original masks.
 	if links.is_empty(): return
 	guard = StaticBody3D.new()
 	guard.collision_layer = TOOL_LAYER
@@ -118,6 +122,17 @@ func begin():
 	for part in links:
 		part[3] = pose(part)
 
+func strike(r,p: int,v: Vector3,normal: Vector3):
+	var g = r.site.game
+	if g.seat[p] or r.pusher==p or g.hit[p]>0 or g.playtime.protects(p): return
+	var speed := v.length()
+	if speed<.5: return
+	var flat := Vector3(v.x,0,v.z)
+	if flat.length()<.15: flat = Vector3(normal.x,0,normal.z)
+	g.stumble(p)
+	g.hit[p] = clampf(.5+speed*.26,.62,1.86)
+	g.impulses[p] = flat.normalized()*minf(speed*1.4,8.) + Vector3.UP*clampf(.7*speed+v.y*.35,0.,4.)
+
 func resolve(r,dt: float):
 	if links.is_empty() or r.site.game.guest_view or dt<=0: return
 	touched.clear()
@@ -129,20 +144,27 @@ func resolve(r,dt: float):
 		var delta := after.origin-before.origin
 		if delta.length_squared()>2.25 or before.is_equal_approx(after): continue
 		query.shape = part[2]
-		var steps := clampi(ceili(delta.length()/.15),1,10)
+		var half: Vector3 = part[2].size*.5
+		var arc := before.basis.get_rotation_quaternion().angle_to(after.basis.get_rotation_quaternion())*half.length()
+		var steps := clampi(ceili((delta.length()+arc)/.15),1,10)
 		for k in steps:
 			query.transform = after if k==steps-1 else before.interpolate_with(after,float(k+1)/steps)
 			for hit in space.intersect_shape(query,16):
 				var body = hit.collider
 				if not is_instance_valid(body) or touched.has(body): continue
-				var half: Vector3 = part[2].size*.5
-				var pt: Vector3 = (after.affine_inverse()*body.global_position).clamp(-half,half)
-				var point: Vector3 = after*pt
-				var velocity: Vector3 = ((point-before*pt)/dt).limit_length(16.)
+				var worker: int = r.site.game.players.find(body) if body is CharacterBody3D else -1
+				var center: Vector3 = body.global_position
+				if worker>=0:
+					center.y = clampf(query.transform.origin.y,center.y+.36,center.y+1.2)
+				var pt: Vector3 = (query.transform.affine_inverse()*center).clamp(-half,half)
+				var point: Vector3 = query.transform*pt
+				var velocity: Vector3 = ((after*pt-before*pt)/dt).limit_length(16.)
 				if velocity.length()<.07: continue
-				var normal: Vector3 = point.direction_to(body.global_position)
+				var normal: Vector3 = point.direction_to(center)
 				if velocity.dot(normal)<-.1: continue
-				if body is Road:
+				if worker>=0:
+					strike(r,worker,velocity,normal)
+				elif body is Road:
 					body.push(velocity.normalized(),velocity.length(),true)
 				elif body is RigidBody3D:
 					# Demolition panels already receive linear and angular impulses
@@ -163,6 +185,9 @@ func resolve(r,dt: float):
 						if body.brake or body.pinned: scale *= .34
 					var travel: Vector3 = shove.limit_length(10.)*dt*scale
 					body.move_and_collide(travel)
+					# Depenetration can shift Y at the edge of a roof. Snapshots
+					# carry X/Z and reconstruct height from the wheel datum.
+					body.position.y = 0.
 					if body is V:
 						body.transform = body.road_pose(body.transform)
 						body.bounce = maxf(body.bounce,minf(.23,travel.length()))

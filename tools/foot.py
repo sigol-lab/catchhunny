@@ -1,0 +1,73 @@
+"""Run full contracts from site spawn, with no dispatched vehicles or kits."""
+import argparse
+import re
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TRADES = (
+    "foot_tow demo foot_delivery assemble foot_window camp foot_salvage "
+    "foot_snow ranch garden park boat restore repair"
+).split()
+SCRIPTS = {
+    0: "foot_sofa", 1: "errands", 3: "removal", 4: "wash", 5: "cleanup",
+    7: "garage", 8: "garage", 9: "inn", 10: "removal", 11: "removal",
+    **{12 + n: TRADES[n // 2] for n in range(2 * len(TRADES))},
+    43: "foot_recycle", 44: "foot_depot", 45: "foot_lights",
+    46: "foot_civil", 47: "foot_civil", 48: "foot_brigade", 49: "foot_brigade",
+}
+
+
+def run(engine, job, detour):
+    flags = {8: ["--restore"], 10: ["--ivy"], 11: ["--hill"]}.get(job, [])
+    if (12 <= job < 40 or job >= 46) and job % 2:
+        flags.append("--alt")
+    if detour:
+        flags.append("--detour")
+    prefix = "detour" if detour else "foot"
+    log = ROOT / ".tests" / f"{prefix}_{job}.log"
+    cmd = [
+        engine, "--headless", "--path", str(ROOT), "--log-file", str(log),
+        "--fixed-fps", "60", "--quit-after", "305000", "--script",
+        f"res://tests/{SCRIPTS[job]}.gd", "--", "--foot", *flags,
+    ]
+    try:
+        result = subprocess.run(cmd, capture_output=True, timeout=500, cwd=ROOT)
+    except subprocess.TimeoutExpired:
+        print(job, "TIMEOUT", flush=True)
+        return False
+    out = log.read_text(encoding="utf8", errors="replace") if log.exists() else ""
+    lines = re.findall(r"^PASS .+$", out, re.M)
+    ok = (result.returncode == 0 and bool(lines)
+          and not re.search(r"^FAIL|ERROR:|WARNING:", out, re.M))
+    detail = lines[-1] if ok else out[-1200:] or result.stderr[-600:].decode(errors="replace")
+    print("1+2" if job == 1 else job, "OK" if ok else "BAD", detail, flush=True)
+    return ok
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("engine", type=Path)
+    parser.add_argument("jobs", nargs="*", type=int, help="Optional contract IDs")
+    parser.add_argument("--workers", type=int, default=3)
+    parser.add_argument("--detour", action="store_true", help="Alternate tow, mill and fire routes")
+    args = parser.parse_args()
+    if args.workers < 1 or not args.engine.is_file():
+        parser.error("Supply a Godot console executable and a positive worker count.")
+    # The wash and sorting tutorial share one continuous save and ledger.
+    jobs = list(dict.fromkeys(1 if i == 2 else i for i in args.jobs)) or ([12, 13, 44, 48, 49] if args.detour else list(SCRIPTS))
+    if args.detour and not set(jobs).issubset({12, 13, 44, 48, 49}):
+        parser.error("No detour for that job")
+    if not set(jobs).issubset(SCRIPTS):
+        parser.error("Unknown or unpaid contract ID")
+    (ROOT / ".tests").mkdir(exist_ok=True)
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        results = list(pool.map(lambda job: run(args.engine.resolve(), job, args.detour), jobs))
+    passed = sum(2 if i == 1 else 1 for i, ok in zip(jobs, results) if ok)
+    print(f"Passed {passed}/{len(jobs) + int(1 in jobs)} contracts")
+    return int(not all(results))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -11,6 +11,7 @@ SUITE = {
     "physics": (),
     "motion_playback": (),
     "host_motion": ("--tour",),
+    "attachment_hits": (),
     "driving_hud": ("--tour",),
     "quest_marks": (),
     "roadmap": (),
@@ -60,6 +61,7 @@ SUITE = {
     "two_jobs": (),
     "side_contacts": (),
     "parallel_all": (),
+    "parallel_foot": ("--foot",),
     "manifest": (),
     "convoy": (),
     "road_return": (),
@@ -69,6 +71,7 @@ SUITE = {
     "rural_drive": (),
     "fair": (),
     "click": (),
+    "sofa_controls": (),
     "controls": (),
     "dashboard": (),
     "fuel": (),
@@ -152,7 +155,7 @@ def run(godot: Path, names):
     for name in names or SUITE:
         program = {"polish": "restore", "polish_b": "restore",
                    "restore": "garage", "ivy": "removal", "hill": "removal",
-                   "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name.removeprefix("creative_").removesuffix("_b"))
+                   "parallel_foot": "parallel_all", "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name.removeprefix("creative_").removesuffix("_b"))
         log = BASE / ".tests" / ("verify_" + name + ".log")
         start = time.monotonic()
         full_day = name == "street_day"

@@ -11,6 +11,7 @@ var worker := 0
 var wash_time := 0.0
 var stop := false
 
+var foot := "--foot" in OS.get_cmdline_user_args()
 func _initialize():
 	call_deferred("start")
 
@@ -20,7 +21,10 @@ func start():
 	g.setup_work()
 	g.book.path = "res://.tests/errands_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
 	g.configure_work(g.Job.WASH,false)
-	g.act(1,"ride") # Start on foam on both sides of the truck.
+	if foot:
+		g.sprinting = [true,true]
+	else:
+		g.act(1,"ride") # Start on foam on both sides of the truck.
 	physics_frame.connect(step)
 
 func approach(p: int,target: Vector3,radius: float) -> bool:
@@ -40,7 +44,7 @@ func wash():
 	for spot in g.spots:
 		if spot.value<1.0:
 			ready = false
-	if ready and g.foam_mode[0]:
+	if not foot and ready and g.foam_mode[0]:
 		for p in 2:
 			g.act(p,"ride")
 		rinse_start = frame
@@ -101,6 +105,7 @@ func step():
 			fail("wash count or payout")
 			return
 		wash_time = g.elapsed
+		g.sprinting = [false,false]
 		g.configure_work(g.Job.CLEAN,false)
 		frame = 0
 		return

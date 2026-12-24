@@ -80,12 +80,21 @@ func drive(place: float,reverse: bool):
 func feed(row: int):
 	var z: float = s.center(row*2)
 	for k in 2:
-		var trail := r.trail.position
-		await walk(at(-1.39,trail.z),at(1.39,trail.z))
+		if foot:
+			var rack: Vector3 = s.rack(row*4+2*k)
+			await walk(at(-2.84,rack.z+1.58),at(2.84,rack.z+1.58),.17,3000)
+			await walk(rack+at(0,1.58),s.rack(row*4+2*k+1)+at(0,1.58))
+			await walk(rack+at(0,.96),s.rack(row*4+2*k+1)+at(0,.96))
+		else:
+			var trail := r.trail.position
+			await walk(at(-1.39,trail.z),at(1.39,trail.z))
 		action(0,"grab")
 		action(1,"grab")
 		check(s.hand.min()>=0,"unloaded")
 		await advance(21)
+		if foot:
+			await walk(at(-2.75,pos(0).z+.72),at(2.75,pos(1).z+.72))
+			await walk(at(-2.65,z),at(2.65,z),.18,4000)
 		await walk(at(-5.19,z),at(5.19,z))
 		await walk(at(-33.15,z),at(33.15,z))
 		await walk(at(-38.14,z+k*2.76-1.38),at(38.14,z+k*2.76-1.38))
@@ -97,6 +106,8 @@ func feed(row: int):
 		await walk(at(-27.45,z),at(27.45,z))
 		if k==1:
 			break
+		if foot:
+			await walk(at(-2.65,z),at(2.65,z))
 	await walk(at(-28.78,z-3.21),at(28.78,z-3.21))
 	for pn in 2:
 		action(pn,"punch")
@@ -135,18 +146,23 @@ func run():
 	await begin(28)
 	r = s.hauler
 	for row in 3:
-		await bundle(row)
-		if row==1:
-			save_resume()
-			r = s.hauler
-			check(s.cargo_count(r)==4,"resume cargo")
-		await drive(s.center(row*2)-3.89,false)
+		if not foot:
+			await bundle(row)
+			if row==1:
+				save_resume()
+				r = s.hauler
+				check(s.cargo_count(r)==4,"resume cargo")
+			await drive(s.center(row*2)-3.89,false)
+		else:
+			await walk(at(-2.41,s.center(row*2)-3.89),at(2.41,s.center(row*2)-3.89),.17,3000)
 		for pn in 2:
 			await patch(row*2+pn)
 		await walk(at(-2.47,s.center(row*2)-10.3),at(2.47,s.center(row*2)-10.3))
 		await feed(row)
 		print("Paddock ",row," ",floori(g.elapsed))
-		if row<2:
+		if foot:
+			await walk(at(-2.6,s.center(row*2)),at(2.6,s.center(row*2)))
+		elif row<2:
 			await drive(67.91,true)
 	await advance(44)
 	await end()

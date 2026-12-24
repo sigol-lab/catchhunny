@@ -12,6 +12,7 @@ var last_done := 0
 var last_change := 0
 var debug := 0
 
+var foot := "--foot" in OS.get_cmdline_user_args()
 func _initialize():
 	call_deferred("start")
 
@@ -50,7 +51,7 @@ func run_tools(p: int):
 	if stage[p]>2:
 		aim(p,v2(g.truck.position)+Vector2(g.SIDES[p]*2.2,0.94))
 		return
-	if g.nozzle[p]!=stage[p]:
+	if not foot and g.nozzle[p]!=stage[p]:
 		g.act(p,"strap")
 		return
 	if paths[p].is_empty():
@@ -76,7 +77,7 @@ func run_tools(p: int):
 	var gap := pos-world
 	if gap.length()<0.61 or g.aiming[p]==k:
 		g.acting[p] = true
-		if stage[p]==1:
+		if foot or stage[p]==1:
 			var tangent := Vector2(n.y,-n.x)
 			if direction[p]*tangent.dot(gap)>0.27:
 				direction[p] *= -1
@@ -98,6 +99,7 @@ func run():
 	frames += 1
 	g.motion = [Vector2.ZERO,Vector2.ZERO]
 	g.acting = [false,false]
+	g.sprinting = [foot and phase==2,foot and phase==2]
 	match phase:
 		0:
 			for p in 2:

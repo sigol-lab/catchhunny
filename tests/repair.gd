@@ -7,6 +7,18 @@ func valve(i: int):
 	await advance(12)
 
 func lights(i: int):
+	if foot:
+		for q in [1,0]:
+			var target: Vector3 = s.platform(i,q)
+			await walk(target+at(-.82,0),target+at(.82,0))
+			g.acting = [true,true]
+			g.sprinting[q] = true
+			await advance(155)
+			g.sprinting[q] = false
+			stop(0)
+			stop(1)
+			check(s.lamps[i]&(1<<q)!=0,"partner boost")
+		return
 	var start: Vector3 = s.storage(i)
 	var x := at(2.24,0)
 	await walk(start-x+at(0,1.64),start+x+at(0,1.64))

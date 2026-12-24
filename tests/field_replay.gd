@@ -14,7 +14,9 @@ var failures := 0
 var travel := [0.0,0.0]
 var sample := Vector3.ZERO
 var creative := "--creative" in OS.get_cmdline_user_args()
+var foot := "--foot" in OS.get_cmdline_user_args()
 var variant := "--alt" in OS.get_cmdline_user_args()
+var detour := "--detour" in OS.get_cmdline_user_args()
 var checkpointed := false
 var primary := -1
 var ready := false
@@ -56,8 +58,14 @@ func begin(id: int):
 	choose(primary)
 	check(g.job==primary,"board vote")
 	s = g.site
+	without_fleet()
 	await advance(5)
 	sync()
+
+func without_fleet():
+	if foot:
+		g.visit.fleet.clear()
+		g.visit.prepare_fleet(g)
 
 func sync():
 	var data := g.live_frame()
@@ -96,6 +104,7 @@ func save_resume():
 	choose(100+job)
 	check(g.job==job and g.work_done==current,"resume tallies")
 	s = g.site
+	without_fleet()
 	check(absf(g.elapsed-time)<0.02 and hands==s.hand and state==s.state,"resume gear")
 	sync()
 	checkpointed = true
@@ -107,6 +116,10 @@ func advance(n:=1):
 	for i in n:
 		await physics_frame
 		ticks += 1
+		if foot and ticks%30==0:
+			for pair in g.visit.fleet:
+				if pair:
+					check(not pair[0].visible and not pair[0].available,"dispatch vehicle active")
 		var a := pos(0)
 		var b := pos(1)
 		g.tick(DT)
@@ -117,7 +130,7 @@ func advance(n:=1):
 		if ticks%127==0:
 			g.animate(DT)
 			sync()
-		if ticks>114000:
+		if ticks>(300000 if foot else 114000):
 			check(false,"too long")
 			quit(1)
 
@@ -185,7 +198,7 @@ func end():
 	check(g.finished,"completed")
 	check(g.book.data.rows.size()==1 and g.book.data.cash==g.Atlas.payment(g.job,g.elapsed),"paid exactly once")
 	check(not g.book.data.get("shifts",{}).has(str(g.job)),"retired save")
-	check(checkpointed,"no checkpoint")
+	check(checkpointed or foot,"no checkpoint")
 	if failures==0:
 		print("PASS ",g.Wallet.JOBS[g.job]," ",g.work_done," units, ",snappedf(g.elapsed,0.1)," s, walks ",roundi(travel[0])," + ",roundi(travel[1])," m, ",peak," bytes, one payment")
 	quit(int(failures!=0))

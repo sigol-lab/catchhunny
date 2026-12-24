@@ -27,7 +27,8 @@ func circle(i: int):
 	await arc(i,1)
 	for grade in 3:
 		for p in 2:
-			while s.tool[p]!=grade:
+			g.sprinting[p] = foot
+			while not foot and s.tool[p]!=grade:
 				action(p,"strap")
 				await advance(5)
 			action(p,"grab")
@@ -41,6 +42,7 @@ func circle(i: int):
 					g.acting[p] = true
 		for p in 2:
 			stop(p)
+			g.sprinting[p] = false
 		for j in 16:
 			check(s.ring[i*16+j]>=grade+1,"coat %d  "%grade+str(s.ring.slice(i*16,i*16+16)))
 	check(s.ready(i),"ready")

@@ -17,6 +17,7 @@ var resume := false
 var observer := SubViewport.new()
 var peer := Game.new()
 
+var foot := "--foot" in OS.get_cmdline_user_args()
 func _initialize():
 	call_deferred("start")
 
@@ -211,7 +212,10 @@ func engine():
 func color():
 	label = "painting"
 	await walk([Vector2(-2.62,0),Vector2(2.62,0)])
-	press("strap")
+	if foot:
+		g.sprinting = [true,true]
+	else:
+		press("strap")
 	g.acting = [true,true]
 	for k in 400:
 		if q.coats[0]==1.0 and q.coats[1]==1.0:
@@ -223,6 +227,7 @@ func color():
 			break
 		await physics_frame
 	g.acting = [false,false]
+	g.sprinting = [false,false]
 	if not q.finished_paint():
 		fail("paint "+str(q.coats))
 
@@ -243,8 +248,15 @@ func release_car():
 func crush():
 	label = "press"
 	await walk([Vector2(-3.91,3.81),pt(q.SWITCH)])
-	g.act(1,"strap")
-	await stop(111)
+	if foot:
+		g.sprinting[1] = true
+		g.acting[1] = true
+		await stop(320)
+		g.sprinting[1] = false
+		g.acting[1] = false
+	else:
+		g.act(1,"strap")
+		await stop(111)
 
 func reload_data():
 	var round_time := g.elapsed
