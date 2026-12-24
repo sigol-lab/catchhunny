@@ -227,7 +227,7 @@ func recover(pn: int):
 	pin(i,LOOSE,Transform3D(Basis.IDENTITY,pos))
 
 func drop(pn: int,j: int) -> bool:
-	return try_cargo(pn,j)
+	return pn>=0 and try_cargo(pn,j)
 
 func release(pn: int,throwing: bool):
 	var j: int = hand[pn]
@@ -261,6 +261,8 @@ func consume(pn: int,key: String) -> bool:
 		return true
 	if key=="recover":
 		recover(pn)
+		return true
+	if key=="grab" and game.sprinting[pn] and hand[pn]<0 and code in ["tow","window","salvage","garden","restore","repair","recycle","lights","civil","brigade"]:
 		return true
 	if custom(pn,key):
 		return true
@@ -320,11 +322,32 @@ func walk_crew(dt: float):
 		if (game.parked_town and game.on_road(pn)) or not walk_override(pn,dt):
 			game.walk(pn,dt)
 
+# Held input is evaluated on the host, including split-site sessions.
+func by_hand(pn: int) -> bool:
+	return game.sprinting[pn] and game.acting[pn] and not game.seat[pn] and hand[pn]<0 and pushing[pn]<0 and game.hit[pn]<=0.23 and not game.on_road(pn)
+
 func step(_dt: float):
 	pass
 
 func refresh():
 	pass
+
+# Use the same location/orientation checks for a push, fall, throw or
+# direct release. -1 means no player is dropping it, so don't auto-load.
+var rest_time := {}
+
+func settle_items(dt: float):
+	if code not in ["assemble","camp","ranch","garden","park","boat","restore","repair"]:
+		return
+	for j in goods.size():
+		var b := goods[j]
+		if state[j]!=LOOSE or hand.has(j) or b.position.y<0 or b.position.y>2.75 or b.linear_velocity.length()>0.48 or b.angular_velocity.length()>0.86:
+			rest_time.erase(j)
+			continue
+		rest_time[j] = rest_time.get(j,0.0)+dt
+		if rest_time[j]>=0.32:
+			rest_time.erase(j)
+			drop(-1,j)
 
 func tick(dt: float):
 	game.horn = maxf(0,game.horn-dt)
@@ -336,6 +359,7 @@ func tick(dt: float):
 	walk_crew(dt)
 	cargo_tick(dt)
 	if not game.finished:
+		settle_items(dt)
 		step(dt)
 		if total>0 and completed>=total:
 			game.pay_work(last_actor)
@@ -413,6 +437,8 @@ func info(pn: int) -> String:
 		suffix = "     %s · %s"%[r.NAMES[r.kind],r.tag()]
 	elif hand[pn]>=0:
 		suffix = "     %d kg"%goods[hand[pn]].mass
+	elif code in ["tow","window","salvage","garden","restore","repair","recycle","lights","civil","brigade"]:
+		suffix = "   ·   "+game.binds.label("sprint")+" + 좌클릭  손작업" if game.get("binds")!=null else ""
 	return main_title+"     "+tally(pn)+suffix
 
 func toggle_flag(spot: Vector3,pn: int):

@@ -524,8 +524,8 @@ func drive(dt: float) -> void:
 			dock_time = 0
 	else:
 		dock_time = 0
-	if parked and not finished:
-		if not in_cab(0) and not in_cab(1) and belted:
+	if not finished:
+		if parked and not in_cab(0) and not in_cab(1) and belted:
 			belted = false
 			sofa.freeze = false
 			sofa.linear_velocity = Vector3.ZERO
@@ -535,7 +535,7 @@ func drive(dt: float) -> void:
 		if not belted and not carried[0] and not carried[1] and absf(dist.x)<1.24 and absf(dist.z)<1.03 and absf(dist.y)<0.76 and sofa.linear_velocity.length()<0.4 and sofa.basis.y.y>0.7:
 			hold_time += dt
 			if hold_time>0.55:
-				pay_work(collector)
+				pay_work(maxi(0,collector))
 				hold_time = -3
 				if finished:
 					sofa.freeze = true
@@ -627,7 +627,6 @@ func vehicle_visuals(dt: float) -> void:
 func animate(dt: float) -> void:
 	clock_time += dt
 	vehicle_visuals(dt)
-	unloading_mat.visible = parked
 	for i in 2:
 		unload_wings[i].visible = not finished
 		unload_wings[i].position.y = 0.57+sin(Time.get_ticks_msec()*0.005)*0.15

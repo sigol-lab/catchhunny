@@ -308,6 +308,20 @@ func couple(g,move_in: bool):
 	if not town.art.belt.closures[g.job].disabled:
 		town.art.belt.activate(g.job,true)
 	for k in fleet.size():
+		# Crossing the actual gate in an empty work vehicle is sufficient.
+		# A loaded vehicle keeps its cargo and remains in town mode.
+		if move_in and fleet[k] and town.transfers[k]<0:
+			for pn in 2:
+				var ride = town.vehicle(pn)
+				if not ride or ride.pilot!=pn or ride.kind!=town.models()[k] or ride.operating or ride.snare>=0:
+					continue
+				var delta: Vector3 = ride.position-town.gate()
+				if absf(delta.x)>8.74 or delta.z>0 or delta.z< -7.0:
+					continue
+				if town.owner_id.has(ride.machine_id) or town.transfers.has(ride.machine_id) or town.drivers.has(ride.machine_id):
+					continue
+				town.transfers[k] = ride.machine_id
+				break
 		var src: int = town.transfers[k]
 		if not fleet[k] or src<0 or town.working.has(src):
 			continue
@@ -505,7 +519,7 @@ func exit_hint(g) -> String:
 	if not returning_space(g):
 		return "주차 칸을 비워야 작업 차량을 돌려놓을 수 있어요"
 	if waiting_for>=0:
-		return "일은 끝났어요. 남은 장비를 인계하면 정산돼요"
+		return "작업 완료 · 정산 중"
 	return "의뢰를 닫으려면 작업물을 내려놓고 각자 현장 밖으로 나와 주세요"
 
 func gate_ready(g) -> bool:
@@ -552,7 +566,7 @@ func advance(g,dt: float):
 	if not g.street_plot:
 		return
 	couple(g,true)
-	if waiting_for>=0 and g.parked_town.supplied():
+	if waiting_for>=0 and not g.guest_view: # RC2 pending receipt
 		var who := waiting_for
 		waiting_for = -1
 		g.pay_work(who)

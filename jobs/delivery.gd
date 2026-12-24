@@ -186,12 +186,20 @@ func drop(pn: int,i: int) -> bool:
 			return true
 	return super.drop(pn,i)
 
-func step(_dt: float):
+var settled := {}
+
+func step(dt: float):
 	for i in BOXES:
-		if state[i]==LOOSE and not hand.has(i) and fits(i) and not upper(i):
-			var b := goods[i]
-			if distance(b.position,doorstep(address(i)))<2.17 and b.position.y<0.77 and b.linear_velocity.length()<0.54:
-				deliver(i)
+		var b := goods[i]
+		if state[i]!=LOOSE or hand.has(i) or not fits(i) or distance(b.position,doorstep(address(i)))>=2.17 or (upper(i) and b.position.y<=1.47) or b.position.y<0 or b.linear_velocity.length()>=0.54 or b.angular_velocity.length()>=1.1:
+			settled.erase(i)
+			continue
+		# A stack is a valid support. A free-falling parcel spends less
+		# than 0.12 s near its apex at this speed.
+		settled[i] = settled.get(i,0.0)+dt
+		if settled[i]>=0.21:
+			settled.erase(i)
+			deliver(i)
 	if received==BOXES and stage==0:
 		stage = 1
 		ticket = 0

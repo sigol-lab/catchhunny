@@ -277,7 +277,9 @@ func apply_finish(pn: int,dt: float):
 	if radius<1.32 or radius>3.14 or not marked(i):
 		return
 	var idx := i*EDGES+edge_at(i,pn)
-	var grade: int = tool[pn]
+	var grade: int = int(ring[idx]) if game.sprinting[pn] else tool[pn]
+	if grade>=3:
+		return
 	if int(ring[idx])!=grade or (grade>0 and (int(amount[i])!=31 or state[i+COUNT]!=STOWED)):
 		return
 	var normal := point-bench(i)

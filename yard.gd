@@ -978,7 +978,7 @@ func prompt() -> String:
 			return total+"    ·    떠나기 전에도 Q로 색을 바꿔 다시 칠할 수 있어요"
 		return total+("    ·    각자 마을길로 나가세요" if unit.street_plot else "    ·    Esc로 함께 마을로 돌아가요")
 	if unit.visit.waiting_for>=0:
-		return "작업 완료    ·    남은 장비를 인계하면 공용 코인이 들어와요"
+		return "작업 완료    ·    정산 중"
 	if unit.job!=Job.MOVE:
 		return work_hint()
 	if unit.parked:

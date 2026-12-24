@@ -63,7 +63,7 @@ func mirror(new_guest:=false):
 	check(peer.visit.incoming_cars.size()==g.visit.incoming_cars.size(),"same handed-over vehicles")
 	for pn in 2:
 		check(peer.on_road(pn)==g.on_road(pn),"local controls "+str(pn))
-		check(peer.players[pn].position.distance_to(g.players[pn].position)<0.05,"same world points "+str(pn))
+		check(peer.players[pn].position.distance_to(g.players[pn].position)<0.05,"same world points "+str([pn,peer.players[pn].position,peer.target[pn].origin,peer.driver,peer.on_road(pn),g.on_road(pn)]))
 		if g.seat[pn]:
 			check(peer.mounted_body(pn).position.distance_to(g.mounted_body(pn).position)<0.14,"same cab %d (%s / %s)"%[pn,peer.mounted_body(pn).position,g.mounted_body(pn).position])
 
@@ -193,14 +193,8 @@ func clean_and_supply():
 			mirror()
 			peer.on_packet("T",old)
 			check(peer.street().rigs.size()==11 and peer.street().owner_id[5]==10,"ignore reordered street packet")
-	check(g.work_done==g.items.size() and g.visit.waiting_for==1 and not g.finished and g.book.data.cash==0,"completed work held for delivery")
+	check(g.work_done==g.items.size() and g.visit.waiting_for<0 and g.finished and g.book.data.cash==400,"result pays before delivery")
 	g.motion[0] = Vector2.ZERO
-	await reboot()
-	if not g.parked_town:
-		return
-	s = g.street()
-	van = s.rigs[10]
-	check(g.seat==[true,false] and van.pilot==0 and g.visit.waiting_for==1,"driver, worker and settlement survive reboot")
 	van.speed = 7.2
 	s.travel_tick(5.1)
 	await park(10,-1)
@@ -515,5 +509,5 @@ func start():
 	space.free()
 	await process_frame
 	if not errors:
-		print("PASS solo arrival, live rental and work, delayed payout, simultaneous drivers, reordered street packets, fresh guest and host reload")
+		print("PASS solo arrival, live rental and work, optional supply after payout, simultaneous drivers, reordered street packets, fresh guest and host reload")
 	quit(int(errors>0))

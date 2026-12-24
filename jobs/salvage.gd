@@ -209,7 +209,7 @@ func vehicle_tick(r: Rig,dt: float):
 	var pos := r.bucket.position
 	if r.snare<0:
 		var j := nearest_bay(pos)
-		var picked := state[j]==RESTING and int(amount[j])==7 and iron(j)==r.magnetic
+		var picked := distance(goods[j].position,anchor(j))<0.9 and state[j]==RESTING and int(amount[j])==7 and iron(j)==r.magnetic
 		if picked and hands_off<=0 and pos.y<0.196 and distance(pos,anchor(j))<0.824 and r.pendulum.length()<1.38:
 			mount_item(r,j,0,true)
 			last_fail = -1
@@ -236,7 +236,31 @@ func vehicle_tick(r: Rig,dt: float):
 	else:
 		safe_time = 0.0
 
-func step(_dt: float):
+# The two released shore lines can be hauled without a crane. The load
+# rises clear of the bank before following the worker across the quay.
+func haul(pn: int,dt: float):
+	var p := here(pn)
+	var j := nearest_bay(p)
+	if state[j]!=RESTING or int(amount[j])!=7 or absf(p.z-mark(j))>3.48:
+		return
+	var b := goods[j]
+	if distance(p,b.position)>5.21:
+		return
+	var bay := berth(j)+Vector3.UP*(dims[j].y*0.5)
+	var target := p
+	target.y = bay.y+0.42
+	if b.position.y<target.y-0.01:
+		target.x = b.position.x
+		target.z = b.position.z
+	b.position = b.position.move_toward(target,dt*(0.86 if alt else 1.23))
+	if distance(b.position,bay)<0.94 and b.position.y>=bay.y:
+		pin(j,FIXED,Transform3D(Basis.IDENTITY,bay))
+		latch(pn)
+
+func step(dt: float):
+	for pn in 2:
+		if by_hand(pn):
+			haul(pn,dt)
 	var count := 0
 	for j in COUNT:
 		var bits := int(amount[j])

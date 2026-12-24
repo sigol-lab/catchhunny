@@ -214,6 +214,21 @@ func recount():
 		lit[station(i)] += int(fixes[i]>=1)
 
 func step(dt: float):
+	# Lower one lantern at a time from its span, nearest first.
+	for pn in 2:
+		if not by_hand(pn):
+			continue
+		var best := 2.23
+		var chosen := -1
+		for j in COUNT:
+			var gap := distance(here(pn),lanterns[j].position)
+			if fixes[j]<1 and gap<best:
+				best = gap
+				chosen = j
+		if chosen>=0:
+			fixes[chosen] = minf(1,fixes[chosen]+dt*0.221)
+			if fixes[chosen]>=1:
+				latch(pn)
 	for r in rigs:
 		var lane := r.machine_id
 		var i := nearest_lantern(r)

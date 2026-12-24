@@ -122,7 +122,7 @@ func settlement():
 	var clock: float = g.elapsed
 	g.pay_work(0)
 	await step(5)
-	check(not g.finished and g.book.data.cash==base and g.elapsed==clock,"no payment until equipment arrives")
+	check(g.finished and g.book.data.cash==base+2625 and g.elapsed==clock and not g.street().supplied(),"pay immediately and freeze timer without equipment")
 	handover(g)
 	g.pay_work(0)
 	check(g.finished and not b.finished and g.book.data.cash==base+2625 and g.book.data.rows.size()==1,"first exact payment")
@@ -149,6 +149,7 @@ func settlement():
 	check(g.street().ticket<0 and b.job==4,"cancel only new trip")
 	b.elapsed = 370
 	b.pay_work(1)
+	check(b.finished and not b.street().supplied() and g.book.data.rows.size()==2,"secondary pays without equipment")
 	handover(b)
 	b.pay_work(1)
 	var expected: int = base+2625+g.Atlas.payment(4,370)

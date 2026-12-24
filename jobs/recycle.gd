@@ -184,7 +184,30 @@ func recount():
 		baled += int(amount[j]>0.94)
 		sorted += int(state[j]==FIXED)
 
-func step(_dt: float):
+func hand_sort(pn: int,dt: float):
+	var p := here(pn)
+	for z in CHUTES:
+		if absf(p.z-z)<3.2 and absf(p.x+4.49)<3.5 and in_bin>0:
+			for j in BITS:
+				if swept[j]==1:
+					swept[j] = 2
+			in_bin = 0
+			latch(pn)
+	for j in BITS:
+		if not swept[j] and in_bin<CAPACITY and distance(p,debris[j].position)<1.26:
+			swept[j] = 1
+			in_bin += 1
+	for j in BUNDLES:
+		if state[j] in [LOOSE,RACK] and not hand.has(j) and distance(p,goods[j].position)<1.94 and amount[j]<1:
+			amount[j] = minf(1,amount[j]+dt*0.4)
+			compact_load(j,amount[j])
+			last_actor = pn
+			break
+
+func step(dt: float):
+	for pn in 2:
+		if by_hand(pn):
+			hand_sort(pn,dt)
 	for j in BUNDLES:
 		if amount[j]>0.94 and state[j]==LOOSE and not hand.has(j) and goods[j].linear_velocity.length()<3.21:
 			receive(j)

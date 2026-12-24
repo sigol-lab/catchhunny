@@ -45,12 +45,6 @@ func run():
 	var next := 3
 	await label_box(next,0,variant)
 	await shoot(next,s.address(next),1.13,0.,2.35)
-	if variant and s.received==1:
-		print("stack position ",s.goods[next].position," bottom ",s.goods[upper].position)
-		check(s.goods[next].position.y>.77 and s.state[next]==s.LOOSE,"stack cannot count as floor delivery")
-		# Push the upper parcel sideways off the obstructing box.
-		s.goods[next].apply_central_impulse(Vector3.RIGHT*s.goods[next].mass*3.95)
-		await advance(134)
 	check(s.received==2,"gravity delivery "+str(s.goods[next].position))
 	await advance(130)
 	sync()

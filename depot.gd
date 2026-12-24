@@ -182,10 +182,10 @@ func pad_target(p: int) -> int:
 	var best := INF
 	var chosen := -1
 	var pos := Space.local(self,truck,players[p].position+Vector3.UP*1.04)
-	var close: bool = nozzle[p]==1
+	var close: bool = nozzle[p]==1 or sprinting[p]
 	for k in spots.size():
 		var spot: Dictionary = spots[k]
-		if int(spot.value)!=nozzle[p]:
+		if spot.value>=3 or (not sprinting[p] and int(spot.value)!=nozzle[p]):
 			continue
 		var off: Vector3 = pos-spot.p
 		var depth: float = off.dot(spot.normal)
@@ -215,8 +215,8 @@ func wash_vans(dt: float) -> void:
 		var worker := players[p]
 		var change := worker.position-before
 		var active: bool = not seat[p] and acting[p] and hit[p]<0.22 and not pulling[p] and not pulling[1-p]
-		var in_station := in_pad()
-		var reachable: bool = nozzle[p]==1 or water_level[p]>0
+		var in_station := absf(speed)<0.16
+		var reachable: bool = sprinting[p] or nozzle[p]==1 or water_level[p]>0
 		aiming[p] = pad_target(p) if active and in_station and reachable else -1
 		var tank_pos := worker.position-PAD
 		if absf(absf(tank_pos.x)-4.8)<1.17 and absf(tank_pos.z)<1.38:
@@ -224,31 +224,31 @@ func wash_vans(dt: float) -> void:
 		if not active or not reachable:
 			continue
 		var target_index: int = aiming[p]
-		if nozzle[p]!=1:
+		if nozzle[p]!=1 and not sprinting[p]:
 			water_level[p] = maxf(0,water_level[p]-dt/(45.0 if fitted(34) else 30.0))
 		if target_index>=0:
 			var spot: Dictionary = spots[target_index]
 			var dir := worker.position.direction_to(Space.point(self,truck,spot.p))
 			worker.rotation.y = atan2(dir.x,dir.z)
 			var rate := dt*(0.87 if nozzle[p]==0 else 0.93)*(1.17 if fitted(30) else 1.0)*book.proficiency()*(1.35 if high_pressure() else 1.)
-			if nozzle[p]==1:
+			if nozzle[p]==1 or sprinting[p]:
 				var tangent: Vector3 = truck.basis*spot.normal.cross(Vector3.UP)
 				var slip := change.dot(tangent)
 				# A long sweep or several short strokes work. No gain from a still brush.
 				rate = minf(absf(slip),dt*2.1)/(2.55 if fleet_index%2 else 2.12)
-			spot.value = minf(nozzle[p]+1,spot.value+rate)
+			spot.value = minf(3 if sprinting[p] else nozzle[p]+1,spot.value+rate)
 			if spot.value>=3:
 				work_done += 1
 				completed_by = p
-		if nozzle[p]!=1:
+		if nozzle[p]!=1 and not sprinting[p]:
 			var line := worker.basis.z
 			impulses[p] -= line*dt*(4.1 if fitted(30) else 2.75)
 			var gap := players[1-p].position-worker.position
 			if not seat[1-p] and gap.length()<3.55 and gap.normalized().dot(line)>0.90 and (target_index<0 or gap.length()<worker.position.distance_to(Space.point(self,truck,spots[target_index].p))):
 				impulses[1-p] += line*dt*21
-	if not finished and van_complete() and truck.position.distance_to(HANDOVER)<2.0 and absf(speed)<0.16 and driver>=0:
+	if not finished and van_complete() and truck.position.distance_to(HANDOVER)<2.0 and absf(speed)<0.16:
 		if fleet_index+1>=van_count():
-			pay_work(driver)
+			pay_work(driver if driver>=0 else completed_by)
 		else:
 			next_van(fleet_index+1)
 

@@ -18,6 +18,8 @@ var halos := []
 var valves := []
 var lamps := []
 var hoses := []
+var hand_jets := []
+var hose_users := [-1,-1]
 var flowing := 0
 var hit_by := [-1,-1]
 var spray_time := PackedFloat32Array()
@@ -200,6 +202,9 @@ func setup():
 	for lane in 2:
 		spawn(Rig.FIRE,park_at(0,lane))
 		hoses.append(cord(self,SKY,0.096))
+		var jet := preload("res://jobs/water_jet.gd").new()
+		add_child(jet)
+		hand_jets.append(jet)
 	for j in range(-9,10):
 		box(land,at(-14.125,j*6.314,0.053),Vector3(0.189,0.026,4.371),GOLD)
 		box(land,at(14.125,j*6.314,0.053),Vector3(0.189,0.026,4.371),GOLD)
@@ -295,9 +300,37 @@ func recount():
 		for n in HOT:
 			finished_count += int(spray_time[k*HOT+n]>=1)+int(spray_time[FIRES+k*HOT+n]>=1)
 
+func hose_target(pn: int) -> int:
+	var best := 3.66
+	var found := -1
+	for i in FIRES:
+		if not flowing&(1<<(i/HOT)) or absf(here(pn).z-dock(i/HOT))>13.0:
+			continue
+		for j in [i,i+FIRES]:
+			if spray_time[j]>=1:
+				continue
+			var point := hotspot(i) if j<FIRES else vent_pos(i)
+			var gap := distance(here(pn),point)
+			if gap<best:
+				best = gap
+				found = j
+	return found
+
 func step(dt: float):
+	var operators := [-1,-1]
+	hose_users = [-1,-1]
 	for k in 2:
-		hit_by[k] = nozzle(rigs[k])
+		hit_by[k] = nozzle(rigs[k]) if rigs[k].available else -1
+		if hit_by[k]>=0:
+			operators[k] = rigs[k].pilot
+	for pn in 2:
+		if by_hand(pn):
+			var lane := hit_by.find(-1)
+			if lane>=0:
+				hit_by[lane] = hose_target(pn)
+				operators[lane] = pn
+				if hit_by[lane]>=0:
+					hose_users[lane] = pn
 	for k in 2:
 		var j: int = hit_by[k]
 		if j<0:
@@ -310,7 +343,7 @@ func step(dt: float):
 		var speed := 0.177 if pair else 0.191 if j>=FIRES else 0.212 if alt else 0.258
 		spray_time[j] = minf(1,spray_time[j]+dt*speed)
 		if spray_time[j]>=1:
-			latch(rigs[k].pilot)
+			latch(operators[k])
 	for lot in LOTS:
 		if state[lot]==STOWED:
 			var ready := true
@@ -336,6 +369,17 @@ func refresh():
 			halos[2*lot+k].material_override = game.paint(SKY if hit_by[k]==id else OAT)
 	for k in 2:
 		var r := rigs[k]
+		var jet = hand_jets[k]
+		jet.hide()
+		var id: int = hit_by[k]
+		if id>=0 and hose_users[k]>=0:
+			var target := hotspot(id)+Vector3.UP*.37 if id<FIRES else vent_pos(id-FIRES)
+			var pn: int = hose_users[k]
+			var start := here(pn)+Vector3.UP*1.1
+			jet.direct(start,target,Vector3.UP,0.12,game.elapsed,false)
+			hoses[k].show()
+			stretch(hoses[k],pump((id%FIRES)/HOT)+Vector3.UP*.746,start)
+			continue
 		var source := supply(r)
 		hoses[k].visible = source>=0 and r.operating
 		if hoses[k].visible:
@@ -384,12 +428,14 @@ func pack_extra(f: PackedFloat32Array):
 	# Pair a ground and an elevated target in one exact 18-bit integer.
 	for i in FIRES:
 		f.append(encoded_progress(spray_time[i])+512*encoded_progress(spray_time[i+FIRES]))
-	f.append_array([flowing,hit_by[0],hit_by[1]])
+	f.append_array([flowing+512*(hose_users[0]+1)+2048*(hose_users[1]+1),hit_by[0],hit_by[1]])
 
 func restore_extra(f: PackedFloat32Array,k: int):
 	for i in FIRES:
 		spray_time[i] = (int(f[k+i])&511)/511.0
 		spray_time[i+FIRES] = ((int(f[k+i])>>9)&511)/511.0
 	flowing = int(f[k+FIRES])&511
+	for lane in 2:
+		hose_users[lane] = clampi(((int(f[k+FIRES])>>(9+lane*2))&3)-1,-1,1)
 	hit_by = [clampi(int(f[k+FIRES+1]),-1,COUNT-1),clampi(int(f[k+FIRES+2]),-1,COUNT-1)]
 	recount()

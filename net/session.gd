@@ -158,12 +158,7 @@ func counting_time() -> bool:
 func pay_work(i: int) -> void:
 	if finished or save_error:
 		return
-	if parked_town and not parked_town.supplied():
-		if visit.waiting_for<0:
-			visit.waiting_for = clampi(i,0,1)
-			for pn in 2:
-				village.offer(pn,"작업 완료  ·  남은 장비를 인계하면 정산돼요")
-		return
+	visit.waiting_for = -1
 	super.pay_work(i)
 	if finished and street_plot:
 		var root = hub if hub else self

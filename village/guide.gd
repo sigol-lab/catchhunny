@@ -52,7 +52,7 @@ func next_task(g) -> String:
 	if not s or s.ticket<0: return "길 안내를 따라 현장으로 가세요."
 	if unit.finished: return "정산 완료! "+g.binds.label("book")+" 키로 가계부와 창고 재건 현황을 확인해 보세요."
 	if unit.street_plot and not unit.on_road(g.my):
-		if unit.visit.waiting_for>=0: return "남은 장비를 인계하면 두 사람의 지갑에 보상이 들어옵니다."
+		if unit.visit.waiting_for>=0: return "정산 중"
 		if unit.moving_job(): return "작은 짐은 좌클릭과 Ctrl + 좌클릭으로 양손에, 무거운 짐은 둘이 함께 드세요."
 		if s.job_id()>=Roads.M.FIRST: return Roads.M.NOTE[s.job_id()-Roads.M.FIRST].left(43)
 		return Roads.M.TITLE[s.job_id()]+"   ·   가까이 다가가 좌클릭으로 작업해 보세요."
@@ -63,7 +63,7 @@ func next_task(g) -> String:
 		var j: int = s.FIRST_KIT+k
 		if s.state[j]!=s.CARGO:
 			if s.travelled(k) and s.parked_at_gate(k): return kits[k]+" 상자를 들고 접수대로 가세요."
-			return "출동 창고에서 "+kits[k]+" 상자를 "+Roads.V.NAMES[s.required_kind(k)]+"에 실으세요."
+			return "현장으로 바로 가도 돼요. "+Roads.V.NAMES[s.required_kind(k)]+" 지원은 출동 창고에서 선택하세요."
 		if not s.travelled(k) or not s.parked_at_gate(k):
 			return g.binds.label("ride")+" 키로 탑승해 현장 앞에 주차하세요. 장비를 접고 멈춘 뒤 내리세요."
 		return "적재함에서 "+kits[k]+" 상자를 내려 접수대에 인계하세요."

@@ -677,7 +677,7 @@ func arrival_caption() -> String:
 	var count := 0
 	for k in kits().size():
 		count += int(delivered(k))
-	return "장비 인계   %d / %d"%[count,kits().size()]
+	return "선택 장비   %d / %d"%[count,kits().size()]
 
 func update_street():
 	var pn: int = game.my

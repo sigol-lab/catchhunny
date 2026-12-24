@@ -62,6 +62,10 @@ func outing(id: int) -> String:
 			return "board "+str(k)
 		var off := Vector2((2*k-1)*4.621,0)
 		var route: PackedVector2Array = s.path.trace(s.flat(r.position),R.gate(id)+Vector2.DOWN*10+off,R.road(id)+off)
+		# Westbound heavy vehicles need clearance from the depot curb.
+		for n in range(1,route.size()-1):
+			if route[n].y==-12.0 and route[-1].x<route[0].x:
+				route[n].y -= 1.85
 		routes.append(route)
 		print("route ",id," ",k," ",route)
 	var single := routes.size()==1

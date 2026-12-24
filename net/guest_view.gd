@@ -145,7 +145,7 @@ func render(g, dt: float) -> void:
 		tracks[i].advance(nodes[i],pose,dt,(i==1 and not g.seat[1]) or (i==2 and driving))
 	if g.moving_job():
 		for i in 2:
-			if g.seat[i]:
+			if g.in_cab(i):
 				g.players[i].position = g.truck.transform*Vector3(-.59 if g.driver==i else .59,1.1,g.seat_z())
 				tracks[i].clear()
 	for i in cargo:

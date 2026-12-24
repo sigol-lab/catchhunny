@@ -277,6 +277,20 @@ func leaf_tick(dt: float):
 		waste[j] = pos
 
 func step(dt: float):
+	for pn in 2:
+		if not by_hand(pn):
+			continue
+		var p := here(pn)
+		if absf(p.z)>55.3 and absf(p.x)<8.5 and clippings>0:
+			clippings = 0
+			latch(pn)
+		var row := floori(54-p.z)
+		var col := floori(p.x+6)
+		if row>=0 and row<LENGTH and col>=0 and col<W and not cells[row*W+col] and clippings<BAG:
+			cells[row*W+col] = 1
+			clippings += 1
+			mown += 1
+			last_actor = pn
 	leaf_tick(dt)
 	progress(mini(mown,CUT)+state.count(FIXED)+fallen+int(mown>=CUT and clippings==0),CUT+SIDE*2+1)
 

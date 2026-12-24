@@ -258,7 +258,7 @@ func washer_target(i: int) -> int:
 	var index := -1
 	for k in spots.size():
 		var entry: Dictionary = spots[k]
-		if (foam_mode[i] and entry.value>=1.0) or (not foam_mode[i] and (entry.value<1.0 or entry.value>=2)):
+		if entry.value>=2 or (not sprinting[i] and foam_mode[i]!=(entry.value<1.0)):
 			continue
 		var vector: Vector3 = from - entry.p
 		if vector.dot(entry.normal)<0.04:
@@ -282,7 +282,7 @@ func wash_tick(dt: float) -> void:
 			var entry: Dictionary = spots[idx]
 			direction = p.position.direction_to(Space.point(self,truck,entry.p))
 			p.rotation.y = atan2(direction.x,direction.z)
-			var threshold := 1.0 if foam_mode[i] else 2.0
+			var threshold := 1.0 if foam_mode[i] and not sprinting[i] else 2.0
 			entry.value = minf(threshold,entry.value+dt*2.15)
 			if entry.value>=2.0:
 				work_done += 1
@@ -424,6 +424,7 @@ func show_sprayer(i: int):
 
 func animate(dt: float) -> void:
 	super.animate(dt)
+	unloading_mat.visible = job==Job.MOVE
 	particle_time += dt
 	for i in 2:
 		show_sprayer(i)

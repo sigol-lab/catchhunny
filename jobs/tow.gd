@@ -119,6 +119,8 @@ func can_carry(_p: int,_j: int) -> bool:
 
 func physical(j: int):
 	super.physical(j)
+	if state[j]==LOOSE:
+		goods[j].physics_material_override.friction = 0.13
 	if state[j]==RESTING:
 		goods[j].collision_layer = 0 if winch and winch.snare==j and state[j]==RESTING else 2
 
@@ -136,7 +138,7 @@ func nearest_car(pn: int) -> int:
 
 func hook(i: int,pn: int) -> bool:
 	var grip := winch.to_local(eyelets[i].global_position)
-	if not winch.operating or not neutral[i] or grip.z<1.91 or grip.z>12.5 or absf(grip.x)>4.15 or brakes[i]>0:
+	if state[i]!=RESTING or not winch.operating or not neutral[i] or grip.z<1.91 or grip.z>12.5 or absf(grip.x)>4.15 or brakes[i]>0:
 		return false
 	winch.snare = i
 	amount[i] = 0
@@ -176,8 +178,12 @@ func custom(pn: int,key: String) -> bool:
 		wheel_lock ^= 1 if point.x<0 else 2
 		latch(pn)
 		return true
-	if key=="strap" and state[i]==RESTING and winch.snare!=i:
+	if key=="strap" and state[i] in [LOOSE,RESTING] and winch.snare!=i:
 		if absf(point.x)>0.67:
+			if state[i]==LOOSE:
+				if goods[i].linear_velocity.length()>0.62 or goods[i].position.y>1.14:
+					return true
+				pin(i,RESTING,goods[i].transform)
 			neutral[i] = 1-neutral[i]
 			latch(pn)
 		return true
@@ -212,12 +218,15 @@ func vehicle_action(r: Rig,pn: int,key: String) -> bool:
 		return true
 	return false
 
+func return_item(j: int):
+	pin(j,RESTING,start_pose[j])
+
 func recover(pn: int):
 	var j := nearest_car(pn)
-	if j>=0 and state[j]==RESTING:
+	if j>=0 and state[j] in [RESTING,LOOSE,RACK]:
 		if winch.snare==j:
 			unhook(j)
-		goods[j].transform = start_pose[j]
+		pin(j,RESTING,start_pose[j])
 		latch(pn)
 	else:
 		super.recover(pn)
@@ -274,7 +283,25 @@ func vehicle_tick(r: Rig,dt: float):
 		r.tow_pos = Space.point(self,eyelets[j])
 		r.reach = 1.02
 
+func shove(pn: int,dt: float):
+	var j := nearest_car(pn)
+	if j<0 or state[j] not in [RESTING,LOOSE] or winch.snare==j or brakes[j] or not neutral[j]:
+		return
+	var b := goods[j]
+	var local := Space.local(self,b,here(pn))
+	if absf(local.x)>dims[j].x*0.5+1.06 or absf(local.z)>dims[j].z*0.5+1.06 or absf(local.y)>1.41:
+		return
+	if state[j]==RESTING:
+		loose(j)
+	var dir := b.position-here(pn)
+	dir.y = 0
+	b.apply_central_impulse(dir.normalized()*b.mass*dt*4.5)
+	last_actor = pn
+
 func step(dt: float):
+	for pn in 2:
+		if by_hand(pn):
+			shove(pn,dt)
 	for k in goods.size():
 		if state[k]==FIXED:
 			goods[k].position.y = move_toward(goods[k].position.y,-1.6,dt*1.32)
@@ -284,12 +311,12 @@ func step(dt: float):
 	else:
 		strains = 0.0 if i<0 else strains
 	for ready in COUNT:
-		if state[ready]!=RESTING or neutral[ready] or amount[ready]<0.5 or winch.snare==ready:
+		if state[ready] not in [RESTING,LOOSE] or winch.snare==ready:
 			tracks[ready] = 0.0
 			continue
 		pending = ready
 		var b := goods[pending]
-		var ok := true
+		var ok := b.position.y>0.25 and b.position.y<1.23 and b.basis.y.y>0.78 and b.angular_velocity.length()<0.22
 		var sz := dims[pending]
 		for x in [-1,1]:
 			for z in [-1,1]:

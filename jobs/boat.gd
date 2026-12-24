@@ -268,7 +268,7 @@ func custom(pn: int,key: String) -> bool:
 		var k := work_hole(pn)
 		if k<0 or moored[i]:
 			return false
-		if tool[pn]==patch_kind(i,k) and gauge[i]<(0.43 if k==4 else 0.64):
+		if (game.sprinting[pn] or tool[pn]==patch_kind(i,k)) and gauge[i]<(0.43 if k==4 else 0.64):
 			holes[i] |= 1<<k
 			latch(pn)
 		else:

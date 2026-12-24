@@ -100,7 +100,7 @@ func trace(a: Vector2,b: Vector2,front:=Vector2.INF) -> PackedVector2Array:
 
 func update(s,pn: int):
 	var p: Vector2 = s.map_point(s.here(pn))
-	var pickup: bool = s.needs_pickup(pn)
+	var pickup: bool = s.needs_pickup(pn) and (s.hand[pn]>=s.FIRST_KIT or s.close_to_counter(pn))
 	var manual: bool = s.goal.is_finite()
 	var target: Vector2
 	var front := Vector2.INF
@@ -156,7 +156,7 @@ func update(s,pn: int):
 	elif not s.game.seat[pn] and p.distance_to(s.map_point(s.check_in()))<26:
 		# After parking each player has their own last stretch on foot.
 		target = s.map_point(s.check_in())
-		caption = "현장 입구" if s.supplied() else "장비 인계"
+		caption = "현장 입구"
 	else:
 		target = R.gate(s.job_id())+Vector2.DOWN*R.BAY
 		front = R.road(s.job_id())

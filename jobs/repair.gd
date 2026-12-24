@@ -391,7 +391,25 @@ func custom(pn: int,key: String) -> bool:
 	dirty = true
 	return true
 
+var service := {}
+
 func step(dt: float):
+	for pn in 2:
+		if not by_hand(pn) or climber[pn]>=0:
+			continue
+		var bay := current(pn)
+		for q in 2:
+			var mark := platform(bay,q)
+			if lamps[bay]&(1<<q) or distance(here(pn),mark)>1.53:
+				continue
+			var mate := 1-pn
+			if here(pn).y<1.98 and not (game.acting[mate] and hand[mate]<0 and distance(here(mate),mark)<2.67):
+				continue
+			var id := bay*2+q
+			service[id] = service.get(id,0.)+dt
+			if service[id]>=2.35:
+				lamps[bay] |= 1<<q
+				latch(pn)
 	if dirty:
 		trace_all()
 	var count := nuts.count(1)+state.count(STOWED)

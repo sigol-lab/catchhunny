@@ -134,10 +134,10 @@ func setup():
 	progress(0,PAIRS*4)
 
 func can_grip(r: Rig,j: int) -> bool:
-	return stage<=j/2 and j/2<=stage+1 and ((j%2==0 and r==loader) or (j%2==1 and r==picker))
+	return stage<=j/2 and j/2<=stage+1 and r in [loader,picker]
 
 func fit_slot(r: Rig,j: int) -> int:
-	if r!=dump or j/2!=stage or amount[j]<0.25:
+	if j/2!=stage:
 		return -1
 	return super.fit_slot(r,j)
 
@@ -158,7 +158,7 @@ func drive_delivery(j: int):
 		amount[j] = 0.3
 	elif state[j]==CARGO:
 		amount[j] = 0.6
-	elif state[j]==LOOSE and amount[j]>0.5:
+	elif state[j]==LOOSE and b.linear_velocity.length()<1.4 and b.position.y>0:
 		var arrival := mill(ticket(stage))
 		var off := b.position-arrival
 		if b.position.y<1.96 and absf(off.x)<3.86 and absf(off.z)<4.47 and not hand.has(j):

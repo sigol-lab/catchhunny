@@ -234,7 +234,34 @@ func recount():
 		bored += int(depths[j]>=1)
 		cured += int(fill[j]>=1)
 
+var tamp := {}
+
+func ground_work(pn: int,dt: float):
+	var p := here(pn)
+	var pit := closest(p,1.25)
+	if pit>=0 and fill[pit]<1:
+		if depths[pit]<1:
+			depths[pit] = minf(1,depths[pit]+dt*0.26/depth(pit))
+		else:
+			fill[pit] = minf(1,fill[pit]+dt*0.28)
+		last_actor = pn
+		return
+	var lane := roundi((p.x-lane_x(0))/3.474)
+	var n := roundi((section_z(0)-p.z)/1.93)
+	if lane<0 or lane>=LANES or n<0 or n>=LENGTH or absf(p.x-lane_x(lane))>1.25:
+		return
+	var j := lane*LENGTH+n
+	if road[j]<2:
+		tamp[j] = tamp.get(j,0.0)+dt
+		if tamp[j]>=(1.32 if hard(lane,n) and road[j]==1 else 0.86):
+			tamp.erase(j)
+			road[j] += 1
+			last_actor = pn
+
 func step(dt: float):
+	for pn in 2:
+		if by_hand(pn):
+			ground_work(pn,dt)
 	roller_hint = maxf(0,roller_hint-dt)
 	recount()
 	progress(grading+rolling+bored+cured,WORK)

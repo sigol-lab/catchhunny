@@ -433,7 +433,7 @@ func coat_target(p: int) -> int:
 
 func paint_car(p: int,dt: float):
 	spray[p] = -1
-	if not tool[p] or not game.acting[p] or game.hit[p]>0 or ready_count()!=SPEC.size():
+	if (not tool[p] and not game.sprinting[p]) or hand[p]>=0 or not game.acting[p] or game.hit[p]>0 or ready_count()!=SPEC.size():
 		return
 	var index := coat_target(p)
 	if index<0:
@@ -460,12 +460,12 @@ func advance() -> void:
 func tick(dt: float) -> void:
 	if restoring and finished_paint():
 		game.steer_truck(dt)
-		if not game.finished and game.driver>=0:
+		if not game.finished:
 			var delta: Vector3 = game.truck.position-EXIT
 			if absf(delta.x)<2.58 and absf(delta.z)<1.94 and absf(game.speed)<0.42:
 				return_time += dt
 				if return_time>0.43:
-					last_actor = game.driver
+					last_actor = maxi(last_actor,0) if game.driver<0 else game.driver
 					if stage+1<CARS:
 						for p in 2:
 							if game.in_cab(p):
@@ -498,6 +498,14 @@ func tick(dt: float) -> void:
 		press_blocked = in_press()
 		if machine>0 and press_blocked:
 			machine = -1
+		if machine==0 and not press_blocked and ready_count()==SPEC.size():
+			for p in 2:
+				if game.sprinting[p] and game.acting[p] and not game.on_road(p) and game.players[p].position.distance_to(SWITCH)<1.88:
+					pressed = minf(1,pressed+dt*0.21)
+					last_actor = p
+					if pressed>=1:
+						machine = 1
+						break
 		pressed = clampf(pressed+machine*dt*0.64,0.0,1.0)
 		if pressed>=1.0 and machine>0:
 			advance()

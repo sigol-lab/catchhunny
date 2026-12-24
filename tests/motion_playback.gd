@@ -7,6 +7,9 @@ var sofa := Node3D.new()
 var truck := Node3D.new()
 var seat := [true,true]
 var driver := 0
+var street_driver := -1
+func in_cab(p: int) -> bool:
+	return seat[p] and street_driver!=p
 func moving_job() -> bool:
 	return true
 func seat_z() -> float:
@@ -42,6 +45,13 @@ func _initialize():
 		v.render(self,1.0/hz)
 		if truck.transform!=target[2]:
 			failed = true
+		# Both are seated, but one is driving a separate village vehicle.
+		street_driver = 1-driver
+		target[street_driver] = Transform3D(Basis.IDENTITY,Vector3(41,1,12))
+		v.render(self,.3)
+		if players[street_driver].position!=target[street_driver].origin:
+			failed = true
+		street_driver = -1
 		v.restart()
 	players[0].free()
 	players[1].free()

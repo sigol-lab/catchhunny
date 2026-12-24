@@ -108,7 +108,13 @@ func add_facade(id: int):
 	pins.append([pos,["서관","중앙","동관"][id],tint])
 	pad(pos+at(0,1.49),13.74,4.86,"74898c")
 
+var wash_jets := []
+
 func setup():
+	for pn in 2:
+		var stream := preload("res://jobs/water_jet.gd").new()
+		add_child(stream)
+		wash_jets.append(stream)
 	build_land(27,17,"d6c6ac" if alt else "c6aa84","town" if alt else "pier")
 	for id in FACADES:
 		add_facade(id)
@@ -216,6 +222,36 @@ func wand_tip(pn: int) -> Vector3:
 		return pt+at(clampf(here(pn).x-pt.x,-0.32,0.32),0.09,sin(game.elapsed*10)*0.41)
 	return here(pn)+at(0,-0.81,1.44)
 
+# Wash up a vertical strip from the street. Move sideways for the three
+# bands, or gain height on a platform to reach a higher pane first.
+func street_wash(pn: int,dt: float):
+	var pos := here(pn)
+	var dx := pos.x-base(stage).x
+	var col := roundi(dx+5.5)
+	if col<0 or col>=WIDTH or pos.z<base(stage).z-0.79 or pos.z>base(stage).z+3.78:
+		return
+	for row in ROWS:
+		var j := stage*PANES+row*WIDTH+col
+		if water[j]>=2 or panel_point(j).y<pos.y-0.5:
+			continue
+		target[pn] = j
+		spray[pn] = j
+		if blocked(j):
+			curtain_pos[stage] = 4.76 if dx<0.57 else -4.76
+		if flags_leaf[j]:
+			flags_leaf[j] = 0
+		if water[j]<1:
+			water[j] = minf(1,water[j]+dt*.69)
+			return
+		var band := clampi(roundi((pos.x-panel_point(j).x)*3.46),-1,1)+1
+		wiped[j*3+band] = minf(1,wiped[j*3+band]+dt*1.27)
+		water[j] = 1.0+(wiped[j*3]+wiped[j*3+1]+wiped[j*3+2])/3.0
+		if water[j]>=2:
+			swept[stage] += 1
+			progress(stage*NEED+mini(swept[stage],NEED),NEED*FACADES)
+			latch(pn)
+		return
+
 func step(dt: float):
 	wind_v += (-wind*3.41-wind_v*1.5+sin(game.elapsed*1.95)*(1.38 if alt else 0.79))*dt
 	wind += wind_v*dt
@@ -238,6 +274,8 @@ func step(dt: float):
 	boom()
 	for k in 2:
 		if not aboard[k]:
+			if by_hand(k):
+				street_wash(k,dt)
 			continue
 		actor(k).position = Space.point(self,gondola,at(across[k],0.12,0.079))
 		actor(k).rotation.y = PI
@@ -247,8 +285,8 @@ func step(dt: float):
 		target[k] = j
 		if j<0 or blocked(j) or flags_leaf[j]>0 or water[j]>=2:
 			continue
-		var can_soap: bool = tool[k]==0 and water[j]<1.0
-		if can_soap or (tool[k]==1 and water[j]>=1):
+		var can_soap: bool = (tool[k]==0 or game.sprinting[k]) and water[j]<1.0
+		if can_soap or ((tool[k]==1 or game.sprinting[k]) and water[j]>=1):
 			if can_soap:
 				water[j] = minf(1.0,water[j]+dt*1.16)
 			else:
@@ -313,6 +351,10 @@ func refresh():
 		if water[j]>=2:
 			products[j].material_override = game.paint("6ed3da")
 	for k in 2:
+		var stream = wash_jets[k]
+		stream.hide()
+		if not aboard[k] and spray[k]>=0:
+			stream.direct(here(k)+Vector3.UP*1.2,panel_point(spray[k]),Vector3.BACK,.14,game.elapsed,water[spray[k]]<1)
 		var n: Node3D = wand[k]
 		n.visible = aboard[k]
 		if not n.visible:

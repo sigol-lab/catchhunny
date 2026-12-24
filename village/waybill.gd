@@ -190,7 +190,7 @@ func _draw():
 	var y := 110+maxi(0,kits.size()-1)*26
 	draw_dashed_line(Vector2(12,y-17),Vector2(281,y-17),Color("e7d8ba"),1,4)
 	if unit.street_plot and not unit.on_road(g.my):
-		label(Vector2(16,y+5),"먼저 작업 가능   ·   장비 인계 후 정산",14,SEA)
+		label(Vector2(16,y+5),"차량·장비 선택   ·   목표 달성 시 정산",14,SEA)
 		return
 	if s.recoverable_case(g.my)>=0:
 		label(Vector2(16,y+5),g.binds.label("recover")+"   떨어진 장비를 차량으로 회수",14,SEA,263)
