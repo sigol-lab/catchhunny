@@ -56,13 +56,39 @@ func cue(key: String, volume := -18.0) -> void:
 
 func cycle() -> String:
 	state = (state+1)%3
+	if state==2:
+		for voice in voices: voice.stop()
 	for track in music:
 		track.stream_paused = state!=0
 	return ["음악과 효과음 켜짐","효과음만 켜짐","모든 소리 꺼짐"][state]
 
-func rising(name: String, value: bool, sound: String, volume := -18.0) -> void:
+var voices: Array[AudioStreamPlayer3D] = []
+
+func spatial(key: String,volume: float,at: Vector3):
+	if state==2 or not library.has(key) or DisplayServer.get_name()=="headless": return
+	var speaker: AudioStreamPlayer3D
+	for v in voices:
+		if not v.playing:
+			speaker = v
+			break
+	if not speaker:
+		if voices.size()>=8: return
+		speaker = AudioStreamPlayer3D.new()
+		speaker.unit_size = 6.
+		speaker.max_distance = 32.
+		speaker.max_db = -9.
+		speaker.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+		add_child(speaker)
+		voices.append(speaker)
+	speaker.global_position = at
+	speaker.volume_db = volume
+	speaker.stream = library[key]
+	speaker.play()
+
+func rising(name: String, value: bool, sound: String, volume := -18.0,source: Node3D=null) -> void:
 	if value and not previous.get(name,false):
-		cue(sound,volume)
+		if source: spatial(sound,volume,source.global_position)
+		else: cue(sound,volume)
 	previous[name] = value
 
 # One warm bed and one steam layer regardless of the number of simultaneous
@@ -157,8 +183,8 @@ func hear(g) -> void:
 	rising("grab",nearby_work and (g.carried.has(1) or g.carried.has(-1) or g.held[0]>=0 or g.held[1]>=0 or g.grabbing[0]>=0 or g.grabbing[1]>=0),"grab")
 	rising("grab_peer",g.pulling.has(true),"tug")
 	for i in 2:
-		rising("bump"+str(i),(i==me or close) and g.hit[i]>0.24,"bonk")
-		rising("jump"+str(i),(i==me or close) and g.players[i].position.y>0.2 and not g.seat[i] and g.hit[i]<=0,"hop",-23)
+		rising("bump"+str(i),(i==me or close) and g.hit[i]>0.24,"bonk",-18,g.players[i])
+		rising("jump"+str(i),(i==me or close) and g.players[i].position.y>0.2 and not g.seat[i] and g.hit[i]<=0,"hop",-23,g.players[i])
 	if g.route and last_glass!=g.route.shattered:
 		if g.route.shattered>last_glass:
 			cue("glass",-14)
@@ -170,7 +196,7 @@ func hear(g) -> void:
 func stop_all() -> void:
 	state = 2
 	for channel in get_children():
-		if channel is AudioStreamPlayer:
+		if channel is AudioStreamPlayer or channel is AudioStreamPlayer3D:
 			channel.stop()
 			channel.stream = null
 	library.clear()

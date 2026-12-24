@@ -107,6 +107,15 @@ func run():
 		host.book.data.rows.push_front(["d",1,host.Wallet.JOBS[id],100,100])
 	peer.book.data.rows = JSON.parse_string(JSON.stringify(host.book.data.rows))
 	check(host.book.standings().stages==[3,1,1] and peer.book.standings().report()==host.book.standings().report(),"out-of-order rebuilding and reload")
+	host.configure_work(host.Job.TEST_YARD,false)
+	pickup = host.site.rigs[1]
+	pickup.speed = -9.
+	pickup.surge = -8.
+	check(not pickup.hard_stop(),"reverse acceleration")
+	pickup.surge = 8.
+	check(pickup.hard_stop(),"reverse braking")
+	pickup.speed = 0.
+	check(not pickup.hard_stop(),"idle particles")
 	host.free()
 	peer.free()
 	remote.free()

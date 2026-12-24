@@ -611,7 +611,53 @@ func update_gear():
 	if tool:
 		tool.position_parts()
 
+var spray_trail: CPUParticles3D
+
+
+func hard_stop() -> bool:
+	return kind!=BOAT and not wheels.is_empty() and absf(speed)>6 and (surge*signf(speed)< -6.5 or brake)
+
+func road_spray():
+	if not hard_stop() or not is_visible_in_tree() or DisplayServer.get_name()=="headless":
+		if spray_trail and spray_trail.emitting: spray_trail.emitting = false
+		return
+	var cam := get_viewport().get_camera_3d()
+	if not cam or cam.global_position.distance_squared_to(global_position)>1600:
+		if spray_trail: spray_trail.emitting = false
+		return
+	if not spray_trail:
+		spray_trail = CPUParticles3D.new()
+		spray_trail.amount = 32
+		spray_trail.lifetime = .53
+		spray_trail.local_coords = false
+		spray_trail.gravity = Vector3(0,-1.,0)
+		spray_trail.direction = Vector3.UP
+		spray_trail.initial_velocity_min = .7
+		spray_trail.initial_velocity_max = 1.7
+		spray_trail.spread = 45
+		spray_trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		spray_trail.emission_box_extents = Vector3(spec[0]*.42,.02,.12)
+		spray_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var blob := QuadMesh.new()
+		blob.size = Vector2(.26,.26)
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.vertex_color_use_as_albedo = true
+		blob.material = mat
+		spray_trail.mesh = blob
+		var fade := Gradient.new()
+		fade.colors = PackedColorArray([Color(1,1,1,.46),Color(1,1,1,0)])
+		spray_trail.color_ramp = fade
+		add_child(spray_trail)
+	spray_trail.position = Vector3(0,.12,spec[1]*.35*signf(speed))
+	var world = site.game.hub if site.game.hub else site.game
+	var wet: bool = world.calendar.grip()<.9
+	spray_trail.color = Color("c1dfed") if wet else Color("dec9ac")
+	spray_trail.emitting = true
+
 func animate(dt: float):
+	if spray_trail or absf(speed)>6: road_spray()
 	if site.game.guest_view and not initial:
 		var before := transform
 		playback.advance(self,target_pose,dt)
