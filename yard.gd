@@ -31,6 +31,7 @@ var motor_desk := preload("res://village/motor_desk.gd").new()
 var arcade := preload("res://village/arcade.gd").new()
 var dialogue := preload("res://village/dialogue.gd").new()
 var task_button: Button
+var guide := preload("res://village/guide.gd").new()
 var rank_line: Label
 var project_view: Panel
 var road_hud := preload("res://village/driving_hud.gd").new()
@@ -165,6 +166,7 @@ func _ready() -> void:
 	hud.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	day_badge.setup(self)
+	guide.setup(self)
 	hud.hide()
 	hint = label_at(hud,"",0,0,15,"fff4d2")
 	keys_label = label_at(hud,"",0,0,15,"fffdf5")
@@ -831,6 +833,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		return
 	if e.ctrl_pressed or e.alt_pressed or e.meta_pressed:
 		return
+	if code==KEY_F1 and e.shift_pressed:
+		guide.cycle()
+		return
 	if code==KEY_F1:
 		binds.open()
 		return
@@ -1071,6 +1076,7 @@ func _process(dt: float) -> void:
 	move_visuals(my)
 	minimap.update_map(dt)
 	waybill.update()
+	guide.refresh(self,dt)
 	road_hud.refresh(dt)
 	var unit: Room = current(my)
 	sound.hear(unit)

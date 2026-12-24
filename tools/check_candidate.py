@@ -1,0 +1,56 @@
+"""Exercise a local Windows candidate against the checkout, without production accounts."""
+from argparse import ArgumentParser
+from pathlib import Path
+import subprocess
+import sys
+
+from verify import BASE, SUITE, run
+
+CASES = """
+roadmap rebuild controls click case_unload tow_exit parallel_all
+motion_playback host_motion latency lag_ivy lag_hill fleet machines rural_drive road_trip
+cloud_queue wallet rounds two_jobs shifts job_shuffle job_shuffle_b independent long_save unusual_routes
+""".split()
+PAIRS = (("parallel", "--rejoin"), ("unload",), ("machines",), ("contacts",), ("drive", "--deliver"))
+
+
+def check_package(folder):
+    engine = folder / "Godot.exe"
+    if not engine.is_file():
+        raise SystemExit(f"Missing {engine}")
+    # Compare gameplay scripts, including new dependencies in subdirectories.
+    # board.tscn is a separate prototype, not the release entry scene.
+    scripts = [p for p in BASE.glob("*.gd") if p.name != "board.gd"]
+    scripts.extend([BASE / "yard.tscn", BASE / "net/room.py", BASE / "net/vault.py"])
+    for name in ("home", "jobs", "net", "village"):
+        scripts.extend((BASE / name).glob("*.gd"))
+    for source in [BASE / "project.godot", *scripts]:
+        packaged = folder / source.relative_to(BASE)
+        if not packaged.is_file() or source.read_bytes() != packaged.read_bytes():
+            raise SystemExit(f"Missing or stale file: {packaged}")
+    if not set(CASES).issubset(SUITE):
+        raise SystemExit("A regression test is no longer registered")
+    return engine
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path, help="extracted Windows game directory")
+    parser.add_argument("--check-only", action="store_true", help="only compare files and suite names")
+    args = parser.parse_args()
+    folder = args.folder.resolve()
+    engine = check_package(folder)
+    print("PASS matching candidate scripts", flush=True)
+    if args.check_only:
+        return 0
+    if run(engine, CASES):
+        return 1
+    for case in PAIRS:
+        subprocess.run([sys.executable, "-X", "utf8", "-B", str(BASE / "tests/two_pcs.py"),
+                        str(engine), "--project", str(folder), "--scenario", *case],
+                       cwd=BASE, check=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

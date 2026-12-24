@@ -136,6 +136,7 @@ func run():
 		if not check(b and g.roster.count(g)==2 and b.street().ticket==id,"accept second"):
 			break
 		var s = b.street()
+		check(not g.guide.next_task(g).is_empty(),"dispatch guidance")
 		if not equip(s):
 			break
 		place(0,b,s.check_in()-Vector3.BACK*0.51)
@@ -147,6 +148,7 @@ func run():
 		if not check(b.job==id and b.street_plot and b.street().supplied() and g.current(0)==b and not b.on_road(0),"enter"):
 			break
 		g._process(DT)
+		check(not g.guide.next_task(g).is_empty(),"site guidance")
 		check(g.waybill.visible and g.waybill.selected()==b and g.waybill.other()==g,"card")
 		check(g.minimap.g==b and not g.minimap.town_map(),"local map")
 		g.waybill.cycle()

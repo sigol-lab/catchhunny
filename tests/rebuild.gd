@@ -10,6 +10,15 @@ func start():
 	g.enter()
 	g.configure_work(g.Job.VILLAGE,false)
 	await frames(4)
+	var shortcut := InputEventKey.new()
+	shortcut.keycode = KEY_F1
+	shortcut.shift_pressed = true
+	shortcut.pressed = true
+	for mode in [1,2,0]:
+		root.push_input(shortcut,true)
+		await frames(1)
+		check(g.guide.mode==mode and g.guide.visible==(mode!=0),"optional guide cycle")
+		if mode==2: check("FPS" in g.guide.text,"live metrics")
 	var belt = g.site.art.belt
 	check(belt.upgrades.size()==9 and not belt.upgrades[0].visible,"start with no upgrades")
 	for id in [5,30,31,23,45]:

@@ -116,6 +116,19 @@ func run():
 	check(pickup.hard_stop(),"reverse braking")
 	pickup.speed = 0.
 	check(not pickup.hard_stop(),"idle particles")
+	for id in [3,10,11]:
+		for season_day in 4:
+			host.calendar.restore(season_day*2400)
+			host.configure_work(id,false)
+			host.round_id += 1
+			peer.on_packet("F",host.live_frame())
+			var occupied := {}
+			for index in host.loads.size():
+				var slot: int = host.origin_slot(index)
+				check(not occupied.has(slot),"unique start slot")
+				occupied[slot] = true
+				check(host.loads[index].position.distance_to(peer.loads[index].position)<.02,"guest spawn slot")
+			check(occupied.size()==20,"all pieces present")
 	host.free()
 	peer.free()
 	remote.free()
