@@ -161,10 +161,18 @@ func setup_dealer(site,profile: Array):
 		field.game.piece(face,lens,Vector3(0.228*(2*j-1),0.027,0.557),INK).rotation.x = PI/2
 	field.box(face,Vector3(0,0.033,0.575),Vector3(0.17,0.026,0.028),INK)
 
+static func excursion(clock: float,index: int) -> float:
+	# Ease into breaks without snapping contact bodies or leaving dialogue range.
+	var phase := fposmod(clock+index*29.,240.)
+	var rest := smoothstep(175.,198.,phase)*(1.-smoothstep(220.,239.,phase))
+	var evening := smoothstep(1740.,1800.,clock)*(1.-smoothstep(2340.,2400.,clock))
+	return 1.-maxf(rest,evening)
+
 func stroll(t: float) -> Vector3:
 	if num<0:
 		return origin
-	return origin+Vector3(1.36*sin(t*0.422+num*1.233),0,0.554*sin(t*0.844+num*2.466))
+	var root = field.game.hub if field.game.hub else field.game
+	return origin+excursion(root.calendar.offset(),num)*Vector3(1.36*sin(t*0.422+num*1.233),0,0.554*sin(t*0.844+num*2.466))
 
 func live(t: float,dt: float):
 	var dest := stroll(t)

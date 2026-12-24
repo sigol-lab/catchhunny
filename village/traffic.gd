@@ -126,11 +126,21 @@ func player_blocks(s):
 				# well as the normal pointing away from the road.
 				shoo[k] = forward[i].orthogonal()*(1. if side>=0 else -1.)+forward[i]*.36
 
+var road_factor := 1.
+var foot_factor := 1.
+
+static func pace_factor(clock: float,grip: float) -> float:
+	var rush := (clock>=180 and clock<420) or (clock>=1470 and clock<1710)
+	return (.78 if rush else .88 if clock>=1800 else 1.)*sqrt(grip)
+
 func advance(s,dt: float):
 	elapsed += dt
 	while elapsed+.000001>=STEP:
 		elapsed = maxf(0.,elapsed-STEP)
 		serial = (serial+1)&0xffffffff
+		var cal = s.game.calendar
+		road_factor = pace_factor(cal.offset(),cal.grip())
+		foot_factor = .74 if cal.night() else 1.12 if cal.grip()<.95 else 1.
 		player_blocks(s)
 		step()
 
@@ -179,7 +189,7 @@ func reserve_turns(next: PackedFloat32Array):
 				next[who] = minf(next[who],0. if gap<=.08 else minf(gap/STEP,sqrt(7.08*gap)))
 
 func limit(i: int) -> float:
-	var cap := Routes.cruise[i]
+	var cap := Routes.cruise[i]*(road_factor if i<CARS else foot_factor)
 	var car := i<CARS
 	var facing := forward[i]
 	var place := centre[i]

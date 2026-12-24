@@ -99,6 +99,10 @@ func run():
 	var photo = preload("res://album.gd")
 	var point: Vector2 = photo.LOOKOUTS[0][1]
 	check(photo.date_spot(point,point+Vector2.ONE)=="솔안 풍차" and photo.date_spot(point,point+Vector2.RIGHT*15)=="","date requires both people")
+	var person = preload("res://village/resident.gd")
+	var lanes = preload("res://village/traffic.gd")
+	check(person.excursion(200,0)==0 and person.excursion(200,3)==1 and person.excursion(2100,3)==0,"staggered rest")
+	check(lanes.pace_factor(180,.69)<lanes.pace_factor(900,1.),"snow at rush hour")
 	host.free()
 	peer.free()
 	remote.free()
