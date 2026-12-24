@@ -16,6 +16,14 @@ var calendar
 var cloud
 
 var from_backup := false
+var company := preload("res://village/company.gd").new()
+
+func standings():
+	company.update(data.rows)
+	return company
+
+func proficiency() -> float:
+	return 1.+standings().level*.02
 
 func valid_book(value: Variant) -> bool:
 	if not value is Dictionary or not value.has_all(["cash","owned","rows"]):

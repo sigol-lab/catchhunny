@@ -227,7 +227,7 @@ func wash_vans(dt: float) -> void:
 			var spot: Dictionary = spots[target_index]
 			var dir := worker.position.direction_to(Space.point(self,truck,spot.p))
 			worker.rotation.y = atan2(dir.x,dir.z)
-			var rate := dt*(0.87 if nozzle[p]==0 else 0.93)*(1.17 if fitted(30) else 1.0)
+			var rate := dt*(0.87 if nozzle[p]==0 else 0.93)*(1.17 if fitted(30) else 1.0)*book.proficiency()
 			if nozzle[p]==1:
 				var tangent: Vector3 = truck.basis*spot.normal.cross(Vector3.UP)
 				var slip := change.dot(tangent)

@@ -75,6 +75,15 @@ func run():
 			check(host.calendar.weather(1)==forecast_at(host.calendar.seconds+480),"forecast boundary")
 	host.calendar.restore(540)
 	check(host.calendar.weather()==host.calendar.SNOW and host.calendar.grip()<.8,"snow traction")
+	var logbook := []
+	for i in 3: logbook.append(["day",0,host.Wallet.JOBS[3]+" · 빠른 완료 +50",500,500])
+	logbook.push_front(["day",1,"룰렛 당첨",100,600])
+	host.book.data.rows = logbook
+	peer.book.data.rows = JSON.parse_string(JSON.stringify(logbook))
+	check(host.book.standings().level==1 and peer.book.standings().gross==1500,"company excludes unrelated deposits")
+	check(host.book.standings().trust([3])=="단골" and peer.book.proficiency()==host.book.proficiency(),"trust shared")
+	host.book.data.rows.push_front(["day",1,host.Wallet.JOBS[4],350,950])
+	check(host.book.standings().count==4 and host.book.standings().fast==3,"incremental reputation")
 	host.free()
 	peer.free()
 	remote.free()

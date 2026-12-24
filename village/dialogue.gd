@@ -168,6 +168,8 @@ func paint():
 	var list: Array = D.FOLK[friend][5] if friend>=0 else []
 	var has_save: bool = g.shifts.cards.has(job) and not active
 	var who: String = "둘이 함께" if home else "%s  ·  %s"%[D.FOLK[friend][0],D.FOLK[friend][1]]
+	if friend>=0 and Roads.LOTS.has(job):
+		who += "   ·   "+g.book.standings().trust(list)
 	nameplate.text = ("동행 신청이 왔어요     " if from_partner else "")+who
 	nameplate.add_theme_color_override("font_color",Color("23655f" if home else D.HUES[D.FOLK[friend][3]]).darkened(0.21))
 	title.text = Atlas.TITLE[job]

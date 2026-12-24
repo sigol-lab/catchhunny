@@ -31,6 +31,7 @@ var motor_desk := preload("res://village/motor_desk.gd").new()
 var arcade := preload("res://village/arcade.gd").new()
 var dialogue := preload("res://village/dialogue.gd").new()
 var task_button: Button
+var rank_line: Label
 var road_hud := preload("res://village/driving_hud.gd").new()
 var waybill := preload("res://village/waybill.gd").new()
 var keys_label: Label
@@ -194,6 +195,8 @@ func _ready() -> void:
 	label_at(ledger,"우리 집 가계부",28,19,29)
 	btn(ledger,"닫기",640,20,92,toggle_book)
 	book_total = label_at(ledger,"",298,28,20,"19695e")
+	rank_line = label_at(ledger,"",29,56,14,"286c61")
+	rank_line.mouse_filter = Control.MOUSE_FILTER_PASS
 	book_page = label_at(ledger,"",277,367,15,"895639")
 	var heads := ["거래 시각  ·  한국","담당","내역","증감","잔액"]
 	var cols := [28,209,277,520,632]
@@ -658,6 +661,9 @@ func refresh_book() -> void:
 	planner.refresh()
 	cash.text = "%d 코인" % book.data.cash
 	rows.text = "아직 거래가 없어요. 첫 배송은 기본 360 코인에 빠른 완료 보너스가 있어요." if book.data.rows.is_empty() else ""
+	var record = book.standings()
+	rank_line.text = record.summary()
+	rank_line.tooltip_text = record.details()
 	book_total.text = "공용   %d 코인"%book.data.cash
 	var count: int = book.data.rows.size()
 	book_page.text = "%d / %d 쪽     ·     거래 %d건"%[page+1,maxi(1,ceili(count/7.0)),count]

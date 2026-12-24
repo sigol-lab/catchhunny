@@ -546,14 +546,15 @@ func lift_piece(i: int, dt: float) -> void:
 		var velocity := b.linear_velocity+b.angular_velocity.cross(arm)
 		var portion := b.mass*(0.5 if pair else 1.0)
 		var force := ((goal-grip)*49-velocity*11.7+Vector3.UP*9.8)*portion
-		var up := (326.0 if enough else b.mass*6.75)
+		var strength := book.proficiency()
+		var up := (326.0 if enough else b.mass*6.75)*strength
 		force.y = clampf(force.y,-310,up)
 		# Support the weight even while the player pushes against a bed rail.
 		# The available sideways pull is the remainder of the arm force.
 		if enough:
-			var lateral := Vector2(force.x,force.z).limit_length(sqrt(510*510-force.y*force.y))
+			var lateral := Vector2(force.x,force.z).limit_length(sqrt(510*510*strength*strength-force.y*force.y))
 			force = Vector3(lateral.x,force.y,lateral.y)
-		b.apply_force(force.limit_length(510),arm)
+		b.apply_force(force.limit_length(510*strength),arm)
 		var horizontal := Vector2(goal.x-grip.x,goal.z-grip.z).length()
 		if spare_grip[p]==i:
 			spare_lag[p] = spare_lag[p]+dt if horizontal>1.47 else 0.
