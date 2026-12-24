@@ -81,7 +81,7 @@ func collect(lot: int):
 	var end_point: Vector3 = s.safe_at(lot)
 	await walk(end_point+at(-1.963,0),end_point+at(1.963,0),0.223)
 	await advance(30)
-	action(0,"grab")
+	action(int(creative),"grab")
 	check(s.state[lot]==s.FIXED,"store box at "+str(end_point)+" got "+str(s.goods[lot].position))
 
 func run():
@@ -108,12 +108,12 @@ func run():
 			check(s.rigs[pn].pilot==pn and s.rigs[pn].operating,"pump operator "+str(pn))
 			check(s.can_refill(s.rigs[pn]) and s.rigs[pn].sway.x>0.98,"supply")
 		for j in 3:
-			await near_pair(s.FIRES+lot*7+j,false)
+			await near_pair(s.FIRES+lot*7+(2-j if creative else j),false)
 		await near_pair(s.FIRES+lot*7+6,true)
 		for pn in 2:
 			action(pn,"punch")
 		for j in 3:
-			await near_pair(lot*7+j,false)
+			await near_pair(lot*7+((j+1)%3 if creative else j),false)
 		if lot==4:
 			save_resume()
 		await near_pair(lot*7+6,true)

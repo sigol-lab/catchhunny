@@ -37,7 +37,15 @@ func run():
 		check(r.snare==i,"attach")
 		await one(1,start+at(2.61,-3.02))
 		g.acting[0] = true
-		await advance(117)
+		if creative:
+			await advance(44)
+			g.acting[0] = false
+			await advance(32)
+			check(r.snare==i and s.collected==i,"pause under tension")
+			g.acting[0] = true
+			await advance(73)
+		else:
+			await advance(117)
 		if i==1:
 			save_resume()
 			r = s.winch

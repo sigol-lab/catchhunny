@@ -18,9 +18,9 @@ func run():
 			for p in 2:
 				action(p,"grab")
 			check(s.hand==[j,j+1],"parts")
-			for rot in 3:
+			for rot in range(7 if creative else 3):
 				for p in 2:
-					if rot<s.quarter(j+p):
+					if rot<s.quarter(j+p)+(4 if creative else 0):
 						action(p,"strap")
 				await advance(6)
 			await walk(at(-10.6,left.z),at(10.6,left.z))
@@ -37,7 +37,7 @@ func run():
 			if project==0 and pair==0:
 				action(0,"punch")
 				check(s.screwed==0,"missing counterhold")
-			for p in 2:
+			for p in ([1,0] if creative else [0,1]):
 				g.acting[1-p] = true
 				await advance(4)
 				action(p,"punch")
@@ -53,9 +53,10 @@ func run():
 		await walk(target+at(-2.22,0),target+at(2.22,0),0.29)
 		await advance(38)
 		check(s.hand==[8,8],"carry to rug")
-		action(0,"grab")
-		if s.hand[1]>=0:
-			action(1,"grab")
+		var first := int(creative)
+		action(first,"grab")
+		if s.hand[1-first]>=0:
+			action(1-first,"grab")
 		await advance(8)
 		check(g.work_done==(project+1)*9,"display "+str(s.goods[8].position))
 		print("Set ",project+1," t=",int(g.elapsed))

@@ -26,15 +26,18 @@ func run():
 			for p in 2:
 				action(p,"ride")
 		check(r.open,"lower lift")
+		# A straight line to the outermost pair runs through the parked scooter.
+		if creative and leg>0:
+			await walk(at(-2.46,35.56),at(2.46,35.56))
 		for pair in 3:
-			var j := (leg%3)*6+pair*2
+			var j := (leg%3)*6+(2-pair if creative else pair)*2
 			var home: Vector3 = s.home_spot(j)
 			await walk(home, s.home_spot(j+1),1.06)
 			for p in 2:
 				action(p,"grab")
+				if variant and creative: action(p,"strap")
 				action(p,"punch")
-				if variant:
-					action(p,"strap")
+				if variant and not creative: action(p,"strap")
 			check(s.hand==[j,j+1],"collect pair")
 			await walk(at(-1.23,home.z-1.06),at(1.23,home.z-1.06))
 			await walk(r.position+at(-1.11,4.86),r.position+at(1.11,4.86),0.062)
@@ -74,8 +77,8 @@ func run():
 				await pair_route(aa+at(0,4.63),bb+at(0,4.63))
 			await walk(aa+at(0,1.2),bb+at(0,1.2))
 			await advance(19)
-			action(0,"grab")
-			action(1,"grab")
+			action(int(creative),"grab")
+			action(1-int(creative),"grab")
 			await advance(13)
 			check(g.work_done==leg*6+2*(pair+1),"hand over %d and %d"%[a,b])
 			await walk(aa+at(0,7.43),bb+at(0,7.43))

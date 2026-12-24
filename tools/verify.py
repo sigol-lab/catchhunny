@@ -17,6 +17,14 @@ SUITE = {
     "rebuild": ("--tour",),
     "dual_resume": (),
     "seat_order": (),
+    "alternate_move": (),
+    "walking_relay": (),
+    "walking_relay_b": ("--alt",),
+    "parcel_physics": (),
+    "parcel_physics_b": ("--alt",),
+    **{"creative_"+case: ("--creative", *flags)
+       for task in ("tow", "assemble", "delivery", "brigade")
+       for case, flags in ((task, ()), (task+"_b", ("--alt",)))},
     "balance": (),
     "elevation": (),
     "drop": (),
@@ -142,7 +150,7 @@ def run(godot: Path, names):
     for name in names or SUITE:
         program = {"polish": "restore", "polish_b": "restore",
                    "restore": "garage", "ivy": "removal", "hill": "removal",
-                   "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name.removesuffix("_b"))
+                   "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name.removeprefix("creative_").removesuffix("_b"))
         log = BASE / ".tests" / ("verify_" + name + ".log")
         start = time.monotonic()
         full_day = name == "street_day"

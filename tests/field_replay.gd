@@ -13,6 +13,7 @@ var ticks := 0
 var failures := 0
 var travel := [0.0,0.0]
 var sample := Vector3.ZERO
+var creative := "--creative" in OS.get_cmdline_user_args()
 var variant := "--alt" in OS.get_cmdline_user_args()
 var checkpointed := false
 var primary := -1
