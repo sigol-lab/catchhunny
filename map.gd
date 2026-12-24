@@ -30,10 +30,17 @@ func setup(game) -> void:
 func at(v: Vector3) -> Vector2:
 	return offset+(Vector2(v.x,v.z)-focus)*zoom
 
-func update_map() -> void:
+var redraw_in := 0.0
+
+func update_map(dt := 0.0) -> void:
+	var opened := not visible
 	visible = enlarged and host.hud.visible and (g.street_plot or g.moving_job() or (g.field_job() and g.site)) and not host.ledger.visible and not host.board.visible and not host.album.screen.visible
 	if not visible:
 		return
+	redraw_in -= dt
+	if not opened and dt>0 and redraw_in>0.00001:
+		return
+	redraw_in = 0.05
 	if town_map():
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		size = Vector2(1140,608)

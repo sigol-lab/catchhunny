@@ -272,7 +272,7 @@ func leave_room(reason := "") -> void:
 		cloud.finish()
 	calendar.restore(0.0)
 	link.close()
-	view.reset()
+	view.restart()
 	online = false
 	started = false
 	my = 0
@@ -296,7 +296,7 @@ func start_play():
 	last_move = last_frame
 	last_sent = 0
 	last_input_ack = 0
-	view.reset()
+	view.restart()
 	target.clear()
 	syncing = false
 	guest_rows = []
@@ -789,7 +789,7 @@ func receive_state(payload: PackedByteArray) -> void:
 			return
 		poses.append(Transform3D(Basis(q.normalized()),Vector3(f[k],f[k+1],f[k+2])))
 	if target.is_empty():
-		view.reset()
+		view.restart()
 		var nodes := [players[0],players[1],truck,sofa]
 		for i in 4:
 			nodes[i].transform = poses[i]

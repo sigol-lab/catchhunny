@@ -9,6 +9,8 @@ import time
 BASE = Path(__file__).resolve().parents[1]
 SUITE = {
     "physics": (),
+    "motion_playback": (),
+    "host_motion": ("--tour",),
     "balance": (),
     "elevation": (),
     "drop": (),
@@ -139,7 +141,7 @@ def run(godot: Path, names):
         start = time.monotonic()
         full_day = name == "street_day"
         command = [str(godot), "--headless", "--path", str(BASE),
-                   "--log-file", str(log), "--fixed-fps", "60",
+                   "--log-file", str(log), "--fixed-fps", "144" if name=="host_motion" else "60",
                    "--quit-after", "155000" if full_day else "120000", "--script", f"res://tests/{program}.gd",
                    "--", *SUITE[name]]
         try:

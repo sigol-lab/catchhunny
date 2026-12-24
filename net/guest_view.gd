@@ -3,6 +3,8 @@ extends RefCounted
 ## character only. The host still resolves contacts, grabs, cargo and payments.
 const MAX_STEPS := 16
 const MAX_LEAD := 1.05
+const Track = preload("res://net/motion_track.gd")
+var tracks := [Track.new(),Track.new(),Track.new(),Track.new()]
 var sequence := 0
 var history := []
 var offset := Vector3.ZERO
@@ -10,6 +12,12 @@ var wheel_pose := Transform3D.IDENTITY
 var driving := false
 var cargo := {}
 var touch := KinematicCollision3D.new()
+
+func restart() -> void:
+	for track in tracks:
+		track.clear()
+	cargo.clear()
+	reset()
 
 func reset() -> void:
 	history.clear()
@@ -80,10 +88,12 @@ func preview_walk(g, delta: Vector3) -> Vector3:
 # slip and ejections still come entirely from the latest host snapshot.
 func capture_truck(g) -> void:
 	cargo.clear()
-	wheel_pose = g.target[2]
+	if not driving:
+		wheel_pose = g.target[2]
 	if not g.moving_job():
 		return
-	var local := wheel_pose.affine_inverse()
+	var host: Transform3D = g.target[2]
+	var local := host.affine_inverse()
 	for i in g.bay.size():
 		if g.bay[i]>=0:
 			cargo[i] = local*g.loads[i].transform
@@ -120,14 +130,14 @@ func render(g, dt: float) -> void:
 	for i in 4:
 		# An occupied seat and its moving platform share one local clock.
 		if i<2 and g.job==g.Job.HOME and g.home.seated[i]>0 and g.home.attach_rider(i):
+			tracks[i].clear()
 			continue
 		var pose: Transform3D = g.target[i]
 		if i==1:
 			pose.origin += offset
 		elif i==2 and driving:
 			pose = wheel_pose
-		var rate := 34.0 if i==1 and not g.seat[1] else 24.0
-		nodes[i].transform = nodes[i].transform.interpolate_with(pose,1-exp(-rate*dt))
+		tracks[i].advance(nodes[i],pose,dt,(i==1 and not g.seat[1]) or (i==2 and driving))
 	for i in cargo:
 		g.loads[i].transform = g.truck.transform*cargo[i]
 	if g.job==g.Job.MOVE and g.belted:

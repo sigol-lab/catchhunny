@@ -120,6 +120,7 @@ func btn(base: Node, s: String, x: int,y: int,w: int, fn: Callable) -> Button:
 	return b
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_tree().auto_accept_quit = false
 	font.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	add_child(sound)
@@ -856,6 +857,8 @@ func _physics_process(dt: float) -> void:
 	if closing:
 		return
 	link.poll()
+	if (not online or my!=0) and not previous_positions.is_empty():
+		clear_actors()
 	dashboard.advance(dt)
 	if test:
 		smoke(dt)
@@ -877,7 +880,44 @@ func _physics_process(dt: float) -> void:
 		var unit: Room = current(my)
 		motion[my] = cam.movement(stick,unit.seat[my] or (unit.field_job() and unit.site.fixed_view(my)))
 	if online:
+		if my == 0:
+			sample_actors(current(0))
 		simulate(dt)
+		for actor in previous_positions:
+			if is_instance_valid(actor) and actor.is_inside_tree() and actor.global_position.distance_squared_to(previous_positions[actor])>4.0:
+				actor.reset_physics_interpolation()
+
+# Only host physics bodies use engine interpolation. Guest playback and camera
+# transforms are already evaluated per frame. Release overrides on room change.
+var previous_positions := {}
+var tracked := [null,null,null,null,null,null]
+
+func clear_actors():
+	for actor in previous_positions:
+		if is_instance_valid(actor):
+			actor.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	previous_positions.clear()
+	tracked.fill(null)
+
+func sample_actors(unit: Room):
+	tracked[0] = unit.players[0]
+	tracked[1] = unit.players[1]
+	tracked[2] = unit.truck
+	tracked[3] = unit.sofa
+	for pn in 2:
+		tracked[4+pn] = unit.mounted_body(pn) if unit.seat[pn] else null
+	for actor in previous_positions.keys():
+		if not is_instance_valid(actor):
+			previous_positions.erase(actor)
+		elif actor not in tracked:
+			actor.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+			previous_positions.erase(actor)
+	for actor in tracked:
+		if is_instance_valid(actor) and actor.is_inside_tree():
+			if not previous_positions.has(actor):
+				actor.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+				actor.reset_physics_interpolation()
+			previous_positions[actor] = actor.global_position
 
 func button_names(text: String) -> String:
 	return binds.describe(text.replace("F를","좌클릭을").replace("F로","좌클릭으로"))
@@ -1004,7 +1044,7 @@ func _process(dt: float) -> void:
 	animate(dt)
 	album.react(self)
 	move_visuals(my)
-	minimap.update_map()
+	minimap.update_map(dt)
 	waybill.update()
 	var unit: Room = current(my)
 	sound.hear(unit)

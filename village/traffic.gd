@@ -396,14 +396,20 @@ func draw(s,dt: float):
 			if absf(error)<4.1:
 				at = fposmod(predicted+error*(1.-exp(-13.*dt)),path.length)
 		shown[i] = at
-		var pose := road_pose(s,i,at)
 		var b = s.contacts.users[i]
+		# Reuse the lane sample across render frames and while stopped.
+		# Contact offsets can change independently of lane distance.
+		if not car or model.get("lane_at",-1.0)!=at:
+			model.lane_at = at
+			model.lane_pose = road_pose(s,i,at)
+			model.bend = -path.direction(at).cross(path.direction(at+6.4)) if car else 0.0
+		var pose: Transform3D = model.lane_pose
 		var shift: Vector2 = b.offset
 		pose.origin += Vector3(shift.x,0,shift.y)
 		node.show()
 		node.transform = pose if car else pose.scaled_local(Vector3.ONE*Models.walker_scale(i-CARS))
 		if car:
-			var bend := -path.direction(at).cross(path.direction(at+6.4))
+			var bend: float = model.bend
 			art.running(g,model,at,pace[i],bend,pace[i]<Routes.cruise[i]*.69,t,night,gap<4900)
 			var tilt: Vector2 = b.lean.rotated(node.rotation.y)
 			model.cabin.rotation.z -= tilt.x*.105

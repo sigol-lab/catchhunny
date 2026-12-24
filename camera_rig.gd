@@ -82,7 +82,8 @@ func follow(game, dt: float) -> void:
 	var me: int = game.my
 	var rider: bool = game.seat[me]
 	var body: Node3D = game.players[me]
-	var aim := body.global_position + Vector3.UP*1.13
+	var anchor := body.get_global_transform_interpolated() if me==0 and dt<0.2 else body.global_transform
+	var aim := anchor.origin + Vector3.UP*1.13
 	var arm := distance
 	var angle := yaw
 	var tilt := pitch
@@ -95,13 +96,14 @@ func follow(game, dt: float) -> void:
 		aim.y += 0.28
 	elif rider:
 		var mount: Node3D = game.mounted_body(me)
-		aim = mount.global_position + Vector3.UP*1.23 - mount.basis.z*1.35
+		var pose := mount.get_global_transform_interpolated() if me==0 and dt<0.2 else mount.global_transform
+		aim = pose.origin + Vector3.UP*1.23 - pose.basis.z*1.35
 		if not seated:
 			relative_yaw = 0.0
-			vehicle_yaw = mount.rotation.y
+			vehicle_yaw = pose.basis.get_euler().y
 		if not looking and game.mounted_driver(me):
 			relative_yaw = lerp_angle(relative_yaw,0.0,1-exp(-3.5*dt))
-		vehicle_yaw = lerp_angle(vehicle_yaw,mount.rotation.y,1-exp(-8*dt))
+		vehicle_yaw = lerp_angle(vehicle_yaw,pose.basis.get_euler().y,1-exp(-8*dt))
 		angle = vehicle_yaw+relative_yaw
 		arm += 3.7
 		tilt = maxf(tilt,0.38)
@@ -111,7 +113,7 @@ func follow(game, dt: float) -> void:
 				arm += 2.42
 				tilt = maxf(tilt,0.91)
 				if mount.bucket:
-					aim = mount.global_position.lerp(mount.bucket.global_position,0.5)+Vector3.UP*0.4
+					aim = pose.origin.lerp(mount.bucket.global_position,0.5)+Vector3.UP*0.4
 				if mount.tool:
 					var target: Vector3 = mount.tool.contact+game.global_position
 					if mount.tool.platform:
@@ -119,23 +121,23 @@ func follow(game, dt: float) -> void:
 						tilt = maxf(pitch,0.386)
 						var platform: Vector3 = mount.bucket.global_position+Vector3.UP
 						if mount.rider==me:
-							aim = platform.lerp(mount.global_position,0.145)
+							aim = platform.lerp(pose.origin,0.145)
 							arm = maxf(distance,7.21)
 						else:
-							aim = mount.global_position.lerp(platform,0.57)
-							work_distance = maxf(0,platform.distance_to(mount.global_position)*0.6-2.4)
+							aim = pose.origin.lerp(platform,0.57)
+							work_distance = maxf(0,platform.distance_to(pose.origin)*0.6-2.4)
 						if game.job==game.Job.LIGHTS:
 							var bridge: bool = mount.kind==mount.LADDER
 							work_angle = 2.311 if bridge else -0.914
 							tilt = maxf(0.241,pitch-0.031)
 							work_distance = 0.0
 							arm = clampf(distance+1.586,6.808,10.147)
-							aim = mount.global_position.lerp(platform,0.83 if bridge else 0.86)
+							aim = pose.origin.lerp(platform,0.83 if bridge else 0.86)
 							aim.y = maxf(aim.y+0.933,5.63)
 					elif mount.tool.aim_mark:
 						work_angle = 0.34 if mount.kind==mount.MIXER else 0.0
-						aim = mount.global_position.lerp(target,0.564)+Vector3.UP*0.64
-						work_distance = maxf(0.0,target.distance_to(mount.global_position)-6.0)
+						aim = pose.origin.lerp(target,0.564)+Vector3.UP*0.64
+						work_distance = maxf(0.0,target.distance_to(pose.origin)-6.0)
 						if game.job in [game.Job.BRIGADE,game.Job.BRIGADE_B]:
 							work_distance = 5.436
 							aim.y = 1.841
@@ -144,7 +146,7 @@ func follow(game, dt: float) -> void:
 						tilt = maxf(pitch,0.574)
 						work_angle = 1.059
 						if mount.kind==mount.TIPPER:
-							aim = mount.global_position+Vector3.UP*1.31+mount.basis.z*1.0
+							aim = pose.origin+Vector3.UP*1.31+pose.basis.z*1.0
 	elif game.job==6:
 		var indoors := smoothstep(0.0,2.0,-aim.z)
 		tilt = maxf(tilt,lerpf(0.34,0.85,indoors))

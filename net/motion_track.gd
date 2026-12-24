@@ -1,0 +1,54 @@
+extends RefCounted
+## Average the last packet period by duration, not render frame count.
+## No extrapolation through walls when the connection stalls.
+var samples := []
+var span := 0.0
+var last := Transform3D.IDENTITY
+var mode := false
+
+func clear():
+	samples.clear()
+	span = 0.0
+
+func advance(body: Node3D, goal: Transform3D, dt: float, predicted := false):
+	if dt <= 0.0:
+		return
+	if mode!=predicted:
+		clear()
+		mode = predicted
+	var period := 1.0/60.0 if predicted else 1.0/30.0
+	var current := body.transform
+	if current.origin.distance_squared_to(goal.origin)>16.0 or dt>=0.2:
+		clear()
+		body.transform = goal
+		return
+	if samples.is_empty():
+		samples.append([current,period])
+		span = period
+		last = current
+	if goal == last:
+		if current == goal and samples.size()==1:
+			samples[0][1] = period
+			span = period
+			return
+		samples.back()[1] += dt
+	else:
+		samples.append([goal,dt])
+		last = goal
+	span += dt
+	while samples.size()>1 and span-samples[0][1]>=period-0.0000001:
+		span -= samples.pop_front()[1]
+	if span>period:
+		samples[0][1] -= span-period
+		span = period
+	var mean: Transform3D = samples[0][0]
+	var duration: float = samples[0][1]
+	for i in range(1,samples.size()):
+		duration += samples[i][1]
+		mean = mean.interpolate_with(samples[i][0],samples[i][1]/duration)
+	# Absorb small corrections while keeping the local controls responsive.
+	var next := current.interpolate_with(mean,1.0-exp(-(48.0 if predicted else 38.0)*dt))
+	if samples.size()==1 and next.origin.distance_squared_to(goal.origin)<0.00000001 and next.basis.is_equal_approx(goal.basis):
+		next = goal
+	if current != next:
+		body.transform = next

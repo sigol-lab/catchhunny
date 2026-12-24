@@ -32,6 +32,7 @@ var lateral := 0.0
 var surge := 0.0
 var sway_clock := 0.0
 var tow_pos := Vector3.ZERO
+var playback := preload("res://net/motion_track.gd").new()
 var target_pose: Transform3D
 var body_roll := 0.0
 var bounce := 0.0
@@ -543,9 +544,10 @@ func update_gear():
 
 func animate(dt: float):
 	if site.game.guest_view and not initial:
-		var ratio := 1.0-exp(-dt*28)
-		transform = transform.interpolate_with(target_pose,ratio)
-		update_gear()
+		var before := transform
+		playback.advance(self,target_pose,dt)
+		if transform != before:
+			update_gear()
 	if kind==TRACTOR and attached:
 		trail.transform = site.game.road_pose(Transform3D(Basis(Vector3.UP,trailer_yaw),trailer_center()),1.02)
 	controls_cab.animate(dt,pilot>=0,light,site.game.horn if pilot>=0 else 0.0)
@@ -600,6 +602,7 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool):
 	var next := road_pose(Transform3D(Basis(Vector3.UP,f[k+2]),pos))
 	initial = snap or position.distance_to(next.origin)>4.0
 	if initial:
+		playback.clear()
 		transform = next
 	target_pose = next
 	var last := speed

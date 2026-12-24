@@ -206,11 +206,15 @@ func running(g,car: Dictionary,meters: float,velocity: float,bend: float,brake: 
 		n.visible = near
 		if near:
 			n.rotation.x = fmod(meters/.345,TAU)
-	car.lights[0].material_override = g.lens("ffe7a2",1.9) if night else g.paint("ffeecd")
-	car.lights[1].material_override = g.lens("fe4732",2.1 if brake else .47) if brake or night else g.paint("d35948")
-	for j in 2:
-		var active := bend*(2*j-1)>.122 and fposmod(t,.83)<.422
-		car.lights[j+2].material_override = g.lens("ffae28",1.72) if active else g.paint("e5953f")
+	var blink := (1 if bend>0 else -1) if absf(bend)>.122 and fposmod(t,.83)<.422 else 0
+	var state := (4 if night else 0)+(8 if brake else 0)+blink
+	if car.get("lamp_state",99)!=state:
+		car.lamp_state = state
+		car.lights[0].material_override = g.lens("ffe7a2",1.9) if night else g.paint("ffeecd")
+		car.lights[1].material_override = g.lens("fe4732",2.1 if brake else .47) if brake or night else g.paint("d35948")
+		for j in 2:
+			var active := blink==2*j-1
+			car.lights[j+2].material_override = g.lens("ffae28",1.72) if active else g.paint("e5953f")
 	if night and near and not car.beam:
 		var spot := SpotLight3D.new()
 		spot.light_color = Color("ffe1a4")
