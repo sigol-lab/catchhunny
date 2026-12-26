@@ -194,17 +194,46 @@ static func clean(raw: Variant) -> Dictionary:
 	var max_fields := limits(wings,int(raw.rev))
 	var rows := []
 	for entry in raw.rows:
-		if not entry is Array or entry.size()!=WIDTH:
-			return {}
-		var row := []
-		for i in WIDTH:
-			if not number(entry[i],-max_fields[i] if i in [X,Z] else 0,max_fields[i]):
-				return {}
-			row.append(int(entry[i]))
-		if row[ID]!=rows.size()+1 or (row[OUT] and not inside(wings,footprint(row))):
-			return {}
+		var row := checked_row(entry,max_fields,wings)
+		if row.is_empty() or row[ID]!=rows.size()+1: return {}
 		rows.append(row)
 	return {"v":1,"rev":int(raw.rev),"rows":rows,"night":raw.night,"wings":wings}
+
+# Use the saved plot's validation for both full snapshots and changed rows.
+static func checked_row(entry: Variant,max_fields: Array,wings: int) -> Array:
+	if not entry is Array or entry.size()!=WIDTH: return []
+	var row := []
+	for i in WIDTH:
+		if not number(entry[i],-max_fields[i] if i in [X,Z] else 0,max_fields[i]):
+			return []
+		row.append(int(entry[i]))
+	if row[ID]<1 or (row[OUT] and not inside(wings,footprint(row))): return []
+	return row
+
+# An edit always touches one plot revision. Moving a table may move several
+# objects. Validate the entire revision before replacing any visible rows.
+static func patched(plot: Dictionary,d: Dictionary) -> Dictionary:
+	var rev: int = plot.rev+1
+	if not d.has_all(["rev","wings","night","total","rows"]) or not number(d.rev,rev,rev) or not number(d.wings,0,NORTH|EAST) or not d.night is bool:
+		return {}
+	var wings := int(d.wings)
+	var n: int = plot.rows.size()
+	if (wings & plot.wings)!=plot.wings or not number(d.total,n,mini(n+1,capacity(wings))) or not d.rows is Array or d.rows.size()>d.total:
+		return {}
+	var rows: Array = plot.rows.duplicate()
+	var max_fields := limits(wings,rev)
+	for entry in d.rows:
+		var row := checked_row(entry,max_fields,wings)
+		if row.is_empty() or row[REV]!=rev: return {}
+		var uid: int = row[ID]
+		if uid==n+1 and rows.size()==n:
+			rows.append(row)
+		elif uid>n or rows[uid-1][REV]==rev or rows[uid-1][KIND]!=row[KIND]:
+			return {}
+		else:
+			rows[uid-1] = row
+	if rows.size()!=d.total or (d.rows.is_empty() and wings==plot.wings and d.night==plot.night): return {}
+	return {"v":1,"rev":rev,"wings":wings,"night":d.night,"rows":rows}
 
 static func number(n: Variant,lo: int,hi: int) -> bool:
 	return (n is int or n is float) and n>=lo and n<=hi and n==int(n)

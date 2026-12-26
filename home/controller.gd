@@ -21,6 +21,7 @@ func display(image: Image):
 		space.show_photo(image)
 
 func reset() -> void:
+	begin_session()
 	layout = Layout.initial()
 	editor = Layout.new()
 	seated = [-1,-1]
@@ -66,28 +67,85 @@ func enter(g) -> void:
 		g.players[p].rotation.y = PI
 	transmit()
 
-func transmit() -> void:
-	if game.online and game.my==0 and (game.job==HOME or game.book.data.has("plot")):
-		var packet := JSON.stringify({"type":"home","plot":layout}).to_utf8_buffer()
-		game.link.send("W",packet)
+# Negotiate on the reliable room stream. Older peers keep receiving full
+# snapshots. A fresh connection never inherits a previous peer's cursor.
+var compact := false
+var received := -1
+var awaiting_full := false
+var next_reload := 0
+var reload_requested := false
+
+func begin_session():
+	compact = false
+	received = -1
+	awaiting_full = false
+	next_reload = 0
+	reload_requested = false
+
+func control(action: String) -> bool:
+	if action=="home/updates":
+		compact = true
+		return true
+	if action=="home/refresh":
+		compact = false
+		reload_requested = true
+		serve_reload(Time.get_ticks_msec())
+		return true
+	return false
+
+func serve_reload(now: int):
+	if not reload_requested or not game.online or now<next_reload: return
+	reload_requested = false
+	next_reload = now+750
+	transmit()
+
+func transmit(edit:=false) -> void:
+	if not game.online or game.my!=0 or (game.job!=HOME and not game.book.data.has("plot")): return
+	var d := {"type":"home","plot":layout,"updates":1}
+	if edit and compact and layout.rev%32!=0:
+		var rows := []
+		for r in layout.rows:
+			if r[Layout.REV]==layout.rev: rows.append(r)
+		d = {"type":"home_update","wings":layout.wings,"night":layout.night,
+			"rev":layout.rev,"total":layout.rows.size(),"rows":rows}
+	if d.type=="home": reload_requested = false
+	game.link.send("W",JSON.stringify(d).to_utf8_buffer())
 
 func receive(payload: PackedByteArray) -> void:
-	if payload.size()>40000:
+	if payload.size()<=40000:
+		read_packet(JSON.parse_string(payload.get_string_from_utf8()))
+
+func read_packet(d: Variant) -> void:
+	if not d is Dictionary or not d.has("type"): return
+	if d.type=="reply":
+		if d.has_all(["ok","text"]) and d.ok is bool and d.text is String and d.text.length()<90:
+			replied.emit(d.text,d.ok)
 		return
-	var d = JSON.parse_string(payload.get_string_from_utf8())
-	if not d is Dictionary or not d.has("type"):
-		return
+	var incoming := {}
 	if d.type=="home" and d.has("plot"):
-		var incoming := Layout.clean(d.plot)
+		incoming = Layout.clean(d.plot)
+		if incoming.is_empty() or incoming.rev<received: return
+		if d.get("updates")==1 and game and game.my==1 and game.online and (not compact or awaiting_full):
+			game.link.send("A","home/updates".to_ascii_buffer())
+			compact = true
+		awaiting_full = false
+		if incoming.rev==received: return
+	elif d.type=="home_update":
+		if not compact or awaiting_full: return
+		if Layout.number(d.get("rev"),0,received): return
+		incoming = Layout.patched(layout,d)
 		if incoming.is_empty():
+			awaiting_full = true
+			game.link.send("A","home/refresh".to_ascii_buffer())
 			return
-		layout = incoming
-		refresh_equipment()
-		if space and space.visible:
-			space.apply(layout)
-		changed.emit()
-	elif d.type=="reply" and d.has_all(["ok","text"]) and d.ok is bool and d.text is String and d.text.length()<90:
-		replied.emit(d.text,d.ok)
+	else:
+		return
+	layout = incoming
+	received = layout.rev
+	refresh_equipment()
+	if space and space.visible:
+		space.apply(layout)
+	changed.emit()
 
 func issue(p: int,key: String) -> void:
 	var before: int = layout.rev
@@ -100,7 +158,7 @@ func issue(p: int,key: String) -> void:
 		space.apply(layout)
 		if game.book.data.cash!=funds:
 			game.sync_book()
-		transmit()
+		transmit(true)
 		changed.emit()
 	if p==0:
 		replied.emit(message,ok)

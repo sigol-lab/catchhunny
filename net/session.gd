@@ -296,6 +296,7 @@ func _exit_tree() -> void:
 	link.close()
 
 func start_play():
+	home.begin_session()
 	tool_transition.clear()
 	online = true
 	last_frame = Time.get_ticks_msec()
@@ -402,12 +403,14 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 					last_move = Time.get_ticks_msec()
 		"A":
 			if my == 0 and online:
+				var action := body.get_string_from_ascii()
+				if home.control(action): return
 				var now := Time.get_ticks_msec()
 				allowance = minf(8,allowance+(now-last_action)*0.018)
 				last_action = now
 				if allowance>=1.0:
 					allowance -= 1.0
-					decide(1,body.get_string_from_ascii())
+					decide(1,action)
 		"F":
 			if my == 1 and online and body.size()>=224:
 				var ack := body.decode_u32(0)
@@ -451,7 +454,7 @@ func sync_book(recent_only:=0) -> void:
 		roster.second.decorate()
 	if my==0:
 		shifts.refresh(self)
-	if job==Job.HOME and home.space:
+	if job==Job.HOME and home.space and home.space.mint!=(1 in book.data.owned):
 		home.space.apply(home.layout)
 	book_changed.emit()
 	if online and my==0:
@@ -532,7 +535,7 @@ func receive_book(payload: PackedByteArray) -> void:
 		decorate()
 		if roster.second:
 			roster.second.decorate()
-		if job==Job.HOME and home.space:
+		if job==Job.HOME and home.space and home.space.mint!=(1 in book.data.owned):
 			home.space.apply(home.layout)
 	if first or recent or d.last:
 		book_changed.emit()
@@ -575,7 +578,7 @@ func receive_world(body: PackedByteArray) -> void:
 		if d is Dictionary and d.get("type") in ["town","tile","v_note","vehicle_colors"]:
 			village.receive(self,d)
 			return
-	home.receive(body)
+		if body.size()<=40000: home.read_packet(d)
 
 func request(key: String) -> void:
 	if not online:
@@ -1042,6 +1045,7 @@ func simulate(dt: float) -> void:
 	var now := Time.get_ticks_msec()
 	if my == 0:
 		next_history(now)
+		if home.reload_requested: home.serve_reload(now)
 		if now-last_move>450:
 			motion[1] = Vector2.ZERO
 			acting[1] = false

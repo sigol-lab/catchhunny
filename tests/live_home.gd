@@ -95,6 +95,10 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				change(10)
 		10:
 			if g.job==6 and g.home.layout.rev==5 and g.home.space.pieces.has(uid+1) and g.book.data.cash==480:
+				if not g.home.compact:
+					print("FAIL no incremental home updates on peer ",p)
+					g.get_tree().quit(1)
+					return false
 				print("Expansion confirmed on peer ",p," rev ",g.home.layout.rev," cash ",g.book.data.cash)
 				change(16)
 		16:

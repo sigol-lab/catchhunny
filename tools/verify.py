@@ -76,6 +76,8 @@ SUITE = {
     "rounds": (),
     "shifts": (),
     "home": (),
+    "home_sync": (),
+    "home_limit": (),
     "collection": (),
     "props": (),
     "tabletop": (),
