@@ -31,6 +31,14 @@ var grade_pose := Transform3D.IDENTITY
 var cached_ground := false
 var pending_bind := false
 var blocked := false
+# A winch is a tensile force between two road bodies. Do not confuse
+# it with a rigid load or disable driving the car at the other end.
+var tow_id := -1
+var tow_owner := -1
+var tow_rear := false
+var tow_turn := 0.
+var strain := 0.
+var overload := 0.
 
 func mass(r) -> float:
 	return KG[r.kind]+load_kg+float(int(r.pilot>=0)+int(r.rider>=0))*70.
@@ -43,7 +51,7 @@ func roof(r) -> float:
 	return maxf(1.66,r.spec[6]+1.64)
 
 func engaged() -> bool:
-	return mode!=ROAD or load_id>=0
+	return mode!=ROAD or load_id>=0 or tow_id>=0 or tow_owner>=0
 
 func supported() -> bool:
 	return mode in [FORKS,HOOK,BED]
@@ -58,7 +66,7 @@ func load_body(r):
 	return r.site.rigs[load_id] if valid(r,load_id) else null
 
 func can_lift(r,other,limit: float) -> bool:
-	return other!=r and other.site==r.site and other.available and other.visible and other.kind!=V.BOAT and not engaged() and r.snare<0 and not r.pinned and not other.pinned and other.snare<0 and not other.operating and not other.attached and other.pusher<0 and absf(other.speed)<1.75 and not other.dynamics.engaged() and other.dynamics.lockout<=0. and other.dynamics.mass(other)<=limit and not (other.tool and other.tool.raised())
+	return other!=r and other.site==r.site and other.available and other.visible and other.kind!=V.BOAT and not engaged() and r.snare<0 and not r.pinned and not other.pinned and not other.controls_cab.raised and other.snare<0 and not other.operating and not other.attached and other.pusher<0 and absf(other.speed)<1.75 and not other.dynamics.engaged() and other.dynamics.lockout<=0. and other.dynamics.mass(other)<=limit and not (other.tool and other.tool.raised())
 
 func anchor(carrier,kind: int) -> Transform3D:
 	return Space.pose(carrier.site,carrier.bucket if kind==HOOK else carrier.plate).orthonormalized()
@@ -480,7 +488,7 @@ func grip_break(r,dt: float) -> Vector3:
 			kick = kick.move_toward(Vector3.ZERO,dt*(.025+kick.length()*.19))
 			return kick
 	if not kick.is_zero_approx():
-		kick = kick.move_toward(Vector3.ZERO,dt*(12. if r.brake or r.controls_cab.locked() else 5.6))
+		kick = kick.move_toward(Vector3.ZERO,dt*(12. if r.brake or r.controls_cab.locked() else 2.8 if tow_owner>=0 else 5.6))
 	return kick
 
 func collide(r,other,normal: Vector3,point: Vector3) -> float:

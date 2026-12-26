@@ -22,7 +22,7 @@ class Invitations(unittest.TestCase):
 
     def test_old_room_reports_version(self):
         for machine in (Invite(os.urandom(12), RELAYS[0]), Invite(os.urandom(12), ip="127.0.0.1")):
-            for previous in (0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0):
+            for previous in (0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0):
                 with patch("net.room.HOST", previous), patch("net.room.DIRECT", previous+15):
                     legacy = machine.code()
                 with self.assertRaisesRegex(RoomError, "version"):

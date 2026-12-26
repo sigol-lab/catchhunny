@@ -431,6 +431,7 @@ func payloads():
 func tick_rigs(dt: float):
 	payloads()
 	var active := false
+	var pulling := false
 	for r in rigs:
 		if not r.available: continue
 		if r.dynamics.mode!=r.dynamics.ROAD:
@@ -438,6 +439,12 @@ func tick_rigs(dt: float):
 			continue
 		r.tick(dt)
 		active = active or r.dynamics.load_id>=0
+		pulling = pulling or r.dynamics.tow_id>=0
+	# Resolve after both vehicles have steered. A cable can pull between
+	# road bodies, never through a building or around an invisible corner.
+	if pulling:
+		for r in rigs:
+			if r.dynamics.tow_id>=0: Rig.Winch.solve(r,dt)
 	# The carrier must finish steering and hydraulics before its load.
 	if active:
 		for r in rigs:
@@ -463,11 +470,16 @@ func progress(count: int,overall: int):
 	game.work_done = count
 
 func animate(dt: float):
+	var cable := false
 	for r in rigs:
 		if r.available:
 			r.animate(dt)
-	if game.guest_view:
-		follow_cargo()
+			cable = cable or r.dynamics.tow_id>=0
+	# Both ends must have consumed the current rendered pose first.
+	if cable:
+		for r in rigs:
+			if r.dynamics.tow_id>=0: r.draw_cable()
+	if game.guest_view: follow_cargo()
 	for k in 2:
 		poles[k].visible = flags[k].is_finite()
 		if flags[k].is_finite():
@@ -594,6 +606,8 @@ func unpack(f: PackedFloat32Array):
 				rigs[r.dynamics.owner_id].dynamics.load_id = r.machine_id
 			else:
 				r.dynamics.restore_binding(r)
+		elif r.dynamics.tow_id>=0:
+			Rig.Winch.restore(r)
 	link_crew()
 	restore_extra(f,k)
 	snap = false

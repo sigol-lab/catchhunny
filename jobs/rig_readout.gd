@@ -4,6 +4,7 @@ extends RefCounted
 const V = preload("res://jobs/vehicle_art.gd")
 const Field = preload("res://jobs/field.gd")
 const D = preload("res://jobs/chassis.gd")
+const Winch = preload("res://jobs/winch.gd")
 enum { NORMAL, READY, CAUTION }
 const LOW := [V.DIGGER,V.LOADER,V.LOGGER,V.DOZER,V.AUGER]
 
@@ -57,6 +58,16 @@ static func status(r,pn: int,bindings) -> Dictionary:
 		if not transport: return {}
 		var ground: float = r.site.game.floor_at(r.position)
 		return card(V.NAMES[transport.kind]+" 운반 중","지면에서  %.1f m"%maxf(0.,r.position.y-ground))
+	if dyn.tow_id>=0 or dyn.tow_owner>=0:
+		var tug = r if dyn.tow_id>=0 else Winch.truck(r)
+		if tug:
+			var car = Winch.other(tug)
+			var load: float = tug.dynamics.strain
+			var line: String = "윈치  %.1f m"%tug.reach if r==tug else "견인 중"
+			var stress := "장력  %d%%"%roundi(load*100)
+			if load>.82: return card("줄 끊김 주의",stress,load,CAUTION)
+			if car and Winch.resistance(car): return card(line,"견인 차량 제동 중",load,CAUTION)
+			return card(line,stress if load>.025 else "줄 느슨함",load,READY)
 	if dyn.blocked: return card("장비가 닿았어요","반대 방향으로 조작",-1.,CAUTION)
 	if r.kind in [V.FORK,V.CRANE]: return lift(r)
 	if r.kind==V.TIPPER and (r.operating or dyn.load_id>=0):
@@ -72,7 +83,16 @@ static func status(r,pn: int,bindings) -> Dictionary:
 		var tip = r.tool.tip_position() if r.tool else r.bucket.global_position-r.site.global_position
 		var h: float = tip.y-r.site.game.floor_at(tip)
 		return card(name+"  %+.2f m"%h,"회전  %+.0f°"%rad_to_deg(r.yaw_arm) if r.kind==V.DIGGER else "기울기  %+.0f°"%rad_to_deg(r.tilt))
-	if r.kind==V.TOW: return card("윈치  %.1f m"%r.reach,"연결됨" if r.snare>=0 else "데크 내림",r.reach/11.5)
+	if r.kind==V.TOW:
+		var line := "연결됨" if r.snare>=0 else "데크 내림"
+		if Winch.available(r):
+			var targets := Winch.candidate(r)
+			if not targets: targets = Winch.candidate(r,INF)
+			if targets:
+				var kg: float = targets[0].dynamics.mass(targets[0])
+				if kg>Winch.MAX_KG: return card("견인 하중 초과","%.2f / 7.60 t"%(kg*.001),1.,CAUTION)
+				return card("차량 연결 가능","뒤 고리" if targets[1] else "앞 고리",r.reach/Winch.MAX_LEN,READY)
+		return card("윈치  %.1f m"%r.reach,line,r.reach/Winch.MAX_LEN)
 	if r.kind in [V.FIRE,V.MIXER]:
 		return card("물탱크" if r.kind==V.FIRE else "드럼","잔량  %d%%"%roundi(100*r.sway.x),r.sway.x,CAUTION if r.sway.x<.15 else NORMAL)
 	return {}

@@ -139,7 +139,22 @@ func start():
 	town = g.site
 	rig = town.rigs[2]
 	cab = rig.controls_cab
-	check(absf(cab.fuel-76.88)<0.001,"fuel on re-enter")
+	check(absf(cab.fuel-76.88)<0.001,"fuel on re-enter "+str(cab.fuel))
+	var balance: int = g.book.data.cash
+	var count: int = g.book.data.rows.size()
+	var expected := 76.88
+	for j in 3:
+		cab.advance(3.67,.63)
+		expected -= 3.67*.63*Fuel.RATE
+		g.configure_work(g.Job.HOME,false)
+		g.configure_work(g.Job.VILLAGE,false)
+		town = g.site
+		rig = town.rigs[2]
+		cab = rig.controls_cab
+		check(absf(cab.fuel-expected)<.000001,"exact fuel after visit "+str([j,expected,cab.fuel]))
+	check(g.book.data.cash==balance and g.book.data.rows.size()==count,"parking is free")
+	print("Three home returns ",cab.fuel," expected ",expected)
+
 	town.bring_out(0,V.DIGGER)
 	rig = town.rigs[8]
 	rig.controls_cab.advance(5,35)

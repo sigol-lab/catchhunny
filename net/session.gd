@@ -246,8 +246,8 @@ func open_room(is_host: bool, text: String) -> void:
 			street_test = true
 			break
 	legacy_test = "--smoke" in args and not street_test
-	if ("--scenario=machines" in args or "--scenario=lift" in args) and "--smoke" in args:
-		start = Job.TEST_YARD if "--scenario=lift" in args else Job.MACHINES
+	if ("--scenario=machines" in args or "--scenario=lift" in args or "--scenario=winch" in args) and "--smoke" in args:
+		start = Job.MACHINES if "--scenario=machines" in args else Job.TEST_YARD
 		practice = false
 	if street_test:
 		practice = false
@@ -292,6 +292,7 @@ func _exit_tree() -> void:
 	link.close()
 
 func start_play():
+	tool_transition.clear()
 	online = true
 	last_frame = Time.get_ticks_msec()
 	last_move = last_frame
@@ -585,7 +586,7 @@ func request(key: String) -> void:
 # Bind toggles to what the guest actually saw. Retried pickup and boarding
 # requests must never release cargo or eject an already seated player.
 func intent(key: String) -> String:
-	if key not in ["grab","offhand","ride","strap","pull","punch"]: return key
+	if key not in ["grab","offhand","ride","strap","pull","punch","recover"]: return key
 	var unit = current(1)
 	# Duplicate Q on high latency must not switch the forklift back into
 	# drive. Bind the request to this machine and the mode actually seen.
@@ -595,8 +596,16 @@ func intent(key: String) -> String:
 		if rig:
 			var bits := int(rig.operating)+2*int(rig.open)+4*int(rig.attached)+8*int(rig.blade_down)+16*int(rig.magnetic)+32*int(rig.brake)
 			if key=="ride": bits = 0
+			# A delayed G that meant "unhook" must not smash a window, and
+			# a delayed R must not move the unhooked car. Include both ends
+			# for a cable or a rigid attachment. No position/angle quantisation
+			# here: normal motion must never invalidate a lever input.
+			var state = rig.dynamics
+			bits |= (state.mode<<6)|((state.owner_id+1)<<9)
+			if key!="ride":
+				bits |= ((state.load_id+1)<<14)|((state.tow_id+1)<<19)|((state.tow_owner+1)<<24)|((rig.snare+1)<<29)
 			return "intent/%s/%d/%d/%d/%d/%d/%d/%d"%[key,unit.job,unit.round_id,int(unit.on_road(1)),rig.machine_id,rig.kind,rig.pilot,bits]
-	if key in ["strap","pull","punch"]: return key
+	if key in ["strap","pull","punch","recover"]: return key
 	if key in ["grab","ride"] and (not unit.moving_job() or unit.on_road(1)):
 		# A duplicate grab from a guest must not immediately drop a parcel.
 		# Bind only that worker's observed grips. A partner doing unrelated
@@ -696,13 +705,43 @@ func drive_speed(previous: float, control: Vector2, dt: float, inertia: float, f
 		factor = clock.grip()
 	return super.drive_speed(previous,control,dt*factor,inertia,fast)
 
+# Ordered guest commands can arrive together before the guest has seen
+# Q take effect. Accept one follow-up on exactly the same newly deployed
+# tool. Closing a tool must never turn a delayed G into a broken window.
+var tool_transition := {}
+
+func matches_transition(key: String,action: String,expected: String) -> bool:
+	if tool_transition.is_empty() or action not in ["grab","punch"]: return false
+	if Time.get_ticks_msec()>tool_transition.expires: return false
+	var unit = current(1)
+	if not unit.seat[1] or unit.mounted_body(1).get_instance_id()!=tool_transition.id: return false
+	if action=="punch" and unit.mounted_body(1).kind not in [Field.Rig.DIGGER,Field.Rig.CRANE,Field.Rig.TOW,Field.Rig.LOGGER,Field.Rig.AUGER,Field.Rig.REFUSE]: return false
+	var prefix := "intent/"+action+"/"
+	return key==tool_transition.before.replace("intent/strap/",prefix) and expected==tool_transition.after.replace("intent/strap/",prefix)
+
 func decide(i: int,key: String) -> void:
 	if key.begins_with("intent/"):
 		var action := key.get_slice("/",1)
-		if i!=1 or action not in ["ride","grab","offhand","strap","pull","punch"] or key!=intent(action): return
+		if i!=1 or action not in ["ride","grab","offhand","strap","pull","punch","recover"]: return
+		var expected := intent(action)
+		if key!=expected and not matches_transition(key,action,expected): return
+		tool_transition.clear()
+		if action=="strap":
+			var unit = current(i)
+			var r = unit.mounted_body(i)
+			var deploying: bool = r is Field.Rig and r.pilot==i and not r.operating
+			apply_action(i,action)
+			if deploying and is_instance_valid(r) and r.operating and r.pilot==i:
+				tool_transition = {"before":key,"after":intent(action),"id":r.get_instance_id(),"expires":Time.get_ticks_msec()+900}
+			return
 		key = action
 		# Explicitly observed grips may be released immediately.
 		if action=="grab": current(i).grip_wait = 0.
+	elif i==1:
+		tool_transition.clear()
+	apply_action(i,key)
+
+func apply_action(i: int,key: String) -> void:
 	if key=="offhand":
 		var room = current(i)
 		if room.moving_job() and not room.on_road(i) and not room.seat[i] and not with_pet(i) and not room.playtime.kind[i] and not room.finished:

@@ -320,6 +320,8 @@ func activate(g) -> void:
 	# A restored room starts stationary. Keep grips, straps, seats and the
 	# surface of each object, without replaying stale input across sessions.
 	g.guest_view = false
+	if g.my==0 and g.street():
+		g.controls_cab.Fuel.restore_unit(g)
 	g.target.clear()
 	g.votes = [-1,-1]
 	g.speed = 0.0

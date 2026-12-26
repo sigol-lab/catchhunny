@@ -28,7 +28,18 @@ func report(kind: String,data: PackedByteArray):
 		return
 	queue.append([frames+lag+(sequence*5%7-3),kind,data,frames])
 
-func run_case(delay: int):
+func pump_network():
+	for item in queue.duplicate():
+		if item[0]>frames: continue
+		queue.erase(item)
+		if item[1]=="M": g.on_packet("M",item[2])
+		elif item[3]>last_frame: # QUIC sequence filter for each channel
+			peer.on_packet("F",item[2])
+			last_frame = item[3]
+	while not commands.is_empty() and commands[0][0]<=frames:
+		g.on_packet("A",commands.pop_front()[1].to_ascii_buffer())
+
+func reset_network(delay: int):
 	lag = delay
 	frames = 0
 	sequence = 0
@@ -39,6 +50,9 @@ func run_case(delay: int):
 	rejoined = false
 	queue.clear()
 	commands.clear()
+
+func run_case(delay: int):
+	reset_network(delay)
 	var first := Pilot.new()
 	var second := Pilot.new()
 	g.configure_work(g.Job.TEST_YARD,false)
@@ -51,15 +65,7 @@ func run_case(delay: int):
 	for tick in 2800:
 		frames += 1
 		await physics_frame
-		for item in queue.duplicate():
-			if item[0]>frames: continue
-			queue.erase(item)
-			if item[1]=="M": g.on_packet("M",item[2])
-			elif item[3]>last_frame: # QUIC sequence filter for each channel
-				peer.on_packet("F",item[2])
-				last_frame = item[3]
-		while not commands.is_empty() and commands[0][0]<=frames:
-			g.on_packet("A",commands.pop_front()[1].to_ascii_buffer())
+		pump_network()
 		var done0 := first.step(g,0,DT,send_host)
 		var done1 := false
 		if not peer.target.is_empty():

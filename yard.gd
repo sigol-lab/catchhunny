@@ -129,6 +129,7 @@ func open_practice(id:=Job.VILLAGE,layout:=0):
 		album.announce("사진을 저장한 뒤 장소를 바꿔 주세요")
 		return
 	closing = true
+	sound.stop_all()
 	get_tree().set_meta("practice_job",id)
 	get_tree().set_meta("practice_layout",layout)
 	get_tree().call_deferred("reload_current_scene")
@@ -1204,6 +1205,13 @@ func smoke(dt: float) -> void:
 			pilot = load("res://tests/live_pool.gd").new()
 		if pilot.step(self,my,dt,request):
 			print("PASS 2PC simultaneous desk orders, one ledger, guest excavator and host ladder")
+			get_tree().quit(0)
+		return
+	if "--scenario=winch" in args:
+		if not pilot:
+			pilot = load("res://tests/live_winch.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC rear cable, guest winch, neutral car, joint drive, manual release and exit")
 			get_tree().quit(0)
 		return
 	if "--scenario=lift" in args:

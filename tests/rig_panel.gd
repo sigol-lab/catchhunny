@@ -191,6 +191,8 @@ func start():
 	await lift()
 	await obstruction()
 	await limits()
+	g.sound.stop_all()
+	if DisplayServer.get_name()!="headless": OS.delay_msec(160)
 	g.started = false
 	g.online = false
 	if not errors: print("PASS alignment and overload limits, paired exit feedback, bound key, route, map, thin-wall indicator, ladder and instruments")

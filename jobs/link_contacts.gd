@@ -5,6 +5,9 @@ const V = preload("res://jobs/vehicle_art.gd")
 const Road = preload("res://village/road_body.gd")
 const TOOL_LAYER := 1 << 17
 var guard: StaticBody3D
+# Once clipped, the eye is part of the bumper. A second collision volume
+# there would push the car away from the cable on every solver step.
+var docked: Node3D
 var links := []
 var query := PhysicsShapeQueryParameters3D.new()
 var touched := {}
@@ -111,7 +114,7 @@ func sync_guard():
 	var local := guard.global_transform.affine_inverse()
 	for part in links:
 		var volume: CollisionShape3D = part[4]
-		volume.disabled = not part[0].visible
+		volume.disabled = not part[0].visible or part[0]==docked
 		volume.transform = local*pose(part)
 
 func pose(part: Array) -> Transform3D:
@@ -138,7 +141,7 @@ func resolve(r,dt: float):
 	touched.clear()
 	var space: PhysicsDirectSpaceState3D = r.get_world_3d().direct_space_state
 	for part in links:
-		if not part[0].visible: continue
+		if not part[0].visible or part[0]==docked: continue
 		var before: Transform3D = part[3]
 		var after := pose(part)
 		var delta := after.origin-before.origin
@@ -215,7 +218,7 @@ func hits_wall(r) -> bool:
 	var space: PhysicsDirectSpaceState3D = r.get_world_3d().direct_space_state
 	obstacle.collision_mask = 1
 	for part in links:
-		if not part[0].visible: continue
+		if not part[0].visible or part[0]==docked: continue
 		var before: Transform3D = part[3]
 		var after := pose(part)
 		var distance := before.origin.distance_to(after.origin)

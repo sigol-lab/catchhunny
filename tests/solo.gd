@@ -11,6 +11,7 @@ func stage(id: int):
 	check(g.book.data.cash==100000 and g.book.data.rows.is_empty(),"new balance")
 
 func reset(id: int):
+	g.sound.stop_all()
 	g.free()
 	g = Game.new()
 	await stage(id)

@@ -5,6 +5,9 @@ const Space = preload("res://jobs/space.gd")
 ## One independent vehicle per body. Pilot, rider and trolley pusher are crew
 ## roles, never peer IDs. All collisions and tool contacts run on the host.
 const SIZE := 14
+const Winch = preload("res://jobs/winch.gd")
+const TowLine = preload("res://jobs/tow_line.gd")
+var cable: TowLine
 const Attachment = preload("res://jobs/attachment.gd")
 var dynamics := preload("res://jobs/chassis.gd").new()
 var contacts := preload("res://jobs/link_contacts.gd").new()
@@ -233,6 +236,9 @@ func leave(pn: int):
 		rider = -1
 
 func recover() -> void:
+	if dynamics.tow_id>=0 or dynamics.tow_owner>=0:
+		Winch.release(self)
+		return
 	if dynamics.supported() or dynamics.mode==dynamics.AIR: return
 	if absf(speed)>0.9 and not pinned:
 		return
@@ -286,6 +292,14 @@ func steer_clear() -> bool:
 	return false
 
 func action(pn: int,key: String) -> bool:
+	if dynamics.tow_id>=0:
+		if key=="punch":
+			Winch.release(self)
+			return true
+		if key=="grab": return true
+	elif dynamics.tow_owner>=0 and key in ["strap","grab","punch"] and (kind in [TOW,CRANE,FORK,DIGGER,TRACTOR] or kind>=LADDER):
+		# Prevent deployment of a second powered tool during a tow.
+		return true
 	if key=="recover":
 		if dynamics.supported(): return site.escape_load(pn,self)
 		recover()
@@ -355,6 +369,7 @@ func action(pn: int,key: String) -> bool:
 		else:
 			brake = not brake
 	elif key=="grab":
+		if kind==TOW and Winch.hook(self): return true
 		if kind==CRANE and operating and snare<0 and dynamics.try_hook(self):
 			return true
 		return site.tool_action(self,pn)
@@ -406,7 +421,8 @@ func cycle_tool(dt: float,ctrl: Vector2):
 				reach = maxf(0.12,reach-dt*1.42)
 			else:
 				reach = clampf(reach+ctrl.y*dt*2.0,0.12,11.5)
-			tilt = clampf(tilt+ctrl.x*dt*0.53,-0.53,0.53)
+			if dynamics.tow_id>=0: reach = maxf(reach,Winch.MIN_LEN)
+			else: tilt = clampf(tilt+ctrl.x*dt*0.53,-0.53,0.53)
 
 func turn_rate() -> float:
 	if kind==DIGGER:
@@ -431,7 +447,7 @@ func road_pose(next: Transform3D) -> Transform3D:
 	return site.game.road_pose(next,clampf(spec[1]*.342,.51,2.71))
 
 func can_boost() -> bool:
-	return not (operating or blade_down or pinned or brake or kind in [TROLLEY,MOWER,SKATE] or (tool and tool.raised()))
+	return not (dynamics.tow_id>=0 or dynamics.tow_owner>=0 or operating or blade_down or pinned or brake or kind in [TROLLEY,MOWER,SKATE] or (tool and tool.raised()))
 
 func steer(dt: float,stick: Vector2):
 	var previous := speed
@@ -473,6 +489,8 @@ func steer(dt: float,stick: Vector2):
 		wheel_input = move_toward(wheel_input,stick.x,dt*4.74)
 	if controls_cab.gear==controls_cab.NEUTRAL:
 		acceleration = 1.63
+	if stopping and dynamics.tow_owner>=0:
+		acceleration = .37 if controls_cab.gear==controls_cab.NEUTRAL else 1.54
 	if brake or pinned or controls_cab.locked():
 		acceleration = 18.0
 		desired = 0.0
@@ -489,7 +507,7 @@ func steer(dt: float,stick: Vector2):
 		acceleration *= clampf(1.+basis.z.y*signf(speed-desired)*-.6,.74,1.2)
 	speed = move_toward(speed,desired,dt*acceleration/inertia)
 	controls_cab.advance(speed,dt)
-	var rate := turn_rate()
+	var rate := turn_rate()+dynamics.tow_turn
 	if kind==TROLLEY:
 		rate += sin(site.game.elapsed*17.0)*speed*0.045
 	var roll := rate*speed
@@ -700,10 +718,18 @@ func update_gear():
 			plate.position.y = 0.743 if operating else 0.86
 			tail.rotation.x = -0.085 if operating else -1.37
 			var anchor := Space.point(site,plate,Vector3(0,0.43,-1.78))
-			if snare<0:
+			var target = Winch.other(self) if dynamics.tow_id>=0 else null
+			contacts.docked = bucket if target else null
+			if target:
+				tow_pos = Winch.eye(target,dynamics.tow_rear)
+			elif snare<0:
 				tow_pos = Space.point(site,self,p(sin(tilt)*reach,0.41 if operating else 1.0,2.05+cos(tilt)*reach if operating else -0.44))
 			bucket.position = tow_pos
-			site.stretch(wire,anchor,bucket.position)
+			if not target:
+				if cable: cable.hide()
+				site.stretch(wire,anchor,bucket.position)
+			elif not cable:
+				site.stretch(wire,anchor,bucket.position)
 		VAN:
 			tail.position.y = -0.86 if open else 0.0
 		MINI,PICKUP,CART:
@@ -722,6 +748,18 @@ func update_gear():
 
 	if tool:
 		tool.position_parts()
+
+# Curve once per displayed frame, even with several physics steps. The
+# winch eye remains part of the simulated tool in headless play.
+func draw_cable():
+	if site.game.guest_view: update_gear()
+	if DisplayServer.get_name()=="headless" or not is_visible_in_tree(): return
+	if not cable:
+		cable = TowLine.new()
+		cable.setup(self)
+	var guide := Space.point(site,plate,Vector3(0,.25,2.06))
+	site.stretch(wire,Space.point(site,plate,Vector3(0,.43,-1.78)),guide)
+	cable.shape(self,guide,bucket.position,maxf(0.,reach-Winch.lead(self).distance_to(bucket.position)))
 
 var spray_trail: CPUParticles3D
 
@@ -797,7 +835,7 @@ func animate(dt: float):
 	if site.game.guest_view and not initial and (target_pose!=transform or playback.samples.size()>1):
 		var before := transform
 		playback.advance(self,target_pose,dt)
-		if transform != before:
+		if transform != before and dynamics.tow_id<0:
 			update_gear()
 	if at_rest(dt):
 		controls_cab.timer += dt
@@ -833,7 +871,9 @@ func pack(f: PackedFloat32Array,compact:=false):
 	var crew := pilot+1+3*(rider+1)+9*(pusher+1)+27*(helper+1)+81*(snare+1)
 	# Positive crew records have spare space above the 12 role bits.
 	# Negative records already use those bits for the support vehicle.
-	if dynamics.mode==dynamics.ROAD and dynamics.blocked: crew |= dynamics.WALL_FLAG
+	if dynamics.mode==dynamics.ROAD:
+		if dynamics.blocked: crew |= dynamics.WALL_FLAG
+		if dynamics.tow_id>=0: crew |= Winch.encode(self)
 	# Each integer remains exact in a float32. Only the tractor needs a trailer
 	# angle, and it has no rotating arm. Preserve the original packet size.
 	# Keep the original half-percent fields below the one-million frame
@@ -847,6 +887,7 @@ func pack(f: PackedFloat32Array,compact:=false):
 		f.append_array([position.x,position.z,rotation.y,speed,wheel_input,packed,crew,n])
 	else:
 		var a: Vector2 = site.flat(trail.position) if kind==TRACTOR else site.flat(tow_pos) if kind==TOW else sway
+		if dynamics.tow_id>=0: a = Vector2(dynamics.strain,dynamics.overload)
 		f.append_array([position.x,position.z,rotation.y,speed,wheel_input,packed,crew,height,n if kind==TRACTOR else yaw_arm,reach,tilt,a.x,a.y,trailer_yaw if kind==TRACTOR else n])
 	dynamics.encode(self,f,crew,8 if compact else SIZE)
 
@@ -861,6 +902,10 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool,compact:=false):
 		last_report = words
 	elif not last_report.is_empty():
 		last_report.clear()
+	dynamics.tow_owner = -1
+	dynamics.tow_turn = 0.
+	dynamics.tow_id = -1
+	dynamics.tow_rear = false
 	var next := dynamics.decode(self,f,k)
 	report_pose = next
 	initial = snap or position.distance_to(next.origin)>4.0
@@ -910,8 +955,17 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool,compact:=false):
 		trailer_yaw = f[k+13]
 		trail.transform = site.game.road_pose(Transform3D(Basis(Vector3.UP,trailer_yaw),p(f[k+11],0,f[k+12])),1.02)
 	elif kind==TOW:
-		tow_pos = p(f[k+11],0.42,f[k+12])
-		tow_pos.y += site.game.floor_at(tow_pos)
+		if f[k+6]>0 and Winch.available(self):
+			dynamics.tow_id = ((int(f[k+6])>>Winch.TOW_SHIFT)&15)-1
+		if dynamics.tow_id>=0:
+			dynamics.tow_rear = bool(int(f[k+6])&Winch.REAR_BIT)
+			dynamics.strain = clampf(f[k+11],0.,1.)
+			dynamics.overload = clampf(f[k+12],0.,.46)
+		else:
+			dynamics.strain = 0.
+			dynamics.overload = 0.
+			tow_pos = p(f[k+11],0.42,f[k+12])
+			tow_pos.y += site.game.floor_at(tow_pos)
 	else:
 		sway = Vector2(f[k+11],f[k+12])
 	update_gear()

@@ -135,7 +135,7 @@ func allow(g,i: int,op: String) -> bool:
 	var inside: bool = g.seat[i]
 	var driver := inside and pilot(g)==i
 	var still := absf(speed_now(g))<0.24
-	var free: bool = still and pilot(g)<0 and (not rig or (not rig.operating and rig.snare<0 and not rig.pinned))
+	var free: bool = still and pilot(g)<0 and (not rig or (not rig.operating and rig.snare<0 and not rig.pinned and not rig.dynamics.engaged()))
 	var at_side := door_side(g,i)
 	match op:
 		"start":

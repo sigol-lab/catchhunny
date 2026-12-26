@@ -227,7 +227,7 @@ func parked_fleet() -> Dictionary:
 		else:
 			words[start+3] = 0.
 			words[start+4] = 0.
-			words[start+6] = load
+			words[start+6] = load|(int(words[start+6])&Rig.Winch.TOW_MASK)
 	pack_goods(words)
 	return {"models":models,"frame":words}
 
@@ -238,10 +238,14 @@ func restore_parking(parking: Dictionary):
 		if rigs[i].kind!=parking.models[i]: return
 	for r in rigs:
 		r.unpack(words,r.machine_id*Rig.SIZE,true)
+		# The compact frame carries tenths. Keep the exact tank from the
+		# authority's ledger so a trip home never tops a car up by rounding.
+		r.controls_cab.Fuel.restore_tank(r.controls_cab)
 	unpack_goods(words,rigs.size()*Rig.SIZE)
 	payloads()
 	for r in rigs:
 		if r.dynamics.pending_bind: r.dynamics.restore_binding(r)
+		if r.dynamics.tow_id>=0: Rig.Winch.restore(r)
 		Space.place_vehicle(r)
 	follow_cargo()
 
@@ -482,6 +486,7 @@ func obstruction(bay: int) -> String:
 	var r := rigs[index]
 	if r.pilot>=0 or r.rider>=0 or r.pusher>=0:
 		return "차를 세우고 둘 다 내려야 해요"
+	if r.dynamics.tow_id>=0 or r.dynamics.tow_owner>=0: return "견인 줄을 먼저 풀어 주세요"
 	if r.dynamics.engaged() or r.operating or r.snare>=0 or r.pinned or absf(r.speed)>0.1 or (r.tool and r.tool.raised()) or r.controls_cab.raised:
 		return "장치를 접고 정차해 주세요"
 	if not r.available or owner_id.has(index) or drivers.has(index):

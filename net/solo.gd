@@ -42,7 +42,8 @@ func setup(g):
 	var layouts := [
 		[g.Job.TEST_YARD,Layout.FORK,"지게차로 경차 들어 올리기"],
 		[g.Job.TEST_YARD,Layout.SWING,"굴삭기로 경차 밀기"],
-		[g.Job.VILLAGE,Layout.TRANSFER,"크레인으로 덤프트럭에 싣기"]
+		[g.Job.VILLAGE,Layout.TRANSFER,"크레인으로 덤프트럭에 싣기"],
+		[g.Job.TEST_YARD,Layout.WINCH,"윈치로 다른 차 견인하기"]
 	]
 	for i in layouts.size():
 		var item = layouts[i]

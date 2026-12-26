@@ -133,6 +133,8 @@ func start():
 	check(g.solo.follow and g.site.rigs[8].kind==V.FORK and g.site.rigs[9].kind==V.PICKUP,"fresh original garage")
 	intact()
 	if not errors: print("PASS solo layouts, keyboard and mouse, switches, blocked exit, escape, righting, crane to tipper, unload, data isolation")
+	g.sound.stop_all()
+	if DisplayServer.get_name()!="headless": OS.delay_msec(160)
 	g.queue_free()
 	for j in 5: await process_frame
 	quit(int(errors>0))
