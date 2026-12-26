@@ -1,6 +1,7 @@
 extends "res://tests/live_drive.gd"
 ## Continue the drive/rejoin exercise with the same pickup. Carry the
 ## sofa round the back and load it where we parked it, clear of the crates.
+const PICKUP := Vector3.BACK*3.128
 var completed := false
 var earnings := 0
 var loaded_sofa := false
@@ -52,14 +53,20 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 		return false
 	match phase:
 		23:
-			if age>0.82 and approach(g,p,side+Vector3.BACK*3.128):
+			if age>0.82 and approach(g,p,side+PICKUP):
 				advance(28)
 		28:
-			if both(g,Vector3.BACK*3.128) and not g.seat[0]:
+			# The predicted foot position can be revised while waiting for
+			# the other player to park. Keep steering to the same mark.
+			if approach(g,p,side+PICKUP) and both(g,PICKUP) and not g.seat[0]:
 				send.call("grab")
 				advance(29)
 		29:
-			if g.carried==[-1,1] and g.sofa.position.y>1.595:
+			# One hand can already be latched on the host when the remote
+			# correction arrives. Re-align without toggling that grip.
+			if g.carried!=[-1,1]:
+				approach(g,p,side+PICKUP)
+			elif g.sofa.position.y>1.595:
 				advance(25)
 		25:
 			var goal := Vector3.BACK*(truck.z+4.332)
