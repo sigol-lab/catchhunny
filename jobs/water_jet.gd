@@ -8,6 +8,11 @@ static var shape: ArrayMesh
 var flow: ShaderMaterial
 var end_point := Vector3.ZERO
 var arch := 0.0
+var previous_beam := Vector3.INF
+var previous_normal := Vector3.INF
+var pressure := -1.
+var froth := -1
+var section := Vector2.INF
 
 static func pattern() -> ArrayMesh:
 	var pos := PackedVector3Array()
@@ -59,12 +64,22 @@ func direct(a: Vector3,b: Vector3,normal: Vector3,bend: float,clock: float,soap:
 		return
 	position = a
 	end_point = b
-	arch = bend
-	custom_aabb = AABB(Vector3.ZERO,Vector3.ZERO).expand(beam).expand(beam*0.5+Vector3.UP*bend).grow(1.4*power+absf(bend)*0.5)
-	flow.set_shader_parameter(&"path_vector",beam)
-	flow.set_shader_parameter(&"outward",normal)
-	flow.set_shader_parameter(&"bend",bend)
+	# Translation alone does not change the curve in nozzle space.
+	if beam!=previous_beam or bend!=arch or power!=pressure:
+		arch = bend
+		previous_beam = beam
+		pressure = power
+		custom_aabb = AABB(Vector3.ZERO,Vector3.ZERO).expand(beam).expand(beam*.5+Vector3.UP*bend).grow(1.4*power+absf(bend)*.5)
+		flow.set_shader_parameter(&"path_vector",beam)
+		flow.set_shader_parameter(&"bend",bend)
+		flow.set_shader_parameter(&"volume",power)
+	if previous_normal!=normal:
+		previous_normal = normal
+		flow.set_shader_parameter(&"outward",normal)
+	if froth!=int(soap):
+		froth = int(soap)
+		flow.set_shader_parameter(&"foam",float(froth))
+	if section!=Vector2(start,finish):
+		section = Vector2(start,finish)
+		flow.set_shader_parameter(&"limits",section)
 	flow.set_shader_parameter(&"clock",fposmod(clock,600.0))
-	flow.set_shader_parameter(&"foam",1.0 if soap else 0.0)
-	flow.set_shader_parameter(&"volume",power)
-	flow.set_shader_parameter(&"limits",Vector2(start,finish))

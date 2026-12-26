@@ -116,6 +116,10 @@ func flow(left: float,contact: bool,seconds: float,direction:=Vector2.ZERO):
 	if seconds<clock-.28:
 		wet_at = -100.
 	clock = seconds
+	# Untouched fires animate in the shader. A light or a cooling plume
+	# still needs updates until the final frame of its fade.
+	if not contact and not lamp and vapour==0. and fuel==left:
+		return
 	if contact:
 		wet_at = seconds
 		if direction.distance_squared_to(wind)>.001:

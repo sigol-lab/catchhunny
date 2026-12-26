@@ -255,6 +255,9 @@ func open_room(is_host: bool, text: String) -> void:
 		practice = false
 	if street_test:
 		practice = false
+	if "--scenario=sprayer" in args and "--smoke" in args:
+		start = Job.BIG_WASH
+		practice = false
 	if "--scenario=move20" in args or "--scenario=home" in args:
 		start = Job.HOME if "--scenario=home" in args else Job.BIG_MOVE
 		practice = false
@@ -621,6 +624,10 @@ func intent(key: String) -> String:
 			# Never let a repeated exit match a boarding request on foot.
 			var role: int = -2 if key=="ride" else rig.pilot
 			return "intent/%s/%d/%d/%d/%d/%d/%d/%d"%[key,unit.job,unit.round_id,int(unit.on_road(1)),rig.machine_id,rig.kind,role,bits]
+	# The van wash uses Q on foot. Bind it to the tool the guest saw,
+	# including the specific van, even after the local swap timer expires.
+	if key=="strap" and unit.job==Job.BIG_WASH and not unit.seat[1] and not unit.on_road(1):
+		return "intent/strap/%d/%d/nozzle/%d/%d"%[unit.job,unit.round_id,unit.fleet_index,unit.nozzle[1]]
 	if key in ["strap","pull","punch","recover"]: return key
 	if key in ["grab","ride"] and (not unit.moving_job() or unit.on_road(1)):
 		# A duplicate grab from a guest must not immediately drop a parcel.

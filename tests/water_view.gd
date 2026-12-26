@@ -86,6 +86,8 @@ func start():
 	view(a.position+Vector3(0,2.18,-4.1),Vector3(-8.07,1.56,1.35))
 	await capture("cannon")
 	g.sound.stop_all()
+	if DisplayServer.get_name()!="headless":
+		for j in 10: await process_frame
 	g.online = false
 	g.started = false
 	g.queue_free()

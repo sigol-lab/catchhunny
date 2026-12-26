@@ -82,6 +82,8 @@ SUITE = {
     "props": (),
     "tabletop": (),
     "fire_view": (),
+    "effects_soak": (),
+    "jet_order": (),
     "traffic": (),
     "street_contacts": (),
     "street_junction": (),

@@ -373,7 +373,6 @@ func refresh():
 	for k in 2:
 		var r := rigs[k]
 		var jet = hand_jets[k]
-		jet.hide()
 		var id: int = hit_by[k]
 		if id>=0 and hose_users[k]>=0:
 			var target := hotspot(id)+Vector3.UP*.37 if id<FIRES else vent_pos(id-FIRES)
@@ -383,6 +382,7 @@ func refresh():
 			hoses[k].show()
 			stretch(hoses[k],pump((id%FIRES)/HOT)+Vector3.UP*.746,start)
 			continue
+		jet.hide()
 		var source := supply(r)
 		hoses[k].visible = source>=0 and r.operating
 		if hoses[k].visible:
@@ -390,12 +390,13 @@ func refresh():
 	for j in FIRES:
 		var fan: Node3D = rotors[j]
 		var cooled := spray_time[j+FIRES]>=1
-		fan.visible = not cooled
-		cores[j].material_override = game.paint(SKY) if cooled else glow
+		if fan.visible==cooled:
+			fan.visible = not cooled
+			cores[j].material_override = game.paint(SKY) if cooled else glow
 		steam_jets[j].flow(0.,hit_by.has(j+FIRES),game.elapsed)
 		if not cooled:
-			fan.rotation.z = game.elapsed*1.374+spray_time[j+FIRES]*18.25
-			fan.scale = Vector3.ONE*(1.0-0.631*spray_time[j+FIRES])
+			var heat := spray_time[j+FIRES]
+			fan.basis = Basis(Vector3.BACK,game.elapsed*1.374+heat*18.25).scaled(Vector3.ONE*(1.-.631*heat))
 		var jet := hit_by.find(j)
 		var push := Vector2.ZERO
 		if jet>=0:

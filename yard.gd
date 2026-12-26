@@ -1306,6 +1306,13 @@ func smoke(dt: float) -> void:
 			print("PASS 2PC resident, guest town purchases and 3 games, high five, on-site acceptance and cancellation")
 			get_tree().quit(0)
 		return
+	if "--scenario=sprayer" in args:
+		if not pilot:
+			pilot = load("res://tests/live_sprayer.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC held spray, brush, duplicated guest switches and stop")
+			get_tree().quit(0)
+		return
 	if "--scenario=home" in args:
 		if not pilot:
 			pilot = load("res://tests/live_home.gd").new()

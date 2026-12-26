@@ -457,12 +457,13 @@ func effects(g,n: int,t: float,a: float):
 			heart.scale = Vector3.ONE*maxf(0.013,sin(h*PI)*1.33*a)
 	watergun.visible = n==A.SQUIRT
 	watergun.position = Vector3(0.222,0.918,0.794)
-	squirt.hide()
 	if watergun.visible:
 		var tip := watergun.position+Z*0.38
 		var tail := clampf((t-0.85)/0.147,0,1)
 		var head := clampf(t*2.98,0,1)
 		squirt.direct(tip,tip+Z*4.71-Y*0.269,Vector3.ZERO,0.34,g.clock_time,false,0.61,tail,head)
+	else:
+		squirt.hide()
 
 var sole := [Vector3.INF,Vector3.INF]
 var previous := Vector3.INF

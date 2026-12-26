@@ -379,8 +379,8 @@ func show_sprayer(i: int):
 	var gun: Node3D = sprayers[i]
 	var stream = jets[i]
 	gun.visible = water_gun_visible(i)
-	stream.hide()
 	if not gun.visible:
+		stream.hide()
 		return
 	var p := players[i]
 	var hand := p.position+Vector3.UP*0.93+p.basis.x*0.31
@@ -403,6 +403,7 @@ func show_sprayer(i: int):
 	gun.basis = Basis.looking_at(direction,Vector3.UP if absf(direction.normalized().y)<0.997 else p.basis.x,true).scaled_local(Vector3(1,1,stretch))
 	gun.position = source-gun.basis.y*0.1
 	if not acting[i] or hit[i]>=0.25 or pulling[i] or (job==Job.BIG_WASH and pulling[1-i]):
+		stream.hide()
 		return
 	var tip := gun.transform*Vector3(0,0.10,0.70)
 	if not locked:

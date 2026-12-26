@@ -354,9 +354,10 @@ func refresh():
 			products[j].material_override = game.paint("6ed3da")
 	for k in 2:
 		var stream = wash_jets[k]
-		stream.hide()
 		if not aboard[k] and spray[k]>=0:
 			stream.direct(here(k)+Vector3.UP*1.2,panel_point(spray[k]),Vector3.BACK,.14,game.elapsed,water[spray[k]]<1)
+		else:
+			stream.hide()
 		var n: Node3D = wand[k]
 		n.visible = aboard[k]
 		if not n.visible:
