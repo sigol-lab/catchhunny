@@ -70,6 +70,7 @@ SUITE = {
     "physics_tour": (),
     "wallet": (),
     "cloud_queue": (),
+    "large_commit": (),
     "receipt_order": (),
     "history_order": (),
     "frame_order": (),

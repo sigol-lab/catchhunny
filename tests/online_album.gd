@@ -115,6 +115,11 @@ func start():
 	await acc.sign_out()
 	await wait_done()
 	check(acc.vault("read")=="-","signed-out credential cleared")
+	g.sound.stop_all()
+	for frame in 10: await process_frame
+	g.queue_free()
+	await process_frame
+	await process_frame
 	if not issues:
 		print("PASS online GPU capture, date, time, Korean note, private original, frame, Windows re-login, conflicts, delete, logout and no local save")
 	quit(int(issues!=0))

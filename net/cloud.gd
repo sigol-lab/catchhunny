@@ -31,6 +31,7 @@ var revision := 0
 var writer_generation := 0
 var confirmed := 0
 var queue: Array[Dictionary] = []
+var encoders: Array[Thread] = []
 var sending := false
 var finishing := false
 var next_send := 0
@@ -60,14 +61,49 @@ func setup(g):
 	abandon = g.btn(closing_panel,"마지막 저장까지만 유지",224,119,282,discard)
 	closing_panel.hide()
 
+# The head of the save queue already owns a deep copy. Only this copy
+# is read here. Moving a lamp or a vehicle must not change an in-flight
+# payload. Small saves and heartbeats do not need a thread.
+static func encode_commit(params: Dictionary) -> String:
+	return JSON.stringify(params)
+
+func pack_commit(params: Dictionary) -> String:
+	var state = params.get("p_state")
+	if not state is Dictionary or not is_inside_tree():
+		return encode_commit(params)
+	var rows: int = state.get("village",{}).get("rows",[]).size()+state.get("plot",{}).get("rows",[]).size()
+	if rows<192 and not state.has("side") and not state.has("visit"):
+		return encode_commit(params)
+	var mark := writer_generation
+	var worker := Thread.new()
+	if worker.start(encode_commit.bind(params))!=OK:
+		return encode_commit(params)
+	encoders.append(worker)
+	var tree := get_tree()
+	await tree.process_frame
+	while worker.is_started() and worker.is_alive():
+		await tree.process_frame
+	if not worker.is_started(): return ""
+	var body: String = worker.wait_to_finish()
+	encoders.erase(worker)
+	return body if mark==writer_generation else ""
+
+func _exit_tree():
+	writer_generation += 1
+	for worker in encoders:
+		if worker.is_started(): worker.wait_to_finish()
+	encoders.clear()
+
 func query(method: String, params: Dictionary) -> Dictionary:
+	var body: String = await pack_commit(params) if method=="commit" else JSON.stringify(params)
+	if body.is_empty(): return {"error":"cancelled"}
 	var http := HTTPRequest.new()
 	http.timeout = 12.0
 	http.max_redirects = 0
 	http.body_size_limit = 3800000
 	add_child(http)
 	var headers := PackedStringArray(["Content-Type: application/json","apikey: "+Service.PUBLISHABLE])
-	var status := http.request(Service.URL+"/rest/v1/rpc/ch_"+method,headers,HTTPClient.METHOD_POST,JSON.stringify(params))
+	var status := http.request(Service.URL+"/rest/v1/rpc/ch_"+method,headers,HTTPClient.METHOD_POST,body)
 	if status!=OK:
 		http.queue_free()
 		return {"error":"network"}
