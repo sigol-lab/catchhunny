@@ -4,9 +4,11 @@ const Layout = preload("res://net/practice.gd")
 var follow := true
 var assist := true
 var trail: Array[Vector3] = []
+var detour := preload("res://net/follow_route.gd").new()
 var last_room := 0
 var last_job := -1
 var coupled := false
+var seeking := -2
 var span := Vector3.ZERO
 var banner: Label
 var chooser: Panel
@@ -83,6 +85,7 @@ func key(g,code: int) -> bool:
 			g.cam.release_cursor()
 			chooser.show()
 		_: return false
+	detour.clear()
 	g.mouse_hand = false
 	g.key_hand = false
 	g.dashboard.end()
@@ -121,26 +124,40 @@ func update(g,leader: int):
 	if last_room!=u.get_instance_id() or last_job!=u.job:
 		last_room = u.get_instance_id()
 		last_job = u.job
+		detour.clear()
 		trail.clear()
 		coupled = false
-	if chooser.visible or g.current(p)!=u or u.seat[p] or u.hit[p]>0 or u.pulling.has(true) or u.with_pet(p):
+	if chooser.visible or g.current(p)!=u or u.seat[p] or u.hit[p]>0 or u.pulling.has(true) or u.with_pet(p) or u.playtime.passenger(p) or u.playtime.seated(u,p):
 		trail.clear()
+		detour.clear()
 		return
 	var a: Vector3 = u.players[leader].position
 	var b: Vector3 = u.players[p].position
 	if assist and not u.on_road(p) and not u.on_road(leader) and not u.finished:
 		if help_carry(g,u,leader,p,a,b): return
+	if seeking!=-2:
+		seeking = -2
+		detour.clear()
 	if coupled: release(g,p)
 	if not follow or u.seat[leader] or u.carrying_heavy(p) or u.grabbing[p]>=0 or u.held[p]>=0:
 		trail.clear()
+		detour.clear()
 		return
-	if flat(a-b).length()<1.65:
+	if detour.within_reach(u,p,a,b):
 		trail.clear()
+		if detour.active() or detour.wait or detour.unreachable: detour.clear()
 		return
 	if trail.is_empty() or flat(trail.back()-a).length()>.55: trail.append(a)
 	while trail.size()>1 and (flat(trail.front()-b).length()<.66 or trail.size()>120): trail.pop_front()
-	g.sprinting[p] = flat(a-b).length()>3.5
-	walk_to(g,p,trail.front(),.26)
+	var dest := detour.next(u,p,b,trail.front(),a)
+	if detour.clear_trail: trail.clear()
+	if detour.active():
+		state = "우회 중"
+	elif detour.unreachable:
+		state = "길이 막혔어요"
+		return
+	g.sprinting[p] = flat(a-b).length()>3.5 and not detour.active()
+	walk_to(g,p,dest,.035 if detour.active() else .26)
 
 func help_carry(g,u,l: int,p: int,a: Vector3,b: Vector3) -> bool:
 	var target: Vector3
@@ -174,6 +191,9 @@ func help_carry(g,u,l: int,p: int,a: Vector3,b: Vector3) -> bool:
 	var outward := Vector3(axis.x,0,axis.y)
 	var goal := target+outward*.72
 	if together:
+		if seeking!=-2:
+			seeking = -2
+			detour.clear()
 		if not coupled:
 			# A fixed two-person stance avoids steering into the trailing handle.
 			span = outward*(flat(target-middle).length()+.76)*2.
@@ -186,10 +206,14 @@ func help_carry(g,u,l: int,p: int,a: Vector3,b: Vector3) -> bool:
 		g.motion[p] = (g.motion[l]+correction).limit_length()
 		return true
 	coupled = false
+	if seeking!=item:
+		seeking = item
+		detour.clear()
 	state = "합류 중"
-	if can_grab and flat(goal-b).length()<.46 and flat(b-middle).dot(axis)>0:
+	if can_grab and flat(goal-b).length()<.46 and flat(b-middle).dot(axis)>0 and u.in_reach(b,target):
 		g.decide(p,"grab")
 		return true
+	var handle_goal := goal
 	# Approach around the side when the load lies between the two players.
 	var side := Vector3(-axis.y,0,axis.x)
 	var lateral := (b-middle).dot(side)
@@ -200,5 +224,11 @@ func help_carry(g,u,l: int,p: int,a: Vector3,b: Vector3) -> bool:
 		goal += side*(width+.68)*(1 if lateral>=0 else -1)
 		if absf(lateral)<width+.45:
 			goal -= outward*(goal-b).dot(outward)
-	walk_to(g,p,goal,.12)
+	var waypoint := detour.next(u,p,b,goal,handle_goal)
+	if detour.active():
+		state = "손잡이로 우회 중"
+	elif detour.unreachable:
+		state = "손잡이 쪽이 막혔어요"
+		return true
+	walk_to(g,p,waypoint,.035 if detour.active() else .12)
 	return true

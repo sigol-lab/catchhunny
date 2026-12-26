@@ -90,6 +90,8 @@ SUITE = {
     "house_cache": (),
     "first_frame": (),
     "solo_cycle": (),
+    "solo_path": (),
+    "solo_angles": (),
     "burst": (),
     "wake": (),
     "town_carry": (),
