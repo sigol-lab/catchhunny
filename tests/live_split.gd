@@ -22,18 +22,22 @@ func where(g,b) -> Vector3:
 func steer(g,r,x: float,z: float,speed: float):
 	go(g,r,Vector2(x-g.visit.centre.x,z-g.visit.centre.z),speed)
 
-func east(g,r,x: float):
+# The spare starts only 15 m before the bridge. Its longer wheelbase
+# and latency make a late right turn cross the opposing traffic lane.
+# Use the south (eastbound) lane through the first junction.
+func east(g,r,x: float,spare:=false):
 	var pos := where(g,r)
 	if way==0:
 		steer(g,r,pos.x,-12,4.254)
-		if pos.z< -8.65:
+		if pos.z< (-5.57 if spare else -8.65):
 			way = 1
 	elif way==1:
-		steer(g,r,pos.x+7.2,-12.62,4.35)
+		steer(g,r,pos.x+7.2,-9.68 if spare else -12.62,4.35)
 		if absf(wrapf(r.rotation.y+PI*0.5,-PI,PI))<0.25:
 			way = 2
 	elif way==2:
-		steer(g,r,pos.x+7.3,-12,13.6 if pos.x<x-30 else 5.0)
+		var lane := lerpf(-10.28,-12.,smoothstep(87.,110.,pos.x)) if spare else -12.
+		steer(g,r,pos.x+7.3,lane,13.6 if pos.x<x-30 else 5.0)
 		if pos.x>x-4.35:
 			way = 3
 	elif way==3:
@@ -214,7 +218,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				advance(80)
 		80:
 			if s.rigs[11].pilot==1:
-				east(g,s.rigs[11],238.62)
+				east(g,s.rigs[11],238.62,true)
 				if stopped(g,s.rigs[11],dt):
 					send.call("ride")
 					advance(81)
