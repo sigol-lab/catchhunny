@@ -27,7 +27,7 @@ func hold(code: Key,count: int,drag:=false):
 	if drag: mouse(false)
 
 func launch(layout: int):
-	var scene := 41 if layout==Layout.TRANSFER else 40
+	var scene := 41 if layout in [Layout.TRANSFER,Layout.CREST] else 40
 	set_meta("practice_layout",layout)
 	await reset(scene)
 	check(not g.solo.follow and g.my==0,"preset starts with crew waiting")

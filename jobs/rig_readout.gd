@@ -53,6 +53,9 @@ static func status(r,pn: int,bindings) -> Dictionary:
 	if reason and (reason!=Field.Exit.CARRIED or dyn.supported()):
 		return exit_reason(reason,bindings)
 	if dyn.mode==D.OVERTURNED or r.pinned: return exit_reason(Field.Exit.ROLL,bindings)
+	if dyn.mode==D.FLIGHT:
+		var clearance: float = maxf(0.,r.position.y-r.site.game.floor_at(r.position))
+		return card("바퀴가 떠 있어요","지면에서 %.1f m"%clearance)
 	if dyn.mode==D.AIR: return exit_reason(Field.Exit.FALL,bindings)
 	if dyn.supported():
 		var transport = dyn.support(r)

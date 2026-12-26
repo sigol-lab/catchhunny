@@ -13,7 +13,7 @@ const CONTROLS := {
 }
 
 static func hydraulic(r,pn: int) -> String:
-	if r.dynamics.mode==r.dynamics.AIR: return ""
+	if r.dynamics.mode in [r.dynamics.AIR,r.dynamics.FLIGHT]: return ""
 	if r.dynamics.mode==r.dynamics.OVERTURNED or r.pinned: return "R  바로 세우기"
 	if r.dynamics.supported(): return "" if r.site.denial(pn) else "착지 후 하차    정차 시 R  비상 하차"
 	if r.kind==V.TOW and r.attached:

@@ -3,9 +3,10 @@ extends RefCounted
 ## frame. A carrier owns at most one chassis; there are no attachment chains.
 const V = preload("res://jobs/vehicle_art.gd")
 const Space = preload("res://jobs/space.gd")
+const Flight = preload("res://jobs/road_flight.gd")
 const KG := [910.,1570.,2350.,2920.,6950.,9400.,3510.,485.,2830.,45.,36.,280.,960.,
 	6320.,2130.,5360.,6240.,8720.,7400.,2910.,3760.,8680.,6220.,4430.,6840.]
-enum { ROAD, FORKS, HOOK, BED, AIR, OVERTURNED }
+enum { ROAD, FORKS, HOOK, BED, AIR, OVERTURNED, FLIGHT }
 const FORK_LIMIT := 3500.
 const HOOK_LIMIT := 7400.
 const WALL_FLAG := 4096
@@ -13,6 +14,7 @@ var mode := ROAD
 var owner_id := -1
 var load_id := -1
 var socket := Transform3D.IDENTITY
+var first_flight := false
 var loose_velocity := Vector3.ZERO
 var slide := Vector3.ZERO
 var spin := 0.
@@ -164,6 +166,9 @@ func restore_on_ground(r):
 # in legacy snapshots. 24-bit integers remain exact after division by 32.
 func encode(r,f: PackedFloat32Array,crew: int,words:=14):
 	if mode==ROAD: return
+	if mode==FLIGHT:
+		Flight.pack(r,f,f.size()-words,crew)
+		return
 	var angles: Vector3 = r.rotation
 	var roll_bits := roundi(angles.z*4096./TAU)&4095
 	var pitch_bits := roundi(angles.x*4096./TAU)&4095
@@ -175,6 +180,8 @@ func encode(r,f: PackedFloat32Array,crew: int,words:=14):
 func decode(r,f: PackedFloat32Array,k: int) -> Transform3D:
 	var marker := -int(f[k+6])-1
 	var tag := marker>>16 if marker>=0 else ROAD
+	if tag==FLIGHT and f[k+2]>=0. and f[k+2]<524288. and f[k+3]>=0. and f[k+3]<524288. and absf(f[k+4])<512.:
+		return Flight.unpack(r,f,k,marker)
 	var ground := Transform3D(Basis(Vector3.UP,f[k+2]),Vector3(f[k],0,f[k+1]))
 	if tag<1 or tag>OVERTURNED or absf(f[k+4])>512 or f[k+3]<0 or f[k+3]>=524288:
 		mode = ROAD
@@ -435,6 +442,7 @@ func advance(r,dt: float):
 	if pending_bind: restore_binding(r)
 	if supported(): ride_load(r,dt)
 	elif mode==AIR: airborne(r,dt)
+	elif mode==FLIGHT: Flight.advance(r,dt)
 	else: return
 	r.update_gear()
 	r.contacts.sync_guard()

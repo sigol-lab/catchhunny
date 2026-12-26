@@ -4,7 +4,7 @@ extends RefCounted
 const V = preload("res://jobs/rig.gd")
 const Fleet = preload("res://village/fleet.gd")
 const Space = preload("res://jobs/space.gd")
-enum { FREE, FORK, SWING, TRANSFER, WINCH }
+enum { FREE, FORK, SWING, TRANSFER, WINCH, CREST }
 
 static func place(r: V,pos: Vector3,yaw:=0.):
 	r.transform = Transform3D(Basis(Vector3.UP,yaw),pos)
@@ -39,6 +39,16 @@ static func open(g,layout: int) -> bool:
 			place(car,Vector3(pivot.x+1.97,0,pivot.z))
 			near_door(g,0,dig,-1)
 			near_door(g,1,car,1)
+		return true
+	if layout==CREST and g.job==g.Job.VILLAGE:
+		# A real open stretch of the southern highlands. Start on the flat,
+		# at rest, with no scripted speed, jump or steering.
+		var car: V = g.site.rigs[3]
+		var start := Vector3(180,0,1001)
+		start.y = g.floor_at(start)
+		place(car,start)
+		near_door(g,0,car,-1)
+		near_door(g,1,car,1)
 		return true
 	if layout==WINCH and g.job==g.Job.TEST_YARD:
 		var tow: V = g.site.rigs[V.TOW]

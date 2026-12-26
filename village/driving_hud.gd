@@ -143,6 +143,7 @@ func draw_gauge():
 
 func driver_label(unit,pn: int,body) -> String:
 	if body!=unit.truck:
+		if body.dynamics.mode==body.dynamics.FLIGHT: return "공중"
 		if body.dynamics.mode!=body.dynamics.ROAD or body.pinned: return "조작 대기"
 		if body.operating: return "작업 기어"
 	if not unit.mounted_driver(pn): return "동승 중"

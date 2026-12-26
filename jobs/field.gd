@@ -187,7 +187,7 @@ func ride(pn: int):
 	var r := vehicle(pn)
 	if r:
 		if r.dynamics.supported(): return feedback(pn,r,Exit.CARRIED)
-		if r.dynamics.mode==r.dynamics.AIR: return feedback(pn,r,Exit.FALL)
+		if r.dynamics.mode in [r.dynamics.AIR,r.dynamics.FLIGHT]: return feedback(pn,r,Exit.FALL)
 		if r.dynamics.mode==r.dynamics.OVERTURNED: return feedback(pn,r,Exit.ROLL)
 		if absf(r.speed)>.66 or r.dynamics.kick.length()>.9: return feedback(pn,r,Exit.MOVING)
 		if not can_exit(pn,r): return feedback(pn,r,Exit.DOCK if r.kind==Rig.BOAT else Exit.LOWER)
@@ -440,7 +440,7 @@ func tick_rigs(dt: float):
 			active = true
 			continue
 		r.tick(dt)
-		active = active or r.dynamics.load_id>=0
+		active = active or r.dynamics.load_id>=0 or r.dynamics.mode==r.dynamics.FLIGHT
 		pulling = pulling or r.dynamics.tow_id>=0
 	# Resolve after both vehicles have steered. A cable can pull between
 	# road bodies, never through a building or around an invisible corner.

@@ -246,7 +246,7 @@ func recover() -> void:
 	if dynamics.tow_id>=0 or dynamics.tow_owner>=0:
 		Winch.release(self)
 		return
-	if dynamics.supported() or dynamics.mode==dynamics.AIR: return
+	if dynamics.supported() or dynamics.mode in [dynamics.AIR,dynamics.FLIGHT]: return
 	if absf(speed)>0.9 and not pinned:
 		return
 	# Do not teleport a passenger down or interrupt the compactor stroke.
@@ -457,7 +457,7 @@ func road_pose(next: Transform3D) -> Transform3D:
 	return site.game.road_pose(next,clampf(spec[1]*.342,.51,2.71))
 
 func can_boost() -> bool:
-	return not ((kind==TOW and attached) or dynamics.tow_id>=0 or dynamics.tow_owner>=0 or operating or blade_down or pinned or brake or kind in [TROLLEY,MOWER,SKATE] or (tool and tool.raised()))
+	return not (dynamics.mode!=dynamics.ROAD or (kind==TOW and attached) or dynamics.tow_id>=0 or dynamics.tow_owner>=0 or operating or blade_down or pinned or brake or kind in [TROLLEY,MOWER,SKATE] or (tool and tool.raised()))
 
 func steer(dt: float,stick: Vector2):
 	var previous := speed
@@ -549,9 +549,12 @@ func steer(dt: float,stick: Vector2):
 	if not skid and absf(speed)>14.:
 		slide -= rate*speed*smoothstep(14.,29.,absf(speed))*.085
 	lateral = lerpf(lateral,slide,dt*2.8)
+	var prior := position
 	var vector := (-basis.z*speed+basis.x*lateral+dynamics.grip_break(self,dt))*dt
+	var clear := false
 	if not vector.is_zero_approx():
 		var bump := move_and_collide(vector)
+		clear = bump==null
 		var other := bump.get_collider() as RoadUser if bump else null
 		if other and other.driven_into(bump,vector/dt,global_position):
 			speed = move_toward(speed*.66,0.,.07)
@@ -577,7 +580,9 @@ func steer(dt: float,stick: Vector2):
 	# Apply grade to the collision body before seating either player or
 	# updating a bucket. Cargo and tools use this same basis.
 	if not vector.is_zero_approx() or not is_zero_approx(rate):
-		transform = road_pose(transform)
+		var surface := road_pose(transform)
+		if not (clear and prior.y>.18 and dynamics.Flight.launch(self,prior,vector/dt,surface,dt)):
+			transform = surface
 	surge = clampf((speed-previous)/dt,-24,24)
 	if kind==TRACTOR and attached:
 		var hitch_dir: Vector3 = trail.position-(position+basis.z*1.76)
@@ -942,6 +947,8 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool,compact:=false):
 	target_pose = next
 	var last := speed
 	speed = f[k+3] if dynamics.mode==dynamics.ROAD else 0.
+	if dynamics.mode==dynamics.FLIGHT:
+		speed = dynamics.loose_velocity.dot(Vector3.FORWARD.rotated(Vector3.UP,dynamics.heading))
 	surge = (speed-last)*30
 	wheel_input = f[k+4] if dynamics.mode==dynamics.ROAD else 0.
 	var flags := int(f[k+5])
