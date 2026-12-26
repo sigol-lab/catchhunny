@@ -84,15 +84,20 @@ func run():
 		deliver()
 		if not check(g.job==41 and g.site.ticket<0 and not g.visit.preview and not peer.visit.preview,"cancel both"): break
 		var time := Time.get_ticks_usec()
+		var old = g.site
+		var old_peer = peer.site
 		D.ask(g,6)
 		if not check(g.job==6,"home after cancellation"): break
 		deliver()
 		open_us.append(Time.get_ticks_usec()-time)
+		check(is_instance_valid(old) and old==g.visit.resting_town and not old.visible,"host kept street")
+		check(is_instance_valid(old_peer) and old_peer==peer.visit.resting_town and not old_peer.visible,"guest kept street")
 		await physics_frame
 		time = Time.get_ticks_usec()
 		for p in [0,1]: g.decide(p,"vote41")
 		deliver()
 		close_us.append(Time.get_ticks_usec()-time)
+		check(old==g.site and old_peer==peer.site and g.site.visible and peer.site.visible,"same streets")
 		if not check(g.job==41 and g.site.ticket<0 and not g.seat.has(true),"home to town"): break
 		await physics_frame
 		check(g.book.data.rows.is_empty() and not g.book.data.has("outbound") and g.book.data.cash==0,"no phantom payout")

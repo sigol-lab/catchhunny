@@ -113,6 +113,17 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     prizes = [r[3] for r in rows if r[2] == title + " 당첨"]
                     if debits != [-10] or prizes not in ([], [20]):
                         raise RuntimeError("Wrong stake or double payout")
+            if scenario == "return":
+                [save_file] = Path(temp).glob("test_*.json")
+                saved = json.loads(save_file.read_text(encoding="utf-8"))
+                if (saved["cash"] != 1915 or saved["plot"]["rev"] != 1 or len(saved["rows"]) != 2
+                        or saved["rows"][0][1] != 1 or saved["rows"][0][3] != -185):
+                    raise RuntimeError("Return visit changed the receipt")
+                for logfile in (logs[0], logs[-1]):
+                    if "PASS 2PC Doto twice" not in logfile.read_text(encoding="utf-8"):
+                        raise RuntimeError("Missing boxes on return")
+                if rejoin and "PASS 2PC guest rejoined indoors" not in logs[-1].read_text(encoding="utf-8"):
+                    raise RuntimeError("Missing indoor rejoin")
             if scenario == "home":
                 [save_file] = Path(temp).glob("test_*.json")
                 saved = json.loads(save_file.read_text(encoding="utf-8"))
@@ -155,8 +166,8 @@ if __name__ == "__main__":
     p.add_argument("--caps", metavar=("HOST","GUEST"), type=int, nargs=2, help="render and time both clients with independent frame caps")
     p.add_argument("--rejoin", action="store_true", help="restart a village or active work-site guest on the same invitation")
     a = p.parse_args()
-    if a.rejoin and a.scenario not in ("village", "drive", "split", "parallel", "walk", "gate"):
-        p.error("--rejoin needs --scenario village, drive, split, parallel, walk or gate")
+    if a.rejoin and a.scenario not in ("village", "drive", "split", "parallel", "walk", "gate", "return"):
+        p.error("--rejoin needs --scenario village, drive, split, parallel, walk, gate or return")
     if a.deliver and a.scenario not in ("drive", "split"):
         p.error("--deliver needs --scenario drive")
     if a.caps and any(x < 10 or x > 480 for x in a.caps):

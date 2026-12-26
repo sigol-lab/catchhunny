@@ -54,6 +54,7 @@ var manual_button: Button
 var manual: Panel
 var manual_note: Label
 var waiting_ui: Panel
+var awaiting_scene := false
 var wait_title: Label
 var wait_text: Label
 var code_label: Label
@@ -167,7 +168,7 @@ func _ready() -> void:
 	sofa.freeze = true
 	init_link()
 	invitation_ready.connect(show_invite)
-	joined.connect(enter)
+	joined.connect(connected_crew)
 	waiting_again.connect(show_again)
 	left.connect(show_menu)
 	book_changed.connect(refresh_book)
@@ -607,7 +608,25 @@ func show_again() -> void:
 	wait_title.text = "잠깐, 친구의 연결이 끊겼어요"
 	wait_text.text = "같은 코드를 쓰면 하던 곳에서 다시 시작해요."
 
+# 2P initially has a small placeholder room. Keep its prompts, grabs and
+# seating input out of sight until an accepted world frame is available.
+func connected_crew() -> void:
+	if my==0 or solo or not target.is_empty():
+		enter()
+		return
+	awaiting_scene = true
+	hud.hide()
+	menu.hide()
+	manual.hide()
+	if account.box: account.box.hide()
+	waiting_ui.show()
+	wait_title.text = "친구와 연결됐어요"
+	wait_text.text = "두 사람이 있는 곳을 불러오고 있어요."
+	copy_button.hide()
+	code_label.text = ""
+
 func enter() -> void:
+	awaiting_scene = false
 	if account.box:
 		account.box.hide()
 	panel_hold = 0.0
@@ -621,6 +640,7 @@ func enter() -> void:
 	refresh_book()
 
 func show_menu(reason: String) -> void:
+	awaiting_scene = false
 	key_hand = false
 	if binds.visible():
 		binds.close()
@@ -918,6 +938,11 @@ func _physics_process(dt: float) -> void:
 	if closing:
 		return
 	if not solo: link.poll()
+	if awaiting_scene and online:
+		if not target.is_empty():
+			enter()
+		elif Time.get_ticks_msec()-last_frame>5500:
+			wait_text.text = "첫 화면을 기다리고 있어요.\n연결이 끊기면 같은 코드로 다시 들어올 수 있어요."
 	if (not online or (my!=0 and not solo)) and not previous_positions.is_empty():
 		clear_actors()
 	dashboard.advance(dt)
@@ -1176,6 +1201,12 @@ func smoke(dt: float) -> void:
 	if "--scenario=gate" in args:
 		if not pilot:
 			pilot = load("res://tests/live_gate.gd").new()
+		if pilot.step(self,my,dt,request):
+			get_tree().quit(0)
+		return
+	if "--scenario=return" in args:
+		if not pilot:
+			pilot = load("res://tests/live_return.gd").new()
 		if pilot.step(self,my,dt,request):
 			get_tree().quit(0)
 		return

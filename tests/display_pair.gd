@@ -8,6 +8,11 @@ class Observer:
 	var ready_frame := 0
 	var delays := PackedInt64Array()
 
+	func connected_crew() -> void:
+		# A room and its first snapshot can arrive in the same poll.
+		if not initial: initial = Time.get_ticks_usec()
+		super.connected_crew()
+
 	func smoke(dt: float) -> void:
 		super.smoke(dt)
 		# Completed live pilots leave a short grace period for the other
@@ -17,12 +22,14 @@ class Observer:
 			sound.stop_all()
 
 	func drawn():
-		if not online or not hud.visible:
+		if not online:
 			previous = 0
 			return
 		var now := Time.get_ticks_usec()
 		if not initial: initial = now
-		if my==1 and target.is_empty():
+		if my==1 and target.is_empty() and hud.visible and not ready_frame:
+			print("FAIL visible controls before state reception")
+		if not hud.visible or (my==1 and target.is_empty()):
 			previous = 0
 			return
 		if not ready_frame: ready_frame = now

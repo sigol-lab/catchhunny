@@ -245,7 +245,7 @@ func open_room(is_host: bool, text: String) -> void:
 	var practice := "--smoke" in args and not "--scenario=move20" in args
 	var start := Job.VILLAGE
 	var street_test := false
-	for name_id in ["unload","contacts","rural","crest","bed","village","pool","drive","walk","gate","split","parallel"]:
+	for name_id in ["unload","contacts","rural","crest","bed","village","pool","drive","walk","gate","split","parallel","return"]:
 		if ("--scenario="+name_id) in args:
 			street_test = true
 			break
@@ -891,6 +891,11 @@ func receive_state(payload: PackedByteArray) -> bool:
 		var old_street = street()
 		if my==1 and old_street and (entry or exit) and not target.is_empty() and not seat[1] and not bool(f[31]) and hit[1]<=0. and f[39]<=0. and not view.driving:
 			continued_at = players[1].position+old_street.datum
+		# A new guest joining indoors has never built this street. Prepare
+		# it under the initial connection panel, before the first home view.
+		# The next transition can then use the same parked world as 1P.
+		if new_job==Job.HOME and job==Job.MOVE and my==1 and started and not hub and not legacy_test and target.is_empty():
+			configure_work(Job.VILLAGE,true)
 		round_id = int(f[47])
 		legacy_batch = not bool(int(f[44])&SHORT_BATCH)
 		second_fleet = bool(int(f[44])&(1<<18))

@@ -19,6 +19,9 @@ var preview: StreetView
 var drawing := -1
 var centre := Vector3.ZERO
 var homeward := false
+var resting_town
+var returning_home := false
+var clock_before_home := 0.
 var arriving := false
 var actors := []
 var incoming_cars := []
@@ -62,7 +65,13 @@ func show_street(g):
 	g.add_child(preview)
 	preview.fill(g,id,left>75.)
 
+func forget_town():
+	if is_instance_valid(resting_town): resting_town.free()
+	resting_town = null
+	returning_home = false
+
 func clear(g):
+	forget_town()
 	close_preview()
 	if is_instance_valid(beacon):
 		beacon.free()
@@ -213,6 +222,17 @@ func before(g,next: int):
 	if not arriving:
 		if g.street_plot or g.parked_town:
 			clear(g)
+		if g.job==Atlas.VILLAGE and next==g.Job.HOME and g.site and g.site.rest_at_home():
+			clock_before_home = g.elapsed
+			resting_town = g.site
+			g.site = null
+		elif resting_town and next!=g.Job.HOME:
+			if g.job==g.Job.HOME and next==Atlas.VILLAGE and resting_town.same_property():
+				g.parked_town = resting_town
+				resting_town = null
+				returning_home = true
+			else:
+				forget_town()
 		return
 	if g.job!=Atlas.VILLAGE:
 		g.configure_work(Atlas.VILLAGE,true)
@@ -234,6 +254,11 @@ func before(g,next: int):
 	town.compass.hide()
 
 func after(g):
+	if returning_home:
+		returning_home = false
+		g.elapsed = clock_before_home
+		g.site.return_from_home()
+		return
 	if homeward:
 		var town = g.site
 		town.restore_vehicles()

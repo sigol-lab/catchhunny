@@ -180,6 +180,13 @@ func setup():
 	pets.build(self)
 	traffic.build()
 	contacts.build(self)
+	restore_crew(memo)
+	compass = sign_at(self,Vector3.ZERO,"◇","316b74",0.0088)
+	compass.visibility_range_end = 0
+	compass.no_depth_test = true
+	compass.hide()
+
+func restore_crew(memo: Dictionary):
 	pair_start(D.PLAZA,0.964)
 	if memo and game.my==0:
 		for i in 2:
@@ -190,15 +197,8 @@ func setup():
 				if game.bounds.grow(-0.56).has_point(flat(p)) and game.clear_pose(actor(i),Transform3D(actor(i).basis,p)):
 					actor(i).position = p
 					break
-	compass = sign_at(self,Vector3.ZERO,"◇","316b74",0.0088)
-	compass.visibility_range_end = 0
-	compass.no_depth_test = true
-	compass.hide()
 
-func leave():
-	if game.hub:
-		super.leave()
-		return
+func park():
 	if game.my==0 and game.started:
 		var cars := []
 		for r in rigs:
@@ -207,7 +207,53 @@ func leave():
 		if ticket<0 and datum.is_zero_approx() and rigs.size()==Fleet.FIRST+2:
 			game.village.parking.parked = parked_fleet()
 	avenue.daylight(0,true)
+
+func leave():
+	if not game.hub: park()
 	super.leave()
+
+# A visit to the house may keep a quiet street and its cargo in the same
+# session. A different village, a pending job or a moving vehicle uses the
+# normal teardown and the parking snapshot instead.
+var home_revision := -1
+var home_vehicles := []
+var home_paints := {}
+
+func rest_at_home() -> bool:
+	if game.hub or ticket>=0 or not game.started or not datum.is_zero_approx() or rigs.size()!=Fleet.FIRST+2:
+		return false
+	if game.seat.has(true) or hand!=[-1,-1] or seated!=[-1,-1] or pets.carried!=[-1,-1]:
+		return false
+	for r in rigs:
+		if r.pilot>=0 or r.rider>=0 or r.pusher>=0 or absf(r.speed)>.02 or absf(r.lateral)>.02 or r.dynamics.mode in [r.dynamics.AIR,r.dynamics.FLIGHT]:
+			return false
+	park()
+	home_revision = game.village.layout.rev
+	home_vehicles = game.book.data.get("garage",Fleet.INITIAL).duplicate()
+	home_paints = game.village.vehicle_colors.duplicate()
+	pause(true)
+	compass.hide()
+	hide()
+	process_mode = Node.PROCESS_MODE_DISABLED
+	game.truck.show()
+	game.truck.collision_layer = 2
+	game.truck.collision_mask = 1
+	return true
+
+func same_property() -> bool:
+	return game.started and game.village.layout.rev==home_revision and game.book.data.get("garage",Fleet.INITIAL)==home_vehicles and game.village.vehicle_colors==home_paints
+
+func return_from_home():
+	process_mode = Node.PROCESS_MODE_INHERIT
+	show()
+	restore_crew(game.village.parking)
+	resume()
+	for r in rigs: r.reset_physics_interpolation()
+	for body in goods: body.reset_physics_interpolation()
+	for k in 2:
+		actor(k).force_update_transform()
+		actor(k).reset_physics_interpolation()
+	game.calendar.needs_render = true
 
 # Visiting the house releases seats, never the forks underneath a car.
 # This is scoped to the current room like the existing parking transforms.

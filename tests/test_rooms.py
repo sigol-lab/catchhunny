@@ -271,7 +271,10 @@ class TwoPC(unittest.IsolatedAsyncioTestCase):
     async def test_rejoin_while_host_is_moving(self):
         host = await self.client(b"H127.0.0.1")
         code = await host.read(b"C")
-        for turn in range(6):
+        # The default is a fast smoke test. Opt in to 100 full guest
+        # reconnects to the same host, with a fresh endpoint each time.
+        reconnects = 100 if os.environ.get("CATCH_REJOIN_100") == "1" else 5
+        for turn in range(reconnects + 1):
             guest = await self.client(b"J" + code)
             await host.read(b"+")
             await guest.read(b"+")
@@ -285,6 +288,7 @@ class TwoPC(unittest.IsolatedAsyncioTestCase):
                 await host.send(value)
                 await asyncio.sleep(.002)
             await host.read(b"-")
+        print("Room joins", reconnects + 1, "rejoins", reconnects, flush=True)
 
     async def test_direct(self):
         await self.play(b"H127.0.0.1")
