@@ -223,7 +223,7 @@ func parked_fleet() -> Dictionary:
 		if words[start+6]<0.:
 			# Preserve support and roll mode while removing all crew roles.
 			var marker := -int(words[start+6])-1
-			words[start+6] = -((marker&~4095)+load+1)
+			words[start+6] += (marker&4095)-load  # keep fractional spin too
 		else:
 			words[start+3] = 0.
 			words[start+4] = 0.

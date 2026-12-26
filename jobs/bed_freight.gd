@@ -159,6 +159,18 @@ func step(s,dt: float):
 
 func advance(s,r,list: Array,dt: float):
 	var deck := Space.pose(s,r.plate).orthonormalized()
+	# Open cargo boxes have no roof. As the bed tips past the side,
+	# release at the physical location and inherit the roll about the axle.
+	# The van and compact cabin keep their roof and side restraints.
+	if r.kind in [V.PICKUP,V.CART] and r.dynamics.mode in [r.dynamics.AIR,r.dynamics.OVERTURNED] and deck.basis.y.y<.17:
+		var omega: Vector3 = r.basis.z*r.dynamics.spin
+		for j in list:
+			var body: RigidBody3D = s.goods[j]
+			var v: Vector4 = motion[j]
+			body.transform = pose(j,s.slot_pose(r,s.slot[j],j))
+			var release := velocity(r)+omega.cross(body.position-r.position)+deck.basis*Vector3(v.z,0.,v.w)
+			drop(s,r,j,release,omega)
+		return
 	var inverse := deck.affine_inverse()
 	var half := bed_size(r)
 	var world := velocity(r)
@@ -226,10 +238,13 @@ func advance(s,r,list: Array,dt: float):
 			var body: RigidBody3D = s.goods[j]
 			body.transform = pose(j,s.slot_pose(r,s.slot[j],j))
 			var v: Vector3 = world+deck.basis*Vector3(a.z,0.,maxf(.65,a.w))
-			s.loose(j,v.limit_length(16.))
-			departing[j] = r.machine_id
-			body.angular_velocity = deck.basis*Vector3(minf(3.,.75+absf(a.w)),a.z*.24,-a.z*.7)
-			s.latch()
+			drop(s,r,j,v,deck.basis*Vector3(minf(3.,.75+absf(a.w)),a.z*.24,-a.z*.7))
+
+func drop(s,r,j: int,linear: Vector3,spin: Vector3):
+	s.loose(j,linear.limit_length(16.))
+	departing[j] = r.machine_id
+	s.goods[j].angular_velocity = spin
+	s.latch()
 
 func separate(s,j: int,other: int,locals: Dictionary,sizes: Dictionary) -> bool:
 	var between: Vector2 = locals[other]-locals[j]

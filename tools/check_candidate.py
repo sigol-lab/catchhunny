@@ -7,11 +7,11 @@ import sys
 from verify import BASE, SUITE, run
 
 CASES = """
-roadmap rig_motion rig_dynamics winch lag_winch flatbed tray_limits lag_deck solo_deck bed_freight freight_view moving_view bed_resume bed_limits solo_bed lag_bed crests crest_hits lag_crest solo_crest tool_order solo_rigs solo_winch rig_panel solo_entry rebuild controls click case_unload tow_exit parallel_all
+roadmap rig_motion rig_dynamics winch lag_winch flatbed tray_limits lag_deck solo_deck bed_freight freight_view moving_view bed_resume bed_limits solo_bed lag_bed rollover roll_resume roll_codec solo_roll lag_roll crests crest_hits lag_crest solo_crest tool_order solo_rigs solo_winch rig_panel solo_entry rebuild controls click case_unload tow_exit parallel_all
 motion_playback host_motion latency lag_ivy lag_hill fleet machines rural_drive road_trip
 cloud_queue receipt_order history_order frame_order lag_lift burst wake town_carry wallet rounds two_jobs shifts job_shuffle job_shuffle_b independent long_save unusual_routes
 """.split()
-PAIRS = (("parallel", "--rejoin"), ("unload",), ("machines",), ("lift",), ("winch",), ("deck",), ("crest",), ("bed",), ("pool",), ("contacts",), ("drive", "--deliver"))
+PAIRS = (("parallel", "--rejoin"), ("unload",), ("machines",), ("lift",), ("winch",), ("deck",), ("crest",), ("bed",), ("roll",), ("pool",), ("contacts",), ("drive", "--deliver"))
 
 
 def check_package(folder):

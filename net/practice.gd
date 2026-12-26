@@ -4,7 +4,7 @@ extends RefCounted
 const V = preload("res://jobs/rig.gd")
 const Fleet = preload("res://village/fleet.gd")
 const Space = preload("res://jobs/space.gd")
-enum { FREE, FORK, SWING, TRANSFER, WINCH, CREST, FREIGHT }
+enum { FREE, FORK, SWING, TRANSFER, WINCH, CREST, FREIGHT, ROLL }
 
 static func place(r: V,pos: Vector3,yaw:=0.):
 	r.transform = Transform3D(Basis(Vector3.UP,yaw),pos)
@@ -20,6 +20,22 @@ static func near_door(g,p: int,r: V,side: int):
 	person.velocity = Vector3.ZERO
 	person.force_update_transform()
 	person.reset_physics_interpolation()
+
+static func roll_lane(g) -> bool:
+	var dig: V = g.site.rigs[V.DIGGER]
+	var cart: V = g.site.rigs[V.CART]
+	place(dig,Vector3(0,0,3))
+	var pivot := dig.bucket.global_position
+	place(cart,Vector3(pivot.x+1.84,0,pivot.z))
+	for j in [2,4]:
+		var slot: int = g.site.fit_slot(cart,j)
+		if slot<0: return false
+		g.site.mount_item(cart,j,slot)
+	g.site.settling.clear()
+	g.site.follow_cargo()
+	near_door(g,0,dig,-1)
+	near_door(g,1,cart,1)
+	return true
 
 static func open(g,layout: int) -> bool:
 	if not g.solo or g.cloud or g.link.active or not g.book.memory_only: return false
@@ -40,6 +56,8 @@ static func open(g,layout: int) -> bool:
 			near_door(g,0,dig,-1)
 			near_door(g,1,car,1)
 		return true
+	if layout==ROLL and g.job==g.Job.TEST_YARD:
+		return roll_lane(g)
 	if layout==FREIGHT and g.job==g.Job.VILLAGE:
 		var pickup: V = g.site.rigs[2]
 		if not pickup.pickup: return false

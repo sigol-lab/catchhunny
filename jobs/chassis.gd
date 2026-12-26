@@ -3,6 +3,7 @@ extends RefCounted
 ## frame. A carrier owns at most one chassis; there are no attachment chains.
 const V = preload("res://jobs/vehicle_art.gd")
 const Space = preload("res://jobs/space.gd")
+const Roll = preload("res://jobs/roll_frame.gd")
 const Flight = preload("res://jobs/road_flight.gd")
 const KG := [910.,1570.,2350.,2920.,6950.,9400.,3510.,485.,2830.,45.,36.,280.,960.,
 	6320.,2130.,5360.,6240.,8720.,7400.,2910.,3760.,8680.,6220.,4430.,6840.]
@@ -166,6 +167,9 @@ func restore_on_ground(r):
 # in legacy snapshots. 24-bit integers remain exact after division by 32.
 func encode(r,f: PackedFloat32Array,crew: int,words:=14):
 	if mode==ROAD: return
+	if mode==AIR:
+		Roll.pack(r,f,f.size()-words,crew)
+		return
 	if mode==FLIGHT:
 		Flight.pack(r,f,f.size()-words,crew)
 		return
@@ -180,6 +184,11 @@ func encode(r,f: PackedFloat32Array,crew: int,words:=14):
 func decode(r,f: PackedFloat32Array,k: int) -> Transform3D:
 	var marker := -int(f[k+6])-1
 	var tag := marker>>16 if marker>=0 else ROAD
+	if tag==Roll.TAG and Roll.supported(f,k): return Roll.unpack(r,f,k,marker)
+	if tag==AIR:
+		# Earlier checkpoints hold only the orientation for detached cars.
+		spin = 0.
+		loose_velocity = Vector3.ZERO
 	if tag==FLIGHT and f[k+2]>=0. and f[k+2]<524288. and f[k+3]>=0. and f[k+3]<524288. and absf(f[k+4])<512.:
 		return Flight.unpack(r,f,k,marker)
 	var ground := Transform3D(Basis(Vector3.UP,f[k+2]),Vector3(f[k],0,f[k+1]))
@@ -373,9 +382,24 @@ func ride_load(r,dt: float):
 		unlink(r)
 		settle(r,ground)
 
+# The pickup roof, tailgate and open doors can be higher than the
+# lifting socket. Project each real box onto the road normal during a
+# rollover so a cab cannot hover while trying to turn through the road.
+func support_height(r,axes: Basis,normal: Vector3,estimate: float) -> float:
+	var down := axes.transposed()*(-normal)
+	var depth := 0.
+	for child in r.get_children():
+		if child is CollisionShape3D and not child.disabled and child.shape is BoxShape3D:
+			var shape: BoxShape3D = child.shape
+			var axis: Vector3 = child.basis.transposed()*down
+			var extent: float = child.position.dot(down)+shape.size.dot(axis.abs())*.5
+			if extent>depth: depth = extent
+	return maxf(estimate,depth/maxf(.25,normal.y))
+
 func airborne(r,dt: float):
 	loose_velocity.y = maxf(-22.,loose_velocity.y-dt*9.81)
 	var previous := lean
+	var old_pitch := pitch
 	lean += spin*dt
 	pitch = move_toward(pitch,0.,dt*.82)
 	var delta := loose_velocity*dt
@@ -383,8 +407,17 @@ func airborne(r,dt: float):
 	var reach: float = r.spec[0]*.5
 	var top := roof(r)
 	var projected: float = absf(sin(lean))*reach+maxf(0.,-cos(lean))*top+absf(sin(pitch))*r.spec[1]*.5
+	var rot := Basis.from_euler(Vector3(pitch,heading,lean))
+	if absf(lean)>.01 or absf(spin)>.001:
+		projected = support_height(r,rot,ground.basis.y,projected)
 	var bottom: float = ground.origin.y+projected
 	var touching: bool = r.position.y+delta.y<=bottom+.005
+	if not touching and loose_velocity.y<=0. and absf(spin)>.0001:
+		# The pivot is still touching even when the new support edge is
+		# lower than gravity alone could move the hub in one 60 Hz step.
+		var old_floor: float = ground.origin.y+absf(sin(previous))*reach+maxf(0.,-cos(previous))*top+absf(sin(old_pitch))*r.spec[1]*.5
+		old_floor = ground.origin.y+support_height(r,r.basis,ground.basis.y,old_floor-ground.origin.y)
+		touching = absf(r.position.y-old_floor)<.068 and r.position.y-bottom<.19
 	if touching:
 		delta.y = bottom-r.position.y
 	if loose_velocity.y<=0. and absf(lean)<.32 and on_bed(r,r.position+delta): return
@@ -392,21 +425,27 @@ func airborne(r,dt: float):
 	# Resolve the vertical arc even if a tool is still pushing horizontally.
 	if touching and absf(spin)>.001:
 		delta += ground.basis.x*signf(-spin)*absf(cos(lean)-cos(previous))*reach
+	# On the descending arc rotate off the old corner before sweeping
+	# downwards. Sweeping the old silhouette would collide with the road
+	# underneath and stop a slow roll from returning to the tyres.
+	if touching and delta.y<0. and absf(spin)>.0001: r.basis = rot
 	var bump: KinematicCollision3D = r.move_and_collide(delta)
-	if touching and bump and absf(bump.get_normal().y)<.42:
+	if touching and bump and (absf(bump.get_normal().y)<.42 or absf(bump.get_position().y-r.site.global_position.y-ground.origin.y)<.045):
 		r.position.y = bottom
 	if bump:
 		var n := bump.get_normal()
 		if n.y>.6 and not touching:
 			if on_bed(r,r.position): return
-			loose_velocity.y = 0.
-			if loose_velocity.length_squared()<.15:
-				# Slide off a rigid obstruction instead of hovering forever.
+			# Keep the component of gravity tangent to an angled roof or
+			# raised bucket. Clearing Y every tick would pin the chassis to
+			# the implement and send it sideways in the wrong direction.
+			loose_velocity = loose_velocity.slide(n)
+			if n.y>.99 and loose_velocity.length_squared()<.15:
+				# A flat obstruction has no downhill direction.
 				loose_velocity += Vector3.BACK.rotated(Vector3.UP,heading)*1.5
 		else:
 			loose_velocity = loose_velocity.slide(n)*.65
-	var rot := Basis.from_euler(Vector3(pitch,heading,lean))
-	if absf(spin)>.001 and r.test_move(Transform3D(rot,r.global_position),Vector3.ZERO,null,.001,true) and not touching:
+	if not touching and absf(spin)>.001 and r.test_move(Transform3D(rot,r.global_position),Vector3.ZERO,null,.001,true):
 		lean = previous
 		spin *= -.24
 	else:
@@ -434,7 +473,9 @@ func airborne(r,dt: float):
 			loose_velocity = Vector3.ZERO
 			ground.origin.x = r.position.x
 			ground.origin.z = r.position.z
-			r.transform = ground.translated_local(Vector3.UP*top).rotated_local(Vector3.BACK,turn*PI)
+			var inverted := ground.rotated_local(Vector3.BACK,turn*PI)
+			inverted.origin.y += support_height(r,inverted.basis,ground.basis.y,top)
+			r.transform = inverted
 		else:
 			settle(r,ground)
 
