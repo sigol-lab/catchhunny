@@ -6,6 +6,7 @@ import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile
 from runtime import prepare
 from verify_models import EXPECTED
+from verify_village import GROUPS, verify
 
 root = Path(__file__).resolve().parents[1]
 
@@ -20,6 +21,9 @@ def build(godot: Path, out: Path, cache: Path):
     files += [f"assets/vehicles/fleet/{name}.glb" for name in sorted(EXPECTED) if name != "pickup"]
     for ext in ("*.gd", "*.gdshader"):
         files += [p.relative_to(root).as_posix() for p in sorted((root / "jobs").glob(ext))]
+    verify(root)
+    files.append("assets/village/catalog.json")
+    files.extend(f"assets/village/{name}.glb" for name in GROUPS)
     for folder in ("home", "net"):
         files += [p.relative_to(root).as_posix() for p in sorted((root / folder).glob("*.gd"))]
     for ext in ("*.gd", "*.gdshader"):

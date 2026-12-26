@@ -14,6 +14,12 @@ const STALL := Vector2(-8,19)
 const PARK := [
 	[7,6.6,4.5,0.0],[9,-5.0,4.1,0.0],[1,-11,6.3,PI/2],
 	[0,-46,6.6,PI*0.5],[9,79,65,PI],[1,-101,-65,0.0],[0,117,-51,PI],[7,23,-86,PI]]
+const Facades := ["","honeysuckle","suds","linen","spares","guesthouse","recovery","granary","posthouse","cabinetry",
+    "","","netloft","snowbell","","","","sailmaker","","bath","works"]
+const Paving = preload("res://village/paving.gd")
+var paving := Paving.new()
+var shade_layers := preload("res://village/contact.gd").new()
+var collection := preload("res://village/collection.gd").new()
 var site
 var mountains := preload("res://village/highlands.gd").new()
 var surfaces := preload("res://village/surfaces.gd").new()
@@ -75,7 +81,9 @@ func terrain():
 	# Preserve distribution of the existing lots and user decorations.
 	for i in 470:
 		var z := i*2.4-586
-		b(pt(62+6.32*sin(i*3.765),z,-0.064),0.33+rng.randf()*1.875,0.016,0.216,"a1e0dc")
+		var wave_width := .33+rng.randf()*1.875
+		if not collection.enabled:
+			b(pt(62+6.32*sin(i*3.765),z,-0.064),wave_width,0.016,0.216,"a1e0dc")
 	var bands := []
 	var low := -583.0
 	for z in [Roads.Coast.NORTH]+Roads.CROSSINGS+[Roads.Coast.SOUTH]:
@@ -89,13 +97,33 @@ func terrain():
 			var length: float = band[1]-band[0]
 			site.game.solid(site.ground,pt(x,center,0.89),Vector3(0.38,2.04,length))
 			b(pt(x,center,0.117),0.436,0.327,length,"a39276")
-			for j in ceili(length/1.93):
+			var stone := collection.enabled and collection.shape("shore","basalt")!=null
+			if stone and length>0.:
+				# Match the existing bank limits, right up to each end of a bridge.
+				var pieces0 := maxi(1,roundi(length/3.874))
+				var dz := length/pieces0
+				for j in pieces0:
+					var p := pt(x-side*.081,band[0]+dz*(j+.5),-.042)
+					var pose := Transform3D(Basis(Y,PI if j%2 else 0.),p).scaled_local(Vector3(.884+sin(j*5.14)*.136,.764+.223*sin(j),dz/3.974))
+					collection.stamp(site.land,"shore","basalt",pose,114.,true,true)
+					if j%4==2:
+						var edge: Vector3 = p-X*side*1.218+Z*.285-Y*.055
+						collection.stamp(site.land,"shore","snag" if j%12==6 else "shoal",Transform3D(Basis(Y,.187*cos(j)),edge),52.,true,true)
+					if j%34==1 and j>0 and j<pieces0-1 and length>29.:
+						var berth: Vector3 = p-X*side*2.119-Y*.013
+						collection.stamp(site.land,"shore","skiff",Transform3D(Basis(Y,.17*side+sin(j)*.286),berth),111.,true,true)
+			for j in 0 if stone else ceili(length/1.93):
 				var p := pt(x,band[0]+0.3+j*1.93)
 				o(p,0.741,0.88+sin(j)*0.46,1.985,"adb092" if j%3 else "95a584")
 				if j%3==0:
 					o(p+X*0.25*side,0.754,1.015,1.234,LEAF)
 			for j in range(3,int(length)-3,6):
 				var a := pt(x-side*(0.658+absf(sin(j))*0.17),band[0]+j)
+				if collection.enabled and j%4:
+					collection.stamp(site.land,"garden","rush",Transform3D(Basis(Y,float(j)),a),57.,false,true)
+					var pond: Vector3 = a-X*side*(.94+.4*sin(j))+Z*.625-Y*.052
+					collection.stamp(site.land,"garden","lotus",Transform3D(Basis(Y,float(j)),pond),52.,false,true)
+					continue
 				for k in 4:
 					var h := 0.621+sin(k+j)*0.244
 					var centre := a+Z*(0.28*k)+X*0.152*cos(k+j)
@@ -108,6 +136,34 @@ func terrain():
 	site.game.village.index.reserve(Vector2(62,0),Vector2(16.78,1180),"강과 다리는 비워 두세요")
 	ring_hills()
 
+func inlay(key: String,p: Vector3,angle: float,end:=56.,shadow:=false,tint:="") -> bool:
+	return collection.stamp(site.land,"lanes",key,Transform3D(Basis(Y,angle),p),end,shadow,true,tint)
+
+func lane_furniture(fixed: int,low: int,high: int,width: float,across: bool):
+	if not collection.enabled: return
+	var axis := X if across else Z
+	var normal := Z if across else X
+	var angle := PI*.5 if across else 0.
+	var counter := 0
+	for t in range(low+12,high-9,17):
+		var p := axis*t+normal*fixed
+		counter += 1
+		if absf(p.x-62.)<12. or Roads.crossroad(p.x,p.z) and Roads.intersection(p.x,p.z): continue
+		var sign0 := 1 if counter%2 else -1
+		if counter%5==2:
+			inlay("iron_cover",p+normal*width*.21*sign0,angle,33.)
+		if counter%2==1:
+			inlay("storm_drain",p+normal*(width*.5-.196)*(-1 if counter%4==1 else 1),angle,32.)
+		if t>=low+14 and t<=high-14 and (absf(p.z)>145 or absf(p.x)>192):
+			inlay("reflector",p,angle,48.)
+	if abs(fixed)>158: return
+	for corner in T.AVENUES if across else T.BRIDGES:
+		if corner<low or corner>high: continue
+		for s in [-1,1]:
+			for other in [-1,1]:
+				var curb: Vector3 = normal*(fixed+s*(width*.5-.194))+axis*(corner+other*7.35)
+				inlay("attention",curb,angle,36.)
+
 func roadbed():
 	var index = site.game.village.index
 	for x in Roads.MERIDIANS+T.AVENUES:
@@ -116,39 +172,43 @@ func roadbed():
 		var mid := (low+high)*0.5
 		var w := 11.5 if x in Roads.MERIDIANS else T.WIDE
 		surfaces.lane(Vector2(x,low-3),Vector2(x,high+3),w,0.73)
+		lane_furniture(x,low,high,w,false)
 		index.reserve(Vector2(x,mid),Vector2(w-1,high-low),"차가 다니는 큰길이에요",true)
-		for z in range(low+8,high-7,5):
-			if not Roads.crossroad(x,z):
-				b(pt(x,z,-0.002),0.149,0.013,2.51,CREAM,Vector3.ZERO,CUBE)
-		if x not in T.AVENUES:
-			continue
-		for side in [-1,1]:
-			for z in [-111,-7,91]:
-				for j in 6:
-					b(pt(x+1.342*(j-2.5),z+side*0.13,0.002),0.674,0.018,1.63,"eee1c9",Vector3.ZERO,CUBE)
 	for z in Roads.CROSSINGS+Roads.Coast.WATER_GATES:
 		var span: float = 195 if z in Roads.LINKS else 670
 		var w := T.WIDE if z in T.BRIDGES else 11.5
 		if z not in Roads.Coast.WATER_GATES:
 			surfaces.lane(Vector2(-span-5,z),Vector2(span+5,z),w,0.665)
+			lane_furniture(z,-span,span,w,true)
 			index.reserve(Vector2(0,z),Vector2(span*2,w-1),"다리와 큰길은 비워 두세요",true)
-			for x in range(-int(span)+8,int(span)-7,5):
-				if absf(x-62)>11 and not Roads.intersection(x,z):
-					b(pt(x,z,0.001),2.513,0.013,0.146,CREAM,Vector3.ZERO,CUBE)
 		b(pt(62,z,-0.076),17.6,0.161,10.491,"bb885e",Vector3.ZERO,CUBE)
+		for sx in [-1,1]:
+			inlay("finger_joint",pt(62+8.704*sx,z,.006),0.,45.)
 		for j in 20:
+			if inlay("bridge_plank",pt(62+(j-9.5)*.855,z,.001),0.,131.): continue
 			b(pt(53.89+j*0.855,z,0.008),0.769,0.007,10.417,"d5a077" if j%3 else "d6a577",Vector3.ZERO,CUBE)
 		for s in [-1,1]:
 			var end: float = z+s*5.166
 			site.game.solid(site.ground,pt(62,end,0.571),Vector3(16.853,1.3,0.24))
-			b(pt(62,end,0.877),16.93,0.148,0.155,RED if z==-12 else WOOD)
-			b(pt(62,end,0.435),16.93,0.176,0.156,CREAM)
+			var timber := "" if z==-12 else "a8734f" if z<0 else "328780"
+			var rails := inlay("bridge_rail",pt(62-3.5*2.07,end),0.,127.,true,timber)
+			if rails:
+				for j in range(1,8):
+					inlay("bridge_rail",pt(62+(j-3.5)*2.07,end),0.,127.,true,timber)
+			else:
+				b(pt(62,end,0.877),16.93,0.148,0.155,RED if z==-12 else WOOD)
+				b(pt(62,end,0.435),16.93,0.176,0.156,CREAM)
 			for j in 9:
-				var p := pt(53.743+2.07*j,end)
-				b(p+Y*0.536,0.235,1.274,0.247,RED if z==-12 else WOOD)
-				dot(p+Y*1.224,0.237,HONEY)
+				var p := pt(62+(j-4)*2.07,end)
 				if j in [0,8]:
-					add(model(0),Transform3D(Basis.IDENTITY,p))
+					var dir0 := -1 if j==0 else 1
+					inlay("whale_tail",p+Y*.592+X*(dir0*.167),PI*.5*dir0,63.)
+				elif not inlay("bridge_post",p,0.,136.,true,timber):
+					b(p+Y*0.536,0.235,1.274,0.247,RED if z==-12 else WOOD)
+					dot(p+Y*1.224,0.237,HONEY)
+				if j in [0,8]:
+					if not improved_landmark(0,Transform3D(Basis.IDENTITY,p)):
+						add(model(0),Transform3D(Basis.IDENTITY,p))
 					lights.append(p+Y*3.21)
 
 func path(a: Vector2,end: Vector2,w: float):
@@ -161,7 +221,7 @@ func path(a: Vector2,end: Vector2,w: float):
 	for j in int(d.length()/2):
 		var p := a.lerp(end,(j+0.5)/floorf(d.length()/2))+d.normalized().orthogonal()*rng.randf_range(-w*0.39,w*0.39)
 		var size := rng.randf_range(0.28,0.76)
-		if not surfaces.on_asphalt(p,maxf(size,0.323)*0.5):
+		if not collection.enabled and not surfaces.on_asphalt(p,maxf(size,0.323)*0.5):
 			o(pt(p.x,p.y,0.005),size,0.009,0.323,"efcd97")
 
 func corners():
@@ -185,17 +245,185 @@ func corners():
 			if n.x>52 and n.x<72:
 				continue
 			var pos := T.point(n)
-			add(model(0 if side==-1 else 8),Transform3D(Basis.IDENTITY,pos))
+			var prop := 0 if side==-1 else 8
+			if not improved_landmark(prop,Transform3D(Basis.IDENTITY,pos)):
+				add(model(prop),Transform3D(Basis.IDENTITY,pos))
 			if side==-1:
 				lights.append(pos+Y*3.162)
 				block(n,Vector2(0.41,0.41),3.27,"이미 가로등이 있어요")
 			else:
 				block(n,Vector2(2,1),0.74,"주민의 화단이에요")
 
+const FEATURES := {
+	16:["avenue","bay"],
+	17:["avenue","visitor_bays"],
+	18:["avenue","lorry_bay"],
+	19:["avenue","carport"],
+	20:["avenue","pay_sign"],
+	21:["avenue","charger"],
+	22:["avenue","ticket"],
+	23:["avenue","wheel_stop"],
+	24:["avenue","terracotta"],
+	25:["avenue","ford"],
+	26:["avenue","cedar_deck"],
+	27:["avenue","inlay"],
+	28:["avenue","lane"],
+	29:["avenue","centerline"],
+	30:["avenue","crossing"],
+	31:["avenue","clover"],
+	2:["commons","crescent"],
+	3:["commons","garden_light"],
+	5:["commons","bulb_festoons"],
+	6:["commons","pink_light"],
+	15:["commons","rose_arch"],
+	33:["commons","stool"],
+	34:["commons","picnic_set"],
+	35:["commons","parasol_set"],
+	39:["commons","gazebo"],
+	41:["commons","lily_pool"],
+	50:["commons","drystone"],
+	52:["commons","laurel"],
+	54:["commons","town_gate"],
+	55:["commons","garden_gate"],
+	58:["commons","crossroads"],
+	63:["commons","portrait_booth"],
+	68:["commons","cycle_rack"],
+	70:["commons","compact_pump"],
+	71:["commons","repair_bay"],
+	73:["commons","campfire"],
+	74:["commons","grill"],
+	43:["fair","swing_frame"],
+	44:["fair","chute"],
+	45:["fair","seesaw"],
+	46:["fair","sandpit"],
+	47:["fair","roundabout"],
+	88:["fair","whirligig"],
+	89:["fair","streamer"],
+	90:["fair","balloons"],
+	91:["fair","cub"],
+	92:["fair","rainbow"],
+	93:["fair","bandstand"],
+	95:["fair","bell_tower"],
+	53:["shore","rope_bay"],72:["shore","tent"],75:["shore","woven_hammock"],
+	76:["shore","deck_chair"],77:["shore","sunshade"],79:["shore","lifering"],
+	80:["shore","straw"],81:["shore","haycart"],83:["shore","apiary"],
+	84:["shore","wind_house"],85:["shore","grain_silo"],
+	64:["workshop","rolling_chest"],65:["workshop","cone"],66:["workshop","sawhorse"],
+	67:["workshop","lubricant"],69:["workshop","tire_column"],
+	36:["merchants","toast_stall"],37:["merchants","petal_cart"],38:["merchants","cafe_bar"],
+	82:["merchants","milk_can"],94:["merchants","milk_ice"],
+	0:["public","post_light"],1:["public","twin_light"],4:["public","lantern"],
+	7:["public","beacon"],32:["public","park_bench"],40:["public","honey_fountain"],
+	42:["public","wishing_well"],48:["public","farm_rail"],49:["public","picket"],
+	56:["public","parcel_post"],57:["public","platform_clock"],59:["public","little_library"],
+	60:["public","bin_sort"],61:["public","soda"],62:["public","bus_stop"],
+	8:["garden","rail_bed"],9:["garden","copper_basket"],10:["garden","azalea"],11:["garden","sunflower"],
+	12:["trees","sakura"],13:["trees","mandarin"],14:["trees","spruce"],51:["garden","privet"],78:["trees","palm"],
+	86:["houses","orchard_barn"],87:["houses","glasshouse"]
+}
+
+func improved_landmark(k: int,pose: Transform3D,parent: Node3D=null,dye:=0) -> bool:
+	if not collection.enabled or not k in FEATURES: return false
+	var item: Array = FEATURES[k]
+	var end := 84.
+	if item[0]=="public":
+		end = 193. if k==7 else 108.
+	elif item[0]=="trees":
+		if not parent:
+			pose = pose.rotated_local(Y,fposmod(pose.origin.dot(Vector3(2.317,0,6.343)),TAU))
+		end = 193.
+	elif k in [47,93,95]:
+		end = 186.
+	elif k in [84,85]:
+		end = 206.
+	elif k in [86,87]:
+		pose = pose.scaled_local(Vector3(5.5/6.9,3.1/3.37,4.5/5.24))
+		end = 188.
+	var tint: String = C.COLORS[dye] if dye else ""
+	var mount: Node3D = parent if parent else site.land
+	var key: String = "arcade" if not parent and k==36 and Vector2(pose.origin.x,pose.origin.z)==STALL else item[1]
+	var floor_tile := k in [16,17,18] or k>=24 and k<=31
+	if floor_tile: end = 166.
+	if not collection.stamp(mount,item[0],key,pose,end,not floor_tile,true,tint):
+		return false
+	if not parent and not floor_tile and absf(pose.origin.x)<184 and absf(pose.origin.z)<154:
+		if item[0]=="trees":
+			shade_layers.building(pose,3.056,2.873,.363)
+		elif k==40:
+			shade_layers.building(pose,4.72,4.72,.361)
+		else:
+			var foot := C.size(k)
+			shade_layers.building(pose,foot.x+.92,foot.y+.85,.331,k in [8,32,36,37,38,48,49,86,87])
+	if k==38:
+		if not parent:
+			menu(poses_for_menu(pose,-1.095),"꽃바람 찻집\n귤꽃차    ·    꿀라테\n매실 소다")
+			menu(poses_for_menu(pose,1.095),"오늘 구운 빵\n우유 식빵    ·    스콘\n딸기 케이크")
+		merchandise(mount,pose,"coffee_press",-1.091,1.04,.685)
+		merchandise(mount,pose,"cake_stand",-.303,1.04,.833)
+		merchandise(mount,pose,"bread_bin",.466,1.04,.836)
+		merchandise(mount,pose,"cash_box",1.353,1.04,.961)
+		merchandise(mount,pose,"flower_pail",1.949,1.04,.336)
+	elif k==37:
+		merchandise(mount,pose,"flower_pail",-.43,1.041,.435)
+	elif k==36 and key!="arcade":
+		merchandise(mount,pose,"honey_crate",-.476,1.04,-.303)
+		merchandise(mount,pose,"fruit_crate",.478,1.04,-.341)
+	elif k==94:
+		merchandise(mount,pose,"cash_box",.75,1.04,-.084)
+	return true
+
+func poses_for_menu(pose: Transform3D,x: float) -> Transform3D:
+	return pose.translated_local(Vector3(x,2.046,-1.13))
+
+func menu(pose: Transform3D,copy: String):
+	var chalk: Label3D = site.sign_at(site.land,pose.origin,copy,INK,.00244)
+	chalk.basis = pose.basis
+	chalk.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	chalk.outline_size = 0
+	chalk.double_sided = false
+	chalk.line_spacing = 26
+	chalk.visibility_range_end = 18.
+
+const HINGES := {
+	-1:[Vector3(0,7.71,.27),"fair","sun_wheel",252.],
+	43:[Vector3(0,2.819,0),"fair","swing_baskets",92.],
+	47:[Vector3.ZERO,"fair","pony_ring",123.],
+	84:[Vector3(0,5.49,2.534),"shore","wind_sails",199.],
+	88:[Vector3(0,1.7,.167),"fair","petal_rotor",86.]
+}
+
+func moving_parts(parent: Node3D,k: int,pose: Transform3D,dye: int) -> Array[Node3D]:
+	var hinges: Array[Node3D] = []
+	var rig: Array = HINGES[k]
+	var tint: String = C.COLORS[dye] if dye else ""
+	if collection.stamp(parent,rig[1],rig[2],pose,rig[3],true,false,tint):
+		if k==-1:
+			for i in 12:
+				var cradle := Node3D.new()
+				cradle.name = "Gondola"+str(i)
+				cradle.position = (Y*5.76).rotated(Z,TAU*i/12)
+				parent.add_child(cradle)
+				collection.stamp(cradle,"fair","gondola",Transform3D.IDENTITY,248.,true,false,C.COLORS[1+i%7])
+				hinges.append(cradle)
+		return hinges
+	var original := base
+	base = pose
+	match k:
+		-1: wheel()
+		43: swings()
+		47: cabriolet(C.color(k,dye))
+		84,88: fan(C.color(k,dye),k==84)
+	base = original
+	return hinges
+
+func merchandise(parent: Node3D,pose: Transform3D,key: String,x: float,y: float,z: float):
+	collection.stamp(parent,"merchants",key,pose.translated_local(Vector3(x,y,z)),53.,true,true)
+
 func landmark(k: int,x: float,z: float,angle:=0.0,dye:=0):
 	var pos := Vector2(x,z)
 	var pose := shift(x,Roads.Coast.Country.elevation(pos),z,angle)
-	add(model(k,dye),pose)
+	if not improved_landmark(k,pose,null,dye):
+		add(model(k,dye),pose)
 	hearth(site.land,pose,k)
 	for foot in C.feet(k):
 		var p: Vector3 = pose*T.point(foot[0])
@@ -271,10 +499,30 @@ func homes():
 				landmark(12,q.x+6.66,house.y)
 			"pier":
 				landmark(79,q.x-5,house.y-0.327)
+		# The original front doors stay exactly where residents expect.
+		# Shorten the rear walls and their solid to clear the crossing and eaves.
+		var depth_scale := 1.
+		if style in ["home","post"]:
+			var z_front := house.y+size.y*.5
+			var new_depth := minf(size.y,z_front-(T.BRIDGES[1]+T.WIDE*.5+.497))
+			depth_scale = new_depth/size.y
+			size.y = new_depth
+			house.y = z_front-new_depth*.5
 		block(house,size,4.4,"주민의 집이에요")
-		base = shift(house.x,0.0,house.y)
+		var facade_pose := shift(house.x,0,house.y).scaled_local(Vector3(1.,1.,depth_scale))
+		if collection.stamp(site.land,"houses",Facades[i],facade_pose,218.):
+			shade_layers.building(facade_pose,size.x+2.32,size.y+1.971,.483,true)
+			if style in ["inn","post","hall","wash","garage"]:
+				merchandise(site.land,shift(house.x,0,house.y),"hanging_board",-size.x*.41,3.137,size.y*.5)
+			if style in ["home","post","inn","spa","pier","hall","snow"]:
+				var wall_x := size.x*.5-.377
+				var front_z := house.y+size.y*.5
+				collection.stamp(site.land,"garden","urn" if i%2 else "topiary",shift(house.x-wall_x,0,front_z+.286),56.,true,true)
+				collection.stamp(site.land,"garden","trailing_ivy",shift(house.x+wall_x,2.207,front_z+.33),45.,true,true)
+			continue
+		base = facade_pose
 		var wall: String = ["ffda9c","ffdabb","f4e3bd","ebba8d","f9dea8"][i%5]
-		cottage(size.x,size.y,3.368 if style!="inn" else 4.166,wall,tint,style)
+		cottage(size.x,size.y/depth_scale,3.368 if style!="inn" else 4.166,wall,tint,style)
 		match style:
 			"home":
 				for s in [-1,1]:
@@ -300,12 +548,14 @@ func homes():
 
 func ferris(p: Vector2):
 	block(p,Vector2(3.563,3.14),4.521,"관람차가 있어요")
-	base = shift(p.x,0,p.y)
+	var pose := shift(p.x,0,p.y)
+	rotors.append([pose,-1,0])
+	if collection.stamp(site.land,"fair","pier_frame",pose,252.): return
+	base = pose
 	for side in [-1,1]:
 		bar(Y*7.71,pt(3.2*side,0,0),0.442,CREAM)
 		bar(Y*7.71,pt(3.2*side,-1.784,0),0.442,RED)
 	b(Y*0.426,7.43,0.852,3.67,MINT)
-	rotors.append([base,-1,0])
 	base = Transform3D.IDENTITY
 
 func wheel():
@@ -324,14 +574,9 @@ func motor_pool():
 	var footprint := Vector2(21.75,19.7)
 	site.game.village.index.reserve(lot,footprint,"공동 차고의 출차 공간이에요",true)
 	zones.append(Rect2(lot-footprint/2,footprint))
-	b(T.point(lot)-Y*0.014,footprint.x,0.062,footprint.y,"b5a58b",Vector3.ZERO,CUBE)
+	paving.bed(Paving.GARAGE,T.point(lot)+Y*.014,MINT,absf(Fleet.PADS[0].x-lot.x))
 	for i in 2:
 		var q := T.point(Fleet.PADS[i])
-		b(q+Y*0.019,6.76,0.026,12.43,"7b898e",Vector3.ZERO,CUBE)
-		for s in [-1,1]:
-			b(q+Y*0.043+X*3.32*s,0.14,0.02,12.45,CREAM)
-			b(q+Y*0.043+X*s*0.44+Z*5.01,0.199,0.02,1.42,CREAM,Y*(s*0.817))
-		b(q+Y*0.043-Z*6.18,6.7,0.02,0.15,HONEY)
 		site.sign_at(site.land,q+pt(0,-6.2,1.32),"A" if i==0 else "B",INK,0.010)
 	var desk := T.point(Fleet.DESK)
 	# The dealer stands behind the counter. Reserve the entire stall for
@@ -342,28 +587,32 @@ func motor_pool():
 	site.game.solid(site.ground,desk+pt(0,.62,.46),Vector3(3.04,.92,.55))
 	for side in [-1,1]:
 		site.game.solid(site.ground,desk+pt(side*1.263,-.362,1.45),Vector3(.136,2.9,.136))
-	b(desk+pt(0,0.595,0.426),2.74,0.85,0.412,MINT)
-	b(desk+pt(0,0.621,0.864),3.04,0.106,0.551,CREAM)
-	b(desk+pt(0,0.817,0.571),2.53,0.068,0.03,HONEY)
-	b(desk+pt(-0.922,0.554,1.133),0.513,0.405,0.104,INK)
-	b(desk+pt(-0.922,0.615,1.148),0.418,0.273,0.029,"b9e7d5")
-	b(desk+pt(0.945,0.645,0.975),0.512,0.093,0.37,"cf7559")
-	for s in [-1,1]:
-		c(desk+pt(s*1.263,-0.362,1.451),0.114,2.91,WOOD)
-		for j in 3:
-			c(desk+pt(s*1.951,-0.124,0.17+j*0.334),0.65,0.322,INK)
-	for j in 9:
-		b(desk+pt((j-4)*0.411,0,2.893),0.419,0.241,1.965,HONEY if j%2 else CREAM,X*0.083)
-	b(desk+pt(0,0.952,2.659),2.31,0.451,0.084,CREAM)
-	site.sign_at(site.land,desk+pt(0,1.005,2.66),"공동 차고",INK,0.0053)
+	if collection.stamp(site.land,"workshop","dealer",Transform3D(Basis.IDENTITY,desk),118.):
+		shade_layers.building(Transform3D(Basis.IDENTITY,desk+Z*.318),5.349,2.366,.427,true)
+		for s in [-1,1]:
+			var pose := Transform3D(Basis.IDENTITY.scaled(Vector3(.67,.753,.67)),desk+X*1.962*s-Z*.124)
+			collection.stamp(site.land,"workshop","tire_column",pose,84.,true,true)
+		collection.stamp(site.land,"workshop","keys",Transform3D(Basis(Y,-.115),desk+pt(.909,.567,.918)),51.)
+		collection.stamp(site.land,"workshop","rental_terminal",Transform3D(Basis(Y,.185).scaled(Vector3.ONE*.749),desk+pt(-.924,.573,.921)),51.)
+	else:
+		b(desk+pt(0,0.595,0.426),2.74,0.85,0.412,MINT)
+		b(desk+pt(0,0.621,0.864),3.04,0.106,0.551,CREAM)
+		b(desk+pt(0,0.817,0.571),2.53,0.068,0.03,HONEY)
+		b(desk+pt(-0.922,0.554,1.133),0.513,0.405,0.104,INK)
+		b(desk+pt(-0.922,0.615,1.148),0.418,0.273,0.029,"b9e7d5")
+		b(desk+pt(0.945,0.645,0.975),0.512,0.093,0.37,"cf7559")
+		for s in [-1,1]:
+			c(desk+pt(s*1.263,-0.362,1.451),0.114,2.91,WOOD)
+			for j in 3:
+				c(desk+pt(s*1.951,-0.124,0.17+j*0.334),0.65,0.322,INK)
+		for j in 9:
+			b(desk+pt((j-4)*0.411,0,2.893),0.419,0.241,1.965,HONEY if j%2 else CREAM,X*0.083)
+		b(desk+pt(0,0.952,2.659),2.31,0.451,0.084,CREAM)
+	var board0 := site.sign_at(site.land,desk+pt(0,1.183,2.66),"공동 차고",INK,0.0053) as Label3D
+	board0.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	board0.double_sided = false
 
 func plaza():
-	b(pt(0.0,0.1,-0.009),29,0.028,14.489,"eac38e",Vector3.ZERO,CUBE)
-	for i in 4:
-		c(pt(0,0.54,0.006+i*0.002),13-i*0.424,0.0025,[CREAM,SOIL,CREAM,"e6bb80"][i])
-	for i in 16:
-		var v := Vector3(5.167,0.016,0).rotated(Y,i*TAU/16)
-		o(v+Z*0.54,0.282,0.02,0.282,HONEY if i%2 else CREAM)
 	for side in [-1,1]:
 		landmark(0,4.4*side,-3.68)
 		landmark(9,4.39*side,-2.3)
@@ -374,8 +623,9 @@ func plaza():
 		landmark(0,7.396*side,8.745)
 		landmark(49,12*side,8.658)
 		landmark(49,10*side,8.658)
-		for k in 9:
-			bud(pt(side*(6.1+k*0.224),-2.296,0.046),RED if k%2 else CREAM)
+		if not collection.stamp(site.land,"garden","azalea" if side<0 else "hydrangea",shift(side*7.03,.026,-2.296),58.):
+			for k in 9:
+				bud(pt(side*(6.1+k*0.224),-2.296,0.046),RED if k%2 else CREAM)
 	for p in PARK:
 		var place := Vector2(p[1],p[2])
 		var w := Vector2(1.35,2.524) if p[0]==9 else Vector2(3.31,5.646)
@@ -408,6 +658,11 @@ func clear_patch(where: Vector2,space: float) -> bool:
 	return true
 
 func meadows():
+	# Cache the lots and driveways before adding the hundreds of orchard
+	# footprints. These checks consume no RNG so the rest of the island is stable.
+	var paved := []
+	for lot in zones:
+		if lot.intersects(Rect2(-183,-147,366,269)): paved.append(lot.grow(.53))
 	for p in [[-40,21,15],[-51,20,12],[31,56,41],[0,114,78],[75,-35,13],[-157,126,80],[-55,-96,85],[130,13,57],[143,19,39],[-10,-69,43],[-45,116,77],[-153,-47,71],[43,109,47],[-45,38,35],[-76,-8,56],[138,-113,84],[87,114,7]]:
 		if clear_patch(Vector2(p[0],p[1]),3.4):
 			landmark(p[2],p[0],p[1])
@@ -422,6 +677,7 @@ func meadows():
 			if not clear_patch(p,1.82):
 				continue
 			landmark(kind,p.x,p.y)
+			if collection.enabled: continue
 			for m in 3:
 				o(pt(p.x+0.646*cos(m*2),p.y+0.812*sin(m*2),0.186),1.049,0.868,1.221,LEAF)
 	for j in 3200:
@@ -435,8 +691,12 @@ func meadows():
 		for z in T.BRIDGES:
 			if absf(p.y-z)<5.3:
 				centre = true
-		if centre:
-			continue
+		if centre or surfaces.on_asphalt(p,.48): continue
+		for patch in paved:
+			if patch.has_point(p):
+				centre = true
+				break
+		if centre: continue
 		var here := T.point(p)
 		part(Foliage.GRASS,here,Vector3.ONE*(.67+.19*sin(j*2.1)),"a7cb5a" if j%3 else "c5d670",Y*j)
 		if j%5==0:
@@ -501,6 +761,15 @@ func verge_space(p: Vector2,reserved: Array) -> bool:
 				return false
 	return true
 
+const WILDFLOWERS := ["lavender","lupine","wheat","aster","poppy","iris","sunflower","rose","fern","morels"]
+func planted(parent: Node3D,p: Vector2,seed: int) -> bool:
+	if not collection.enabled: return false
+	var key: String = WILDFLOWERS[posmod(seed,WILDFLOWERS.size())]
+	var length := .84+.182*sin(seed*.734)
+	if key=="sunflower": length *= .673
+	var pose := shift(p.x,0,p.y,fposmod(seed*.533,TAU)).scaled_local(Vector3.ONE*length)
+	return collection.stamp(parent,"garden",key,pose,57.,false,true)
+
 func verge(p: Vector2,tint: String,seed: int):
 	var pos := T.point(p)
 	var h := 0.26+float(seed%5)*0.092
@@ -532,47 +801,44 @@ func service_stations():
 		var lot := Vector2(18.82,28.4)
 		site.game.village.index.reserve(centre,lot,"주유소 진입로를 비워 주세요")
 		zones.append(Rect2(centre-lot*0.5,lot))
-		b(p-Y*0.02,lot.x,0.091,lot.y,"c3b8a0",Vector3.ZERO,CUBE)
-		b(p+Y*0.018,13.42,0.032,24.3,"798685",Vector3.ZERO,CUBE)
 		# Keep both forecourt approaches connected to a public street.
 		var toward := signi(Fuel.curb(centre)-roundi(centre.x))
+		paving.bed(Paving.FUEL,p+Y*.014,tone,3.38,toward,j==0)
 		for end0 in [-1,1]:
 			var entrance: Vector2 = centre+Vector2(toward*9.18,end0*9.95)
 			var size0 := Vector2(9.23,7.35)
 			site.game.village.index.reserve(entrance,size0,"주유소 진입로를 비워 주세요")
 			zones.append(Rect2(entrance-size0*0.5,size0))
-			b(T.point(entrance)+Y*(p.y+0.007),size0.x,0.049,size0.y,"798685",Vector3.ZERO,CUBE)
 		if j==0:
 			# The south side of the plaza also fronts the bridge road.
 			var drive := centre+Vector2(0,16.44)
 			var span := Vector2(12.98,10.37)
 			site.game.village.index.reserve(drive,span,"주유소 진입로를 비워 주세요")
 			zones.append(Rect2(drive-span*0.5,span))
-			b(T.point(drive)+Y*0.005,span.x,0.049,span.y,"798685",Vector3.ZERO,CUBE)
 		b(p+Y*0.102,2.06,0.217,8.4,"e2d5b4")
 		b(p+Y*0.174,1.9,0.121,8.18,"b0a68c")
 		site.game.solid(site.ground,p+Y*0.114,Vector3(2.02,0.228,8.34))
 		for side in [-1,1]:
 			var lane: Vector3 = p+X*side*3.38
-			for edge in [-1,1]:
-				b(lane+X*edge*2.177+Y*0.047,0.11,0.024,12.44,"ffdc77")
-				b(lane+Z*edge*6.16+Y*0.046,4.4,0.024,0.13,"ffdc77")
-				b(lane+X*edge*0.41+Y*0.049+Z*side*8.24,0.25,0.023,1.19,CREAM,Y*(side*edge*0.855))
-			b(lane+Y*0.048+Z*side*9.49,0.251,0.024,1.87,CREAM)
 			var col: Vector3 = p+Z*side*3.13
-			b(col+Y*2.81,0.66,5.54,0.69,CREAM)
-			b(col+Y*0.676,0.78,1.05,0.79,tone)
-			b(col+Y*4.09,0.696,0.225,0.717,tone)
+			if not inlay("service_strut",col,0.,127.,true,tone):
+				b(col+Y*2.81,0.66,5.54,0.69,CREAM)
+				b(col+Y*0.676,0.78,1.05,0.79,tone)
+				b(col+Y*4.09,0.696,0.225,0.717,tone)
 			site.game.solid(site.ground,col+Y*2.74,Vector3(0.75,5.5,0.75))
 			for a in [-1,1]:
 				var guard: Vector3 = col+X*a*0.806+Z*side*0.617
-				c(guard+Y*0.573,0.181,1.03,HONEY)
-				c(guard+Y*0.824,0.185,0.128,INK)
+				if not inlay("crash_post",guard+Y*.228,0.,68.,true):
+					c(guard+Y*0.573,0.181,1.03,HONEY)
+					c(guard+Y*0.824,0.185,0.128,INK)
 			var pump: Vector3 = p+Z*side*1.17
+			site.game.solid(site.ground,pump+Y*1.19,Vector3(1.1,2.38,1.53))
+			inlay("extinguisher",col+Y*.235+Z*side*.653,0. if side>0 else PI,49.,true)
+			lights.append(lane+Y*4.77)
+			if inlay("pump",pump+Y*.234,PI*.5,92.,true,tone): continue
 			b(pump+Y*1.265,0.91,2.086,1.365,tone)
 			b(pump+Y*1.686,0.947,1.09,1.448,CREAM)
 			b(pump+Y*2.27,1.031,0.196,1.538,tone)
-			site.game.solid(site.ground,pump+Y*1.19,Vector3(1.1,2.38,1.53))
 			for face in [-1,1]:
 				var front: Vector3 = pump+X*face*0.493
 				b(front+Y*1.765,0.075,0.524,1.112,INK)
@@ -585,15 +851,16 @@ func service_stations():
 					bar(last,next,0.07,INK)
 					last = next
 				b(last+Y*0.044,0.173,0.29,0.145,MINT,X*0.29)
-			lights.append(lane+Y*4.77)
-		b(p+Y*5.44,12.88,0.368,10.4,CREAM)
-		b(p+Y*5.896,13.11,0.758,10.5,tone)
-		b(p+Y*5.73,13.16,0.128,10.56,CREAM)
-		b(p+Y*6.266,12.74,0.139,10.17,CREAM)
+		var canopy := inlay("island_canopy",p+Y*5.114,0.,167.,true,tone)
+		if not canopy:
+			b(p+Y*5.44,12.88,0.368,10.4,CREAM)
+			b(p+Y*5.896,13.11,0.758,10.5,tone)
+			b(p+Y*5.73,13.16,0.128,10.56,CREAM)
+			b(p+Y*6.266,12.74,0.139,10.17,CREAM)
 		for side in [-1,1]:
-			b(p+Y*5.21+X*side*3.37,0.311,0.106,6.982,"fff9e7")
+			if not canopy: b(p+Y*5.21+X*side*3.37,0.311,0.106,6.982,"fff9e7")
 			var placard: Vector3 = p+Z*side*5.32+Y*5.899
-			b(placard,3.71,0.843,0.224,INK)
+			if not canopy: b(placard,3.71,0.843,0.224,INK)
 			var sign0: Label3D = site.sign_at(site.land,placard+Z*side*0.127,"셀프 주유",INK,0.0106)
 			sign0.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 			sign0.rotation.y = 0 if side>0 else PI
@@ -616,6 +883,8 @@ func build(field):
 	meadows()
 	verges()
 	belt.build(site,self)
+	paving.finish(site.land)
 	preload("res://village/lookouts.gd").new().build(site,self)
+	collection.flush()
 	static_counts = pieces.size()
 	compile(site.land,true,null,66.0)

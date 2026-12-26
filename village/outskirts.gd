@@ -49,7 +49,19 @@ func build(site,source):
 	choose_depot()
 	art = null
 
-func add_leaf(p: Vector3,h: float,leaf: String):
+const ORCHARD := ["oak","apple","pear","gingko","cypress","aspen","willow"]
+const HEIGHTS := {"maple":7.914,"oak":6.757,"apple":4.789,"pear":5.238,"gingko":6.18,"cypress":5.211,"aspen":8.171,"willow":5.764,"sakura":5.19,"cedar":8.71,"spruce":5.47}
+func add_leaf(p: Vector3,h: float,leaf: String,parent: Node3D=null):
+	if art.collection.enabled:
+		var phase := p.dot(Vector3(1.853,0,1.194))
+		var name: String = ORCHARD[posmod(roundi(phase*9.),ORCHARD.size())]
+		if leaf in ["ffb5b1","efaba3"]: name = "sakura"
+		elif leaf in ["729e8e","86b8ae"]: name = "cedar" if h>6 else "spruce"
+		elif absf(p.x-62)<19 and not parent: name = "willow"
+		elif leaf=="93b866" and p.z>50 and not parent: name = "maple"
+		var size := clampf(h/float(HEIGHTS[name]),.55,1.56)
+		var pose := shift(p.x,p.y,p.z,phase).scaled_local(Vector3(size,h/float(HEIGHTS[name]),size))
+		if art.collection.stamp(parent if parent else field.land,"trees",name,pose,188.,true,true): return
 	c(p+Y*h*.22,h*.119,h*.5,WOOD,Vector3.ZERO,WEDGE)
 	for i in 3:
 		var side := X.rotated(Y,2.094*i+p.x)
@@ -95,10 +107,11 @@ func facade(id: int,tint: String):
 		for j in clampi(int(size.y*0.146),4,18):
 			var p := Vector3((size.x*0.5-2.67)*s,0,-4.46-j*6.12)
 			if dock:
-				o(p,3.761,1.855,3.293,"84979a")
+				if not art.collection.stamp(entry,"shore","basalt",shift(p.x,0,p.z,j*.932).scaled_local(Vector3(1.784,1.564,.817)),117.,true,true):
+					o(p,3.761,1.855,3.293,"84979a")
 			else:
 				var h := 3.75+absf(sin(j+id))*2
-				add_leaf(p,h,"729e8e" if snow else "63976a" if j%2 else "62995a")
+				add_leaf(p,h,"729e8e" if snow else "63976a" if j%2 else "62995a",entry)
 				if snow:
 					o(p+Y*h*0.95,2.63,1.424,2.751,"f9ffff")
 	if id in [32,33]:
@@ -112,38 +125,67 @@ func facade(id: int,tint: String):
 			bar(Vector3(6,9,-19),Vector3(6+3.431*cos(a),0,-19+2.415*sin(a)),0.3,MINT)
 		part(RING,Vector3(6,9,-19),Vector3(14,2,14),RED,X*PI*0.5)
 	elif id in [20,24,25,34,35,48]:
-		add(model(7),shift(0,0,-21))
-		for j in 4:
+		if not art.improved_landmark(7,shift(0,0,-21),entry):
+			add(model(7),shift(0,0,-21))
+		for j in mini(4,1+floori((size.y-16.)/22.)):
 			b(Vector3(0,0.147,-14-j*22),size.x*0.97,0.334,3.538,WOOD)
+		for s in [-1,1]:
+			art.collection.stamp(entry,"shore","bollard",shift(s*2.796,.316,-12.891,.742*s),76.,true,true)
+		art.collection.stamp(entry,"shore","skiff",shift(-6.375,.069,-10.423,1.84),133.,true,true)
+		art.collection.stamp(entry,"shore","cool_box",shift(1.865,.045,-3.396,-.341),67.,true,true)
+		art.improved_landmark(79,shift(-2.977,.045,-3.41),entry)
 	elif grove:
 		for j in 3:
-			add(model(72 if id in [22,23,49] else 84 if id in [28,29] else 13,j+1),shift(-9+j*9,0,-13-5*(j%2),0.356*j))
+			var kind := 72 if id in [22,23,49] else 84 if id in [28,29] else 13
+			var pose := shift(-9+j*9,0,-13-5*(j%2),0.356*j)
+			if not art.improved_landmark(kind,pose,entry,j+1):
+				add(model(kind,j+1),pose)
+			elif kind==84:
+				art.moving_parts(entry,kind,pose.translated_local(art.HINGES[kind][0]),j+1)
+		if id in [28,29,30,31]:
+			art.improved_landmark(83,shift(-4.05,.021,-4.894,.348),entry)
+			art.improved_landmark(85,shift(6.436,0,-6.439,-.684),entry)
+		else:
+			art.improved_landmark(75,shift(-4.05,.021,-5.734,.348),entry)
+			art.collection.stamp(entry,"shore","cool_box",shift(1.172,.021,-5.463,-.363),53.,true,true)
 	else:
 		var floors := 2 if id in [9,19,21,36,37,38,39] else 1
 		for i in 2 if size.x>=31 else 1:
 			base = shift(0 if size.x<31 else (-1 if i==0 else 1)*8,0,-13-i*8)
+			var house: String = (["spares","works","recovery","suds"] if plant else ["guesthouse","posthouse","linen","snowbell"] if floors>1 else ["honeysuckle","netloft","orchard_barn","cabinetry"])[(id+i)%4]
+			var fit := Vector3(9.61/(7.574 if plant else 6.1 if house=="posthouse" else 6.9),3.877*floors/(4.16 if house=="guesthouse" else 3.37),8./(5.424 if plant else 5.24))
+			if art.collection.stamp(entry,"houses",house,base.scaled_local(fit),179.):
+				continue
 			cottage(9.61,8,3.877*floors,"fde0ae" if i%2 else "ffcc8c",tint if i==0 else RED,"garage" if plant else "inn" if floors>1 else "home")
 		base = Transform3D.IDENTITY
 		if plant:
-			add(model(68),shift(-3,0,-6))
+			if not art.improved_landmark(68,shift(-3,0,-6),entry): add(model(68),shift(-3,0,-6))
+			art.improved_landmark(64 if id%2 else 66,shift(-3.88,.014,-3.324,.14),entry)
+			art.improved_landmark(65,shift(-2.637,.014,-3.143,-.17),entry)
+			art.improved_landmark(67 if id%3 else 69,shift(1.43,.014,-5.741,.363),entry)
+	# Gate scenery belongs to the closed footprint. Open the site and it
+	# disappears with its facade, never covering a live tool, exit or NPC.
+	var feature: int = [42,56,57,59,60,61,62][id%7]
+	if not dock:
+		art.improved_landmark(feature,shift(3.613,.047,-2.455),entry)
+		art.improved_landmark(51,shift(-1.083,.023,-2.041),entry)
+		if not plant and not grove:
+			art.merchandise(entry,Transform3D.IDENTITY,"chalkboard",-2.781,.045,-2.334)
+	art.collection.flush()
 	compile(entry)
 	for part_node in entry.get_children():
-		part_node.visibility_range_end = 179
-		part_node.visibility_range_end_margin = 17
+		if part_node.visibility_range_end<=0 or part_node.visibility_range_end>179.:
+			part_node.visibility_range_end = 179.
+			part_node.visibility_range_end_margin = 17.
 	pieces = reserve
+
+const Paving = preload("res://village/paving.gd")
 
 func front(id: int,tint: String):
 	var pos := D.point(R.gate(id))
 	# Parking and the loading bench do not disappear when the barrier opens.
-	b(pos+Z*10-Y*0.03,27.6,0.074,21.67,"d6b585",Vector3.ZERO,CUBE)
-	b(pos+Z*19-Y*0.042,22.241,0.088,8.23,"b4a68d",Vector3.ZERO,CUBE)
+	art.paving.bed(Paving.SITE,pos+Y*.012,tint,4.621)
 	for s in [-1,1]:
-		var p: Vector3 = pos+X*s*4.621+Z*R.BAY
-		b(p+Y*0.011,6.327,0.045,12.231,"768989",Vector3.ZERO,CUBE)
-		for z in [-1,1]:
-			b(p+Y*0.036+X*z*3.054,0.124,0.021,12.242,CREAM)
-			b(p+Y*0.036-Z*5.881,6.249,0.022,0.133,CREAM)
-			b(p+Y*0.041+X*z*0.453+Z*3.733,0.247,0.025,1.563,HONEY,Y*(-z*0.721))
 		var pillar: Vector3 = pos+X*10.071*s
 		b(pillar+Y*1.944,0.458,3.93,0.478,tint)
 		b(pillar+Y*3.979,0.727,0.15,0.713,CREAM)
@@ -152,14 +194,11 @@ func front(id: int,tint: String):
 		art.lights.append(pillar+Y*4.531)
 		for j in 4:
 			var bush: Vector3 = pos+X*s*12.534+Z*(1.652+j*4.653)
+			var planting := "azalea" if j%2 else "hydrangea"
+			var scale := Vector3(1.664,1.316,1.774) if j%2 else Vector3(1.922,1.182,1.854)
+			if art.collection.stamp(field.land,"garden",planting,Transform3D(Basis(Y,j*.809).scaled_local(scale),bush),73.,true,true): continue
 			o(bush+Y*0.25,3.142,1.186,3.445,LEAF)
 			o(bush+Y*0.795+X*0.475,1.352,0.53,1.218,HONEY if j%2 else RED)
-		# The inset bands mark how far the two work lanes extend. Keep
-		# the entrance and turning apron clear, even for trailer hitches.
-		for i in 6:
-			b(pillar+Z*(1.924+i*3.071)+Y*0.029,0.158,0.02,1.884,CREAM,Vector3.ZERO,CUBE)
-		for j in 3:
-			b(pos+Z*18.955+X*(s*(4.617+j*0.801))+Y*0.022,0.416,0.021,0.81,CREAM,Y*0.284,CUBE)
 		var stick: Vector3 = pos+X*10.784*s+Z*18.332
 		c(stick+Y*1.068,0.211,2.155,WOOD)
 		b(stick+Y*2.178,3.536,1.061,0.197,tint)
@@ -169,9 +208,6 @@ func front(id: int,tint: String):
 		t.visibility_range_end = 42
 		t.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 		t.double_sided = false
-	b(pos+Z*3.204+Y*0.016,3.098,0.058,3.842,tint)
-	for s in [-1,1]:
-		b(pos+Z*3.204+X*s*1.441+Y*0.045,0.115,0.024,3.612,CREAM)
 	var marker: Label3D = field.sign_at(field.land,pos+Y*5.461,R.M.TITLE[id],tint,0.0093)
 	marker.visibility_range_end = 53
 	posts[id] = marker
@@ -382,7 +418,9 @@ func borders():
 			var pos := D.point(v)
 			var h := random.randf_range(3.71,8.26)
 			var tint: String = ["569374","70995d","83ad69","497555"][i%4]
-			if v.y< -390 or v.x< -710:
+			if (v.y< -390 or v.x< -710) and art.collection.enabled:
+				add_leaf(pos,h,"86b8ae")
+			elif v.y< -390 or v.x< -710:
 				c(pos+Y*h*0.31,0.414,h*0.62,WOOD)
 				for tier in 3:
 					c(pos+Y*h*(0.42+tier*0.212),h*(0.596-tier*0.106),h*0.477,tint if tier!=2 else "79a676",Vector3.ZERO,CONE)
@@ -442,7 +480,11 @@ func orchards():
 		if cold:
 			tone = "86b8ae"
 		if i%11==0 and not cold:
-			add(model(84 if i%22 else 87),shift(pos.x,0,pos.z))
+			var k := 84 if i%22 else 87
+			if not art.improved_landmark(k,shift(pos.x,0,pos.z)):
+				add(model(k),shift(pos.x,0,pos.z))
+			elif k==84:
+				art.rotors.append([shift(pos.x,0,pos.z),84,0])
 			art.block(p,Vector2(3.48,3.42),4.34,"농가가 있어요")
 		else:
 			var h := rng.randf_range(3.48,7.689)
@@ -461,21 +503,23 @@ func orchards():
 			if absf(x-62)<12 or R.intersection(roundi(x),lane) or (absf(x)<192 and absf(lane)<166):
 				continue
 			var p := Vector3(x,0,lane+7.261)
-			add(model(1 if i%3 else 4),Transform3D(Basis.IDENTITY,p))
+			var kind := 1 if i%3 else 4
+			if not art.improved_landmark(kind,Transform3D(Basis.IDENTITY,p)):
+				add(model(kind),Transform3D(Basis.IDENTITY,p))
 			art.lights.append(p+Y*3.116)
 			art.block(Vector2(p.x,p.z),Vector2(0.47,0.47),3.55,"가로등이 있어요")
 
+const SHELF_KEYS := ["toolbox","paint_tins","hose_reel","compressor","battery","first_aid",
+	"work_lamp","twin_can","safety_set","shop_vac","chain_block","spray_kit",
+	"clamp","radio","rotary_saw","cordless","roller_tray","flask_rack"]
+
 func supply_yard():
 	field.add_child(depot)
-	b(-Y*0.011,22.72,0.063,18.72,"eac287",Vector3.ZERO,CUBE)
+	var yard := Paving.new()
+	yard.bed(Paving.DEPOT,Y*.016,MINT,4.891)
+	yard.finish(depot)
 	for s in [-1,1]:
-		var p := Vector3(s*4.891,0.017,-1.607)
-		b(p,6.5,0.064,12.684,"798886",Vector3.ZERO,CUBE)
-		for k in [-1,1]:
-			b(p+Y*0.044+X*3.107*k,0.137,0.022,12.324,CREAM)
-			b(p+Y*0.044+Z*6.123*k,6.312,0.022,0.128,CREAM)
-			b(p+Y*0.044+X*k*0.574-Z*4.029,0.277,0.022,1.762,HONEY,Y*(-k*0.857))
-		for j in 3:
+		for j in 0 if art.improved_landmark(69,shift(s*9.442,.022,5.631),depot) else 3:
 			var tire := Vector3(s*(9.442+0.068*sin(j*4)),0.144+0.263*j,5.631)
 			c(tire,0.984,0.17,INK)
 			c(tire+Y*0.082,0.956,0.638,"403b48",Vector3.ZERO,RING)
@@ -483,11 +527,8 @@ func supply_yard():
 			if j==2:
 				c(tire+Y*0.094,0.611,0.052,IRON)
 				c(tire+Y*0.125,0.263,0.111,CREAM)
-		add(model(1),shift(s*9.498,0,-6.235))
-	b(Vector3(0,0.023,5.941),11.982,0.039,4.363,MINT)
-	for j in 3:
-		for k in [-1,1]:
-			b(Vector3(k*(1.412+j*1.286),0.056,4.582),0.617,0.033,0.296,CREAM)
+		if not art.improved_landmark(1,shift(s*9.498,0,-6.235),depot):
+			add(model(1),shift(s*9.498,0,-6.235))
 	compile(depot)
 	depot.add_child(awning)
 	depot.add_child(shelves)
@@ -495,31 +536,42 @@ func supply_yard():
 	depot.add_child(body)
 	var counter := Vector3(0,0,7.626)
 	for s in [-1,1]:
-		c(counter+Vector3(s*5.2,2.244,-0.468),0.237,4.5,DARK)
 		field.game.solid(body,counter+Vector3(s*5.2,2.244,-0.468),Vector3(0.245,4.56,0.245))
-		b(counter+X*3.174*s+Y*1.164,3.448,2.324,0.423,WOOD)
-		for j in 4:
-			b(counter+X*3.174*s+Y*(0.134+j*0.724)-Z*0.346,3.461,0.127,0.844,CREAM)
+		if not art.collection.stamp(shelves,"workshop","shelf",shift(3.174*s,0,counter.z-.268,PI),78.):
+			b(counter+X*3.174*s+Y*1.164,3.448,2.324,0.423,WOOD)
+			for j in 4:
+				b(counter+X*3.174*s+Y*(0.134+j*0.724)-Z*0.346,3.461,0.127,0.844,CREAM)
 		for j in 9:
+			var key: String = SHELF_KEYS[j+(9 if s>0 else 0)]
+			var slot := shift(s*(2.05+1.125*(j%3)),.199+.724*(j/3),counter.z-.477,PI)
+			if art.collection.stamp(shelves,"workshop",key,slot,39.): continue
 			b(counter+Vector3(s*(2.05+1.125*(j%3)),0.467+0.724*(j/3),-0.292),0.926,0.561,0.573,D.HUES[(j+(1 if s>0 else 3))%7])
 	compile(shelves)
-	b(counter+Y*0.625,3.263,1.25,1.396,"27776f")
-	b(counter+Y*1.302,3.511,0.149,1.562,CREAM)
-	b(counter+Y*1.572,0.764,0.407,0.464,INK)
+	if art.collection.stamp(depot,"workshop","dispatch",shift(0,.0,counter.z,PI),74.):
+		art.collection.stamp(depot,"workshop","rental_terminal",shift(0,1.377,counter.z-.135,PI),41.)
+	else:
+		b(counter+Y*0.625,3.263,1.25,1.396,"27776f")
+		b(counter+Y*1.302,3.511,0.149,1.562,CREAM)
+		b(counter+Y*1.572,0.764,0.407,0.464,INK)
 	field.game.solid(body,counter+Y*0.612,Vector3(10.16,1.224,1.32))
 	compile(depot)
-	for j in 19:
-		var p := Vector3(0.633*(j-9),4.158,6.725)
-		b(p,0.647,0.274,4.770,CREAM if j%2 else RED,X*0.146)
-		b(p-Z*2.279-Y*0.557,0.646,0.522,0.169,CREAM if j%2 else RED)
-	b(Vector3(0,3.726,4.22),5.675,1.231,0.237,MINT)
-	var board: Label3D = field.sign_at(awning,Vector3(0,3.721,4.065),"출동 창고",INK,0.0114)
+	if not art.collection.stamp(awning,"workshop","dispatch_roof",shift(0,0,counter.z-.468,PI),149.):
+		for s in [-1,1]:
+			c(counter+Vector3(s*5.2,2.244,-0.468),0.237,4.5,DARK)
+		for j in 19:
+			var p := Vector3(0.633*(j-9),4.158,6.725)
+			b(p,0.647,0.274,4.770,CREAM if j%2 else RED,X*0.146)
+			b(p-Z*2.279-Y*0.557,0.646,0.522,0.169,CREAM if j%2 else RED)
+		b(Vector3(0,3.726,4.22),5.675,1.231,0.237,MINT)
+	var board: Label3D = field.sign_at(awning,Vector3(0,3.839,4.021),"출동 창고",INK,.0094)
 	board.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	board.double_sided = false
 	board.rotation.y = PI
-	var desk = field.sign_at(depot,Vector3(0,2.461,6.017),"A   ·   장비 대여","21655b",0.0072)
-	desk.visibility_range_end = 27.0
-	field.sign_at(awning,Vector3(0,5.761,6.267),"차량 대여  ·  장비 수령",INK,0.0074)
+	var caption: Label3D = field.sign_at(awning,Vector3(0,3.49,4.021),"차량 대여    ·    장비 수령",INK,.00483)
+	caption.visibility_range_end = 51.
+	caption.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	caption.double_sided = false
+	caption.rotation.y = PI
 	for k in 2:
 		labels.append(field.sign_at(depot,Vector3((k*2-1)*4.891,1.441,-1.716),"",INK,0.0068))
 	compile(awning)

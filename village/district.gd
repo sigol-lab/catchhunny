@@ -40,18 +40,10 @@ func setup(s,source: Art):
 
 func rotate_prop(parent: Node3D,pose: Transform3D,kind: int,dye: int,tile):
 	var spin: Node3D = game.group(parent)
-	var center: Vector3 = {
-		-1:Vector3(0,7.71,0.27),43:Vector3(0,2.819,0),47:Vector3.ZERO,
-		84:Vector3(0,5.49,2.534),88:Vector3(0,1.7,0.167)}[kind]
-	spin.transform = pose.translated_local(center)
-	art.base = Transform3D.IDENTITY
-	match kind:
-		-1: art.wheel()
-		43: art.swings()
-		47: art.cabriolet(C.color(kind,dye))
-		84,88: art.fan(C.color(kind,dye),kind==84)
+	spin.transform = pose.translated_local(Art.HINGES[kind][0])
+	var hinges := art.moving_parts(spin,kind,Transform3D.IDENTITY,dye)
 	art.compile(spin)
-	spinning[tile].append([spin,kind,spin.transform])
+	spinning[tile].append([spin,kind,spin.transform,hinges])
 
 func rebuild(before: Array,after: Array):
 	var dirty := {}
@@ -99,9 +91,11 @@ func replant(before: Array,after: Array):
 		for patch in art.wildflowers[tile]:
 			if patch.size()==3:
 				if not game.village.index.covered(patch[0],0.948):
-					art.verge(patch[0],patch[1],patch[2])
+					if not art.planted(batch,patch[0],patch[2]):
+						art.verge(patch[0],patch[1],patch[2])
 			elif not game.village.index.covered(patch[0]):
 				art.sprout(patch[0],patch[1])
+		art.collection.flush()
 		art.compile(batch,false,null,art.TILE,true)
 		for child in batch.get_children():
 			child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -148,7 +142,9 @@ func bake(tile: Vector2i):
 			light_points[tile].append(trans*(Y*float(C.DATA[k][C.HEIGHT])*0.803))
 	body.set_meta("plots",ids)
 	for a in rows:
-		art.add(art.model(a[L.KIND],a[L.DYE]),L.pose(a))
+		if not art.improved_landmark(a[L.KIND],L.pose(a),body,a[L.DYE]):
+			art.add(art.model(a[L.KIND],a[L.DYE]),L.pose(a))
+	art.collection.flush()
 	art.compile(body,true)
 
 func daylight(fraction: float,leaving:=false):
@@ -168,7 +164,12 @@ func spin_now(dt: float):
 			var n: Node3D = row[0]
 			var initial: Transform3D = row[2]
 			match row[1]:
-				-1: n.basis = initial.basis.rotated(Vector3.BACK,t*0.135)
+				-1:
+					var phase := t*.135
+					n.basis = initial.basis*Basis(Vector3.BACK,phase)
+					# The suspension follows its pin while the floor stays level.
+					var upright := Basis(Vector3.BACK,-phase)
+					for cabin in row[3]: cabin.basis = upright
 				43: n.basis = initial.basis*Basis(Vector3.RIGHT,sin(t*2.062)*0.299)
 				47: n.basis = initial.basis*Basis(Y,t*0.56)
 				84: n.basis = initial.basis*Basis(Vector3.BACK,t*0.586)

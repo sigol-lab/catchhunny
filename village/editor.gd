@@ -184,16 +184,12 @@ func model():
 	sample = g.group(g.street().scenery)
 	var art = g.street().art
 	var kind: int = selection[L.KIND]
-	var color := C.color(kind,selection[L.DYE])
-	art.add(art.model(kind,selection[L.DYE]))
-	if kind==43:
-		art.base.origin = Vector3.UP*2.819
-		art.swings()
-	elif kind==47:
-		art.cabriolet(color)
-	elif kind in [84,88]:
-		art.base.origin = Vector3(0,5.49,2.535) if kind==84 else Vector3(0,1.7,0.167)
-		art.fan(color,kind==84)
+	if not art.improved_landmark(kind,Transform3D.IDENTITY,sample,selection[L.DYE]):
+		art.add(art.model(kind,selection[L.DYE]))
+	art.collection.flush()
+	if kind in art.HINGES:
+		var hinge := Transform3D(Basis.IDENTITY,art.HINGES[kind][0])
+		art.moving_parts(sample,kind,hinge,selection[L.DYE])
 	art.compile(sample)
 	art.hearth(sample,Transform3D.IDENTITY,kind)
 	var e := L.extent(selection)

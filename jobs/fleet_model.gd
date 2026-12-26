@@ -50,36 +50,31 @@ func load_model(k,parent):
 				panels.append([m,i])
 	return true
 
+# Keep one immutable finish per source and palette entry, for the life
+# of the packed scene. A shared panel may still refer to its override
+# while a second world is being replaced or removed from the renderer.
+static var finishes := {}
+
+static func coating(source: BaseMaterial3D,color: Color) -> BaseMaterial3D:
+	if not finishes.has(source): finishes[source] = {}
+	var shades: Dictionary = finishes[source]
+	var pigment := Color(color,source.albedo_color.a)
+	if not shades.has(pigment):
+		var tinted: BaseMaterial3D = source.duplicate()
+		tinted.albedo_color = pigment
+		shades[pigment] = tinted
+	return shades[pigment]
+
 func repaint(mat: BaseMaterial3D):
-	# The garage palette is shared. Keep the GLB's texture maps and UV
-	# settings on reskinned panels without modifying a cached source.
-	var colors := {}
-	for panel in panels:
-		var source: BaseMaterial3D = panel[0].mesh.surface_get_material(panel[1])
-		if not colors.has(source):
-			colors[source] = mat
-			for channel in BaseMaterial3D.TEXTURE_MAX:
-				if source.get_texture(channel):
-					var tinted: BaseMaterial3D = source.duplicate()
-					tinted.albedo_color = Color(mat.albedo_color,source.albedo_color.a)
-					colors[source] = tinted
-					break
-		panel[0].set_surface_override_material(panel[1],colors[source])
+	set_finish(mat.albedo_color)
 
 func set_finish(color: Color):
-	# Tint only the painted metal. Leave wheels, glass, branding and lamps
-	# on their own materials. Removing the override restores the exact GLB.
-	var shades := {}
+	# Tint only enamel, including its baked occlusion and custom textures.
 	for panel in panels:
-		if color.a<=0:
-			panel[0].set_surface_override_material(panel[1],null)
-			continue
 		var source: BaseMaterial3D = panel[0].mesh.surface_get_material(panel[1])
-		if not shades.has(source):
-			var coating: BaseMaterial3D = source.duplicate()
-			coating.albedo_color = Color(color,source.albedo_color.a)
-			shades[source] = coating
-		panel[0].set_surface_override_material(panel[1],shades[source])
+		var finish: BaseMaterial3D = coating(source,color) if color.a>0. else null
+		if panel[0].get_surface_override_material(panel[1])!=finish:
+			panel[0].set_surface_override_material(panel[1],finish)
 
 func bind_cab(cab,glass,lights,stops):
 	for pair in [["door",cab.doors],["window",cab.windows],["wiper",cab.wipers],["window",glass],["pane",glass],["light",lights],["stop",stops]]:

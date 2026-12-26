@@ -54,9 +54,11 @@ METRIC = re.compile(r"^Delayed pair role=(\d) target_ms=(\d+) actual_mean_ms=([\
                     r"peak_ms=(\d+) frames=(\d+) reports=(\d+) dropped=(\d+)$", re.M)
 
 
-def build_command(package, name, delayed, network):
+def build_command(package, name, delayed, network, inspect_art=False):
     cmd = [sys.executable, "-X", "utf8", "-B", str(ROOT / "tests/two_pcs.py"),
            str(package / "Godot.exe"), "--project", str(package), "--scenario", name]
+    if inspect_art:
+        cmd.append("--inspect-art")
     if name in DELIVER:
         cmd.append("--deliver")
     if name in REJOIN:
@@ -69,8 +71,8 @@ def build_command(package, name, delayed, network):
     return cmd
 
 
-def run_pair(folder, package, name, delayed, network):
-    cmd = build_command(package, name, delayed, network)
+def run_pair(folder, package, name, delayed, network, inspect_art=False):
+    cmd = build_command(package, name, delayed, network, inspect_art)
     mode = "delayed" if delayed else "standard"
     start = time.monotonic()
     child = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -103,6 +105,7 @@ def main():
     cli.add_argument("--network", choices=("direct", "auto", "mixed"), default="direct",
                      help="mixed runs 5 auto and 25 manual rooms, then every delayed room in auto")
     cli.add_argument("--list", action="store_true", help="Print profiles without starting games")
+    cli.add_argument("--inspect-art", action="store_true", help="Load the full village in both headless clients")
     args = cli.parse_args()
     names = list(dict.fromkeys(args.names or SCENARIOS))
     if not set(names).issubset(SCENARIOS):
@@ -119,7 +122,7 @@ def main():
     folder = Path(tempfile.mkdtemp(prefix="rooms_", dir=base))
     print("Room results", folder, flush=True)
     flags = [False, True] if args.mode == "both" else [args.mode == "delayed"]
-    checks = [run_pair(folder, package, name, delayed, args.network)
+    checks = [run_pair(folder, package, name, delayed, args.network, args.inspect_art)
               for delayed in flags for name in names]
     print(f"Passed {sum(checks)}/{len(checks)} room scenarios")
     return int(not all(checks))

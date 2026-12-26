@@ -5,9 +5,11 @@ import subprocess
 import sys
 
 from verify import BASE, SUITE, run
+from verify_models import EXPECTED
+from verify_village import GROUPS, verify
 
 CASES = """
-roadmap walk_routes lag_walk lag_walk_b rig_motion ride_links twins lag_roof lag_roof_drive lag_platform rig_dynamics winch lag_winch flatbed tray_limits lag_deck solo_deck bed_freight freight_view moving_view bed_resume bed_limits solo_bed lag_bed rollover roll_resume roll_codec solo_roll lag_roll rescue_gear solo_rescue physics_tour crests crest_hits lag_crest solo_crest tool_order solo_rigs solo_winch rig_panel solo_entry solo_gate solo_gate_play rebuild controls click case_unload tow_exit parallel_all
+mainstreet road_clearance village_board roadmap walk_routes lag_walk lag_walk_b rig_motion ride_links twins lag_roof lag_roof_drive lag_platform rig_dynamics winch lag_winch flatbed tray_limits lag_deck solo_deck bed_freight freight_view moving_view bed_resume bed_limits solo_bed lag_bed rollover roll_resume roll_codec solo_roll lag_roll rescue_gear solo_rescue physics_tour crests crest_hits lag_crest solo_crest tool_order solo_rigs solo_winch rig_panel solo_entry solo_gate solo_gate_play rebuild controls click case_unload tow_exit parallel_all
 motion_playback host_motion latency lag_ivy lag_hill fleet machines rural_drive road_trip
 cloud_queue large_commit receipt_order history_order gallery_order memories album_edit frame_order lag_lift burst wake town_carry visit_cycles house_cache home_sync home_limit jet_order effects_soak fire_view water_view first_frame solo_cycle solo_path solo_angles stream_swap house_preview field_preview field_preview_b loaded_gate lag_gate gate_return gate_wall tow_gate tow_gate_b wallet rounds two_jobs shifts job_shuffle job_shuffle_b independent long_save unusual_routes
 """.split()
@@ -29,6 +31,14 @@ def check_package(folder):
     scripts.extend(BASE / name for name in ("tests/pilot.gd", "tests/drive_steps.gd", "PLAY.md",
                                              "ROADBOOK.md", "village/highlands.dat", "assets/vehicles/pickup.glb"))
     scripts.extend((BASE / "sounds").glob("*.wav"))
+    scripts.append(BASE / "assets/village/catalog.json")
+    scripts.extend(BASE / f"assets/village/{name}.glb" for name in GROUPS)
+    scripts.extend(BASE / f"assets/vehicles/fleet/{name}.glb" for name in EXPECTED if name!="pickup")
+    expected = {p.relative_to(BASE) for p in scripts if p.suffix==".glb"}
+    actual = {p.relative_to(folder) for p in (folder / "assets").rglob("*.glb")}
+    if actual != expected:
+        raise SystemExit(f"Wrong asset inventory: {expected ^ actual}")
+    verify(folder)
     for source in [BASE / "project.godot", *scripts]:
         packaged = folder / source.relative_to(BASE)
         if not packaged.is_file() or source.read_bytes() != packaged.read_bytes():

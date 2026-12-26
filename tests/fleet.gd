@@ -111,6 +111,8 @@ func check_repaint():
 	panel.mesh = BoxMesh.new()
 	var original := StandardMaterial3D.new()
 	original.resource_name = "enamel"
+	original.vertex_color_use_as_albedo = true
+	original.roughness = .389
 	original.albedo_texture = GradientTexture1D.new()
 	original.normal_texture = GradientTexture1D.new()
 	original.albedo_color = Color(1,1,1,0.85)
@@ -125,6 +127,12 @@ func check_repaint():
 	check(first.albedo_texture==original.albedo_texture and next.albedo_texture==original.albedo_texture,"replacement image survives truck paint")
 	check(next.normal_texture==original.normal_texture and next.albedo_color.a==original.albedo_color.a,"keep surface details")
 	check(original.albedo_color.r==1 and next.albedo_color.r==apricot.albedo_color.r and not apricot.albedo_texture,"independent paint and untouched source")
+	check(next.vertex_color_use_as_albedo and next.roughness==original.roughness,"preserve baked occlusion")
+	for i in 160:
+		model.repaint(factory if i%2==0 else apricot)
+		check(panel.get_active_material(0)==(first if i%2==0 else next),"reuse shared finish")
+	model.set_finish(Color.TRANSPARENT)
+	check(panel.get_active_material(0)==original,"remove paint restores the supplied panel")
 	panel.free()
 
 func start():

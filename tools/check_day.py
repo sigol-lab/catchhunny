@@ -10,7 +10,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main(exe, project, quick=False, internet=False, rehearse=False, marathon=False, braking=False):
+def main(exe, project, quick=False, internet=False, rehearse=False, marathon=False, braking=False, inspect_art=False):
     run = "trial" if quick else "rehearse" if rehearse else "marathon" if marathon else "wall"
     duration = dict(trial=7, rehearse=66, marathon=10802, wall=2402)[run]
     if braking:
@@ -29,6 +29,8 @@ def main(exe, project, quick=False, internet=False, rehearse=False, marathon=Fal
                         "--path", str(project), "--log-file", str(log), "--script",
                         str(ROOT / "tests" / "wall_day.gd"),
                         "--", "--smoke", "--scenario=village", "--" + role]
+                if inspect_art:
+                    args.append("--inspect-art")
                 if quick:
                     args.append("--quick")
                 if rehearse or marathon:
@@ -84,7 +86,8 @@ if __name__ == "__main__":
     mode.add_argument("--quick", action="store_true", help="only check startup and first save")
     cli.add_argument("--internet", action="store_true", help="use automatic room connection")
     cli.add_argument("--braking", action="store_true", help="repeat a guest drive, brake, handoff and exit for one day")
+    cli.add_argument("--inspect-art", action="store_true", help="Load the full village in both headless clients")
     opt = cli.parse_args()
     if opt.braking and (opt.quick or opt.marathon):
         cli.error("--braking supports --rehearse or a full 40-minute day")
-    main(opt.godot.resolve(), opt.project.resolve(), opt.quick, opt.internet, opt.rehearse, opt.marathon, opt.braking)
+    main(opt.godot.resolve(), opt.project.resolve(), opt.quick, opt.internet, opt.rehearse, opt.marathon, opt.braking, opt.inspect_art)

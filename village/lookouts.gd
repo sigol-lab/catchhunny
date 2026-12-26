@@ -290,12 +290,21 @@ func sail(p: Vector3,width: float,height: float,color: String):
 	boat.rotation.y = PI*.5
 	site.land.add_child(boat)
 
+static var weather_layer: ShaderMaterial
+
 func clouds():
-	# Just a few high banks of cream-coloured clouds, mostly along the
-	# horizon behind the ridge. No weather logic or extra simulation.
-	for i in 52:
-		var p := Vector3(sin(i*4.71)*2046.,156.+57.*sin(i*2.71),cos(i*6.719)*1463.)
-		for j in 6:
-			var t := float(j)-2.5
-			var h := 31.31-absf(t)*9.84+sin(i*13.+j)*7.
-			art.o(p+Vector3(18.3*t,h*.179,cos(i+j)*8.73),46.,h,30.3,"fff6dc")
+	if DisplayServer.get_name()=="headless": return
+	if not weather_layer:
+		weather_layer = ShaderMaterial.new()
+		weather_layer.shader = preload("res://village/clouds.gdshader")
+		weather_layer.set_shader_parameter("grain",preload("res://village/surfaces.gd").noise_texture())
+		weather_layer.render_priority = -121
+	var sky := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE*2.
+	sky.mesh = quad
+	sky.material_override = weather_layer
+	sky.custom_aabb = AABB(Vector3.ONE*-4600.,Vector3.ONE*9200.)
+	sky.ignore_occlusion_culling = true
+	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	site.land.add_child(sky)

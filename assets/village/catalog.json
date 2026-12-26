@@ -1,0 +1,3021 @@
+{
+  "format": 1,
+  "count": 201,
+  "models": [
+    {
+      "key": "honeysuckle",
+      "label": "인동꽃 우리집",
+      "group": "houses",
+      "vertices": 15743,
+      "triangles": 21492,
+      "mid": 12220,
+      "far": 2994,
+      "extent": [
+        8.0429,
+        5.7887,
+        6.5925
+      ],
+      "shape": "86de109a813f7b538db500c2e2afdee2303c7da9518170d3c71f97b62e015394"
+    },
+    {
+      "key": "suds",
+      "label": "구름 세차소",
+      "group": "houses",
+      "vertices": 8781,
+      "triangles": 15180,
+      "mid": 10852,
+      "far": 2926,
+      "extent": [
+        8.6859,
+        5.0395,
+        6.6285
+      ],
+      "shape": "0ad5ba55df983fa86d53080681a9e0ebe74f27703c6ccc1138eec50d8fceb07c"
+    },
+    {
+      "key": "linen",
+      "label": "라벤더 세탁소",
+      "group": "houses",
+      "vertices": 14212,
+      "triangles": 20958,
+      "mid": 13418,
+      "far": 3146,
+      "extent": [
+        8.0266,
+        5.1731,
+        6.5925
+      ],
+      "shape": "25ca6354c46fd5382db8831e053fc1b4cfd7f4d50cd000906fe901b15fa9462d"
+    },
+    {
+      "key": "spares",
+      "label": "철이 부품상",
+      "group": "houses",
+      "vertices": 8997,
+      "triangles": 14832,
+      "mid": 10640,
+      "far": 2882,
+      "extent": [
+        8.6788,
+        5.2167,
+        6.6285
+      ],
+      "shape": "8160c057dd495b029c5d87d3be46af32be304d48e528ead25584377ce7373ddb"
+    },
+    {
+      "key": "guesthouse",
+      "label": "나리 별채 여관",
+      "group": "houses",
+      "vertices": 16140,
+      "triangles": 22202,
+      "mid": 12930,
+      "far": 2882,
+      "extent": [
+        8.0427,
+        6.5743,
+        6.5925
+      ],
+      "shape": "92cdc988e4e8adb116d4afc3783f7199f06288a970380e312880af6dc76219ab"
+    },
+    {
+      "key": "recovery",
+      "label": "백구 견인소",
+      "group": "houses",
+      "vertices": 8325,
+      "triangles": 14344,
+      "mid": 10368,
+      "far": 2706,
+      "extent": [
+        8.6914,
+        5.1374,
+        6.6285
+      ],
+      "shape": "92073db7b16bc4c52ec9f40ed318b3beb35c5689e6a80aee8c06ecb2a2fef69a"
+    },
+    {
+      "key": "granary",
+      "label": "곡물 창고",
+      "group": "houses",
+      "vertices": 12587,
+      "triangles": 17912,
+      "mid": 11836,
+      "far": 2222,
+      "extent": [
+        8.0437,
+        5.5075,
+        6.303
+      ],
+      "shape": "83650deee9cc98e7627733d6f85c3727bee23dc34b13528761fcda33c626ffca"
+    },
+    {
+      "key": "posthouse",
+      "label": "제비 우체국",
+      "group": "houses",
+      "vertices": 15207,
+      "triangles": 21520,
+      "mid": 13248,
+      "far": 3278,
+      "extent": [
+        7.2417,
+        5.5646,
+        6.5925
+      ],
+      "shape": "59812b633a46d10cc428315f8d44b59318997f999bf663a4cd037784205f0e92"
+    },
+    {
+      "key": "cabinetry",
+      "label": "한솔 목공소",
+      "group": "houses",
+      "vertices": 12947,
+      "triangles": 18272,
+      "mid": 12196,
+      "far": 2398,
+      "extent": [
+        8.0266,
+        5.4716,
+        6.303
+      ],
+      "shape": "ead9bc2e754ca3bc32a85338fa8871a31d433cd1477537b7cea3582a01b22ae7"
+    },
+    {
+      "key": "netloft",
+      "label": "산호 그물집",
+      "group": "houses",
+      "vertices": 11315,
+      "triangles": 19551,
+      "mid": 15047,
+      "far": 3147,
+      "extent": [
+        8.0347,
+        5.3247,
+        6.5925
+      ],
+      "shape": "3f00f4c41b9571bea4232aebae4c6700cb66dc3cd3ca6839a9a1a92a4dbb3f89"
+    },
+    {
+      "key": "snowbell",
+      "label": "눈꽃 산장",
+      "group": "houses",
+      "vertices": 17968,
+      "triangles": 25546,
+      "mid": 16274,
+      "far": 2794,
+      "extent": [
+        8.31,
+        6.1782,
+        6.5925
+      ],
+      "shape": "a16716e2bf1459126840b5de3a15701a27630813b2a3ce173403fbfa62e8e88c"
+    },
+    {
+      "key": "sailmaker",
+      "label": "파도 돛 공방",
+      "group": "houses",
+      "vertices": 11335,
+      "triangles": 18559,
+      "mid": 13319,
+      "far": 2531,
+      "extent": [
+        8.0225,
+        5.1011,
+        6.5925
+      ],
+      "shape": "be338688dda0abfa9b46bd3477780bfbf7b381168b9b07a8f49ce17bf0a7b4f0"
+    },
+    {
+      "key": "bath",
+      "label": "살구 온천",
+      "group": "houses",
+      "vertices": 13874,
+      "triangles": 19526,
+      "mid": 10996,
+      "far": 2410,
+      "extent": [
+        8.0255,
+        5.4515,
+        6.33
+      ],
+      "shape": "113edef43e54ecc7a5f5487603e5b002727d50ef971621cf8872cccdc30dc134"
+    },
+    {
+      "key": "works",
+      "label": "바퀴 장비 정비소",
+      "group": "houses",
+      "vertices": 9261,
+      "triangles": 16060,
+      "mid": 11732,
+      "far": 3278,
+      "extent": [
+        8.6813,
+        4.9597,
+        6.6285
+      ],
+      "shape": "c1a103a629c5fa280c8902bbdcdc6999345c4633ea187cfc4c46353fbda845f2"
+    },
+    {
+      "key": "glasshouse",
+      "label": "유리 온실",
+      "group": "houses",
+      "vertices": 11562,
+      "triangles": 16210,
+      "mid": 10010,
+      "far": 2134,
+      "extent": [
+        8.0266,
+        5.1731,
+        6.33
+      ],
+      "shape": "1c18e5b094d7a90e2fd81735abd1ead726db5eab1adcdafbc0cc1bb76a9cc7bb"
+    },
+    {
+      "key": "orchard_barn",
+      "label": "과수원 헛간",
+      "group": "houses",
+      "vertices": 12587,
+      "triangles": 17912,
+      "mid": 11836,
+      "far": 2222,
+      "extent": [
+        8.0604,
+        5.9084,
+        6.303
+      ],
+      "shape": "374476bf5ca7bc6bf417f6c1d21dfc83c0d0887e39c3489fa10847bcfcd5df76"
+    },
+    {
+      "key": "sakura",
+      "label": "겹벚나무",
+      "group": "trees",
+      "vertices": 19581,
+      "triangles": 21310,
+      "mid": 4672,
+      "far": 782,
+      "extent": [
+        4.2422,
+        5.3466,
+        4.457
+      ],
+      "shape": "fc002ac778827e719d6672d5251b7e0537f7d06934b6bef7455d444cdda1a6c9"
+    },
+    {
+      "key": "mandarin",
+      "label": "온주 귤나무",
+      "group": "trees",
+      "vertices": 12981,
+      "triangles": 15022,
+      "mid": 7072,
+      "far": 782,
+      "extent": [
+        3.6324,
+        4.2785,
+        4.0733
+      ],
+      "shape": "52628ff85baae971d59b120299ae0a30a51ce2888006b2d1e49d469dd211e64b"
+    },
+    {
+      "key": "spruce",
+      "label": "청가문비나무",
+      "group": "trees",
+      "vertices": 4199,
+      "triangles": 4232,
+      "mid": 1730,
+      "far": 380,
+      "extent": [
+        4.1949,
+        5.6095,
+        4.023
+      ],
+      "shape": "4d7778915b26009bd6c90aac7c6f29a010acdda4499a108b1c0d3affae992fbd"
+    },
+    {
+      "key": "cedar",
+      "label": "삼나무",
+      "group": "trees",
+      "vertices": 5153,
+      "triangles": 5176,
+      "mid": 2080,
+      "far": 466,
+      "extent": [
+        5.5869,
+        9.1629,
+        5.358
+      ],
+      "shape": "a0f460b5446658bfd07165d3c70a6ce8c873b23116d7c05bfc18391bcdee8be7"
+    },
+    {
+      "key": "maple",
+      "label": "홍단풍",
+      "group": "trees",
+      "vertices": 11085,
+      "triangles": 12094,
+      "mid": 4672,
+      "far": 782,
+      "extent": [
+        5.9275,
+        8.0772,
+        6.0687
+      ],
+      "shape": "51d8cb9e7a5b45b9e32194ef8af9ce682b60b9e085892c369a8c528a9eb5ca7e"
+    },
+    {
+      "key": "aspen",
+      "label": "백양나무",
+      "group": "trees",
+      "vertices": 11463,
+      "triangles": 12742,
+      "mid": 4672,
+      "far": 782,
+      "extent": [
+        5.0042,
+        8.5924,
+        5.4622
+      ],
+      "shape": "75d5e8e01d50f463327bf2883a6fd5d7ff23c3e1893c41a3b43174f940dca448"
+    },
+    {
+      "key": "willow",
+      "label": "수양버들",
+      "group": "trees",
+      "vertices": 16927,
+      "triangles": 17402,
+      "mid": 8828,
+      "far": 902,
+      "extent": [
+        5.796,
+        6.1096,
+        5.3758
+      ],
+      "shape": "34282f8b60d75bd342c16642d8d686185c2652818e1273a318a60b0d207b75fe"
+    },
+    {
+      "key": "apple",
+      "label": "사과나무",
+      "group": "trees",
+      "vertices": 10915,
+      "triangles": 12658,
+      "mid": 5948,
+      "far": 662,
+      "extent": [
+        4.2687,
+        4.9818,
+        4.7637
+      ],
+      "shape": "115d95a3329637ba3cd5c9dc9fbf7750b3a0abf30c44d34d518afc92cc426b26"
+    },
+    {
+      "key": "pear",
+      "label": "돌배나무",
+      "group": "trees",
+      "vertices": 14935,
+      "triangles": 16266,
+      "mid": 7076,
+      "far": 902,
+      "extent": [
+        3.9483,
+        5.4576,
+        3.6323
+      ],
+      "shape": "60a802d0ba4f310a9a52baa5fb28c3c29d6f918ad5d499695bb4755857f63ba4"
+    },
+    {
+      "key": "gingko",
+      "label": "황금 은행나무",
+      "group": "trees",
+      "vertices": 11085,
+      "triangles": 12094,
+      "mid": 4672,
+      "far": 782,
+      "extent": [
+        4.1534,
+        6.4247,
+        4.2566
+      ],
+      "shape": "8a1374531584f4113fcb8c8fb38d658c15a12533cba2c3fee81037b94876bf57"
+    },
+    {
+      "key": "oak",
+      "label": "참나무",
+      "group": "trees",
+      "vertices": 12835,
+      "triangles": 13970,
+      "mid": 5396,
+      "far": 902,
+      "extent": [
+        6.5912,
+        7.288,
+        6.5524
+      ],
+      "shape": "e2a928a024da3485cbd3e4e261b4281b02563db7d2e5c8185260d6417aaa1d65"
+    },
+    {
+      "key": "cypress",
+      "label": "사이프러스",
+      "group": "trees",
+      "vertices": 6107,
+      "triangles": 6120,
+      "mid": 2430,
+      "far": 552,
+      "extent": [
+        2.245,
+        5.574,
+        2.153
+      ],
+      "shape": "ba615f72685e6fdbd88a154399535872135ce90b0728dfa46772f234ce2caa89"
+    },
+    {
+      "key": "palm",
+      "label": "야자나무",
+      "group": "trees",
+      "vertices": 3777,
+      "triangles": 4574,
+      "mid": 4574,
+      "far": 2954,
+      "extent": [
+        5.2975,
+        5.333,
+        5.2627
+      ],
+      "shape": "9c267a9fedfc734c4d600f4f94ed53e98b396286bb26e51cf386887a8de83624"
+    },
+    {
+      "key": "rail_bed",
+      "label": "세 줄 목재 튤립 상자",
+      "group": "garden",
+      "vertices": 2992,
+      "triangles": 3568,
+      "mid": 3280,
+      "far": 1452,
+      "extent": [
+        1.945,
+        0.9185,
+        1.0248
+      ],
+      "shape": "f12b4e81388e854ee3b98102bc742be354df110586a9b8922080608b5abc8572"
+    },
+    {
+      "key": "copper_basket",
+      "label": "테라코타 데이지 원형 화단",
+      "group": "garden",
+      "vertices": 4204,
+      "triangles": 4692,
+      "mid": 4152,
+      "far": 1632,
+      "extent": [
+        1.994,
+        0.8883,
+        1.994
+      ],
+      "shape": "0d11fe7151f217147fb084e759514f1523b289e471a9cdc92434e2cf3069ca2e"
+    },
+    {
+      "key": "lavender",
+      "label": "라벤더",
+      "group": "garden",
+      "vertices": 3644,
+      "triangles": 5612,
+      "mid": 2882,
+      "far": 936,
+      "extent": [
+        1.0225,
+        0.6755,
+        1.0376
+      ],
+      "shape": "4edb92421dd9752a11761fd8bca57e66f7c33c7f289bbadecad17e8888596324"
+    },
+    {
+      "key": "lupine",
+      "label": "층층이 루핀",
+      "group": "garden",
+      "vertices": 1967,
+      "triangles": 3026,
+      "mid": 1556,
+      "far": 504,
+      "extent": [
+        0.9203,
+        0.8497,
+        0.7696
+      ],
+      "shape": "1962f86f6028e4fcaa2b6f615cb6589561fe3bea33c92639fae104f92526568a"
+    },
+    {
+      "key": "wheat",
+      "label": "황금 이삭",
+      "group": "garden",
+      "vertices": 1923,
+      "triangles": 1974,
+      "mid": 1974,
+      "far": 630,
+      "extent": [
+        1.0751,
+        0.7128,
+        1.026
+      ],
+      "shape": "ca631003139ddcdc8f18cdc589eb670b956db70c3185af6551d9ef3a76086445"
+    },
+    {
+      "key": "aster",
+      "label": "쑥부쟁이",
+      "group": "garden",
+      "vertices": 1508,
+      "triangles": 1624,
+      "mid": 1384,
+      "far": 192,
+      "extent": [
+        0.7461,
+        0.428,
+        0.8486
+      ],
+      "shape": "0b240fb3e7d697f7b9451e999ae79f6be4fb87f35985ea5d80f1727083008a39"
+    },
+    {
+      "key": "poppy",
+      "label": "개양귀비",
+      "group": "garden",
+      "vertices": 1141,
+      "triangles": 1262,
+      "mid": 1052,
+      "far": 168,
+      "extent": [
+        0.8278,
+        0.6312,
+        0.6326
+      ],
+      "shape": "a5b908237c8d08b1ed791c94abed5b447d272f337612fe5dab57055476ff453d"
+    },
+    {
+      "key": "iris",
+      "label": "꽃창포",
+      "group": "garden",
+      "vertices": 837,
+      "triangles": 858,
+      "mid": 858,
+      "far": 144,
+      "extent": [
+        0.7179,
+        0.731,
+        0.7435
+      ],
+      "shape": "e526d74556ebab09db75e080a64cedc61520637a3a0ea4c171a8ff3d6aaf75f9"
+    },
+    {
+      "key": "sunflower",
+      "label": "해바라기",
+      "group": "garden",
+      "vertices": 920,
+      "triangles": 1338,
+      "mid": 378,
+      "far": 316,
+      "extent": [
+        0.5858,
+        1.1786,
+        0.3937
+      ],
+      "shape": "e161455aaeed121fd8498973ae9aaafa78d19efe4a63cdf67127a2544eab1e5f"
+    },
+    {
+      "key": "rose",
+      "label": "찔레 덤불",
+      "group": "garden",
+      "vertices": 1017,
+      "triangles": 1038,
+      "mid": 1038,
+      "far": 288,
+      "extent": [
+        0.7232,
+        0.6647,
+        0.6067
+      ],
+      "shape": "d15f870c82f486c9cfb1d39510917eabe6de725cf54dfd98dc03a5bad7a3e938"
+    },
+    {
+      "key": "hydrangea",
+      "label": "수국",
+      "group": "garden",
+      "vertices": 3692,
+      "triangles": 4024,
+      "mid": 1464,
+      "far": 180,
+      "extent": [
+        1.4445,
+        1.1082,
+        1.2379
+      ],
+      "shape": "00b488563656834a4046e5cff3b0c4531618cdcb43d7415326ef318b26df7fd3"
+    },
+    {
+      "key": "privet",
+      "label": "쥐똥나무 생울타리",
+      "group": "garden",
+      "vertices": 2204,
+      "triangles": 2088,
+      "mid": 2088,
+      "far": 360,
+      "extent": [
+        2.2265,
+        1.1082,
+        1.2344
+      ],
+      "shape": "3a9471ac92c6615086fbef123ab7c1d427a305f83eda266c5ab1985022e25016"
+    },
+    {
+      "key": "azalea",
+      "label": "철쭉 둔덕",
+      "group": "garden",
+      "vertices": 5538,
+      "triangles": 6036,
+      "mid": 2196,
+      "far": 270,
+      "extent": [
+        1.8355,
+        1.1082,
+        1.2379
+      ],
+      "shape": "caaba2464665bf28d70d1b8c2b7b226b6ee4a8d3f2111581e8c3ab9d34f3ed06"
+    },
+    {
+      "key": "fern",
+      "label": "고사리 군락",
+      "group": "garden",
+      "vertices": 1488,
+      "triangles": 1704,
+      "mid": 1704,
+      "far": 1704,
+      "extent": [
+        1.32,
+        0.8507,
+        1.3145
+      ],
+      "shape": "8729a6b177fd6bb6149972f2443fa1ace5070deb9dd69d9ed37914cd6a577bea"
+    },
+    {
+      "key": "rush",
+      "label": "갈대와 부들",
+      "group": "garden",
+      "vertices": 834,
+      "triangles": 912,
+      "mid": 912,
+      "far": 600,
+      "extent": [
+        1.178,
+        1.0019,
+        1.1765
+      ],
+      "shape": "727eda4ad49395631f830bacb49790b7852bcd0b8308461d14016b8084f19509"
+    },
+    {
+      "key": "morels",
+      "label": "점박이 버섯",
+      "group": "garden",
+      "vertices": 965,
+      "triangles": 1590,
+      "mid": 1590,
+      "far": 540,
+      "extent": [
+        0.9662,
+        0.4933,
+        0.9791
+      ],
+      "shape": "59c40ccadf2d9811d17290bd24740397e4db4346e735d39008c109954bd5ad25"
+    },
+    {
+      "key": "urn",
+      "label": "쌍손잡이 장미 화병",
+      "group": "garden",
+      "vertices": 1764,
+      "triangles": 2144,
+      "mid": 2144,
+      "far": 664,
+      "extent": [
+        0.934,
+        1.176,
+        0.704
+      ],
+      "shape": "9b5aa04a4d9c1d3a0198a62e8066905ba71b216e07a5a10ee13bfb23b18f8451"
+    },
+    {
+      "key": "topiary",
+      "label": "월계수 화분",
+      "group": "garden",
+      "vertices": 2686,
+      "triangles": 2632,
+      "mid": 2632,
+      "far": 508,
+      "extent": [
+        0.7155,
+        1.8096,
+        0.7185
+      ],
+      "shape": "37be57d88b01cacb601f17062a88879c1e184166615034c8c165dcf4a16df2e9"
+    },
+    {
+      "key": "trailing_ivy",
+      "label": "늘어지는 담쟁이 바구니",
+      "group": "garden",
+      "vertices": 1320,
+      "triangles": 1588,
+      "mid": 1588,
+      "far": 1372,
+      "extent": [
+        1.0205,
+        1.2018,
+        1.0213
+      ],
+      "shape": "2baf9aa4f54cea90338b08b0ff331cc13b8fa7a06bc48ae85f9d9fc73b9cd388"
+    },
+    {
+      "key": "lotus",
+      "label": "수련과 연잎",
+      "group": "garden",
+      "vertices": 950,
+      "triangles": 1116,
+      "mid": 966,
+      "far": 702,
+      "extent": [
+        1.4257,
+        0.1267,
+        1.2905
+      ],
+      "shape": "9cde93de403434e6b3ee89a9004a03588e9cb4bbb742e5db17bd519777a1fa41"
+    },
+    {
+      "key": "post_light",
+      "label": "팔각 가로등",
+      "group": "public",
+      "vertices": 1033,
+      "triangles": 1654,
+      "mid": 1654,
+      "far": 566,
+      "extent": [
+        0.5062,
+        3.7882,
+        0.5062
+      ],
+      "shape": "c86c219d9e238ed3a43744bf35533b7312cd256a777cabcae86389535b7e3767"
+    },
+    {
+      "key": "twin_light",
+      "label": "쌍등 가로등",
+      "group": "public",
+      "vertices": 1802,
+      "triangles": 2836,
+      "mid": 2836,
+      "far": 1044,
+      "extent": [
+        1.604,
+        4.2096,
+        0.4
+      ],
+      "shape": "e61b3f16068f40dcea458fb0efce73a6da9fe677bdf0be7d449a833eb04d63af"
+    },
+    {
+      "key": "lantern",
+      "label": "청동 정원등",
+      "group": "public",
+      "vertices": 557,
+      "triangles": 726,
+      "mid": 726,
+      "far": 406,
+      "extent": [
+        0.4475,
+        1.7144,
+        0.4475
+      ],
+      "shape": "65505825036802ce7cc8a67625776df824a3658652b7ebfdcd5a859d17a3997c"
+    },
+    {
+      "key": "park_bench",
+      "label": "단풍나무 벤치",
+      "group": "public",
+      "vertices": 968,
+      "triangles": 1712,
+      "mid": 992,
+      "far": 776,
+      "extent": [
+        2.264,
+        1.021,
+        0.8495
+      ],
+      "shape": "3d36553edc3e5c891e033a05583fe4912577b081ced597e04decbd07fa4ab1a1"
+    },
+    {
+      "key": "honey_fountain",
+      "label": "세 겹 벌꿀 분수",
+      "group": "public",
+      "vertices": 5707,
+      "triangles": 9892,
+      "mid": 9892,
+      "far": 3288,
+      "extent": [
+        3.992,
+        3.1663,
+        3.992
+      ],
+      "shape": "142e51a0267315b79a46aaae69132f5c4f312b590dc53cfd5c1a9e1510c39b2b"
+    },
+    {
+      "key": "beacon",
+      "label": "해안 벽돌 등대",
+      "group": "public",
+      "vertices": 3639,
+      "triangles": 4590,
+      "mid": 4590,
+      "far": 1544,
+      "extent": [
+        2.674,
+        6.2855,
+        2.7438
+      ],
+      "shape": "abaebb9bad429a13aca654c579e4abdd0a7cc66c6471c7fa899d635545f191a3"
+    },
+    {
+      "key": "picket",
+      "label": "크림색 나무 울타리",
+      "group": "public",
+      "vertices": 944,
+      "triangles": 1640,
+      "mid": 1160,
+      "far": 456,
+      "extent": [
+        1.976,
+        1.183,
+        0.2109
+      ],
+      "shape": "2d19a6899f29517ac57a1a2afdf01bb1daced80c7251d7d052c321785f4d4db6"
+    },
+    {
+      "key": "farm_rail",
+      "label": "목장 가로 울타리",
+      "group": "public",
+      "vertices": 236,
+      "triangles": 432,
+      "mid": 432,
+      "far": 176,
+      "extent": [
+        1.967,
+        1.122,
+        0.2532
+      ],
+      "shape": "f8a43eb15a6c96020a9fb947431360c4c5efd641fa53ce4f8ccce19d61273d54"
+    },
+    {
+      "key": "wishing_well",
+      "label": "기와 지붕 우물",
+      "group": "public",
+      "vertices": 1640,
+      "triangles": 2824,
+      "mid": 2824,
+      "far": 2824,
+      "extent": [
+        1.794,
+        2.6747,
+        1.6785
+      ],
+      "shape": "eeb5aaa8c851499cdca67c9f9e417e5c0698bc92c5662a182ff8b5bbc109b42d"
+    },
+    {
+      "key": "parcel_post",
+      "label": "빨간 우편함",
+      "group": "public",
+      "vertices": 391,
+      "triangles": 610,
+      "mid": 610,
+      "far": 436,
+      "extent": [
+        0.7159,
+        1.58,
+        0.8883
+      ],
+      "shape": "9cf5e31a7204dba00bd407c352fbcc0f203bf36333b7f3ee02ed25d4519762e7"
+    },
+    {
+      "key": "platform_clock",
+      "label": "여객 시계",
+      "group": "public",
+      "vertices": 2015,
+      "triangles": 3382,
+      "mid": 3382,
+      "far": 848,
+      "extent": [
+        0.894,
+        3.655,
+        0.5752
+      ],
+      "shape": "35dac95fb9fa22c36c3f7a6ea39f98e217b8936550ed3ac3160bd7bd4995a467"
+    },
+    {
+      "key": "little_library",
+      "label": "나눔 책방",
+      "group": "public",
+      "vertices": 1104,
+      "triangles": 2024,
+      "mid": 1232,
+      "far": 440,
+      "extent": [
+        1.2851,
+        1.936,
+        0.797
+      ],
+      "shape": "2802c17ea725371337b6dfa48d2141a3d23a6790dd9b90403ffe6775036fd68a"
+    },
+    {
+      "key": "bin_sort",
+      "label": "분리수거 정거장",
+      "group": "public",
+      "vertices": 612,
+      "triangles": 1176,
+      "mid": 1176,
+      "far": 396,
+      "extent": [
+        2.495,
+        1.177,
+        0.85
+      ],
+      "shape": "45078ee0d692633a218ec50c8af648c4de67b3a831f597530d6c6b01c90cbf5c"
+    },
+    {
+      "key": "soda",
+      "label": "탄산수 자판기",
+      "group": "public",
+      "vertices": 2315,
+      "triangles": 2998,
+      "mid": 1066,
+      "far": 220,
+      "extent": [
+        1.518,
+        2.115,
+        0.9655
+      ],
+      "shape": "a32b7d2bc96ea57e750852a5547e0d6aeee17d7a1835301f4140e094cc1d9cde"
+    },
+    {
+      "key": "bus_stop",
+      "label": "시내버스 쉼터",
+      "group": "public",
+      "vertices": 1176,
+      "triangles": 2112,
+      "mid": 1392,
+      "far": 1128,
+      "extent": [
+        4.24,
+        2.7255,
+        1.8656
+      ],
+      "shape": "078edacebe41ed78bd4d31da5bd6705dc427406f35dd8ddb667b980f070f2b7c"
+    },
+    {
+      "key": "toast_stall",
+      "label": "토스트 노점",
+      "group": "merchants",
+      "vertices": 2598,
+      "triangles": 4704,
+      "mid": 4704,
+      "far": 968,
+      "extent": [
+        3.001,
+        2.6463,
+        2.1555
+      ],
+      "shape": "0771394af7bf2ae84c3112f468d6102ba527184d504f64510ec9ef8ef4a1ffa8"
+    },
+    {
+      "key": "petal_cart",
+      "label": "장미꽃 수레",
+      "group": "merchants",
+      "vertices": 5879,
+      "triangles": 7900,
+      "mid": 7900,
+      "far": 2948,
+      "extent": [
+        2.549,
+        2.6073,
+        1.4562
+      ],
+      "shape": "223aeff832b5805deda491d8b0664afe847383a3e7d14466c88869dcc828cf65"
+    },
+    {
+      "key": "cafe_bar",
+      "label": "초록 지붕 야외 카페",
+      "group": "merchants",
+      "vertices": 1992,
+      "triangles": 3260,
+      "mid": 3036,
+      "far": 924,
+      "extent": [
+        5.077,
+        3.9054,
+        3.465
+      ],
+      "shape": "d8902884e709df614e107fd6f94f9ee02345e5f7fd540a2f3b5ca5e0bfdc8906"
+    },
+    {
+      "key": "milk_ice",
+      "label": "아이스크림 가게",
+      "group": "merchants",
+      "vertices": 2277,
+      "triangles": 3922,
+      "mid": 3922,
+      "far": 1262,
+      "extent": [
+        2.636,
+        3.628,
+        2.1965
+      ],
+      "shape": "6e0ad5c0e4bf5b718a3333e9d2808f68a2762b2afcd3ca85e7f7f440120faa85"
+    },
+    {
+      "key": "arcade",
+      "label": "별밤 오락실",
+      "group": "merchants",
+      "vertices": 2742,
+      "triangles": 4872,
+      "mid": 4872,
+      "far": 1232,
+      "extent": [
+        2.991,
+        2.7645,
+        2.1326
+      ],
+      "shape": "d4ed4ea7467c161ac2de0622c64ecb5f5f0967163e8be54b4f8066425145d110"
+    },
+    {
+      "key": "bread_bin",
+      "label": "갓 구운 빵 바구니",
+      "group": "merchants",
+      "vertices": 1798,
+      "triangles": 3330,
+      "mid": 2390,
+      "far": 654,
+      "extent": [
+        0.816,
+        0.504,
+        0.538
+      ],
+      "shape": "4b62470313f0ae0686fd439ad30de077726826c85ec978c0b1682a4bacc516c1"
+    },
+    {
+      "key": "honey_crate",
+      "label": "꿀단지 세트",
+      "group": "merchants",
+      "vertices": 1194,
+      "triangles": 1584,
+      "mid": 1332,
+      "far": 708,
+      "extent": [
+        0.734,
+        0.3295,
+        0.477
+      ],
+      "shape": "693160f425032d620b2c3702ffa2411868c6acd7d39671034295924e9f7a0904"
+    },
+    {
+      "key": "chalkboard",
+      "label": "메뉴 입간판",
+      "group": "merchants",
+      "vertices": 840,
+      "triangles": 1576,
+      "mid": 1576,
+      "far": 440,
+      "extent": [
+        0.756,
+        1.2164,
+        0.7009
+      ],
+      "shape": "a45c17110f7ad92c4282430ac7191531586b9494f3e5c50f293333350af268b2"
+    },
+    {
+      "key": "fruit_crate",
+      "label": "사과 궤짝",
+      "group": "merchants",
+      "vertices": 576,
+      "triangles": 1020,
+      "mid": 1020,
+      "far": 972,
+      "extent": [
+        0.803,
+        0.3625,
+        0.543
+      ],
+      "shape": "fd3ef6e73003dbeb121fe7e4581d359e9e64e271e15ec50e297ea9166db2486e"
+    },
+    {
+      "key": "coffee_press",
+      "label": "에스프레소 머신",
+      "group": "merchants",
+      "vertices": 608,
+      "triangles": 748,
+      "mid": 452,
+      "far": 132,
+      "extent": [
+        0.729,
+        0.5655,
+        0.6096
+      ],
+      "shape": "5e7d04c7160531f273eed79a6f10661a25128f4650e993ae2098d582714145cd"
+    },
+    {
+      "key": "cake_stand",
+      "label": "딸기 케이크 받침",
+      "group": "merchants",
+      "vertices": 800,
+      "triangles": 1232,
+      "mid": 896,
+      "far": 492,
+      "extent": [
+        0.508,
+        0.487,
+        0.5003
+      ],
+      "shape": "6e2d62bebdf1ecb66cba23de7ea9fcd977340622289a04537bd294dfcbf35699"
+    },
+    {
+      "key": "milk_can",
+      "label": "법랑 우유통",
+      "group": "merchants",
+      "vertices": 660,
+      "triangles": 1228,
+      "mid": 1228,
+      "far": 284,
+      "extent": [
+        0.516,
+        0.9175,
+        0.5082
+      ],
+      "shape": "9f51cefa6bf08e6d49baf9f874c6261adcad3231c59f839d83a5aab5d9ccc25c"
+    },
+    {
+      "key": "flower_pail",
+      "label": "안개꽃 양철통",
+      "group": "merchants",
+      "vertices": 1746,
+      "triangles": 1982,
+      "mid": 1712,
+      "far": 452,
+      "extent": [
+        0.4851,
+        0.7723,
+        0.5701
+      ],
+      "shape": "0d48116d38fa56d73a861308b0d627b9d81f55cf6f847d8976033aca8a95f38e"
+    },
+    {
+      "key": "cash_box",
+      "label": "황동 금전등록기",
+      "group": "merchants",
+      "vertices": 539,
+      "triangles": 578,
+      "mid": 578,
+      "far": 176,
+      "extent": [
+        0.502,
+        0.4295,
+        0.4719
+      ],
+      "shape": "3e4c6d366a7424a24831e877d9699976845b7a93f70345717aa1bf6241f65c76"
+    },
+    {
+      "key": "hanging_board",
+      "label": "철제 돌출 간판",
+      "group": "merchants",
+      "vertices": 436,
+      "triangles": 760,
+      "mid": 760,
+      "far": 176,
+      "extent": [
+        0.214,
+        0.7115,
+        0.731
+      ],
+      "shape": "99acd9bf138ba4fface22690ab160678d454c5498039876e403da8946b90b892"
+    },
+    {
+      "key": "toolbox",
+      "label": "잠금 공구함",
+      "group": "workshop",
+      "vertices": 416,
+      "triangles": 724,
+      "mid": 724,
+      "far": 168,
+      "extent": [
+        0.775,
+        0.5287,
+        0.4765
+      ],
+      "shape": "b9474e43da3dd8ac382c505332883472b07e923141abc82b82cf609c1fafd25a"
+    },
+    {
+      "key": "paint_tins",
+      "label": "페인트 통과 붓",
+      "group": "workshop",
+      "vertices": 1266,
+      "triangles": 2086,
+      "mid": 2086,
+      "far": 640,
+      "extent": [
+        0.8239,
+        0.3655,
+        0.4057
+      ],
+      "shape": "670619e5dbd1115a7f089877d3a975b20528de572935fae7ec0764acf05ad9a4"
+    },
+    {
+      "key": "hose_reel",
+      "label": "릴 호스",
+      "group": "workshop",
+      "vertices": 1088,
+      "triangles": 1736,
+      "mid": 1736,
+      "far": 616,
+      "extent": [
+        0.654,
+        0.495,
+        0.4879
+      ],
+      "shape": "3386a29170a72ecbdfd98875c768356698f588d1bd2a07b6bfb33bf6559f49d2"
+    },
+    {
+      "key": "compressor",
+      "label": "소형 공기 압축기",
+      "group": "workshop",
+      "vertices": 936,
+      "triangles": 1104,
+      "mid": 1020,
+      "far": 676,
+      "extent": [
+        0.623,
+        0.5863,
+        0.329
+      ],
+      "shape": "db6e6c8481eaab350706df8a07a0315d2fb470ec751297d9ba707957f6d37b1c"
+    },
+    {
+      "key": "battery",
+      "label": "파워 배터리",
+      "group": "workshop",
+      "vertices": 224,
+      "triangles": 336,
+      "mid": 336,
+      "far": 336,
+      "extent": [
+        0.622,
+        0.423,
+        0.394
+      ],
+      "shape": "1b7336ca1fa56bdac1eded779599ba7c4ec5eac65108328ca393becfada5a618"
+    },
+    {
+      "key": "first_aid",
+      "label": "응급 상자",
+      "group": "workshop",
+      "vertices": 368,
+      "triangles": 636,
+      "mid": 636,
+      "far": 256,
+      "extent": [
+        0.553,
+        0.5526,
+        0.2833
+      ],
+      "shape": "146173a73ff6fed64445eec440ffd2e6151ef0fa7e8ab3bd7757507c72856445"
+    },
+    {
+      "key": "work_lamp",
+      "label": "접이식 투광등",
+      "group": "workshop",
+      "vertices": 216,
+      "triangles": 388,
+      "mid": 212,
+      "far": 212,
+      "extent": [
+        0.5939,
+        0.4704,
+        0.3387
+      ],
+      "shape": "d2b290a4ed663cb15160664b51aa1f6e8c9ccf6acfc617855395cb0f49e7eb5d"
+    },
+    {
+      "key": "twin_can",
+      "label": "노즐 연료통",
+      "group": "workshop",
+      "vertices": 288,
+      "triangles": 432,
+      "mid": 432,
+      "far": 256,
+      "extent": [
+        0.622,
+        0.5252,
+        0.232
+      ],
+      "shape": "aa256ed7cd96624b8f2188865b3ca004bc9e8c70fc6afaa033d48a8cbb16b774"
+    },
+    {
+      "key": "safety_set",
+      "label": "귀마개와 안전모",
+      "group": "workshop",
+      "vertices": 424,
+      "triangles": 808,
+      "mid": 808,
+      "far": 720,
+      "extent": [
+        0.5304,
+        0.481,
+        0.5137
+      ],
+      "shape": "200e3bf8606010409923271da5ff3cde37eb5564c0de011326ae4d172311d68a"
+    },
+    {
+      "key": "shop_vac",
+      "label": "습식 청소기",
+      "group": "workshop",
+      "vertices": 666,
+      "triangles": 832,
+      "mid": 832,
+      "far": 752,
+      "extent": [
+        0.5885,
+        0.5426,
+        0.4172
+      ],
+      "shape": "5c6c245b71a4250f1704b0a41e40d28c8e2af54271331322ef86b5841ffdcbff"
+    },
+    {
+      "key": "chain_block",
+      "label": "체인 블록",
+      "group": "workshop",
+      "vertices": 700,
+      "triangles": 1244,
+      "mid": 1244,
+      "far": 444,
+      "extent": [
+        0.444,
+        0.5875,
+        0.286
+      ],
+      "shape": "7450253b5e57478e96e740630e23ebe8ed8f27053e547dbf33e2bdd09ff8764b"
+    },
+    {
+      "key": "spray_kit",
+      "label": "분사기와 거품통",
+      "group": "workshop",
+      "vertices": 744,
+      "triangles": 1036,
+      "mid": 1036,
+      "far": 860,
+      "extent": [
+        0.756,
+        0.47,
+        0.31
+      ],
+      "shape": "f966ffd29879f9da06417191e447f4626920f081ffe07dccc2c486c3fbab26d8"
+    },
+    {
+      "key": "clamp",
+      "label": "탁상 바이스",
+      "group": "workshop",
+      "vertices": 334,
+      "triangles": 492,
+      "mid": 492,
+      "far": 408,
+      "extent": [
+        0.603,
+        0.364,
+        0.372
+      ],
+      "shape": "c89f281703d87f386978c2a87aecf8ad87bf33d96508ba77328fbccd36bdd908"
+    },
+    {
+      "key": "radio",
+      "label": "작업장 라디오",
+      "group": "workshop",
+      "vertices": 1040,
+      "triangles": 1640,
+      "mid": 1200,
+      "far": 304,
+      "extent": [
+        0.7386,
+        0.572,
+        0.2737
+      ],
+      "shape": "e29640cb93146ce5cefb8a569cb27548ef21fc2ba3aa950d755077a05e427e7c"
+    },
+    {
+      "key": "rotary_saw",
+      "label": "원형 절단기",
+      "group": "workshop",
+      "vertices": 420,
+      "triangles": 564,
+      "mid": 564,
+      "far": 564,
+      "extent": [
+        0.688,
+        0.5505,
+        0.397
+      ],
+      "shape": "ac3845ad2a7822546d6eef83bb45070d413c41824d2884698d3330a00f5eb77d"
+    },
+    {
+      "key": "cordless",
+      "label": "충전 드릴",
+      "group": "workshop",
+      "vertices": 344,
+      "triangles": 504,
+      "mid": 504,
+      "far": 284,
+      "extent": [
+        0.569,
+        0.511,
+        0.2125
+      ],
+      "shape": "0c09d92aefc087aff32284080a82bdaad92e470526b00f0ad4e295778974863d"
+    },
+    {
+      "key": "roller_tray",
+      "label": "도장 롤러와 트레이",
+      "group": "workshop",
+      "vertices": 216,
+      "triangles": 304,
+      "mid": 304,
+      "far": 304,
+      "extent": [
+        0.739,
+        0.278,
+        0.433
+      ],
+      "shape": "aaa55752602fc089267fb1f00081ef30cfbdea1dd66c0f0d943c7b65656cac3e"
+    },
+    {
+      "key": "flask_rack",
+      "label": "황동 밸브통",
+      "group": "workshop",
+      "vertices": 1112,
+      "triangles": 1180,
+      "mid": 1012,
+      "far": 1012,
+      "extent": [
+        0.557,
+        0.5013,
+        0.301
+      ],
+      "shape": "b68e73f76b20ad1e67a1337f74800353a37f10be964cfd0c14c7166b2add7b37"
+    },
+    {
+      "key": "rolling_chest",
+      "label": "바퀴 달린 정비대",
+      "group": "workshop",
+      "vertices": 848,
+      "triangles": 1184,
+      "mid": 1184,
+      "far": 1024,
+      "extent": [
+        1.412,
+        1.2205,
+        0.763
+      ],
+      "shape": "c51ca59837ecf432fbbeed44f20b090a5d827030e2a11095a4f74985a1fb1921"
+    },
+    {
+      "key": "tire_column",
+      "label": "오프로드 타이어 더미",
+      "group": "workshop",
+      "vertices": 3432,
+      "triangles": 6000,
+      "mid": 6000,
+      "far": 1896,
+      "extent": [
+        1.2471,
+        1.1926,
+        1.2245
+      ],
+      "shape": "1d51933cd785057e11d89998e5a5c5522ab80f53a5ae3b249b43f448a9a9330b"
+    },
+    {
+      "key": "lubricant",
+      "label": "오일 드럼",
+      "group": "workshop",
+      "vertices": 856,
+      "triangles": 1468,
+      "mid": 1468,
+      "far": 1432,
+      "extent": [
+        0.78,
+        1.1095,
+        0.78
+      ],
+      "shape": "9a6e05d26d95f6372947f565c9d2fa72fbee575e2c4537e87bbb47091580004d"
+    },
+    {
+      "key": "sawhorse",
+      "label": "안전 가림대",
+      "group": "workshop",
+      "vertices": 384,
+      "triangles": 704,
+      "mid": 704,
+      "far": 616,
+      "extent": [
+        1.965,
+        1.1262,
+        0.6137
+      ],
+      "shape": "8901d90c68e8a6bcd4958d3c4b0d7073af0f59f91407dedd652337a28d7379c1"
+    },
+    {
+      "key": "cone",
+      "label": "고무 라바콘",
+      "group": "workshop",
+      "vertices": 280,
+      "triangles": 352,
+      "mid": 352,
+      "far": 352,
+      "extent": [
+        0.47,
+        0.7915,
+        0.47
+      ],
+      "shape": "2c50cf6b01313f74e82e4f6f1cb24524ede6ffc72addbedae8f914c0db9b7695"
+    },
+    {
+      "key": "shelf",
+      "label": "철제 부품 선반",
+      "group": "workshop",
+      "vertices": 1527,
+      "triangles": 2414,
+      "mid": 1320,
+      "far": 220,
+      "extent": [
+        3.48,
+        2.402,
+        1.043
+      ],
+      "shape": "03f1c2197203e3fa2857f5fe6b6aa0cb9f922e39824f08bfb87d55c5a956a6b2"
+    },
+    {
+      "key": "dispatch",
+      "label": "출동 창고 대여대",
+      "group": "workshop",
+      "vertices": 1022,
+      "triangles": 1660,
+      "mid": 1604,
+      "far": 420,
+      "extent": [
+        3.511,
+        1.36,
+        1.6787
+      ],
+      "shape": "92d6b2c4405b87a724627210bc5ed259f01efd52b87d456e89b3780c0054fc62"
+    },
+    {
+      "key": "rental_terminal",
+      "label": "대여 확인 단말기",
+      "group": "workshop",
+      "vertices": 455,
+      "triangles": 794,
+      "mid": 312,
+      "far": 180,
+      "extent": [
+        0.754,
+        0.5645,
+        0.46
+      ],
+      "shape": "a9c74560cd9bd4d28d10f8ba6f7d773692b653ffecfc2590aab438a7d7ddb249"
+    },
+    {
+      "key": "dispatch_roof",
+      "label": "곡선 천막 출동 지붕",
+      "group": "workshop",
+      "vertices": 3948,
+      "triangles": 5786,
+      "mid": 5786,
+      "far": 1498,
+      "extent": [
+        12.145,
+        4.5302,
+        4.9777
+      ],
+      "shape": "f0b09ccc8ce5931c4f5dacc0a23753279cbd0c959d2a40ba06f16a17e7f8473e"
+    },
+    {
+      "key": "dealer",
+      "label": "차량 딜러 부스",
+      "group": "workshop",
+      "vertices": 1638,
+      "triangles": 2852,
+      "mid": 2804,
+      "far": 924,
+      "extent": [
+        3.708,
+        3.1362,
+        2.2094
+      ],
+      "shape": "7939b5d15e17803d416af7d55a05b1a42f6bbb9015094461648347ce02433a5f"
+    },
+    {
+      "key": "keys",
+      "label": "차량 열쇠 진열장",
+      "group": "workshop",
+      "vertices": 738,
+      "triangles": 1284,
+      "mid": 888,
+      "far": 264,
+      "extent": [
+        0.691,
+        0.519,
+        0.327
+      ],
+      "shape": "0a1e72cc2a662a58b40aa18bac671c6165abc831ec992d9bc229cb7a83dec991"
+    },
+    {
+      "key": "iron_cover",
+      "label": "벌집 무늬 맨홀",
+      "group": "lanes",
+      "vertices": 1048,
+      "triangles": 1020,
+      "mid": 684,
+      "far": 220,
+      "extent": [
+        0.826,
+        0.0225,
+        0.826
+      ],
+      "shape": "e52e8a88533bed509270a2cedfe89f1aad8b096026df25f64e1f64c517490c55"
+    },
+    {
+      "key": "storm_drain",
+      "label": "주철 빗물받이",
+      "group": "lanes",
+      "vertices": 360,
+      "triangles": 212,
+      "mid": 68,
+      "far": 44,
+      "extent": [
+        0.362,
+        0.02,
+        0.86
+      ],
+      "shape": "3bd51b20da3583674654f79725c7c656ced2dc3c36a2bb16bc9106dfc87705f3"
+    },
+    {
+      "key": "attention",
+      "label": "횡단보도 점자블록",
+      "group": "lanes",
+      "vertices": 1404,
+      "triangles": 1184,
+      "mid": 104,
+      "far": 44,
+      "extent": [
+        0.371,
+        0.0275,
+        1.792
+      ],
+      "shape": "cc2c8187080d7d904834c3da80eccf014ac58d74da499e6ae51d2fbeb4eeff04"
+    },
+    {
+      "key": "reflector",
+      "label": "양면 표지병",
+      "group": "lanes",
+      "vertices": 72,
+      "triangles": 132,
+      "mid": 88,
+      "far": 44,
+      "extent": [
+        0.208,
+        0.0355,
+        0.13
+      ],
+      "shape": "d14fa47f4582dbdcd6939af06c688f7b338628b1ce958b0b989047de36cd860e"
+    },
+    {
+      "key": "finger_joint",
+      "label": "교대 신축 이음",
+      "group": "lanes",
+      "vertices": 2760,
+      "triangles": 1828,
+      "mid": 36,
+      "far": 12,
+      "extent": [
+        0.356,
+        0.027,
+        9.988
+      ],
+      "shape": "144b6d32cd25ad4bf000945aa46ab5792c90e27a450f66441d84d62b01950dec"
+    },
+    {
+      "key": "bridge_plank",
+      "label": "낙엽송 교량 상판",
+      "group": "lanes",
+      "vertices": 552,
+      "triangles": 620,
+      "mid": 332,
+      "far": 44,
+      "extent": [
+        0.844,
+        0.0335,
+        10.36
+      ],
+      "shape": "382dd2a5df88d15cba455ae48523ffa0f9ebb96205d492be0458273e8c891063"
+    },
+    {
+      "key": "bridge_post",
+      "label": "석재 교량 기둥",
+      "group": "lanes",
+      "vertices": 394,
+      "triangles": 508,
+      "mid": 428,
+      "far": 228,
+      "extent": [
+        0.316,
+        1.394,
+        0.317
+      ],
+      "shape": "96498d79a1e5ea1ea07cd0655cc1a7efcf354dbcd633bce41948d0bb98bc2044"
+    },
+    {
+      "key": "bridge_rail",
+      "label": "교량 꽃살 난간",
+      "group": "lanes",
+      "vertices": 240,
+      "triangles": 392,
+      "mid": 352,
+      "far": 132,
+      "extent": [
+        1.886,
+        0.6345,
+        0.186
+      ],
+      "shape": "028dd5ebe01506c819ad202290251a5a218f5a4ac7df630d0a9faf57fa42bd35"
+    },
+    {
+      "key": "pump",
+      "label": "복고풍 양면 주유기",
+      "group": "lanes",
+      "vertices": 3202,
+      "triangles": 4236,
+      "mid": 1588,
+      "far": 800,
+      "extent": [
+        1.512,
+        2.1155,
+        1.6619
+      ],
+      "shape": "9819428bab3fdb218e932197f97bb8eec286158b1c527f1481c3e5f856519bda"
+    },
+    {
+      "key": "crash_post",
+      "label": "안전 볼라드",
+      "group": "lanes",
+      "vertices": 526,
+      "triangles": 584,
+      "mid": 504,
+      "far": 304,
+      "extent": [
+        0.308,
+        0.946,
+        0.308
+      ],
+      "shape": "e0e03a0942c05fe6341a66c22743b76e90c58188717f7177ab1971d22929a8c0"
+    },
+    {
+      "key": "extinguisher",
+      "label": "압력계 소화기",
+      "group": "lanes",
+      "vertices": 614,
+      "triangles": 698,
+      "mid": 670,
+      "far": 360,
+      "extent": [
+        0.4474,
+        0.8739,
+        0.39
+      ],
+      "shape": "ff3be5d0611b473cf9bea94de14afaf45bc0e420458d8a9caade03f05fcf3874"
+    },
+    {
+      "key": "service_strut",
+      "label": "주유소 비상 호출기둥",
+      "group": "lanes",
+      "vertices": 848,
+      "triangles": 1212,
+      "mid": 1012,
+      "far": 352,
+      "extent": [
+        0.969,
+        5.54,
+        0.771
+      ],
+      "shape": "faae35f397e2105be2fa5b6b05ac86f75c1c10d4753eac6811630fa01056ad72"
+    },
+    {
+      "key": "island_canopy",
+      "label": "주유소 조명 캐노피",
+      "group": "lanes",
+      "vertices": 1344,
+      "triangles": 2464,
+      "mid": 1584,
+      "far": 440,
+      "extent": [
+        13.155,
+        1.3195,
+        10.862
+      ],
+      "shape": "5bc4c444d4e1e32b230c28e235567740ca2466b8043e3cd0f6481f5e88788270"
+    },
+    {
+      "key": "whale_tail",
+      "label": "다리 반사 안내판",
+      "group": "lanes",
+      "vertices": 168,
+      "triangles": 260,
+      "mid": 220,
+      "far": 88,
+      "extent": [
+        0.19,
+        0.521,
+        0.0625
+      ],
+      "shape": "e3b9289f199886cc6a13e6c2f159b04075015457c8439b869bc7340a4037df4e"
+    },
+    {
+      "key": "rope_bay",
+      "label": "밧줄 난간",
+      "group": "shore",
+      "vertices": 1496,
+      "triangles": 2680,
+      "mid": 664,
+      "far": 592,
+      "extent": [
+        2.054,
+        1.174,
+        0.26
+      ],
+      "shape": "0639abf60fcffdab95d85b3878776026cee1189f3d0006758169919ef8cbc9d2"
+    },
+    {
+      "key": "lifering",
+      "label": "구명환 보관대",
+      "group": "shore",
+      "vertices": 1060,
+      "triangles": 1816,
+      "mid": 1344,
+      "far": 824,
+      "extent": [
+        1.048,
+        2.0775,
+        0.5198
+      ],
+      "shape": "cda38001bc3d3f13d0e10b761655342c406d79e36a7aa1c076718945c39dd8cd"
+    },
+    {
+      "key": "tent",
+      "label": "별빛 능선 텐트",
+      "group": "shore",
+      "vertices": 965,
+      "triangles": 1183,
+      "mid": 1127,
+      "far": 443,
+      "extent": [
+        3.434,
+        2.4218,
+        3.518
+      ],
+      "shape": "67d5a25a33b7d99c390121b8e3c8b089b4ed2fc78153d02bcc998113f5696baf"
+    },
+    {
+      "key": "woven_hammock",
+      "label": "무지개 해먹",
+      "group": "shore",
+      "vertices": 1472,
+      "triangles": 1552,
+      "mid": 1264,
+      "far": 580,
+      "extent": [
+        3.958,
+        1.8881,
+        1.072
+      ],
+      "shape": "1b12cda45e40cfa7f14479ea31490d64b1a34f86b9f874ea5b0e3db4c3f69b65"
+    },
+    {
+      "key": "deck_chair",
+      "label": "줄무늬 접이 의자",
+      "group": "shore",
+      "vertices": 664,
+      "triangles": 1156,
+      "mid": 1156,
+      "far": 1056,
+      "extent": [
+        1.058,
+        1.323,
+        1.9581
+      ],
+      "shape": "136a716f1efcb3e0aeecee64055993d95469ee8497736c08b3b9651222b2b86f"
+    },
+    {
+      "key": "sunshade",
+      "label": "가리비 파라솔",
+      "group": "shore",
+      "vertices": 1354,
+      "triangles": 1216,
+      "mid": 1016,
+      "far": 536,
+      "extent": [
+        2.652,
+        2.854,
+        2.712
+      ],
+      "shape": "b1f296eacee344e14482bb23e4d3e7b74fa1d0ac94165297525314afcca95c6b"
+    },
+    {
+      "key": "straw",
+      "label": "짚단 묶음",
+      "group": "shore",
+      "vertices": 2076,
+      "triangles": 1812,
+      "mid": 732,
+      "far": 396,
+      "extent": [
+        2.0247,
+        1.475,
+        1.5145
+      ],
+      "shape": "a08459578d320a4ac93060e7ce9e5f93b8585cc9565dcbdd85e8e790efcb3aea"
+    },
+    {
+      "key": "haycart",
+      "label": "참나무 수레",
+      "group": "shore",
+      "vertices": 2386,
+      "triangles": 3544,
+      "mid": 3000,
+      "far": 2216,
+      "extent": [
+        2.175,
+        1.5544,
+        1.678
+      ],
+      "shape": "aadb28ce047ad9d4a37dc02aff284be44edcf4bda0b14d5c85d47f933249763c"
+    },
+    {
+      "key": "apiary",
+      "label": "이층 벌통",
+      "group": "shore",
+      "vertices": 552,
+      "triangles": 988,
+      "mid": 988,
+      "far": 572,
+      "extent": [
+        1.2708,
+        1.31,
+        1.1685
+      ],
+      "shape": "e01981bf6811db3b2dd167b981cdf62f42b3e386de0c6e37f7182238b64aabdc"
+    },
+    {
+      "key": "grain_silo",
+      "label": "곡물 저장탑",
+      "group": "shore",
+      "vertices": 3488,
+      "triangles": 3452,
+      "mid": 2748,
+      "far": 1724,
+      "extent": [
+        3.79,
+        6.778,
+        4.26
+      ],
+      "shape": "c8949ae484e66d4f33d3878ec81909a8be2f7d92cc111d070fcf4b7078a124aa"
+    },
+    {
+      "key": "wind_house",
+      "label": "들판 풍차 탑",
+      "group": "shore",
+      "vertices": 2019,
+      "triangles": 3014,
+      "mid": 3014,
+      "far": 1456,
+      "extent": [
+        4.548,
+        7.966,
+        4.8104
+      ],
+      "shape": "dfe679713f5a5847e41b0e645e1333045d6ab914904acb3deacc768676f69cf8"
+    },
+    {
+      "key": "wind_sails",
+      "label": "풍차 격자 날개",
+      "group": "shore",
+      "vertices": 1936,
+      "triangles": 2680,
+      "mid": 2008,
+      "far": 600,
+      "extent": [
+        7.352,
+        7.352,
+        0.373
+      ],
+      "shape": "f38974adba1432166e4ed8006c48235912366d17a130d1855d9e87407898d0bd"
+    },
+    {
+      "key": "basalt",
+      "label": "강둑 이끼 바위",
+      "group": "shore",
+      "vertices": 312,
+      "triangles": 504,
+      "mid": 420,
+      "far": 192,
+      "extent": [
+        1.6163,
+        1.7699,
+        4.5448
+      ],
+      "shape": "be7154b5a9a951fd5982740aac7070f05e885b56baac546c489a89d01b1aa498"
+    },
+    {
+      "key": "shoal",
+      "label": "자갈 여울",
+      "group": "shore",
+      "vertices": 192,
+      "triangles": 336,
+      "mid": 224,
+      "far": 112,
+      "extent": [
+        1.2831,
+        0.5343,
+        2.416
+      ],
+      "shape": "4e32709a8bc3fd7f757fe3e4e4d63683b47cf9d1fc3b15d3d27d0220ebb5336d"
+    },
+    {
+      "key": "snag",
+      "label": "물가 유목",
+      "group": "shore",
+      "vertices": 313,
+      "triangles": 396,
+      "mid": 204,
+      "far": 144,
+      "extent": [
+        1.0834,
+        0.7031,
+        2.558
+      ],
+      "shape": "609898afc2288115e30e035ad46111db4b59c0e7f3bdb60aabc137157b50907e"
+    },
+    {
+      "key": "bollard",
+      "label": "계선주와 밧줄",
+      "group": "shore",
+      "vertices": 603,
+      "triangles": 1006,
+      "mid": 926,
+      "far": 232,
+      "extent": [
+        0.9676,
+        0.546,
+        0.559
+      ],
+      "shape": "24c852bd903c24f81574338f53e8d0c4bece5085f27821e2e4888ddfca39d397"
+    },
+    {
+      "key": "cool_box",
+      "label": "얼음 보냉통",
+      "group": "shore",
+      "vertices": 360,
+      "triangles": 644,
+      "mid": 424,
+      "far": 132,
+      "extent": [
+        1.0675,
+        0.6365,
+        0.6805
+      ],
+      "shape": "f2e6e71ee55060d513462485aebdd760627b086f4e3d9856295d625c7501af7d"
+    },
+    {
+      "key": "skiff",
+      "label": "오두막 나룻배",
+      "group": "shore",
+      "vertices": 2544,
+      "triangles": 3616,
+      "mid": 2632,
+      "far": 944,
+      "extent": [
+        1.8848,
+        0.9455,
+        5.2802
+      ],
+      "shape": "80dbf16f685fa0be50215c2b3015048e986a4ea2d95070890f51cbc2ac53e792"
+    },
+    {
+      "key": "crescent",
+      "label": "초승달과 별 가로등",
+      "group": "commons",
+      "vertices": 1041,
+      "triangles": 1746,
+      "mid": 1746,
+      "far": 948,
+      "extent": [
+        0.9728,
+        3.5313,
+        0.494
+      ],
+      "shape": "9ed8fcc7e77e5f8746cff555b5399133bb557fb74b50b8734888a0f00fcf76ff"
+    },
+    {
+      "key": "garden_light",
+      "label": "정원 길목 등",
+      "group": "commons",
+      "vertices": 509,
+      "triangles": 654,
+      "mid": 654,
+      "far": 554,
+      "extent": [
+        0.432,
+        0.959,
+        0.4254
+      ],
+      "shape": "c862c3415e6e483e27c51bbab91a8995e926878dfd10a653dcde2a9cfc1c008b"
+    },
+    {
+      "key": "bulb_festoons",
+      "label": "아치형 꼬마 전구줄",
+      "group": "commons",
+      "vertices": 1831,
+      "triangles": 2464,
+      "mid": 2464,
+      "far": 2104,
+      "extent": [
+        5.896,
+        3.953,
+        0.336
+      ],
+      "shape": "14045ece7a4e2894e80443a4cb154ed483d1ccff704bbd446c509553ac55f382"
+    },
+    {
+      "key": "pink_light",
+      "label": "겹선 네온 하트",
+      "group": "commons",
+      "vertices": 1008,
+      "triangles": 1936,
+      "mid": 1936,
+      "far": 1936,
+      "extent": [
+        2.486,
+        2.3461,
+        0.579
+      ],
+      "shape": "45d4582412c8f37e7e12f67f6a7fd6bda8c9cb2e363042ad7452555e68e2ca46"
+    },
+    {
+      "key": "rose_arch",
+      "label": "장미 덩굴 아치",
+      "group": "commons",
+      "vertices": 4778,
+      "triangles": 6916,
+      "mid": 4004,
+      "far": 1328,
+      "extent": [
+        3.808,
+        3.402,
+        0.6396
+      ],
+      "shape": "6cd8f749676cf83039a8876944888715784487e5f43e4f5f73851e56516ec7bd"
+    },
+    {
+      "key": "drystone",
+      "label": "이끼 낀 자연석 담장",
+      "group": "commons",
+      "vertices": 488,
+      "triangles": 904,
+      "mid": 904,
+      "far": 616,
+      "extent": [
+        1.989,
+        0.897,
+        0.3887
+      ],
+      "shape": "6074adc0d61df907dcaf06774101544eb3878ff9317fd97735f12da61faa633e"
+    },
+    {
+      "key": "laurel",
+      "label": "월계수 높은 울타리",
+      "group": "commons",
+      "vertices": 1309,
+      "triangles": 1634,
+      "mid": 944,
+      "far": 488,
+      "extent": [
+        2.1161,
+        1.828,
+        0.8932
+      ],
+      "shape": "0aafb4bbadeb9acc2fb31c0e4193ab79403118b8181ddbd07e96ee5a34cd8e7e"
+    },
+    {
+      "key": "town_gate",
+      "label": "기와 지붕 마을 대문",
+      "group": "commons",
+      "vertices": 2808,
+      "triangles": 3384,
+      "mid": 3272,
+      "far": 540,
+      "extent": [
+        7.956,
+        4.666,
+        1.1451
+      ],
+      "shape": "ec28814a29b671dc070546cdbbb8bef7d3d34af0420b7a92101810dbb7b4de3c"
+    },
+    {
+      "key": "garden_gate",
+      "label": "오두막 정원문",
+      "group": "commons",
+      "vertices": 751,
+      "triangles": 1182,
+      "mid": 1070,
+      "far": 322,
+      "extent": [
+        2.766,
+        2.7595,
+        0.6868
+      ],
+      "shape": "4d5b934ca89c1acd2231e4990cbd4ddb2f82b0cdbefda5eb46600d2d6539b8bc"
+    },
+    {
+      "key": "crossroads",
+      "label": "솔방울 이정표",
+      "group": "commons",
+      "vertices": 716,
+      "triangles": 1148,
+      "mid": 1148,
+      "far": 626,
+      "extent": [
+        1.6473,
+        2.357,
+        1.8949
+      ],
+      "shape": "74acb0175f7e93eb4d067a82cf341e37b448151174548d1e1a62b88787ee1951"
+    },
+    {
+      "key": "stool",
+      "label": "단풍나무 스툴",
+      "group": "commons",
+      "vertices": 656,
+      "triangles": 792,
+      "mid": 792,
+      "far": 600,
+      "extent": [
+        0.736,
+        0.6685,
+        0.73
+      ],
+      "shape": "1ea74d05d3a2ded551daaba213e7340b91614e89f2a5d771441fb132e623c62d"
+    },
+    {
+      "key": "picnic_set",
+      "label": "교차 다리 소풍 탁자",
+      "group": "commons",
+      "vertices": 1248,
+      "triangles": 1576,
+      "mid": 1096,
+      "far": 880,
+      "extent": [
+        2.633,
+        1.0316,
+        2.372
+      ],
+      "shape": "fe4c15c460c844123eed045aed8e72d62076ff20d07bfdb207776cf870cf69d2"
+    },
+    {
+      "key": "parasol_set",
+      "label": "해변 파라솔과 원형 식탁",
+      "group": "commons",
+      "vertices": 2684,
+      "triangles": 3780,
+      "mid": 3780,
+      "far": 2124,
+      "extent": [
+        2.9279,
+        3.4106,
+        2.9279
+      ],
+      "shape": "13c09b682f8271798f95beae141d115665bffbcd9bba3ad124ac139b227fea0f"
+    },
+    {
+      "key": "gazebo",
+      "label": "팔작지붕 쉼터",
+      "group": "commons",
+      "vertices": 2237,
+      "triangles": 2622,
+      "mid": 2622,
+      "far": 1398,
+      "extent": [
+        4.794,
+        3.676,
+        4.794
+      ],
+      "shape": "a77d75a1b51c60dc41e5129afdfa9658d11ead63916442cc8f713426a0ab5105"
+    },
+    {
+      "key": "lily_pool",
+      "label": "수련 연못",
+      "group": "commons",
+      "vertices": 3457,
+      "triangles": 5834,
+      "mid": 5834,
+      "far": 3384,
+      "extent": [
+        4.9653,
+        0.382,
+        3.029
+      ],
+      "shape": "7c4d39ec3f344dee738199cb1baf2c6ab389b4c52cc01c544371861ab8297159"
+    },
+    {
+      "key": "portrait_booth",
+      "label": "복고 사진 부스",
+      "group": "commons",
+      "vertices": 991,
+      "triangles": 1354,
+      "mid": 1354,
+      "far": 932,
+      "extent": [
+        1.969,
+        2.4955,
+        1.8322
+      ],
+      "shape": "f43c30cbe9f79a64a59a7d84ec167b6905cf3a330b177a1a2e858993436de752"
+    },
+    {
+      "key": "cycle_rack",
+      "label": "자전거 파이프 거치대",
+      "group": "commons",
+      "vertices": 1056,
+      "triangles": 1356,
+      "mid": 1356,
+      "far": 844,
+      "extent": [
+        2.601,
+        1.1335,
+        0.9867
+      ],
+      "shape": "827eb81b72e1e8c06295e0749bc657369ed1d3c76c0f35dd3c3cac81ecdc7dad"
+    },
+    {
+      "key": "compact_pump",
+      "label": "마을용 소형 주유소",
+      "group": "commons",
+      "vertices": 1056,
+      "triangles": 1908,
+      "mid": 1908,
+      "far": 1012,
+      "extent": [
+        8.036,
+        5.029,
+        5.023
+      ],
+      "shape": "521ff83917e7660da72b8c890950906531558194abe5d1464dec5047ca933bb5"
+    },
+    {
+      "key": "repair_bay",
+      "label": "공구 벽면 정비 차고",
+      "group": "commons",
+      "vertices": 1528,
+      "triangles": 2764,
+      "mid": 2764,
+      "far": 1696,
+      "extent": [
+        6.674,
+        4.311,
+        5.4295
+      ],
+      "shape": "01822c45cf87d994577225d46fea7f71595705b329c2d728a535723b508fa9ae"
+    },
+    {
+      "key": "campfire",
+      "label": "쪼갠 장작과 강돌 화덕",
+      "group": "commons",
+      "vertices": 2450,
+      "triangles": 3236,
+      "mid": 2676,
+      "far": 2088,
+      "extent": [
+        1.5216,
+        0.6876,
+        1.528
+      ],
+      "shape": "c19d15368be6af382c97b3f09b682136da62e03fdc01b4dc926bba66b1017b28"
+    },
+    {
+      "key": "grill",
+      "label": "바퀴 달린 바비큐 그릴",
+      "group": "commons",
+      "vertices": 1120,
+      "triangles": 1116,
+      "mid": 1116,
+      "far": 592,
+      "extent": [
+        1.49,
+        1.0552,
+        0.8555
+      ],
+      "shape": "3eb57ad15050b137c3a742778a8c3cb8a938a6187c32ebc471dc551aedece500"
+    },
+    {
+      "key": "bay",
+      "label": "승용차 단독 주차면",
+      "group": "avenue",
+      "vertices": 4516,
+      "triangles": 2258,
+      "mid": 2258,
+      "far": 2258,
+      "extent": [
+        3.5,
+        0.081,
+        6.5
+      ],
+      "shape": "6b0f269c2cc5be825ba990a58b101c2b9d6e50b8bd176a3e988ce9abdf9d6a08"
+    },
+    {
+      "key": "visitor_bays",
+      "label": "방문객 연석 주차장",
+      "group": "avenue",
+      "vertices": 12516,
+      "triangles": 6258,
+      "mid": 6258,
+      "far": 6258,
+      "extent": [
+        10.5,
+        0.081,
+        6.5
+      ],
+      "shape": "6b9a60fff03b007ecdb40498a2d6f584a576fb671e868250f8ccb4a26185d25d"
+    },
+    {
+      "key": "lorry_bay",
+      "label": "풀사이즈 화물차 주차면",
+      "group": "avenue",
+      "vertices": 5956,
+      "triangles": 2978,
+      "mid": 2978,
+      "far": 2978,
+      "extent": [
+        4.5,
+        0.081,
+        9.0
+      ],
+      "shape": "1961c21abd4fce5fb65380834a35ce2680f47ce39eb7006ff41de32b84a50170"
+    },
+    {
+      "key": "carport",
+      "label": "리브 지붕 주차장",
+      "group": "avenue",
+      "vertices": 984,
+      "triangles": 1804,
+      "mid": 1804,
+      "far": 748,
+      "extent": [
+        7.984,
+        4.471,
+        7.013
+      ],
+      "shape": "892ca99e53c405d3980e30439dc618cedb45ec99a10482f1bb48baf817ca2f7b"
+    },
+    {
+      "key": "pay_sign",
+      "label": "주차장 반사 표지판",
+      "group": "avenue",
+      "vertices": 430,
+      "triangles": 620,
+      "mid": 620,
+      "far": 568,
+      "extent": [
+        1.022,
+        2.5205,
+        0.498
+      ],
+      "shape": "5d1fb5d6dbcd6a848420118b6be291dbf7cbb64e7883202ea082eb69ff6f75de"
+    },
+    {
+      "key": "charger",
+      "label": "케이블 전기 충전기",
+      "group": "avenue",
+      "vertices": 464,
+      "triangles": 696,
+      "mid": 696,
+      "far": 376,
+      "extent": [
+        0.9586,
+        1.644,
+        0.823
+      ],
+      "shape": "d8addb1f9c73dc95c17c2e25db9bb327c4b6bd793f9288c26063aee7e32379d2"
+    },
+    {
+      "key": "ticket",
+      "label": "주차 무인 정산기",
+      "group": "avenue",
+      "vertices": 424,
+      "triangles": 584,
+      "mid": 584,
+      "far": 308,
+      "extent": [
+        0.776,
+        1.644,
+        0.7962
+      ],
+      "shape": "7b2c21f1b471f4a1828ede155987fd9e28b364951e57d5b1fee57e33e2f3e453"
+    },
+    {
+      "key": "wheel_stop",
+      "label": "반사판 바퀴 고임목",
+      "group": "avenue",
+      "vertices": 248,
+      "triangles": 332,
+      "mid": 332,
+      "far": 220,
+      "extent": [
+        1.828,
+        0.218,
+        0.242
+      ],
+      "shape": "6ec0b57222fcc864dd2a05f565829debb0f78bcb1d0144c76dc84f0d65a23c3e"
+    },
+    {
+      "key": "terracotta",
+      "label": "엇갈린 점토 산책길",
+      "group": "avenue",
+      "vertices": 964,
+      "triangles": 1762,
+      "mid": 1762,
+      "far": 1762,
+      "extent": [
+        2.0,
+        0.012,
+        2.0
+      ],
+      "shape": "4b1fd7f02d1405660d08a91ce1680e56e3af25e694fb70858626b1941f2fe6f5"
+    },
+    {
+      "key": "ford",
+      "label": "세 칸 물가 징검돌",
+      "group": "avenue",
+      "vertices": 568,
+      "triangles": 1082,
+      "mid": 1082,
+      "far": 434,
+      "extent": [
+        2.0,
+        0.048,
+        2.0
+      ],
+      "shape": "5254d5f49f332e31a9c73d60d0c71ccc8e3cb8f18584ba881a4b2c8ac677eaa9"
+    },
+    {
+      "key": "cedar_deck",
+      "label": "삼나무 못박이 데크",
+      "group": "avenue",
+      "vertices": 804,
+      "triangles": 922,
+      "mid": 922,
+      "far": 442,
+      "extent": [
+        3.0,
+        0.029,
+        3.0
+      ],
+      "shape": "482544a00d52c89d57eb48aaf173ced4a1ce2a1c7d0003b4a7dbc34d15192f8e"
+    },
+    {
+      "key": "inlay",
+      "label": "테두리 모자이크 타일",
+      "group": "avenue",
+      "vertices": 580,
+      "triangles": 1058,
+      "mid": 1058,
+      "far": 706,
+      "extent": [
+        2.0,
+        0.035,
+        2.0
+      ],
+      "shape": "cc219068872ff8ea100ff473fdc8149f8cb9fe749d294e79b3e81dc55b79a206"
+    },
+    {
+      "key": "lane",
+      "label": "가장자리 흰 선 차도",
+      "group": "avenue",
+      "vertices": 44,
+      "triangles": 22,
+      "mid": 22,
+      "far": 22,
+      "extent": [
+        6.0,
+        0.037,
+        6.0
+      ],
+      "shape": "9bcf4a10fc4398e1b341d06f36e5061bf2964cad7faed81439054a8a01c3b827"
+    },
+    {
+      "key": "centerline",
+      "label": "황색 중앙선 차도",
+      "group": "avenue",
+      "vertices": 196,
+      "triangles": 98,
+      "mid": 98,
+      "far": 98,
+      "extent": [
+        6.0,
+        0.037,
+        6.0
+      ],
+      "shape": "dbe66b63c8d06c5723564ada6131d5f4ecda17efae548ca36ebe7fa77cd613b7"
+    },
+    {
+      "key": "crossing",
+      "label": "아홉 줄 횡단보도",
+      "group": "avenue",
+      "vertices": 648,
+      "triangles": 1188,
+      "mid": 1188,
+      "far": 396,
+      "extent": [
+        5.709,
+        0.0195,
+        1.916
+      ],
+      "shape": "82ec2f62d92f955497d6200ec23fdc54a8bbd4aed69a2d73bad71e92c699b04e"
+    },
+    {
+      "key": "clover",
+      "label": "토끼풀 잔디 정원",
+      "group": "avenue",
+      "vertices": 637,
+      "triangles": 674,
+      "mid": 422,
+      "far": 8,
+      "extent": [
+        4.0,
+        0.089,
+        4.0
+      ],
+      "shape": "c64bd9009641a94b38086580f58a8144bcfed590f9c302c7693987f5c6dbce96"
+    },
+    {
+      "key": "pier_frame",
+      "label": "대관람차 받침과 승강장",
+      "group": "fair",
+      "vertices": 1808,
+      "triangles": 2332,
+      "mid": 2332,
+      "far": 1672,
+      "extent": [
+        3.49,
+        8.222,
+        3.113
+      ],
+      "shape": "e85b5a5dca445ac2c00a80beb05d98fcd8486e927187370779cbe7352502b593"
+    },
+    {
+      "key": "sun_wheel",
+      "label": "대관람차 이중 림과 조명",
+      "group": "fair",
+      "vertices": 10248,
+      "triangles": 15408,
+      "mid": 15408,
+      "far": 8016,
+      "extent": [
+        11.773,
+        11.773,
+        1.698
+      ],
+      "shape": "b4b1db753e78517e02263ff02145221161142e5c74c1661261a9e27b847a069c"
+    },
+    {
+      "key": "gondola",
+      "label": "대관람차 수평 곤돌라",
+      "group": "fair",
+      "vertices": 972,
+      "triangles": 1348,
+      "mid": 1348,
+      "far": 1088,
+      "extent": [
+        1.4873,
+        1.48,
+        1.0923
+      ],
+      "shape": "845fbc6ab42fd507503aac9ad4a3ca7e06acc7a10827fdd11275083cd9d798ac"
+    },
+    {
+      "key": "roundabout",
+      "label": "별빛 회전목마 지붕과 무대",
+      "group": "fair",
+      "vertices": 4798,
+      "triangles": 7720,
+      "mid": 7720,
+      "far": 3300,
+      "extent": [
+        5.4643,
+        4.4721,
+        5.5209
+      ],
+      "shape": "c75e4dbe7ddc478b01863646dcbce9e51820175c1e2e67cae0f25f102b96c449"
+    },
+    {
+      "key": "pony_ring",
+      "label": "달리는 회전목마 여섯 마리",
+      "group": "fair",
+      "vertices": 5664,
+      "triangles": 9336,
+      "mid": 8184,
+      "far": 4080,
+      "extent": [
+        4.4367,
+        2.635,
+        4.3914
+      ],
+      "shape": "0f8ad99502e8e5933172a5f8e3c2c768e863627833b2d96b55404aeb88b53776"
+    },
+    {
+      "key": "swing_frame",
+      "label": "주철 그네 기둥",
+      "group": "fair",
+      "vertices": 1168,
+      "triangles": 1284,
+      "mid": 1284,
+      "far": 1076,
+      "extent": [
+        3.684,
+        2.9715,
+        2.478
+      ],
+      "shape": "7ba1873bd574ec6bbb9dd12c9c63e0871d103d5b3cae3957b7c27dd8037444c5"
+    },
+    {
+      "key": "swing_baskets",
+      "label": "두 자리 그네 의자와 사슬",
+      "group": "fair",
+      "vertices": 3152,
+      "triangles": 5904,
+      "mid": 464,
+      "far": 464,
+      "extent": [
+        2.4354,
+        2.1965,
+        0.427
+      ],
+      "shape": "8f86c4cf36e25ae91abe2b1df1e6ac98e79459197cc119ee984005740fe7eab6"
+    },
+    {
+      "key": "chute",
+      "label": "물결 미끄럼틀",
+      "group": "fair",
+      "vertices": 1228,
+      "triangles": 1464,
+      "mid": 1464,
+      "far": 1016,
+      "extent": [
+        1.454,
+        2.6781,
+        3.9093
+      ],
+      "shape": "baf172d97aea806efc226206e1d0c4c3cbd338311e352e8e6273b258e2a6088c"
+    },
+    {
+      "key": "seesaw",
+      "label": "벌꿀 시소",
+      "group": "fair",
+      "vertices": 760,
+      "triangles": 1144,
+      "mid": 1144,
+      "far": 712,
+      "extent": [
+        3.986,
+        1.657,
+        0.795
+      ],
+      "shape": "c8082387c86712fc93b281ad395cf6206b7c011734cd3fdaf8111c284c153b82"
+    },
+    {
+      "key": "sandpit",
+      "label": "모래성 놀이터",
+      "group": "fair",
+      "vertices": 916,
+      "triangles": 1288,
+      "mid": 1288,
+      "far": 1212,
+      "extent": [
+        3.59,
+        0.7535,
+        2.984
+      ],
+      "shape": "654254c7daf7b722e2c591654a2abdff5ba592517ce51aa9532f9c2ca9ac90ae"
+    },
+    {
+      "key": "whirligig",
+      "label": "바람개비 받침",
+      "group": "fair",
+      "vertices": 180,
+      "triangles": 196,
+      "mid": 196,
+      "far": 196,
+      "extent": [
+        0.322,
+        1.7545,
+        0.3185
+      ],
+      "shape": "1fa5d90463a7bb5d353ecf0be66f75733538486ce067b5fdf08bc500bce1eba8"
+    },
+    {
+      "key": "petal_rotor",
+      "label": "종이 바람개비 날개",
+      "group": "fair",
+      "vertices": 164,
+      "triangles": 149,
+      "mid": 149,
+      "far": 69,
+      "extent": [
+        0.6651,
+        0.6408,
+        0.1426
+      ],
+      "shape": "3dd6682c6e25fdd3eaf1ffc8770a4d06ef313f8cb1beb46ac40cd8ac3799c7ba"
+    },
+    {
+      "key": "streamer",
+      "label": "물결치는 색동 깃발",
+      "group": "fair",
+      "vertices": 418,
+      "triangles": 458,
+      "mid": 458,
+      "far": 416,
+      "extent": [
+        1.645,
+        3.251,
+        0.336
+      ],
+      "shape": "462a1adb28d1d7b1e5b0d6eae5f56ff0a238deff038fb5be25b6f692e78fe6a2"
+    },
+    {
+      "key": "balloons",
+      "label": "리본 하트 풍선 다발",
+      "group": "fair",
+      "vertices": 822,
+      "triangles": 1460,
+      "mid": 1460,
+      "far": 1244,
+      "extent": [
+        1.4482,
+        2.8055,
+        0.6878
+      ],
+      "shape": "9144668311268d27dd414b6662f1ab41c534d144a45c9e0ffc14f27846e0c099"
+    },
+    {
+      "key": "cub",
+      "label": "마을 곰돌이 목각상",
+      "group": "fair",
+      "vertices": 1543,
+      "triangles": 2826,
+      "mid": 2742,
+      "far": 2554,
+      "extent": [
+        1.5124,
+        2.421,
+        1.516
+      ],
+      "shape": "285a89223b13fe3d15bece56f7525cafd86b6484b402405f6195886707322500"
+    },
+    {
+      "key": "rainbow",
+      "label": "일곱 빛깔 구름 아치",
+      "group": "fair",
+      "vertices": 2768,
+      "triangles": 4968,
+      "mid": 4968,
+      "far": 4884,
+      "extent": [
+        6.7268,
+        4.604,
+        0.6729
+      ],
+      "shape": "c6957eef4b8996fd8ba55becf2ff39186bc75f9e6ddafc8059f5fc82d2f9ac9e"
+    },
+    {
+      "key": "bandstand",
+      "label": "벨벳 장막 야외 무대",
+      "group": "fair",
+      "vertices": 3153,
+      "triangles": 4234,
+      "mid": 4234,
+      "far": 2982,
+      "extent": [
+        6.056,
+        3.9255,
+        4.05
+      ],
+      "shape": "60220552d88e662de092073647b37cddf6655fd89c441accaf31bbcefb7f34c4"
+    },
+    {
+      "key": "bell_tower",
+      "label": "구리 종과 팔각 종루",
+      "group": "fair",
+      "vertices": 3622,
+      "triangles": 5008,
+      "mid": 5008,
+      "far": 2000,
+      "extent": [
+        4.4874,
+        8.703,
+        4.4874
+      ],
+      "shape": "0f5d675e2c611920ad92ad6985a30df7dc42624b86102a361f76b53ea06dab56"
+    },
+    {
+      "key": "pollen",
+      "label": "옹달샘 경차",
+      "group": "traffic",
+      "vertices": 7328,
+      "triangles": 12416,
+      "mid": 6892,
+      "far": 3640,
+      "extent": [
+        2.224,
+        2.0108,
+        3.623
+      ],
+      "shape": "99fcd34597fcff777f585385cd7ae47dec8124636c1142f578d135a034a9184a"
+    },
+    {
+      "key": "cab",
+      "label": "별밤 택시",
+      "group": "traffic",
+      "vertices": 8072,
+      "triangles": 13804,
+      "mid": 8280,
+      "far": 3728,
+      "extent": [
+        2.224,
+        1.9,
+        4.103
+      ],
+      "shape": "765971cb05d65b449d0441fc73c44244b490dd81c4694aca77bcec21a8369d21"
+    },
+    {
+      "key": "florist",
+      "label": "생화 배송차",
+      "group": "traffic",
+      "vertices": 7628,
+      "triangles": 12928,
+      "mid": 7872,
+      "far": 3860,
+      "extent": [
+        2.224,
+        2.0705,
+        4.123
+      ],
+      "shape": "141141de2d26a0e6e1c50d2014af9bd083eb5c00865b6a279b64f56f2f3356d9"
+    },
+    {
+      "key": "bus",
+      "label": "노선 마을버스",
+      "group": "traffic",
+      "vertices": 7944,
+      "triangles": 13324,
+      "mid": 8240,
+      "far": 4212,
+      "extent": [
+        2.224,
+        2.5465,
+        4.723
+      ],
+      "shape": "a1782ad19851928b1ebbe4eb008bbaed53feb876ad47ccd0e5d53b45c127cf47"
+    },
+    {
+      "key": "estate",
+      "label": "바캉스 왜건",
+      "group": "traffic",
+      "vertices": 7472,
+      "triangles": 12704,
+      "mid": 7180,
+      "far": 3860,
+      "extent": [
+        2.224,
+        2.2195,
+        4.223
+      ],
+      "shape": "a1e08e93c833ebbde9701acac952ba1486e3057ad7c3cce5912673d07b99b10b"
+    },
+    {
+      "key": "caravan",
+      "label": "지붕 텐트 캠퍼",
+      "group": "traffic",
+      "vertices": 7956,
+      "triangles": 13284,
+      "mid": 8096,
+      "far": 4344,
+      "extent": [
+        2.2744,
+        2.4485,
+        4.523
+      ],
+      "shape": "c144f9a780eb4351afacd538e70c1a11cd9c407a58ccc4e066904c20e23a3d6c"
+    }
+  ]
+}

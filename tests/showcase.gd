@@ -33,10 +33,15 @@ func _initialize():
 	call_deferred("start")
 
 func start():
+	g.args.append("--tour")
+	g.book.memory_only = true
 	root.add_child(g)
+	if g.cloud or g.book.cloud or g.link.active or not g.book.memory_only:
+		printerr("FAIL movie requires an isolated game")
+		quit(1)
+		return
 	g.set_process(false)
 	g.set_physics_process(false)
-	g.book.path = "res://.tests/movie_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
 	g.album.folder = "res://.tests/album"
 	g.album.enabled = false
 	g.online = true

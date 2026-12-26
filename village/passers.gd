@@ -13,6 +13,8 @@ const TYPE := [MINI,FLORIST,SHUTTLE,TAXI,WAGON,MINI,CAMPER,TAXI,FLORIST,SHUTTLE,
 const BODY := [1.67,1.91,1.92,2.22,1.97,2.12]
 const ROOF := [1.56,1.53,1.96,2.255,1.72,2.06]
 
+const COACHES := ["pollen","cab","florist","bus","estate","caravan"]
+var collection := preload("res://village/collection.gd").new()
 var glass := StandardMaterial3D.new()
 
 func init(game):
@@ -96,87 +98,90 @@ func roadster(g,holder: Node3D,i: int) -> Dictionary:
 	var mid := (front+rear)*.5
 	var model: Node3D = g.group(holder)
 	var cabin: Node3D = g.group(model)
-	# Belt line, painted wheel arches, curved windshield and two-tone roof.
-	b(Y*.357,1.535,.222,nose*1.84,RUBBER,Vector3.ZERO,SOFT)
-	b(Y*.68,1.805,.741,nose*2,tint,Vector3.ZERO,SOFT)
-	b(Y*.735,1.824,.227,nose*2.003,tint)
-	b(Vector3(0,.964+glass_h*.438,mid-.457),1.686,glass_h,span-.914,panel,Vector3.ZERO,SOFT)
-	b(Vector3(0,.986+glass_h*.436,mid-.484),1.709,glass_h*.821,span-.914,GLASS,Vector3.ZERO,SOFT)
-	b(Vector3(0,roof+.026,mid),1.731,.15,span+.013,panel,Vector3.ZERO,SOFT)
-	b(Vector3(0,.568,nose),.793,.206,.087,RUBBER,Vector3.ZERO,SOFT)
-	for side in [-1,1]:
-		b(Vector3(0,.448,side*nose),1.717,.16,.147,CHROME,Vector3.ZERO,SOFT)
-		b(Vector3(0,.442,side*(nose+.081)),.448,.165,.042,GLOW)
-		for h in [-1,0,1]:
-			b(Vector3(h*.091,.45,side*(nose+.105)),.035,.063,.012,INK)
-		for j in [-1,1]:
-			var dx: float = side*.796
-			b(Vector3(dx,.975+glass_h*.452,front-.071 if j==1 else rear+.12),.145,glass_h*.981,.151,panel,X*(-.156/roof if j==1 else .11),SOFT)
-			o(Vector3(dx,.577,axle*j),.303,.531,.912,tint)
-			c(Vector3(side*.864,.345,axle*j),.716,.193,RUBBER,Z*PI*.5)
-			c(Vector3(.963*side,.345,axle*j),.48,.026,CHROME,Z*PI*.5)
-			c(Vector3(.982*side,.345,axle*j),.38,.024,IRON,Z*PI*.5)
-			c(Vector3(.992*side,.345,axle*j),.18,.037,CREAM,Z*PI*.5)
-		b(Vector3(side*.857,.949+glass_h*.439,front-.912),.062,glass_h,.091,panel)
-		b(Vector3(side*.917,.872,front-.712),.06,.064,.242,CHROME)
-		b(Vector3(side*.921,.614,0),.025,.054,nose*1.625,CREAM)
-		bar(Vector3(side*.82,1.018,front-.239),Vector3(side*.975,1.164,front-.223),.047,INK)
-		b(Vector3(side*.993,1.164,front-.198),.223,.176,.142,tint,Vector3.ZERO,SOFT)
-		b(Vector3(side*.993,1.163,front-.269),.19,.117,.03,SILVER)
-		c(Vector3(.598*side,.763,nose-.014),.353,.107,IRON,X*PI*.5)
-		b(Vector3(side*.641,.755,-nose),.306,.232,.105,"a7454c",Vector3.ZERO,SOFT)
-		b(Vector3(side*.625,.885,-nose),.251,.065,.06,CREAM)
-		b(Vector3(.699*side,1.217,front-.035),.025,.173,.018,"abc3c7",Vector3(-.173,0,-.367))
-		if k in [SHUTTLE,CAMPER,WAGON]:
-			b(Vector3(.857*side,1.016+glass_h*.382,mid-.341),.065,glass_h*.892,.085,panel)
+	# Preserve each original movement pivot, including sprung cab lean,
+	# the turning hubs, lights and the resident behind the windscreen.
+	if not collection.stamp(cabin,"traffic",COACHES[k],Transform3D.IDENTITY,236.,true,false,"@"+tint):
+		# Belt line, painted wheel arches, curved windshield and two-tone roof.
+		b(Y*.357,1.535,.222,nose*1.84,RUBBER,Vector3.ZERO,SOFT)
+		b(Y*.68,1.805,.741,nose*2,tint,Vector3.ZERO,SOFT)
+		b(Y*.735,1.824,.227,nose*2.003,tint)
+		b(Vector3(0,.964+glass_h*.438,mid-.457),1.686,glass_h,span-.914,panel,Vector3.ZERO,SOFT)
+		b(Vector3(0,.986+glass_h*.436,mid-.484),1.709,glass_h*.821,span-.914,GLASS,Vector3.ZERO,SOFT)
+		b(Vector3(0,roof+.026,mid),1.731,.15,span+.013,panel,Vector3.ZERO,SOFT)
+		b(Vector3(0,.568,nose),.793,.206,.087,RUBBER,Vector3.ZERO,SOFT)
+		for side in [-1,1]:
+			b(Vector3(0,.448,side*nose),1.717,.16,.147,CHROME,Vector3.ZERO,SOFT)
+			b(Vector3(0,.442,side*(nose+.081)),.448,.165,.042,GLOW)
+			for h in [-1,0,1]:
+				b(Vector3(h*.091,.45,side*(nose+.105)),.035,.063,.012,INK)
+			for j in [-1,1]:
+				var dx: float = side*.796
+				b(Vector3(dx,.975+glass_h*.452,front-.071 if j==1 else rear+.12),.145,glass_h*.981,.151,panel,X*(-.156/roof if j==1 else .11),SOFT)
+				o(Vector3(dx,.577,axle*j),.303,.531,.912,tint)
+				c(Vector3(side*.864,.345,axle*j),.716,.193,RUBBER,Z*PI*.5)
+				c(Vector3(.963*side,.345,axle*j),.48,.026,CHROME,Z*PI*.5)
+				c(Vector3(.982*side,.345,axle*j),.38,.024,IRON,Z*PI*.5)
+				c(Vector3(.992*side,.345,axle*j),.18,.037,CREAM,Z*PI*.5)
+			b(Vector3(side*.857,.949+glass_h*.439,front-.912),.062,glass_h,.091,panel)
+			b(Vector3(side*.917,.872,front-.712),.06,.064,.242,CHROME)
+			b(Vector3(side*.921,.614,0),.025,.054,nose*1.625,CREAM)
+			bar(Vector3(side*.82,1.018,front-.239),Vector3(side*.975,1.164,front-.223),.047,INK)
+			b(Vector3(side*.993,1.164,front-.198),.223,.176,.142,tint,Vector3.ZERO,SOFT)
+			b(Vector3(side*.993,1.163,front-.269),.19,.117,.03,SILVER)
+			c(Vector3(.598*side,.763,nose-.014),.353,.107,IRON,X*PI*.5)
+			b(Vector3(side*.641,.755,-nose),.306,.232,.105,"a7454c",Vector3.ZERO,SOFT)
+			b(Vector3(side*.625,.885,-nose),.251,.065,.06,CREAM)
+			b(Vector3(.699*side,1.217,front-.035),.025,.173,.018,"abc3c7",Vector3(-.173,0,-.367))
+			if k in [SHUTTLE,CAMPER,WAGON]:
+				b(Vector3(.857*side,1.016+glass_h*.382,mid-.341),.065,glass_h*.892,.085,panel)
+			if k==TAXI:
+				for j in 9:
+					b(Vector3(side*.916,.742 if j%2 else .655,(j-4)*.133),.032,.1,.134,INK)
+			elif k==FLORIST:
+				var width := span-1.09
+				var at := Vector3(side*.859,1.271,mid-.489)
+				b(at,.109,1.41,width,CREAM)
+				for j in 6:
+					var a := TAU*j/6
+					o(at+Vector3(side*.05,sin(a)*.208,cos(a)*.208),.087,.237,.243,tint)
+				o(at+X*.068*side,.087,.251,.254,HONEY)
+				b(at+Vector3(side*.054,-.454,0),.042,.091,width*.59,tint)
+			elif k==SHUTTLE:
+				b(Vector3(side*.873,roof-.147,mid),.05,.097,span*.856,HONEY)
+				b(Vector3(side*.889,.854,front-1.793),.098,.836,.705,panel)
+				for j in 2:
+					b(Vector3(side*.884,1.448,front-1.624-j*.323),.075,.99,.274,GLASS)
+			elif k==CAMPER:
+				b(Vector3(.877*side,1.426,-.77),.117,1.219,1.769,CREAM)
+				b(Vector3(.937*side,1.562,-.713),.052,.487,1.062,GLASS,Vector3.ZERO,SOFT)
+				b(Vector3(.941*side,1.063,-.737),.051,.122,1.477,tint)
+				b(Vector3(.759*side,roof+.169,-.278),.085,.085,2.187,IRON)
+		# Front trim, wipers, route board and luggage.
+		for j in 2:
+			b(Vector3(0,.61+j*.069,nose+.055),.721,.023,.021,SILVER)
+			b(Vector3(-.298+j*.616,1.079,front+.082),.517,.024,.019,INK,Z*.166)
+		c(Vector3(0,.795,nose+.015),.163,.045,CHROME,X*PI*.5)
 		if k==TAXI:
-			for j in 9:
-				b(Vector3(side*.916,.742 if j%2 else .655,(j-4)*.133),.032,.1,.134,INK)
-		elif k==FLORIST:
-			var width := span-1.09
-			var at := Vector3(side*.859,1.271,mid-.489)
-			b(at,.109,1.41,width,CREAM)
-			for j in 6:
-				var a := TAU*j/6
-				o(at+Vector3(side*.05,sin(a)*.208,cos(a)*.208),.087,.237,.243,tint)
-			o(at+X*.068*side,.087,.251,.254,HONEY)
-			b(at+Vector3(side*.054,-.454,0),.042,.091,width*.59,tint)
+			b(Vector3(0,roof+.198,-.13),.642,.233,.247,GLOW,Vector3.ZERO,SOFT)
+			for j in 4:
+				b(Vector3((j-1.5)*.096,roof+.205,-.002),.054,.068,.02,INK)
 		elif k==SHUTTLE:
-			b(Vector3(side*.873,roof-.147,mid),.05,.097,span*.856,HONEY)
-			b(Vector3(side*.889,.854,front-1.793),.098,.836,.705,panel)
-			for j in 2:
-				b(Vector3(side*.884,1.448,front-1.624-j*.323),.075,.99,.274,GLASS)
+			b(Vector3(0,roof-.237,front+.035),1.146,.294,.063,INK)
+			b(Vector3(0,roof-.237,front+.07),.681,.094,.057,HONEY)
+			b(Vector3(0,roof+.166,.137),1.133,.194,1.234,CHROME)
 		elif k==CAMPER:
-			b(Vector3(.877*side,1.426,-.77),.117,1.219,1.769,CREAM)
-			b(Vector3(.937*side,1.562,-.713),.052,.487,1.062,GLASS,Vector3.ZERO,SOFT)
-			b(Vector3(.941*side,1.063,-.737),.051,.122,1.477,tint)
-			b(Vector3(.759*side,roof+.169,-.278),.085,.085,2.187,IRON)
-	# Front trim, wipers, route board and luggage.
-	for j in 2:
-		b(Vector3(0,.61+j*.069,nose+.055),.721,.023,.021,SILVER)
-		b(Vector3(-.298+j*.616,1.079,front+.082),.517,.024,.019,INK,Z*.166)
-	c(Vector3(0,.795,nose+.015),.163,.045,CHROME,X*PI*.5)
-	if k==TAXI:
-		b(Vector3(0,roof+.198,-.13),.642,.233,.247,GLOW,Vector3.ZERO,SOFT)
-		for j in 4:
-			b(Vector3((j-1.5)*.096,roof+.205,-.002),.054,.068,.02,INK)
-	elif k==SHUTTLE:
-		b(Vector3(0,roof-.237,front+.035),1.146,.294,.063,INK)
-		b(Vector3(0,roof-.237,front+.07),.681,.094,.057,HONEY)
-		b(Vector3(0,roof+.166,.137),1.133,.194,1.234,CHROME)
-	elif k==CAMPER:
-		b(Vector3(0,roof+.243,-.26),1.271,.349,1.698,DARK,Vector3.ZERO,SOFT)
-		for z in [-.92,.354]:
-			b(Vector3(0,roof+.248,z),1.305,.387,.1,WOOD)
-	elif k==WAGON:
-		for x in [-.55,.55]:
-			b(Vector3(x,roof+.114,mid),.076,.103,span*.791,IRON)
-		b(Vector3(0,roof+.226,mid),1.053,.293,span*.746,CREAM,Vector3.ZERO,SOFT)
+			b(Vector3(0,roof+.243,-.26),1.271,.349,1.698,DARK,Vector3.ZERO,SOFT)
+			for z in [-.92,.354]:
+				b(Vector3(0,roof+.248,z),1.305,.387,.1,WOOD)
+		elif k==WAGON:
+			for x in [-.55,.55]:
+				b(Vector3(x,roof+.114,mid),.076,.103,span*.791,IRON)
+			b(Vector3(0,roof+.226,mid),1.053,.293,span*.746,CREAM,Vector3.ZERO,SOFT)
 	driver(g,cabin,i,front,roof,tint)
 	var wheels := []
 	for side in [-1.,1.]:
 		for end in [-1.,1.]:
-			var wheel: Node3D = g.group(model,Vector3(side*.997,.345,end*axle))
+			var wheel: Node3D = g.group(model,Vector3(side*1.029,.345,end*axle))
 			for j in 5:
 				var a := TAU*.2*j
 				b(Vector3(0,.138*sin(a),.138*cos(a)),.022,.041,.103,CHROME,X*-a)

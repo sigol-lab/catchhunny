@@ -47,6 +47,7 @@ func check_paint(car,shade: int):
 		var final: BaseMaterial3D = part.get_active_material(slot)
 		check(final!=source and final.albedo_color.is_equal_approx(expected),"painted panel "+str(car.kind))
 		check(final.albedo_texture==source.albedo_texture and final.roughness==source.roughness,"finish maps kept")
+		check(final.vertex_color_use_as_albedo==source.vertex_color_use_as_albedo,"preserve vehicle occlusion "+str(car.kind))
 	if car.kind==Rig.TROLLEY:
 		var cart: MeshInstance3D = car.fleet_model.part("coach")
 		var logo := false

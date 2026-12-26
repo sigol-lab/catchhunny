@@ -35,7 +35,7 @@ def private_room():
                 time.sleep(.2)
 
 
-def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False):
+def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False, inspect_art=False):
     # The walk is a complete sofa delivery too. Its normal 23 s
     # per-phase watchdog stays active. Allow the same startup, restart
     # and crossing budget as the truck delivery before killing the room.
@@ -72,6 +72,8 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 if rtt:
                     cmd += ["--script", str(ROOT / "tests" / "delay_pair.gd")]
             cmd += ["--", "--smoke", "--" + role, "--scenario=" + scenario]
+            if inspect_art:
+                cmd.append("--inspect-art")
             if rtt:
                 cmd += [f"--rtt={rtt}", f"--jitter={jitter}", f"--loss={loss}"]
             if complete:
@@ -267,6 +269,7 @@ if __name__ == "__main__":
     p.add_argument("--rtt", type=int, default=0, help="add 2 to 1000 ms round-trip delivery delay in two headless clients")
     p.add_argument("--jitter", type=int, default=0, help="vary each one-way wait by up to this many ms")
     p.add_argument("--loss", type=int, default=0, help="discard this percent of transient reports, never reliable actions")
+    p.add_argument("--inspect-art", action="store_true", help="Load full village packs in headless mode")
     a = p.parse_args()
     if (a.rtt or a.jitter or a.loss) and (a.render or a.caps or not 2 <= a.rtt <= 1000
             or a.rtt % 2 or not 0 <= a.jitter <= a.rtt // 2 or not 0 <= a.loss <= 20):
@@ -280,4 +283,4 @@ if __name__ == "__main__":
         p.error("--deliver needs --scenario drive, walk or split")
     if a.caps and any(x < 10 or x > 480 for x in a.caps):
         p.error("frame caps must be between 10 and 480")
-    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete)
+    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete, a.inspect_art)

@@ -221,7 +221,9 @@ func batch_props(container: Node3D) -> void:
 	# Batch identical, stationary details. Moving pieces stay separate.
 	var batches := {}
 	for n in container.get_children():
-		if n is MeshInstance3D:
+		# Catalog scenes have embedded materials and an explicit draw range.
+		# Leave their spatial batches intact, including shadow/LOD settings.
+		if n is MeshInstance3D and n.mesh and n.material_override and n.visibility_range_end==0:
 			var key := str(n.mesh.get_instance_id(),"/",n.material_override.get_instance_id())
 			if not batches.has(key):
 				batches[key] = []

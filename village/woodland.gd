@@ -2,6 +2,7 @@ extends RefCounted
 ## Original rounded tree, rock and wildflower silhouettes. Geometry is shared
 ## per species. A grove has a single collision mesh, no scripts, no packets
 ## and no per-tree nodes. Shrubs and grass do not stop a car.
+const Collection = preload("res://village/collection.gd")
 const B = preload("res://village/backroads.gd")
 const TILE := 217.
 enum { PINE, MAPLE, BIRCH, ROCK, MESA, BUSH, BLOOM, REEDS, TOADSTOOL }
@@ -17,6 +18,7 @@ static var shapes := {}
 static var soil: StandardMaterial3D
 static var occupied := {}
 static var forest_cells := {}
+var draw_models := DisplayServer.get_name()!="headless" or OS.get_cmdline_user_args().has("--inspect-art")
 var rng := RandomNumberGenerator.new()
 var vertices := PackedVector3Array()
 var normals := PackedVector3Array()
@@ -200,7 +202,7 @@ func plant(v: Vector2,kind: int,scale: float):
 			return
 		var height := [3.54,3.79,3.78,.883,3.45][kind] as float
 		block(location,radius*scale,height*scale,key)
-	if DisplayServer.get_name()=="headless":
+	if not draw_models:
 		return
 	var batch := Vector3i(key.x,key.y,kind)
 	if not batches.has(batch):
@@ -261,7 +263,7 @@ func grow():
 			if rng.randf()<(0.33 if open else .66):
 				var start := a+side*rng.randf_range(14.,36.)*(-1 if j%2 else 1)
 				cluster(start,rng.randi_range(2,6),14.)
-			if DisplayServer.get_name()!="headless":
+			if draw_models:
 				# A deterministic scatter keeps all collider centres
 				# identical in headless and rendered sessions.
 				for m in 10:
@@ -279,7 +281,9 @@ func grow():
 	groves.clear()
 	for key in batches:
 		if not shapes.has(key.z):
-			shapes[key.z] = species(key.z)
+			var asset: ArrayMesh
+			if key.z<=BIRCH: asset = Collection.shape("trees",["cedar","maple","aspen"][key.z])
+			shapes[key.z] = asset if asset else species(key.z)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
@@ -306,7 +310,8 @@ func build(s):
 	for key in forest_cells:
 		var grove := MultiMeshInstance3D.new()
 		grove.multimesh = forest_cells[key]
-		grove.material_override = soil
+		if not grove.multimesh.mesh.surface_get_material(0):
+			grove.material_override = soil
 		grove.visibility_range_end = 570. if key.z<=MESA else 218.
 		grove.visibility_range_end_margin = 31.
 		if key.z>=BUSH:

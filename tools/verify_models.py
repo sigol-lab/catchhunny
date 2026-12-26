@@ -63,7 +63,11 @@ def audit(path):
         buf = doc["bufferViews"][acc["bufferView"]]
         code = {5121:"B",5123:"H",5125:"I",5126:"f"}[acc["componentType"]]
         channels = {"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4}[kind]
-        assert (code=="f")== (kind!="SCALAR") and acc["count"]>0
+        if kind=="VEC4" and code in ("B","H"):
+            assert acc["normalized"], (name,"unscaled integer colors")
+        else:
+            assert (code=="f")== (kind!="SCALAR")
+        assert acc["count"]>0
         start = buf.get("byteOffset",0)+acc.get("byteOffset",0)
         stride = {"B":1,"H":2,"I":4,"f":4}[code]*channels
         assert buf.get("byteStride",stride)==stride
@@ -79,6 +83,13 @@ def audit(path):
             assert p.get("mode",4)==4 and 0<=p["material"]<len(doc["materials"])
             attr = p["attributes"]
             xyz = values(attr["POSITION"],"VEC3")
+            if "COLOR_0" in attr:
+                layer = doc["accessors"][attr["COLOR_0"]]
+                colors = values(attr["COLOR_0"],"VEC4")
+                ceiling = {5121:255,5123:65535,5126:1.0}[layer["componentType"]]
+                assert len(colors)*3==len(xyz)*4 and min(colors)>=0 and max(colors)<=ceiling
+                if doc["materials"][p["material"]]["name"]=="OrchardTrim":
+                    assert min(colors[3::4])==ceiling,(name,"transparent trim")
             normal = values(attr["NORMAL"],"VEC3")
             tex = values(attr["TEXCOORD_0"],"VEC2")
             # Some reskinned panels use a base-color image without a normal

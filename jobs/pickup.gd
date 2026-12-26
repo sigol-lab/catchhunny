@@ -14,17 +14,11 @@ func part(id: String) -> Node3D:
 	return model.get_node(NodePath(id))
 
 func paint(color: Color):
-	var shades := {}
 	for panel in panels:
-		if color.a<=0:
-			panel.set_surface_override_material(0,null)
-			continue
 		var source: BaseMaterial3D = panel.mesh.surface_get_material(0)
-		if not shades.has(source):
-			var coating: BaseMaterial3D = source.duplicate()
-			coating.albedo_color = Color(color,source.albedo_color.a)
-			shades[source] = coating
-		panel.set_surface_override_material(0,shades[source])
+		var finish := preload("res://jobs/fleet_model.gd").coating(source,color) if color.a>0. else null
+		if panel.get_surface_override_material(0)!=finish:
+			panel.set_surface_override_material(0,finish)
 
 func build(r):
 	if not prefab:

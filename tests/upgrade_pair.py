@@ -1,4 +1,4 @@
-"""Open a populated RC5 town with 1.0 on disposable local PostgreSQL.
+"""Open a populated RC5 or 1.0 town with a newer build on disposable local PostgreSQL.
 
 Use unpacked Windows packages. This is a save upgrade across two separate
 sessions, never a mixed-version room. Both project copies share only a loopback
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -35,13 +36,17 @@ def prepare(source: Path, folder: Path, server, expected: str) -> Path:
 
 
 def check(old: Path, current: Path, scenario: str, internet: bool) -> None:
+    versions = tuple(re.search(r'(?m)^config/version="([^"]+)"', (p / "project.godot").read_text("utf8"))[1]
+                     for p in (old, current))
+    if versions not in {("1.0.0-rc5", "1.0.0"), ("1.0.0", "1.1.0"), ("1.0.0-rc5", "1.1.0")}:
+        raise ValueError(f"Unexpected upgrade pair {versions}")
     handles = ["qa_" + secrets.token_hex(5) for _ in range(2)]
     password = secrets.token_hex(14)
     with tempfile.TemporaryDirectory(prefix="ch-upgrade-") as tmp, postgres() as db:
         audit(db)
         with endpoint(db, False) as server:
-            before = prepare(old, Path(tmp) / "before", server, "1.0.0-rc5")
-            after = prepare(current, Path(tmp) / "after", server, "1.0.0")
+            before = prepare(old, Path(tmp) / "before", server, versions[0])
+            after = prepare(current, Path(tmp) / "after", server, versions[1])
             if (before / "net/service.gd").read_bytes() != (after / "net/service.gd").read_bytes():
                 raise ValueError("Endpoint mismatch")
             extra = [] if scenario == "basic" else ["--" + scenario]
@@ -54,7 +59,7 @@ def check(old: Path, current: Path, scenario: str, internet: bool) -> None:
                     pair(stage / "Godot.exe", handles, password, swap, create, internet, flags)
                 audit(db)
             assert server.calls["open"] >= len(steps)
-        print("PASS RC5 to 1.0", scenario, "with new host and fresh invitation", flush=True)
+        print("PASS", versions[0], "to", versions[1], scenario, "with new host and fresh invitation", flush=True)
 
 
 if __name__ == "__main__":

@@ -36,12 +36,9 @@ func prepare():
 		g.site.stable[0] = g.site.LEVEL
 		r = g.site.rigs[0]
 	else:
-		if k in [1,0,5]:
-			scene(41)
-		else:
-			var old = g.site.rigs[g.site.Fleet.FIRST]
-			old.pilot = -1
-			old.rider = -1
+		# Each demonstration begins with the same traffic and lanes. Cars
+		# from the previous take must not conceal the next moving attachment.
+		scene(41)
 		g.site.bring_out(0,k)
 		r = g.site.rigs[g.site.Fleet.FIRST]
 		r.transform = Transform3D(Basis(Vector3.UP,-PI/2),Vector3(28,0,-12))
@@ -163,6 +160,12 @@ func shoot():
 	if k in [5,23]:
 		center.y += 1.36
 		radius += 2.17
+	if k==8:
+		center.z = 1.
+		radius = 9.47
+	if k==15:
+		center.z = -1.36
+		radius = 10.64
 	if k in [2,17]:
 		center.z += t*0.85
 	if k in [13,14]:
@@ -174,6 +177,10 @@ func shoot():
 		center.y += t*1.53
 	if k in [5,6,8,13,17,22,23,24]:
 		center.z += t*1.94
+	if k in [5,22,23]:
+		radius = maxf(radius,12.32)
+		center.y = maxf(center.y,2.61)
+		center.z += .77
 	if k in [18,15,21,19]:
 		center.z -= t*(3.5 if k==18 else 1.42)
 		radius += t*(4.5 if k==18 else 0.9)

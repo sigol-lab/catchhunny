@@ -180,6 +180,7 @@ func setup():
 	pets.build(self)
 	traffic.build()
 	contacts.build(self)
+	if art.collection.enabled: art.shade_layers.setup(self)
 	restore_crew(memo)
 	compass = sign_at(self,Vector3.ZERO,"◇","316b74",0.0088)
 	compass.visibility_range_end = 0
@@ -442,6 +443,7 @@ func animate(dt: float):
 			residents[i].sway(contacts.users[contacts.residents+i].lean)
 		dealer.sway(contacts.users[-1].lean)
 	if not game.hub:
+		art.shade_layers.update(self)
 		var active := []
 		for room in game.roster.live(game):
 			active.append(room.street().job_id())

@@ -19,12 +19,14 @@ SCRIPTS = {
 }
 
 
-def run(engine, job, detour, from_town=False, resume=False, round_trip=False):
+def run(engine, job, detour, from_town=False, resume=False, round_trip=False, inspect_art=False):
     flags = {8: ["--restore"], 10: ["--ivy"], 11: ["--hill"]}.get(job, [])
     if (12 <= job < 40 or job >= 46) and job % 2:
         flags.append("--alt")
     if detour:
         flags.append("--detour")
+    if inspect_art:
+        flags.append("--inspect-art")
     prefix = "detour" if detour else "foot"
     if from_town:
         flags.append("--from-town")
@@ -77,6 +79,7 @@ def main():
                         help="interrupt each of the 43 long jobs, reload the wallet and finish on foot")
     parser.add_argument("--round-trip", action="store_true",
                         help="Also walk out, close, reread payment and retake the same offer")
+    parser.add_argument("--inspect-art", action="store_true", help="Load the full village model set in headless runs")
     args = parser.parse_args()
     if args.round_trip:
         args.from_town = True
@@ -94,7 +97,8 @@ def main():
         parser.error("Unknown or unpaid contract ID")
     (ROOT / ".tests").mkdir(exist_ok=True)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        results = list(pool.map(lambda job: run(args.engine.resolve(), job, args.detour, args.from_town, args.resume, args.round_trip), jobs))
+        results = list(pool.map(lambda job: run(args.engine.resolve(), job, args.detour, args.from_town, args.resume,
+                                               args.round_trip, args.inspect_art), jobs))
     passed = sum(2 if i == 1 else 1 for i, ok in zip(jobs, results) if ok)
     print(f"Passed {passed}/{len(jobs) + int(1 in jobs)} contracts")
     return int(not all(results))
