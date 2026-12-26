@@ -95,16 +95,45 @@ func poll() -> void:
 			fail("lost")
 			return
 		pending.append_array(result[1])
-	while active and pending.size()>=4:
-		var size := (pending[0]<<24) | (pending[1]<<16) | (pending[2]<<8) | pending[3]
-		if size < 1 or size>MAX_SIZE:
+	drain_packets()
+	if active and local.get_status()!=StreamPeerTCP.STATUS_CONNECTED and available==0:
+		fail("lost")
+	elif active:
+		flush()
+
+# Reports may arrive together after a long draw call. Only the newest
+# state per channel matters, but reliable actions, receipts and reconnects
+# are ordering barriers. Avoid copying the unread tail on every packet.
+const TRANSIENT := ["M","F","B","T","S","Y","Z"]
+func deliver_burst(latest: Dictionary):
+	for channel in latest:
+		if not active: break
+		var span: Vector2i = latest[channel]
+		packet.emit(channel,pending.slice(span.x,span.y))
+	latest.clear()
+
+func drain_packets():
+	var offset := 0
+	var latest := {}
+	while active and pending.size()-offset>=4:
+		var size := (pending[offset]<<24)|(pending[offset+1]<<16)|(pending[offset+2]<<8)|pending[offset+3]
+		if size<1 or size>MAX_SIZE:
 			fail("packet")
 			return
-		if pending.size() < size+4:
-			break
-		var kind := String.chr(pending[4])
-		var body := pending.slice(5,4+size)
-		pending = pending.slice(4+size)
+		var end := offset+4+size
+		if pending.size()<end: break
+		var kind := String.chr(pending[offset+4])
+		if authenticated and kind in TRANSIENT:
+			# Maintain the order of the surviving reports across channels.
+			latest.erase(kind)
+			latest[kind] = Vector2i(offset+5,end)
+			offset = end
+			continue
+		if not latest.is_empty():
+			deliver_burst(latest)
+			if not active: return
+		var body := pending.slice(offset+5,end)
+		offset = end
 		if not authenticated:
 			if kind!="K" or body.get_string_from_ascii()!=token:
 				fail("helper")
@@ -121,7 +150,5 @@ func poll() -> void:
 			if kind=="C" or kind=="+":
 				waiting = false
 			packet.emit(kind,body)
-	if active and local.get_status()!=StreamPeerTCP.STATUS_CONNECTED and available==0:
-		fail("lost")
-	elif active:
-		flush()
+	if not latest.is_empty(): deliver_burst(latest)
+	if active and offset>0: pending = pending.slice(offset)

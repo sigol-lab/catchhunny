@@ -136,7 +136,7 @@ func transmit(g):
 
 func live_packet(g) -> PackedByteArray:
 	var packet := PackedByteArray()
-	serial += 1
+	serial = (serial+1)&0xffffffff
 	packet.resize(8)
 	packet.encode_u32(0,g.round_id)
 	packet.encode_u32(4,serial)
@@ -152,7 +152,7 @@ func receive(g,data: Dictionary):
 	var n = data.get("round")
 	var state = data.get("state")
 	var seq = data.get("seq",0.0)
-	if not n is float or not is_finite(n) or n!=int(n) or not seq is float or not is_finite(seq) or seq<0 or seq>4294967295:
+	if not n is float or not is_finite(n) or n!=int(n) or not seq is float or not is_finite(seq) or seq<0 or seq>4294967295 or seq!=int(seq):
 		return
 	if not state is String or state.length()!=8*g.Field.WIRE_SIZE or not state.is_valid_hex_number():
 		return
@@ -161,7 +161,7 @@ func receive(g,data: Dictionary):
 func accept(g,n: int,seq: int,frame: PackedFloat32Array):
 	# Reliable join data and lossy traffic can overtake one another. Both
 	# refer to a single contract generation, never roll back a newer street.
-	if n<g.round_id or n>999999 or n<outside_round or (n==outside_round and seq<=serial):
+	if n<g.round_id or n>999999 or n<outside_round or (n==outside_round and (seq==serial or ((seq-serial)&0xffffffff)>=0x80000000)):
 		return
 	for v in frame:
 		if not is_finite(v) or absf(v)>1000000:

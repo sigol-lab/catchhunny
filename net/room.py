@@ -168,7 +168,7 @@ class Room:
                 # Local IPC only. Keep the listener available after a denied ticket.
                 peer.close(0, b"denied")
             elif valid_game(msg, self.host):
-                self.sequence += 1
+                self.sequence = (self.sequence + 1) & 0xFFFFFFFF
                 try:
                     peer.send_datagram(U32.pack(self.sequence) + msg)
                 except iroh.IrohError:
@@ -209,7 +209,7 @@ class Room:
             seq, = U32.unpack_from(packet)
             # Village traffic and work frames are independently replaceable.
             channel = packet[4:5]
-            if seq > last.get(channel, 0):
+            if channel not in last or 0 < ((seq - last[channel]) & 0xFFFFFFFF) < 0x80000000:
                 last[channel] = seq
                 await self.tell(packet[4:])
 

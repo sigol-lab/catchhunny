@@ -555,24 +555,15 @@ func pack_rigs(f: PackedFloat32Array):
 	# both cases and the manifest without changing the datagram size.
 	var start := f.size()
 	for i in rigs.size():
-		rigs[i].pack(f)
-		if not game.hub and i<8:
-			f[f.size()-7] = f[f.size()-1]
-			f.resize(f.size()-6)
+		rigs[i].pack(f,not game.hub and i<8)
 	f.resize(start+RIG_WORDS)
 
 func unpack_rigs(f: PackedFloat32Array,k: int) -> int:
 	var end := k+RIG_WORDS
 	for i in rigs.size():
-		if not game.hub and i<8:
-			var words := f.slice(k,k+7)
-			words.resize(14)
-			words[13] = f[k+7]
-			rigs[i].unpack(words,0,snap)
-			k += 8
-		else:
-			rigs[i].unpack(f,k,snap)
-			k += Rig.SIZE
+		var compact: bool = not game.hub and i<8
+		rigs[i].unpack(f,k,snap,compact)
+		k += 8 if compact else Rig.SIZE
 	return end
 
 func pack_freight(f: PackedFloat32Array):

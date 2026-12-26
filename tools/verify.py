@@ -57,6 +57,10 @@ SUITE = {
     "street_junction": (),
     "turn_pickup": (),
     "street_day": (),
+    "pair_day": (),
+    "burst": (),
+    "wake": (),
+    "town_carry": (),
     "menu": (),
     "catalog": (),
     "village_board": (),
@@ -181,13 +185,13 @@ def run(godot: Path, names, workers=1):
                    "parallel_foot": "parallel_all", "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name.removeprefix("creative_").removesuffix("_b"))
         log = BASE / ".tests" / ("verify_" + name + ".log")
         start = time.monotonic()
-        full_day = name == "street_day"
+        full_day = name in ("street_day", "pair_day")
         command = [str(godot), "--headless", "--path", str(BASE),
                    "--log-file", str(log), "--fixed-fps", "144" if name=="host_motion" else "60",
                    "--quit-after", "155000" if full_day else "120000", "--script", f"res://tests/{program}.gd",
                    "--", *SUITE[name]]
         try:
-            result = subprocess.run(command, cwd=BASE, capture_output=True, timeout=600 if full_day else 230)
+            result = subprocess.run(command, cwd=BASE, capture_output=True, timeout=1500 if name=="pair_day" else 600 if full_day else 230)
             output = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
             success = re.findall(r"^PASS .+$", output, flags=re.MULTILINE)
             if result.returncode or not success or re.search(r"ERROR:|^FAIL|^WARNING:", output, re.M):

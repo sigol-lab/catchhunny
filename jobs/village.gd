@@ -176,6 +176,7 @@ func setup():
 	box(skin[pl],at(0,0,0.489),Vector3(1.46,0.57,1.22),GOLD)
 	item(at(-103,120.76),Vector3(0.86,0.73,0.87),26,IRON,"",RACK)
 	setup_freight()
+	if game.my==0 and memo.has("parked"): restore_parking(memo.parked)
 	pets.build(self)
 	traffic.build()
 	contacts.build(self)
@@ -203,8 +204,46 @@ func leave():
 		for r in rigs:
 			cars.append(r.transform)
 		game.village.parking = {"cars":cars,"crew":[here(0),here(1)]}
+		if ticket<0 and datum.is_zero_approx() and rigs.size()==Fleet.FIRST+2:
+			game.village.parking.parked = parked_fleet()
 	avenue.daylight(0,true)
 	super.leave()
+
+# Visiting the house releases seats, never the forks underneath a car.
+# This is scoped to the current room like the existing parking transforms.
+# Active contracts have a separate versioned save path in shifts.gd.
+func parked_fleet() -> Dictionary:
+	var words := PackedFloat32Array()
+	var models := PackedInt32Array()
+	for r in rigs:
+		models.append(r.kind)
+		var start := words.size()
+		r.pack(words)
+		var load := 81*(r.snare+1)
+		if words[start+6]<0.:
+			# Preserve support and roll mode while removing all crew roles.
+			var marker := -int(words[start+6])-1
+			words[start+6] = -((marker&~4095)+load+1)
+		else:
+			words[start+3] = 0.
+			words[start+4] = 0.
+			words[start+6] = load
+	pack_goods(words)
+	return {"models":models,"frame":words}
+
+func restore_parking(parking: Dictionary):
+	var words: PackedFloat32Array = parking.frame
+	if words.size()!=rigs.size()*Rig.SIZE+goods.size()*GOODS_SIZE or parking.models.size()!=rigs.size(): return
+	for i in rigs.size():
+		if rigs[i].kind!=parking.models[i]: return
+	for r in rigs:
+		r.unpack(words,r.machine_id*Rig.SIZE,true)
+	unpack_goods(words,rigs.size()*Rig.SIZE)
+	payloads()
+	for r in rigs:
+		if r.dynamics.pending_bind: r.dynamics.restore_binding(r)
+		Space.place_vehicle(r)
+	follow_cargo()
 
 func redraw_area(before: Array,after: Array):
 	avenue.rebuild(before,after)

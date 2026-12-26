@@ -308,7 +308,8 @@ func action(pn: int,key: String) -> bool:
 		return true
 	if pinned:
 		return true
-	if not controls_cab.running() and key in ["strap","grab","punch"]:
+	# The tailgate latch is mechanical, including while parked for service.
+	if not controls_cab.running() and key in ["strap","grab","punch"] and not (key=="strap" and controls_cab.has_tail()):
 		return true
 	if tool and tool.key(pn,key):
 		return true
@@ -767,13 +768,40 @@ func road_spray():
 	spray_trail.color = Color("c1dfed") if wet else Color("dec9ac")
 	spray_trail.emitting = true
 
+# Only skip settled visual work. Physics, inputs, contact and cabin state
+# continue to run on the host. A door or damage change wakes this frame.
+var parked_time := 0.
+var parked_pose := Transform3D.IDENTITY
+var parked_state := -1
+var parked_gear := Vector4.ZERO
+var last_report := PackedFloat32Array()
+var report_pose := Transform3D.IDENTITY
+
+func at_rest(dt: float) -> bool:
+	if pilot>=0 or rider>=0 or pusher>=0 or helper>=0 or snare>=0 or operating or blade_down or pinned or kind in [BOAT,MIXER] or not is_zero_approx(speed) or absf(wheel_input)>.0001 or controls_cab.wipe or dynamics.engaged() or bounce>0. or busy>0. or not dynamics.kick.is_zero_approx() or (spray_trail and spray_trail.emitting):
+		parked_time = 0.
+		return false
+	var state := controls_cab.bits()|(int(open)<<19)|(int(attached)<<20)|(int(brake)<<21)|(int(light)<<22)|(int(magnetic)<<23)|(broken<<24)|(int(visible)<<28)
+	var gear_pose := Vector4(height,tilt,reach,yaw_arm)
+	if state!=parked_state or transform!=parked_pose or gear_pose!=parked_gear or dynamics.load_kg>0. or absf(surge)>.1:
+		parked_time = 0.
+		parked_pose = transform
+		parked_gear = gear_pose
+		parked_state = state
+		return false
+	parked_time = minf(1.5,parked_time+dt)
+	return parked_time>=1.5
+
 func animate(dt: float):
 	if spray_trail or absf(speed)>6: road_spray()
-	if site.game.guest_view and not initial:
+	if site.game.guest_view and not initial and (target_pose!=transform or playback.samples.size()>1):
 		var before := transform
 		playback.advance(self,target_pose,dt)
 		if transform != before:
 			update_gear()
+	if at_rest(dt):
+		controls_cab.timer += dt
+		return
 	if kind==TRACTOR and attached:
 		trail.transform = site.game.road_pose(Transform3D(Basis(Vector3.UP,trailer_yaw),trailer_center()),1.02)
 	controls_cab.animate(dt,pilot>=0,light,site.game.horn if pilot>=0 else 0.0)
@@ -800,10 +828,9 @@ func animate(dt: float):
 		tool.visual(dt)
 	mode_light.visible = operating and site.distance(position,site.game.players[site.game.my].position)<(18 if site.code in ["yard","village"] else 9)
 
-func pack(f: PackedFloat32Array):
+func pack(f: PackedFloat32Array,compact:=false):
 	var flags := int(operating)+int(open)*2+int(light)*4+int(magnetic)*8+int(attached)*16+int(pinned)*32+int(blade_down)*64+int(brake)*128+broken*256
 	var crew := pilot+1+3*(rider+1)+9*(pusher+1)+27*(helper+1)+81*(snare+1)
-	var a: Vector2 = site.flat(trail.position) if kind==TRACTOR else site.flat(tow_pos) if kind==TOW else sway
 	# Each integer remains exact in a float32. Only the tractor needs a trailer
 	# angle, and it has no rotating arm. Preserve the original packet size.
 	# Keep the original half-percent fields below the one-million frame
@@ -813,11 +840,26 @@ func pack(f: PackedFloat32Array):
 	flags |= (halves+1)<<12
 	var packed := flags+(halves*5-amount)*0.125
 	var n := controls_cab.bits()
-	f.append_array([position.x,position.z,rotation.y,speed,wheel_input,packed,crew,height,n if kind==TRACTOR else yaw_arm,reach,tilt,a.x,a.y,trailer_yaw if kind==TRACTOR else n])
-	dynamics.encode(self,f,crew)
+	if compact:
+		f.append_array([position.x,position.z,rotation.y,speed,wheel_input,packed,crew,n])
+	else:
+		var a: Vector2 = site.flat(trail.position) if kind==TRACTOR else site.flat(tow_pos) if kind==TOW else sway
+		f.append_array([position.x,position.z,rotation.y,speed,wheel_input,packed,crew,height,n if kind==TRACTOR else yaw_arm,reach,tilt,a.x,a.y,trailer_yaw if kind==TRACTOR else n])
+	dynamics.encode(self,f,crew,8 if compact else SIZE)
 
-func unpack(f: PackedFloat32Array,k: int,snap: bool):
+func unpack(f: PackedFloat32Array,k: int,snap: bool,compact:=false):
+	# Identical *stationary* snapshots do not need terrain queries or a
+	# guard rebuild. Never elide an origin change, a resume or a carrier.
+	if site.game.guest_view and not snap and not dynamics.engaged() and f[k+3]==0. and f[k+6]==0.:
+		var words := f.slice(k,k+(8 if compact else SIZE))
+		if last_report==words and report_pose==target_pose and transform==target_pose:
+			surge = 0.
+			return
+		last_report = words
+	elif not last_report.is_empty():
+		last_report.clear()
 	var next := dynamics.decode(self,f,k)
+	report_pose = next
 	initial = snap or position.distance_to(next.origin)>4.0
 	if initial:
 		playback.clear()
@@ -843,11 +885,21 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool):
 	pusher = (crew/9)%3-1
 	helper = (crew/27)%3-1
 	snare = clampi(crew/81-1,-1,site.goods.size()-1)
+	var tenths := maxi((flags>>12)*5-4-roundi((f[k+5]-flags)*8),0)
+	if compact:
+		controls_cab.unpack(int(f[k+7]),tenths)
+		height = 0.
+		yaw_arm = 0.
+		reach = 0.
+		tilt = 0.
+		sway = Vector2.ZERO
+		update_gear()
+		contacts.sync_guard()
+		return
 	height = f[k+7]
 	yaw_arm = f[k+8]
 	reach = f[k+9]
 	tilt = f[k+10]
-	var tenths := maxi((flags>>12)*5-4-roundi((f[k+5]-flags)*8),0)
 	controls_cab.unpack(int(f[k+8] if kind==TRACTOR else f[k+13]),tenths)
 	if kind==TRACTOR:
 		yaw_arm = 0.0

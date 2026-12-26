@@ -87,6 +87,31 @@ class InputRace(unittest.IsolatedAsyncioTestCase):
             await Room(None, Writer()).recv_game(Link())
         self.assertEqual(received, [frame(town), frame(job), frame(job), frame(town)])
 
+    async def test_datagram_rollover_per_channel(self):
+        frames = [(0xFFFFFFFE, b"Fold"), (0xFFFFFFFF, b"B"+bytes(224)),
+                  (1, b"Ffresh"), (0, b"Fstale"), (0xFFFFFFFF, b"Fold"),
+                  (0, b"B"+bytes(224)), (1, b"Fduplicate"), (2, b"Fnext")]
+        received = []
+
+        class Link:
+            async def read_datagram(self):
+                if not frames:
+                    raise EOFError
+                number, data = frames.pop(0)
+                return U32.pack(number) + data
+
+        class Writer:
+            def write(self, data):
+                received.append(data)
+
+            async def drain(self):
+                pass
+
+        with self.assertRaises(EOFError):
+            await Room(None, Writer()).recv_game(Link())
+        self.assertEqual(received, [frame(data) for data in (
+            b"Fold", b"B"+bytes(224), b"Ffresh", b"B"+bytes(224), b"Fnext")])
+
     async def test_last_frame_does_not_end_room(self):
         """A disconnected guest can disappear between a game tick and send."""
         class Lost(Exception):

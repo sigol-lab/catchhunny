@@ -149,12 +149,12 @@ func restore_on_ground(r):
 # Keep the normal 14-word rig and 8-word public-car layouts. Only off-road
 # poses repurpose speed and steering. The negative crew marker cannot occur
 # in legacy snapshots. 24-bit integers remain exact after division by 32.
-func encode(r,f: PackedFloat32Array,crew: int):
+func encode(r,f: PackedFloat32Array,crew: int,words:=14):
 	if mode==ROAD: return
 	var angles: Vector3 = r.rotation
 	var roll_bits := roundi(angles.z*4096./TAU)&4095
 	var pitch_bits := roundi(angles.x*4096./TAU)&4095
-	var k := f.size()-14
+	var k := f.size()-words
 	f[k+3] = float(roll_bits|(pitch_bits<<12))/32.
 	f[k+4] = r.position.y
 	f[k+6] = -float(crew+((owner_id+1)<<12)+(mode<<16)+1)
