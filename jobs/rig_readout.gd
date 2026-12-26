@@ -89,6 +89,15 @@ static func status(r,pn: int,bindings) -> Dictionary:
 		var title := "자유 하역" if r.magnetic else "데크 하역" if r.yaw_arm>0. else "데크 적재"
 		if r.reach<=Flatbed.CRADLE and not r.magnetic: return card("데크 고정 가능","%.2f t"%mass,1.,READY)
 		return card(title,"%.2f t   ·   %d%%"%[mass,roundi(percent*100.)],percent)
+	if not r.site.tie_down.motion.is_empty():
+		var count: int = r.site.tie_down.free_count(r)
+		if r.site.tie_down.tightening(r):
+			return card("짐 고정 중","끈이 당겨지고 있어요",-1.,NORMAL)
+		if count>0:
+			if not r.site.tie_down.tail_clear(r) and absf(r.speed)<.35:
+				return card("뒤판에 짐이 걸쳐 있어요",bindings.label("ride")+" 꾹  다시 묶기",-1.,CAUTION)
+			var note: String = "뒤판 열림   ·   이탈 주의" if r.site.tie_down.gate_open(r) else "정차 후 "+bindings.label("ride")+" 꾹  다시 묶기"
+			return card("짐 %d개 고정 풀림"%count,note,-1.,CAUTION)
 	if r.kind in [V.FORK,V.CRANE]: return lift(r)
 	if r.kind==V.TIPPER and (r.operating or dyn.load_id>=0):
 		var label := "뒤판 열림" if r.open else "뒤판 닫힘"

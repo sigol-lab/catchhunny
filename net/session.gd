@@ -241,7 +241,7 @@ func open_room(is_host: bool, text: String) -> void:
 	var practice := "--smoke" in args and not "--scenario=move20" in args
 	var start := Job.VILLAGE
 	var street_test := false
-	for name_id in ["unload","contacts","rural","crest","village","pool","drive","split","parallel"]:
+	for name_id in ["unload","contacts","rural","crest","bed","village","pool","drive","split","parallel"]:
 		if ("--scenario="+name_id) in args:
 			street_test = true
 			break
@@ -604,7 +604,11 @@ func intent(key: String) -> String:
 			bits |= (state.mode<<6)|((state.owner_id+1)<<9)
 			if key!="ride":
 				bits |= ((state.load_id+1)<<14)|((state.tow_id+1)<<19)|((state.tow_owner+1)<<24)|((rig.snare+1)<<29)
-			return "intent/%s/%d/%d/%d/%d/%d/%d/%d"%[key,unit.job,unit.round_id,int(unit.on_road(1)),rig.machine_id,rig.kind,rig.pilot,bits]
+			# If the host exits first, the seated guest immediately becomes
+			# pilot. Their pending exit still targets this exact vehicle.
+			# Never let a repeated exit match a boarding request on foot.
+			var role: int = -2 if key=="ride" else rig.pilot
+			return "intent/%s/%d/%d/%d/%d/%d/%d/%d"%[key,unit.job,unit.round_id,int(unit.on_road(1)),rig.machine_id,rig.kind,role,bits]
 	if key in ["strap","pull","punch","recover"]: return key
 	if key in ["grab","ride"] and (not unit.moving_job() or unit.on_road(1)):
 		# A duplicate grab from a guest must not immediately drop a parcel.

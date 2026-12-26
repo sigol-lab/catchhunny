@@ -140,6 +140,10 @@ func allow(g,i: int,op: String) -> bool:
 	match op:
 		"start":
 			return driver and still and not service and not raised and fuel>0 and (not ignition or not rig or (not rig.operating and rig.snare<0))
+		"secure","loosen":
+			if not rig or not still or raised or rig.dynamics.engaged() or absf(rig.lateral)>.25 or rig.dynamics.kick.length()>.25: return false
+			var straps = rig.site.tie_down
+			return straps.count(rig)>0 and not straps.busy(rig) and (straps.free_count(rig)>0)==(op=="secure")
 		"brake","auto","p","r","n","d":
 			return driver and still
 		"volume":
@@ -158,7 +162,7 @@ func allow(g,i: int,op: String) -> bool:
 				return driver and still and g.in_cab(1-i)
 			return driver and still and rig.rider==1-i and not rig.operating and (not rig.tool or not rig.tool.raised())
 		"tail":
-			return has_tail() and still and (driver or free)
+			return has_tail() and still and (driver or free) and rig.site.tie_down.tail_clear(rig)
 		"hood":
 			return free and hood!=null
 		"refill","rescue":
@@ -180,6 +184,7 @@ func command(g,i: int,op: String) -> bool:
 	if not allow(g,i,op):
 		return false
 	match op:
+		"secure","loosen": rig.site.tie_down.adjust(rig,op=="secure",i)
 		"start": ignition = not ignition
 		"brake":
 			brake = not (brake or (rig and rig.brake))

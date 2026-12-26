@@ -4,7 +4,7 @@ const DELAY := 0.38
 const SLOTS := [
 	["start","brake","lights","horn"],["auto","p","r","n","d"],
 	["door0","glass0","glass1","door1"],["wipe","station","volume"],
-	["switch","tail"],["hood","refill","repair"],["jack","wheel","push"]]
+	["switch","tail","belts"],["hood","refill","repair"],["jack","wheel","push"]]
 var g
 var menu: Panel
 var heading: Label
@@ -16,6 +16,7 @@ var seconds := 0.0
 var current
 var quote := {}
 var navigate: Button
+var dismiss: Button
 var visit := -1
 var inside := false
 
@@ -24,7 +25,7 @@ func setup(game):
 	menu = g.panel(28,99,474,478)
 	menu.hide()
 	heading = g.label_at(menu,"",20,14,22)
-	g.btn(menu,"닫기  E",358,13,96,close)
+	dismiss = g.btn(menu,"닫기",358,13,96,close)
 	values = g.label_at(menu,"",21,53,16,"8b4a31")
 	note = g.label_at(menu,"",21,375,15,"754631")
 	note.size.x = 431
@@ -77,6 +78,8 @@ func advance(dt: float):
 		g.motion[g.my] = Vector2.ZERO
 		g.acting[g.my] = false
 		g.minimap.enlarged = false
+		var ride: String = g.binds.label("ride")
+		dismiss.text = "닫기  "+(ride if ride.length()<=3 else "Esc")
 		menu.show()
 		update()
 
@@ -96,6 +99,8 @@ func find_pump():
 	close()
 
 func action(key: String) -> String:
+	if key=="belts" and current and current.rig:
+		return "secure" if current.rig.site.tie_down.free_count(current.rig)>0 else "loosen"
 	return "rescue" if key=="refill" and not quote.get("here",false) else key
 
 func select(key: String):
@@ -130,6 +135,7 @@ func caption(key: String) -> String:
 		"station": return "♫  "+c.TRACKS[c.channel]
 		"volume": return "음량  %d / 3"%c.level
 		"switch": return "운전석 교대"
+		"belts": return "짐 다시 묶기" if action(key)=="secure" else "짐 고정 풀기"
 		"tail":
 			if r and r.kind==r.MINI:
 				return "뒷자리 펴기" if r.open else "뒷자리 접기"
@@ -167,9 +173,10 @@ func update():
 	for key in buttons:
 		var b: Button = buttons[key]
 		var line: int = b.get_meta("line")
-		b.visible = (inside and line<5) or (not inside and (line>=5 or line==2 or key=="tail"))
+		b.visible = (inside and line<5) or (not inside and (line>=5 or line==2 or key in ["tail","belts"]))
 		if (line==2 or key in ["wipe","repair","hood","jack","wheel"]) and not glass:
 			b.hide()
+		if key=="belts" and (not r or r.site.tie_down.count(r)==0): b.hide()
 		if key=="tail" and not c.has_tail():
 			b.hide()
 		if not b.visible:
@@ -191,6 +198,10 @@ func update():
 	if inside:
 		if c.raised or c.service or c.fuel<=0.0 or c.flat:
 			note.text = "둘 다 내린 뒤 차 옆에서 "+g.binds.label("ride")+" 키를 길게 누르면 정비할 수 있어요."
+		elif r and r.site.tie_down.free_count(r)>0:
+			note.text = "짐이 고정되지 않았어요.\n급가속하거나 뒤판을 열면 짐이 떨어질 수 있어요."
+		elif r and r.site.tie_down.tightening(r):
+			note.text = "고정끈으로 짐을 제자리에 당기고 있어요."
 		elif drive:
 			note.text = "정차 후 변속\n자동은 양방향으로 달려요.  N에서 내려 차를 밀 수 있어요."
 		else:

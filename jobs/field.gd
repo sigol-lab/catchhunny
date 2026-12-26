@@ -74,7 +74,10 @@ func pause(on: bool):
 	for j in goods.size():
 		physical(j)
 	for r in rigs:
-		r.speed = 0
+		# A free load must not bounce off its own instantly stopped truck.
+		# Controls are cleared by the session. Coast and brake without input.
+		if (tie_down.motion.is_empty() and tie_down.departing.is_empty()) or not tie_down.coasting(r):
+			r.speed = 0
 		r.pendulum = Vector2.ZERO
 
 func resume():

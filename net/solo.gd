@@ -27,7 +27,7 @@ func setup(g):
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner = g.label_at(strip,"",12,6,15)
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chooser = g.panel(265,103,750,514)
+	chooser = g.panel(265,80,750,560)
 	g.label_at(chooser,"싱글 테스트",28,18,25)
 	g.label_at(chooser,"새 연습을 고르면 현재 연습은 끝나요. 온라인 마을은 바뀌지 않아요.",29,59,16)
 	g.label_at(chooser,"장소 선택   ·   10만 코인",29,104,17,"936044")
@@ -44,14 +44,15 @@ func setup(g):
 		[g.Job.TEST_YARD,Layout.SWING,"굴삭기로 경차 밀기"],
 		[g.Job.VILLAGE,Layout.TRANSFER,"크레인으로 덤프트럭에 싣기"],
 		[g.Job.TEST_YARD,Layout.WINCH,"윈치로 다른 차 견인하기"],
-		[g.Job.VILLAGE,Layout.CREST,"남쪽 산길에서 언덕 넘기"]
+		[g.Job.VILLAGE,Layout.CREST,"남쪽 산길에서 언덕 넘기"],
+		[g.Job.VILLAGE,Layout.FREIGHT,"픽업 짐 묶기와 하역"]
 	]
 	for i in layouts.size():
 		var item = layouts[i]
 		g.btn(chooser,item[2],386,139+i*50,336,g.open_practice.bind(item[0],item[1]))
-	g.label_at(chooser,"F2로 바꿔도 운전자는 자리에 남아요.",390,394,15)
-	g.label_at(chooser,"차량 연습에서는 따라오기가 꺼져 있어요.",390,416,15)
-	g.btn(chooser,"계속하기   F5",28,447,694,chooser.hide)
+	g.label_at(chooser,"F2로 바꿔도 운전자는 자리에 남아요.",390,440,15)
+	g.label_at(chooser,"차량 연습에서는 따라오기가 꺼져 있어요.",390,462,15)
+	g.btn(chooser,"계속하기   F5",28,496,694,chooser.hide)
 	chooser.hide()
 	refresh(g)
 

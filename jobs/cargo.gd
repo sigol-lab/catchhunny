@@ -13,6 +13,7 @@ const GOODS_SIZE := 6
 var rigs: Array[Rig] = []
 var vehicle_parts := {}
 var settling := {}
+var tie_down := preload("res://jobs/bed_freight.gd").new()
 var landing := {}
 var goods: Array[RigidBody3D] = []
 var dims: Array[Vector3] = []
@@ -141,9 +142,10 @@ func physical(j: int):
 	b.collision_layer = 32 if loose or state[j]==RACK else 0
 	if not b.freeze:
 		b.sleeping = false
-	lines[j].visible = state[j]==CARGO
+	lines[j].visible = state[j]==CARGO and (not tie_down.motion.has(j) or tie_down.securing.has(j))
 
 func pin(j: int,mode: int,t: Transform3D):
+	if not tie_down.motion.is_empty() or not tie_down.departing.is_empty(): tie_down.clear(j)
 	landing.erase(j)
 	settling.erase(j)
 	for pn in 2:
@@ -361,13 +363,19 @@ func slot_pose(r: Rig,idx: int,j: int) -> Transform3D:
 			var depth := 0.97 if r.kind in [Rig.PICKUP,Rig.VAN] else 0.0
 			off = at((idx%2-0.5)*0.92,depth*(idx/2-0.5) if r.kind!=Rig.VAN else depth*(idx/2-1.0),0.116+y)
 			if r.kind==Rig.MINI:
-				off = at((idx-1)*0.62,0.14,0.11+y)
+				off = at((idx-1)*.65,.14,.11+y)
+			if r.kind in [Rig.MINI,Rig.CART,Rig.VAN]:
+				var size := tie_down.bed_size(r)
+				var room := (size-Vector2(dims[j].x,dims[j].z)*.5).max(Vector2.ZERO)
+				off.x = clampf(off.x,-room.x,room.x)
+				off.z = clampf(off.z,-room.y,room.y)
 			if dims[j].x>1.38:
 				off.x = 0
 	return base.translated_local(off)
 
 func fit_slot(r: Rig,j: int) -> int:
 	if r.dynamics.engaged(): return -1
+	if not tie_down.motion.is_empty() and (tie_down.free_count(r)>0 or tie_down.tightening(r)): return -1
 	if r.pickup:
 		return r.pickup.fit(r,j)
 	if r.kind==Rig.TIPPER and r.height>0.144:
@@ -402,6 +410,7 @@ func fit_slot(r: Rig,j: int) -> int:
 		if large and (index%2==1 or index+1>=capacity):
 			continue
 		if not (occupied&((3 if large else 1)<<index)):
+			if tie_down.carrier(r) and not tie_down.fits(self,r,j,index): continue
 			return index
 	return -1
 
@@ -498,7 +507,8 @@ func follow_cargo():
 				continue
 			var r := rigs[index]
 			if state[j]!=HOOK or r.kind!=Rig.TOW:
-				goods[j].transform = slot_pose(r,slot[j],j)
+				var anchor := slot_pose(r,slot[j],j)
+				goods[j].transform = tie_down.pose(j,anchor) if tie_down.motion.has(j) else anchor
 				if settling.has(j):
 					var t: float = settling[j][1]
 					var origin := Space.point(self,r,settling[j][0])
@@ -509,6 +519,7 @@ func follow_cargo():
 					goods[j].position = pos
 
 func cargo_tick(dt: float):
+	if not tie_down.motion.is_empty() or not tie_down.departing.is_empty(): tie_down.step(self,dt)
 	if not settling.is_empty():
 		for j in settling.keys():
 			settling[j][1] += dt/0.46
@@ -534,6 +545,8 @@ func pack_goods(f: PackedFloat32Array):
 		var bits := (roundi(angles.x*64/TAU)&63)|((roundi(angles.z*64/TAU)&63)<<6)|((roundi(angles.y*128/TAU)&127)<<12)
 		var status := state[i]+8*(owner_id[i]+1)+128*(slot[i]+1)
 		f.append_array([b.position.x,b.position.y,b.position.z,bits,status,amount[i]])
+		if tie_down.motion.has(i): tie_down.pack(i,f)
+		elif state[i]==LOOSE and tie_down.departing.has(i): tie_down.pack_drop(i,b,f)
 
 func unpack_goods(f: PackedFloat32Array,k: int):
 	for i in goods.size():
@@ -544,9 +557,18 @@ func unpack_goods(f: PackedFloat32Array,k: int):
 		b.rotation = Vector3(bits&63,(bits>>12)*0.5,(bits>>6)&63)*TAU/64
 		state[i] = status&7
 		owner_id[i] = clampi((status/8)%16-1,-1,rigs.size()-1)
-		slot[i] = clampi(status/128-1,-1,7)
+		slot[i] = clampi(((status>>7)&15)-1,-1,7)
 		if state[i] in [CARGO,HOOK] and (owner_id[i]<0 or slot[i]<0):
 			state[i] = STOWED
 		amount[i] = f[k+5]
+		var falling := state[i]==LOOSE and bool(status&tie_down.FALLING)
+		if falling:
+			owner_id[i] = -1
+			slot[i] = -1
+		if (not falling and (status&tie_down.ACTIVE or not tie_down.motion.is_empty() or not tie_down.departing.is_empty())):
+			tie_down.restore(self,i,status,f[k+3])
+			if tie_down.motion.has(i):
+				b.basis = tie_down.pose(i,slot_pose(rigs[owner_id[i]],slot[i],i)).basis
 		physical(i)
+		if falling: tie_down.restore_drop(self,i,f[k+4],f[k+3])
 		k += GOODS_SIZE

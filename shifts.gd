@@ -317,8 +317,8 @@ func agree(g, choice: int) -> void:
 	refresh(g)
 
 func activate(g) -> void:
-	# A restored room starts stationary. Keep grips, straps, seats and the
-	# surface of each object, without replaying stale input across sessions.
+	# Clear all input. Loads in transit and airborne vehicles carry their
+	# momentum through the checkpoint without replaying the last throttle.
 	g.guest_view = false
 	if g.my==0 and g.street():
 		g.controls_cab.Fuel.restore_unit(g)

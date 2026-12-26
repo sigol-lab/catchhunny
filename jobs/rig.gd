@@ -356,7 +356,7 @@ func action(pn: int,key: String) -> bool:
 			TROLLEY:
 				speed = minf(6.5,speed+2.15)
 			_:
-				if absf(speed)<0.52 or kind in [CART,SKATE]:
+				if (absf(speed)<0.52 or kind in [CART,SKATE]) and site.tie_down.tail_clear(self):
 					open = not open
 		site.latch()
 	elif key=="punch":
@@ -954,6 +954,9 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool,compact:=false):
 	var flags := int(f[k+5])
 	operating = flags&1!=0
 	open = flags&2!=0
+	if initial and pickup:
+		tail.rotation.x = PI*.49 if open else 0.
+		pickup.sync(self)
 	light = flags&4!=0
 	magnetic = flags&8!=0
 	attached = flags&16!=0
