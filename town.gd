@@ -54,7 +54,7 @@ func landscape() -> void:
 	var ground := StaticBody3D.new()
 	training_area.add_child(ground)
 	training_ground = ground
-	solid(ground,Vector3(0,-0.5,-10),Vector3(16,1,40))
+	solid(ground,Vector3(0,-0.5,-10),Vector3(16,1,40)).set_meta(&"base_floor",true)
 	box(training_horizon,Vector3(0,-0.105,-10),Vector3(128,0.2,128),"81b368",0)
 	box(training_area,Vector3(0,-0.06,-9),Vector3(9,0.13,41),"bf9668",0)
 	for z in [1,-21]:

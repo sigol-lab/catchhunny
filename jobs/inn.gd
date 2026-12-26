@@ -179,7 +179,7 @@ func build(g):
 	game = g
 	ink.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	add_child(ground)
-	g.solid(ground,Vector3(0,-0.5,0),Vector3(32,1,32))
+	g.solid(ground,Vector3(0,-0.5,0),Vector3(32,1,32)).set_meta(&"base_floor",true)
 	g.box(self,Vector3(0,-0.54,0),Vector3(32,1.08,32) if g.street_plot else Vector3(165,1.08,165),"83b869",0)
 	g.box(self,Vector3(0,0,0),Vector3(31.98,0.016,31.98),"dab083",0)
 	g.box(self,Vector3(0,0.013,0),Vector3(7.71,0.017,31.98),"bb9277",0)

@@ -81,6 +81,12 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                         or entries.get("차고 · 굴삭기") != (1, -1400)
                         or saved.get("vehicle_colors") != {"4": 6, "13": 7}):
                     raise RuntimeError("Garage ownership, balance or purchaser mismatch")
+            if scenario == "gate":
+                if rejoin and "PASS 2PC returned to occupied lift" not in logs[-1].read_text(encoding="utf-8"):
+                    raise RuntimeError("Missing loaded guest after rejoining")
+                for logfile in (logs[0], logs[-1]):
+                    if "PASS 2PC lift through gate, release and single guard" not in logfile.read_text(encoding="utf-8"):
+                        raise RuntimeError("No completed handoff for both players")
             if scenario == "unload":
                 [save_file] = Path(temp).glob("test_*.json")
                 saved = json.loads(save_file.read_text(encoding="utf-8"))
@@ -138,8 +144,8 @@ if __name__ == "__main__":
     p.add_argument("--render", action="store_true")
     p.add_argument("--rejoin", action="store_true", help="restart a village or active work-site guest on the same invitation")
     a = p.parse_args()
-    if a.rejoin and a.scenario not in ("village", "drive", "split", "parallel", "walk"):
-        p.error("--rejoin needs --scenario village, drive, split, parallel or walk")
+    if a.rejoin and a.scenario not in ("village", "drive", "split", "parallel", "walk", "gate"):
+        p.error("--rejoin needs --scenario village, drive, split, parallel, walk or gate")
     if a.deliver and a.scenario not in ("drive", "split"):
         p.error("--deliver needs --scenario drive")
     run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver)

@@ -399,6 +399,19 @@ func other_load(id: int) -> bool:
 			return true
 	return false
 
+# A town chassis is still fully usable inside the lot. Its partner may be
+# occupied, on a hook, secured to a deck, or the other end of a cable. Their
+# ids belong to the town, so do not exchange just one half for a job rig.
+static func free_chassis(r: Rig) -> bool:
+	if r.dynamics.engaged() or r.controls_cab.raised or r.pinned or r.operating or r.snare>=0 or r.pusher>=0 or r.helper>=0:
+		return false
+	return not (r.tool and r.tool.raised()) and not (r.kind==Rig.TOW and r.attached)
+
+func pending_kit(id: int) -> bool:
+	for k in 2:
+		if drivers[k]==id and not delivered(k): return true
+	return false
+
 func parked_at_gate(k: int) -> bool:
 	var id: int = drivers[k]
 	if id<0 or id>=rigs.size():
@@ -407,7 +420,7 @@ func parked_at_gate(k: int) -> bool:
 	var body := road_body(r)
 	if r.kind!=required_kind(k) or not at_lot(body.position) or other_load(id) or absf(road_speed(r))>=0.24:
 		return false
-	return body==game.truck or (not body.dynamics.engaged() and not body.operating and not body.pinned and body.snare<0 and not (body.tool and body.tool.raised()))
+	return body==game.truck or free_chassis(body)
 
 func travelled(k: int) -> bool:
 	return issued[k] and amount[FIRST_KIT+k]>=minf(32.0,distance(depot_point(),check_in())*0.48)
@@ -467,7 +480,7 @@ func travel_tick(dt: float):
 		var car := rigs[id]
 		if delivered(k):
 			var which := mini(k,models().size()-1)
-			if transfers[which]<0:
+			if transfers[which]<0 and parked_at_gate(k):
 				transfers[which] = id
 		if state[j]==CARGO and owner_id[j]==id and road_pilot(car)>=0 and issued[k]:
 			amount[j] = minf(5000,amount[j]+minf(24,absf(road_speed(car)))*dt)
@@ -569,6 +582,13 @@ func unpack_rigs(f: PackedFloat32Array,k: int) -> int:
 		k += 8 if compact else Rig.SIZE
 	return end
 
+func confirmed_transfer(k: int) -> int:
+	# A case put down this tick can reserve a vehicle before the switch.
+	# Only transmit active job assignments in the independent town stream.
+	var id: int = transfers[k]
+	if id<0 or id==STAGED or not game.street_plot or working.has(id): return id
+	return -1
+
 func pack_freight(f: PackedFloat32Array):
 	# Preserve the depot used for this visit even when the last legacy
 	# decoration over the original plot has been put in storage.
@@ -576,7 +596,7 @@ func pack_freight(f: PackedFloat32Array):
 	for k in loan_models.size():
 		n |= (loan_models[k]+1)<<(5*k)
 	var paired: int = drivers[0]+1+16*(drivers[1]+1)
-	var progress: int = int(issued[0])+int(issued[1])*2+4*(transfers[0]+1)+64*(transfers[1]+1)
+	var progress: int = int(issued[0])+int(issued[1])*2+4*(confirmed_transfer(0)+1)+64*(confirmed_transfer(1)+1)
 	if game.street_plot and game.parked_town==self:
 		progress |= (game.visit.waiting_for+1)<<10
 	f.append_array([ticket,version,n,loan_rev,paired,progress])

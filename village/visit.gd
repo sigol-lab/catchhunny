@@ -305,6 +305,11 @@ func couple(g,move_in: bool):
 	var town = g.parked_town
 	if not town or town.job_id()!=g.job:
 		return
+	# The previous town snapshot may only describe a pending delivery.
+	# Do not hide a vehicle on the guest until the host's actual assignment
+	# for the current property arrives.
+	if g.my==1 and outside_round!=g.round_id:
+		return
 	if not town.art.belt.closures[g.job].disabled:
 		town.art.belt.activate(g.job,true)
 	for k in fleet.size():
@@ -313,12 +318,12 @@ func couple(g,move_in: bool):
 		if move_in and fleet[k] and town.transfers[k]<0:
 			for pn in 2:
 				var ride = town.vehicle(pn)
-				if not ride or ride.pilot!=pn or ride.kind!=town.models()[k] or ride.operating or ride.snare>=0:
+				if not ride or ride.pilot!=pn or ride.kind!=town.models()[k] or not town.free_chassis(ride):
 					continue
 				var delta: Vector3 = ride.position-town.gate()
 				if absf(delta.x)>8.74 or delta.z>0 or delta.z< -7.0:
 					continue
-				if town.owner_id.has(ride.machine_id) or town.transfers.has(ride.machine_id) or town.drivers.has(ride.machine_id):
+				if town.owner_id.has(ride.machine_id) or town.transfers.has(ride.machine_id) or town.pending_kit(ride.machine_id):
 					continue
 				town.transfers[k] = ride.machine_id
 				break
@@ -331,12 +336,21 @@ func couple(g,move_in: bool):
 			continue
 		if not staged and (src>=town.rigs.size() or town.rigs[src].kind!=town.models()[k]):
 			continue
+		if move_in and not staged:
+			# Equipment may have been handed over before this plot opened.
+			# Recheck even an existing reservation against the current load.
+			var source = town.rigs[src]
+			if not source.available or not town.free_chassis(source) or town.other_load(src):
+				town.transfers[k] = -1
+				continue
+		# Visibility changes synchronously activate the moving tool guard.
+		# It must already be available when the first child becomes visible.
+		if dest!=g.truck:
+			dest.available = true
 		for part in fleet[k][1]:
 			part[0].visible = part[1]
 			if part[0] is CollisionObject3D:
 				part[0].collision_layer = part[2]
-		if dest!=g.truck:
-			dest.available = true
 		if staged:
 			if dest!=g.truck:
 				g.site.link_crew()
@@ -395,6 +409,7 @@ func handoff(g,car,dest):
 		g.last_truck_z = dest.position.z
 	else:
 		copy_cab(car,dest)
+		copy_free_gear(car,dest)
 		dest.target_pose = dest.transform
 		dest.starting = dest.transform
 		if dest.kind==dest.TRACTOR:
@@ -404,6 +419,7 @@ func handoff(g,car,dest):
 			dest.trail.rotation.y = dest.trailer_yaw
 			dest.trail.visible = dest.attached
 		dest.update_gear()
+		dest.contacts.sync_guard()
 	g.Space.place_vehicle(dest)
 
 func resumed_cars(g):
@@ -421,7 +437,7 @@ func resumed_cars(g):
 			# A loaded truck parked out on the road can still be here.
 			# Use that chassis instead of putting another on top of it.
 			for car in town.rigs:
-				if car.available and car.kind==town.models()[k] and car.position.distance_to(work.position)<0.35 and not town.transfers.has(car.machine_id):
+				if car.available and car.kind==town.models()[k] and town.free_chassis(car) and not town.other_load(car.machine_id) and car.position.distance_to(work.position)<0.35 and not town.transfers.has(car.machine_id):
 					town.transfers[k] = car.machine_id
 					break
 		elif town.transfers[k]<0:
@@ -433,6 +449,26 @@ func resumed_cars(g):
 				work.update_gear()
 			work.force_update_transform()
 	couple(g,true)
+
+# These mechanisms have identical joint conventions in the street and
+# on the job. A change of controls must not lift a low fork or fold a boom.
+func copy_free_gear(a,b):
+	if a.kind!=b.kind or a.dynamics.engaged() or a.snare>=0 or a.pinned: return
+	b.wheel_input = a.wheel_input
+	b.lateral = a.lateral
+	b.dynamics.kick = a.dynamics.kick
+	b.body_roll = a.body_roll
+	b.brake = a.brake
+	if a.kind in [a.FORK,a.DIGGER,a.CRANE]:
+		b.height = a.height
+		b.reach = a.reach
+		b.tilt = a.tilt
+		b.yaw_arm = a.yaw_arm
+		b.magnetic = a.magnetic
+		b.selector = a.selector
+		if a.kind==a.CRANE:
+			b.sway = a.sway
+			b.pendulum = a.pendulum
 
 func copy_cab(a,b):
 	b.controls_cab.unpack(a.controls_cab.bits(),a.controls_cab.reserve())
@@ -463,8 +499,11 @@ func collect(g):
 		else:
 			copy_cab(work,ride)
 		if off_property(g,work.position):
+			if not main: copy_free_gear(work,ride)
 			ride.transform = work.transform
 			ride.target_pose = ride.transform
+			ride.update_gear()
+			ride.contacts.sync_guard()
 			if ride.kind==ride.TRACTOR:
 				ride.trailer_yaw = ride.rotation.y
 				ride.trail.position = ride.trailer_center()

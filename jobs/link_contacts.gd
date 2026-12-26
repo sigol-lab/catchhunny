@@ -239,20 +239,34 @@ func hits_wall(r) -> bool:
 			obstacle.transform = after if k==steps-1 else before.interpolate_with(after,float(k+1)/steps)
 			var hits := space.intersect_shape(obstacle,12)
 			if hits.is_empty(): continue
-			obstacle.transform = before
-			var original := space.intersect_shape(obstacle,12)
+			var sampled := obstacle.transform
+			var original: Array
+			var checked := false
 			for hit in hits:
+				# Entering a second, coplanar slab can give a mast a
+				# horizontal normal. Only skip explicitly marked floors.
+				# A wall can share the exact same StaticBody.
+				var body: CollisionObject3D = hit.collider
+				if body:
+					var shape = body.shape_owner_get_owner(body.shape_find_owner(hit.shape))
+					if shape and shape.has_meta(&"base_floor"): continue
+				# Most contacts are mast feet grazing the road. Only
+				# query the previous pose when an obstacle actually exists.
+				if not checked:
+					obstacle.transform = before
+					original = space.intersect_shape(obstacle,12)
+					checked = true
 				var known := false
 				for entry in original:
 					if hit.rid==entry.rid and hit.shape==entry.shape:
 						known = true
 						break
-				if not known:
-					# Tools can graze the ground or dig into soil.
-					obstacle.transform = after
-					var points := space.collide_shape(obstacle,12)
-					if points.is_empty(): return true
-					for i in range(0,points.size(),2):
-						var normal := points[i].direction_to(points[i+1])
-						if normal.y<.72: return true
+				if known: continue
+				# Sample here, not at the end of a sweep past a thin panel.
+				obstacle.transform = sampled
+				var points := space.collide_shape(obstacle,12)
+				if points.is_empty(): return true
+				for i in range(0,points.size(),2):
+					var normal := points[i].direction_to(points[i+1])
+					if normal.y<.72: return true
 	return false

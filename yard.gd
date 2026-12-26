@@ -1173,6 +1173,12 @@ func smoke(dt: float) -> void:
 			print("PASS 2PC separate travel and equipment runs")
 			get_tree().quit(0)
 		return
+	if "--scenario=gate" in args:
+		if not pilot:
+			pilot = load("res://tests/live_gate.gd").new()
+		if pilot.step(self,my,dt,request):
+			get_tree().quit(0)
+		return
 	if "--scenario=walk" in args:
 		if not pilot:
 			pilot = load("res://tests/live_walk.gd").new()

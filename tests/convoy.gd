@@ -9,6 +9,7 @@ var s
 var routes := []
 var next := [1,1]
 var distances := [0.0,0.0]
+var give_way := [0,0]
 
 func _initialize():
 	call_deferred("run")
@@ -32,6 +33,10 @@ func pilot(k: int,slot: int=-1):
 			pilot(k,slot)
 		return
 	var target := b-direction*maxf(0,left-7.67)
+	# Pull to our own right as we clear oncoming traffic after reversing.
+	if not last and give_way[k]>0:
+		target -= direction.orthogonal()*minf(2.6,left*0.24)
+		give_way[k] -= 1
 	var gap := target-p
 	var heading := atan2(-gap.x,-gap.y)
 	var error := wrapf(heading-car.rotation.y,-PI,PI)
@@ -54,6 +59,7 @@ func outing(id: int) -> String:
 		return issue
 	next = [1,1]
 	routes.clear()
+	give_way.fill(0)
 	for k in s.models().size():
 		var r = s.rigs[10+k]
 		D.stand(g,k,r.to_global(Vector3((2*k-1)*(r.spec[0]*0.5+0.798),0,-0.83)))
@@ -75,9 +81,34 @@ func outing(id: int) -> String:
 		if s.rigs[10].rider!=1:
 			return "passenger"
 	var leader := 0 if single or s.rigs[10].spec[2]>s.rigs[11].spec[2] else 1
-	for tick in 9900:
+	# Keep a separate progress watchdog for each driver. A fast second
+	# vehicle must not mask the first one wedged against a crossing car.
+	var checkpoint := [-1,-1]
+	var closest := [INF,INF]
+	var last_gain := [0,0]
+	var backing_until := [0,0]
+	for tick in 14400:
 		for i in routes.size():
-			if i==leader or tick>326:
+			if i!=leader and tick<=326:
+				continue
+			var car = s.rigs[10+i]
+			var aim: Vector2 = routes[i][mini(next[i],routes[i].size()-1)]
+			var left: float = s.flat(car.position).distance_to(aim)
+			if checkpoint[i]!=next[i] or left<closest[i]-1.5:
+				checkpoint[i] = next[i]
+				closest[i] = left
+				last_gain[i] = tick
+			var waiting: int = tick-last_gain[i]
+			if waiting>2100 and not s.parked_at_gate(i):
+				status()
+				return "no route progress for 35 s, driver "+str(i)
+			if next[i]<routes[i].size() and waiting>360 and absf(car.speed)<0.15 and tick-backing_until[i]>360:
+				print("backing up ",id," ",i," at ",car.position," tick ",tick)
+				backing_until[i] = tick+44
+				give_way[i] = 274
+			if tick<backing_until[i]:
+				g.motion[i] = Vector2.DOWN
+			else:
 				pilot(i)
 		g.tick(DT)
 		if tick%6==0:
@@ -86,7 +117,7 @@ func outing(id: int) -> String:
 		if s.parked_at_gate(0) and next[0]==routes[0].size() and (single or s.parked_at_gate(1) and next[1]==routes[1].size()):
 			break
 	for i in routes.size():
-		if not s.parked_at_gate(i) or not s.travelled(i):
+		if next[i]!=routes[i].size() or not s.parked_at_gate(i) or not s.travelled(i):
 			status()
 			return "stuck "+str(id)
 		if s.flat(s.rigs[10+i].position).distance_to(routes[i][-1])>2.22:

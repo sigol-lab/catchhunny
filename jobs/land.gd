@@ -152,7 +152,7 @@ func build_land(half_x: float,half_z: float,tone: String,edge: String="meadow") 
 	add_child(land)
 	add_child(ground)
 	ground.collision_layer = 1
-	game.solid(ground,Vector3.DOWN*0.51,Vector3(2*half_x+1,1.02,2*half_z+1))
+	game.solid(ground,Vector3.DOWN*0.51,Vector3(2*half_x+1,1.02,2*half_z+1)).set_meta(&"base_floor",true)
 	sea_site = edge=="pier"
 	var cold := edge=="snow"
 	var yard := edge=="town"

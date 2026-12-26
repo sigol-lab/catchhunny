@@ -80,14 +80,15 @@ func label(where: Node3D,at: Vector3,word: String,ink: String,scale_px := 0.006)
 	return t
 
 func block(p: Vector3,s: Vector3,color: String,rad := 0.065):
-	game.solid(ground,p,s)
+	var hull: CollisionShape3D = game.solid(ground,p,s)
 	game.box(self,p,s,color,rad)
+	return hull
 
 func build_yard(g):
 	game = g
 	badge.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	add_child(ground)
-	block(Vector3(0,-0.56,-5),Vector3(32,1.12,40) if g.street_plot else Vector3(146,1.12,156),"90be68")
+	block(Vector3(0,-0.56,-5),Vector3(32,1.12,40) if g.street_plot else Vector3(146,1.12,156),"90be68").set_meta(&"base_floor",true)
 	g.box(self,Vector3(0,0,-5),Vector3(32,0.02,40),"c99870",0)
 	for k in range(-3,4):
 		for l in range(-5,4):

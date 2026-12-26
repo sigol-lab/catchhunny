@@ -50,10 +50,11 @@ func sign_text(owner: Node3D, where: Vector3, text: String, tint: String, size :
 	tag.no_depth_test = false
 	return tag
 
-func barrier(pos: Vector3, size: Vector3, color: String, draw_mesh := true) -> void:
-	g.solid(ground,pos,size)
+func barrier(pos: Vector3, size: Vector3, color: String, draw_mesh := true) -> CollisionShape3D:
+	var hull: CollisionShape3D = g.solid(ground,pos,size)
 	if draw_mesh:
 		g.box(walls if room_build else self,pos,size,color,0.066)
+	return hull
 
 func room_z(index: int, end: bool) -> float:
 	var z: float = ROOMS_Z[index/2+(2 if end else 0)]
@@ -91,7 +92,7 @@ func build(game, design := 0) -> void:
 	glass.albedo_color = Color("73dce290")
 	glass.roughness = 0.21
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	barrier(Vector3(0,-0.52,-27.5),Vector3(32 if g.street_plot else 180,1.04,95 if g.street_plot else 204),"7cb86e")
+	barrier(Vector3(0,-0.52,-27.5),Vector3(32 if g.street_plot else 180,1.04,95 if g.street_plot else 204),"7cb86e").set_meta(&"base_floor",true)
 	for s in [-1,1]:
 		barrier(Vector3(s*16.24,1.25,-27.5),Vector3(0.48,2.5,95),FENCE,false)
 		var access: bool = g.street_plot and s>0

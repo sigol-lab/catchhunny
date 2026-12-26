@@ -245,7 +245,7 @@ func open_room(is_host: bool, text: String) -> void:
 	var practice := "--smoke" in args and not "--scenario=move20" in args
 	var start := Job.VILLAGE
 	var street_test := false
-	for name_id in ["unload","contacts","rural","crest","bed","village","pool","drive","walk","split","parallel"]:
+	for name_id in ["unload","contacts","rural","crest","bed","village","pool","drive","walk","gate","split","parallel"]:
 		if ("--scenario="+name_id) in args:
 			street_test = true
 			break
