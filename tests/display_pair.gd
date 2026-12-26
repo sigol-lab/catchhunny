@@ -15,10 +15,11 @@ class Observer:
 
 	func smoke(dt: float) -> void:
 		super.smoke(dt)
-		# Completed live pilots leave a short grace period for the other
-		# client. Stop the audio streams before the synthetic quit, as a
-		# normal close_game does. Do not shorten a disconnect or the run.
-		if pilot and "phase" in pilot and pilot.phase==16 and sound.state!=2:
+		# The built-in move and wash pilots park at 10 while the two
+		# clients finish. The external pilots have their own phase 16.
+		# Reuse these grace periods to drain the mixer, as close_game does.
+		var settling: bool = test_phase == 10 if not pilot else ("phase" in pilot and pilot.phase == 16)
+		if settling and sound.state != 2:
 			sound.stop_all()
 
 	func drawn():
