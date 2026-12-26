@@ -248,7 +248,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             for path in logs:
                 if path.exists():
                     data = path.read_text(encoding="utf-8", errors="replace").splitlines()
-                    lines = [s for s in data if s.startswith(("Rendered pair","Delayed pair","Walk clock","WARNING:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
+                    lines = [s for s in data if s.startswith(("Rendered pair","Delayed pair","Walk clock","Split clock","Retry bridge approach","WARNING:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
                     if scenario in ("drive", "split") and any(child.returncode for child in procs):
                         phases = [s for s in data if s.startswith(("split  side ", "delivery "))]
                         if phases:

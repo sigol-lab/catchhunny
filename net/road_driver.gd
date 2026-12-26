@@ -47,6 +47,12 @@ func replay() -> Transform3D:
 	var cab = car.controls_cab
 	var clock = car.site.game.hub.calendar if car.site.game.hub else car.site.game.calendar
 	var grip: float = clock.grip()
+	# At rest against a corner, the first 0.8 m of replay might rotate
+	# the nose completely clear before the first sweep. Probe the real
+	# heading once, before accumulating any turn. Discard only throttle
+	# into that face so a subsequent reverse can move immediately.
+	var starting_out := absf(speed)<.35
+	var blocked := 0.
 	for i in history.size():
 		var entry: Array = history[i]
 		var stick: Vector2 = entry[1]
@@ -62,6 +68,16 @@ func replay() -> Transform3D:
 		speed = move_toward(speed,desired,dt*accel/inertia)
 		wheel = move_toward(wheel,stick.x,dt*4.74)
 		if is_zero_approx(speed): continue
+		if starting_out:
+			var direction := signf(speed)
+			if blocked==0.:
+				var step := -(world.basis*pose.basis.z)*direction
+				if car.test_move(world*pose,step*.04,contact,.001,true) and contact.get_normal().dot(step)< -.1:
+					blocked = direction
+			if blocked==direction:
+				speed = 0.
+				continue
+			starting_out = false
 		var yaw: float = car.steering_rate(wheel,speed)*dt
 		pose.basis = pose.basis.rotated(Vector3.UP,yaw)
 		pose.origin -= pose.basis.z*speed*dt

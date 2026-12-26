@@ -5,6 +5,9 @@ extends "res://tests/live_delivery.gd"
 var went_back := false
 var active_hand := false
 var stopped_for := 0.
+var stuck_for := 0.
+var reverse_for := 0.
+var attempts := 0
 
 # A single predicted zero can coincide with the last throttle sample.
 # Let the replicated vehicle settle before sending one exit tap. Never
@@ -20,13 +23,43 @@ func where(g,b) -> Vector3:
 	return b.position+g.visit.centre
 
 func steer(g,r,x: float,z: float,speed: float):
-	go(g,r,Vector2(x-g.visit.centre.x,z-g.visit.centre.z),speed)
+	var fast: bool = g.sprinting[g.my]
+	go(g,r,Vector2(x-g.visit.centre.x,z-g.visit.centre.z),21. if fast else speed)
+	if fast:
+		g.motion[g.my].y = maxf(g.motion[g.my].y,-.7)
+
+# Use Shift on the straight stretch, releasing it well before either
+# turn. The guest bases this on its own view, including after a rejoin.
+func cruise(pos: Vector3,r) -> bool:
+	return way==2 and pos.x>82. and pos.x<189. and absf(pos.z+12.)<.55 and absf(r.basis.z.z)<.085
+
+# If the front corner catches a bridge post, backing up with a
+# straight wheel and releasing the pedal gives the nose room to turn.
+# Only look at the car's own displayed speed and map position.
+func pull_back(g,r,pos: Vector3,dt: float) -> bool:
+	if reverse_for>0.:
+		reverse_for = maxf(0.,reverse_for-dt)
+		g.motion[g.my] = Vector2(0,.39) if reverse_for>.65 else Vector2.ZERO
+		return true
+	if way!=2 or pos.x<42. or pos.x>75. or absf(r.speed)>.18 or attempts>=2:
+		stuck_for = 0.
+		return false
+	stuck_for += dt
+	if stuck_for<.74: return false
+	attempts += 1
+	stuck_for = 0.
+	reverse_for = 1.82
+	g.motion[g.my] = Vector2.ZERO
+	print("Retry bridge approach ",attempts," at ",pos)
+	return true
 
 # The spare starts only 15 m before the bridge. Its longer wheelbase
 # and latency make a late right turn cross the opposing traffic lane.
 # Use the south (eastbound) lane through the first junction.
-func east(g,r,x: float,spare:=false):
+func east(g,r,x: float,spare:=false,dt:=1./60.):
 	var pos := where(g,r)
+	g.sprinting[g.my] = cruise(pos,r)
+	if spare and pull_back(g,r,pos,dt): return
 	if way==0:
 		steer(g,r,pos.x,-12,4.254)
 		if pos.z< (-5.57 if spare else -8.65):
@@ -37,7 +70,8 @@ func east(g,r,x: float,spare:=false):
 			way = 2
 	elif way==2:
 		var lane := lerpf(-10.28,-12.,smoothstep(87.,110.,pos.x)) if spare else -12.
-		steer(g,r,pos.x+7.3,lane,13.6 if pos.x<x-30 else 5.0)
+		var speed := 6.6 if spare and pos.x<56. else 13.6 if pos.x<x-30 else 5.0
+		steer(g,r,pos.x+7.3,lane,speed)
 		if pos.x>x-4.35:
 			way = 3
 	elif way==3:
@@ -51,6 +85,7 @@ func east(g,r,x: float,spare:=false):
 
 func west(g,r):
 	var pos := where(g,r)
+	g.sprinting[g.my] = cruise(pos,r)
 	if way==0:
 		g.motion[g.my] = Vector2(0,0.53)
 		if pos.z> -11.3:
@@ -73,6 +108,7 @@ func west(g,r):
 			way = 5
 
 func step(g,p: int,dt: float,send: Callable) -> bool:
+	g.sprinting[p] = false
 	if phase==0 and returning:
 		if g.street_plot and g.job==0 and g.street() and g.street().ticket==0:
 			if g.truck.visible or g.street().rigs.size()!=10 or not g.on_road(0) or g.on_road(1):
@@ -218,7 +254,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				advance(80)
 		80:
 			if s.rigs[11].pilot==1:
-				east(g,s.rigs[11],238.62,true)
+				east(g,s.rigs[11],238.62,true,dt)
 				if stopped(g,s.rigs[11],dt):
 					send.call("ride")
 					advance(81)

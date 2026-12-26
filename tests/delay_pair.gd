@@ -23,6 +23,7 @@ class Observer:
 	var exit_from := Vector3.ZERO
 	var exit_dist := 0.
 	var foot_check := "--scenario=walk" in OS.get_cmdline_user_args()
+	var split_check := "--scenario=split" in OS.get_cmdline_user_args()
 
 	func track_walk(now: int):
 		var phase: int = pilot.phase if pilot else -1
@@ -59,7 +60,7 @@ class Observer:
 
 	func _physics_process(dt: float) -> void:
 		var now := Time.get_ticks_msec()
-		if foot_check: track_walk(now)
+		if foot_check or split_check: track_walk(now)
 		for lane in queues.keys():
 			if not online or not queues.has(lane): break
 			var fifo: Array = queues[lane]
@@ -73,6 +74,8 @@ class Observer:
 		super._physics_process(dt)
 
 	func _exit_tree():
+		if split_check:
+			print("Split clock role=",my," ",",".join(milestones)," stop ",snappedf(test_age,.01)," longest ms ",max_frame_ms," at ",stall_at)
 		if foot_check:
 			print("Walk clock ",",".join(milestones)," stop ",snappedf(test_age,.01)," exit m ",snappedf(exit_dist,.01)," longest ms ",max_frame_ms," at ",stall_at)
 		if delayed_frames<2 or handled_reports<2 or wait_sum<delayed_frames*(lag_ms-jitter_ms):
