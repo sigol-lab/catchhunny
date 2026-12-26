@@ -2,9 +2,9 @@
 
 > 시골에서 둘이 심부름센터를 열었습니다. 첫 의뢰는 소파 하나. 작은 현관에 걸린 이걸 어떻게 돌려서 빼낼까요?
 
-**1.0 RC14 로컬 후보판 · Windows x64 · 온라인 2인과 싱글 테스트**
+**1.0 RC15 로컬 후보판 · Windows x64 · 온라인 2인과 싱글 테스트**
 
-[짐 묶기와 하역](PLAY.md#픽업-짐-묶기와-하역) · [RC14 적재함 검사](docs/qa-1.0-rc14.md) · [산길 주행 연습](PLAY.md#산길-주행-연습) · [RC13 주행 검사](docs/qa-1.0-rc13.md) · [견인차에 경차 싣기](PLAY.md#견인차에-경차-싣기) · [RC12 적재 검사](docs/qa-1.0-rc12.md) · [견인 줄 걸기](PLAY.md#다른-차에-견인-줄-걸기) · [RC11 견인 검사](docs/qa-1.0-rc11.md) · [RC10 장비 계기판과 차량 연습](docs/qa-1.0-rc10.md) · [RC9 장시간 검사](docs/qa-1.0-rc9.md) · [RC8 연결과 저장 검사](docs/qa-1.0-rc8.md) · [차를 싣고 놀기](PLAY.md#차를-싣고-놀기) · [최근 공개 실행판](https://github.com/sigol-lab/catchhunny/releases/latest) · [싱글 테스트 모드](PLAY.md#싱글-테스트-모드)
+[RC15 화면 보간과 최적화 검사](docs/qa-1.0-rc15.md) · [짐 묶기와 하역](PLAY.md#픽업-짐-묶기와-하역) · [RC14 적재함 검사](docs/qa-1.0-rc14.md) · [산길 주행 연습](PLAY.md#산길-주행-연습) · [RC13 주행 검사](docs/qa-1.0-rc13.md) · [견인차에 경차 싣기](PLAY.md#견인차에-경차-싣기) · [RC12 적재 검사](docs/qa-1.0-rc12.md) · [견인 줄 걸기](PLAY.md#다른-차에-견인-줄-걸기) · [RC11 견인 검사](docs/qa-1.0-rc11.md) · [RC10 장비 계기판과 차량 연습](docs/qa-1.0-rc10.md) · [RC9 장시간 검사](docs/qa-1.0-rc9.md) · [RC8 연결과 저장 검사](docs/qa-1.0-rc8.md) · [차를 싣고 놀기](PLAY.md#차를-싣고-놀기) · [최근 공개 실행판](https://github.com/sigol-lab/catchhunny/releases/latest) · [싱글 테스트 모드](PLAY.md#싱글-테스트-모드)
 
 혼자라면 Solo.exe로 끝나는 실행 파일로 로그인 없이 연습하세요. F2로 캐릭터를 바꾸고 F3로 따라오기, F4로 공동 운반을 켜고 끌 수 있습니다. F5로 장소를 바꾸면 연습이 초기화됩니다. 온라인 마을은 그대로 유지됩니다.
 

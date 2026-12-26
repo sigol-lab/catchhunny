@@ -19,6 +19,7 @@ func idle_test():
 	var truck: Rig = yard.rigs[Rig.PICKUP]
 	var other: Rig = peer.site.rigs[Rig.PICKUP]
 	check(truck.parked_time>=1.5 and other.parked_time>=1.5,"both copies park")
+	check(not peer.site.resting_packet.is_empty(),"idle cache")
 	var cab = truck.controls_cab
 	var exit_point := truck.to_global(Vector3(-1.94,.08,-.71))
 	arrange(0,exit_point)
@@ -56,8 +57,14 @@ func tool_test():
 	var r: Rig = yard.rigs[0]
 	var other: Rig = peer.site.rigs[0]
 	check(r.parked_time>=1.5 and other.parked_time>=1.5,"ladder sleeping")
+	check(not peer.site.resting_packet.is_empty(),"parked machinery with one load")
+	var other_mask = peer.site.dirt
+	yard.dirt ^= 1
+	await step(3)
+	check(peer.site.dirt!=other_mask and peer.site.dirt==yard.dirt,"extra state still received")
 	await board(r,1)
 	await step(4)
+	check(peer.site.resting_packet.is_empty(),"crew update invalidates cache")
 	var command := peer.intent("strap")
 	g.decide(1,command)
 	g.decide(1,command)

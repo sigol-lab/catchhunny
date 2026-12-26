@@ -13,15 +13,15 @@ root = Path(__file__).resolve().parents[1]
 def build(godot: Path, out: Path, cache: Path):
     out.mkdir(parents=True, exist_ok=True)
     files = ["assets/vehicles/pickup.glb", "yard.gd", "controls.gd", "yard.tscn", "play.gd", "wallet.gd", "art.gd",
-             "town.gd", "project.godot", "PLAY.md", "ROADBOOK.md", "net/room_link.gd",
-             "net/session.gd", "net/solo.gd", "net/practice.gd", "net/guest_view.gd", "net/motion_track.gd", "net/room.py", "net/vault.py",
-             "net/service.gd", "net/cloud.gd", "net/account.gd", "net/gallery.gd", "camera_rig.gd", "work.gd", "shifts.gd", "album.gd", "audio.gd",
+             "town.gd", "project.godot", "PLAY.md", "ROADBOOK.md", "net/room.py", "net/vault.py",
+             "camera_rig.gd", "work.gd", "shifts.gd", "album.gd", "audio.gd",
              "moving.gd", "route.gd", "furniture.gd", "map.gd", "depot.gd", "festival.gd", "tests/pilot.gd", "tests/live_jobs.gd", "tests/live_home.gd", "tests/live_garage.gd", "tests/live_inn.gd", "tests/live_village.gd", "tests/live_drive.gd", "tests/live_delivery.gd", "tests/live_split.gd", "tests/live_parallel.gd", "tests/drive_steps.gd", "tests/live_machines.gd", "tests/live_lift.gd", "tests/live_winch.gd", "tests/live_deck.gd", "tests/live_pool.gd", "tests/live_contacts.gd", "tests/live_unload.gd", "tests/live_rural.gd", "tests/live_crest.gd", "tests/live_bed.gd"]
     # Export only the in-game models, not artist backups or experiments.
     files += [f"assets/vehicles/fleet/{name}.glb" for name in sorted(EXPECTED) if name != "pickup"]
     for ext in ("*.gd", "*.gdshader"):
         files += [p.relative_to(root).as_posix() for p in sorted((root / "jobs").glob(ext))]
-    files += [p.relative_to(root).as_posix() for p in sorted((root / "home").glob("*.gd"))]
+    for folder in ("home", "net"):
+        files += [p.relative_to(root).as_posix() for p in sorted((root / folder).glob("*.gd"))]
     for ext in ("*.gd", "*.gdshader"):
         files += [p.relative_to(root).as_posix() for p in sorted((root / "village").glob(ext))]
     files += ["village/highlands.dat", "tools/check_reskin.cmd", "tools/check_reskin.py"]

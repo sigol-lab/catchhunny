@@ -7,7 +7,7 @@ import sys
 from verify import BASE, SUITE, run
 
 CASES = """
-roadmap rig_motion rig_dynamics winch lag_winch flatbed tray_limits lag_deck solo_deck bed_freight bed_resume bed_limits solo_bed lag_bed crests crest_hits lag_crest solo_crest tool_order solo_rigs solo_winch rig_panel solo_entry rebuild controls click case_unload tow_exit parallel_all
+roadmap rig_motion rig_dynamics winch lag_winch flatbed tray_limits lag_deck solo_deck bed_freight freight_view moving_view bed_resume bed_limits solo_bed lag_bed crests crest_hits lag_crest solo_crest tool_order solo_rigs solo_winch rig_panel solo_entry rebuild controls click case_unload tow_exit parallel_all
 motion_playback host_motion latency lag_ivy lag_hill fleet machines rural_drive road_trip
 cloud_queue receipt_order history_order frame_order lag_lift burst wake town_carry wallet rounds two_jobs shifts job_shuffle job_shuffle_b independent long_save unusual_routes
 """.split()
@@ -23,7 +23,12 @@ def check_package(folder):
     scripts = [p for p in BASE.glob("*.gd") if p.name != "board.gd"]
     scripts.extend([BASE / "yard.tscn", BASE / "net/room.py", BASE / "net/vault.py"])
     for name in ("home", "jobs", "net", "village"):
-        scripts.extend((BASE / name).glob("*.gd"))
+        for pattern in ("*.gd", "*.gdshader"):
+            scripts.extend((BASE / name).glob(pattern))
+    scripts.extend((BASE / "tests").glob("live_*.gd"))
+    scripts.extend(BASE / name for name in ("tests/pilot.gd", "tests/drive_steps.gd", "PLAY.md",
+                                             "ROADBOOK.md", "village/highlands.dat", "assets/vehicles/pickup.glb"))
+    scripts.extend((BASE / "sounds").glob("*.wav"))
     for source in [BASE / "project.godot", *scripts]:
         packaged = folder / source.relative_to(BASE)
         if not packaged.is_file() or source.read_bytes() != packaged.read_bytes():

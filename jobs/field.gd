@@ -18,6 +18,7 @@ var controls := "F 물건    Q 도구·회전    E 승하차·높이    G 작업
 var total := 0
 var completed := 0
 var snap := true
+var resting_packet := PackedFloat32Array()
 enum Exit { OK, MOVING, CARRIED, LOWER, DOCK, DOOR, FALL, ROLL, BUSY }
 var exit_note := [0,0]
 var exit_until := [0,0]
@@ -487,7 +488,9 @@ func animate(dt: float):
 		for r in rigs:
 			if r.dynamics.tow_id>=0: r.draw_cable()
 			elif r.kind==Rig.TOW and r.attached: r.update_gear()
-	if game.guest_view: follow_cargo()
+	if game.guest_view:
+		follow_cargo()
+		if not display_loads.moving.is_empty(): display_loads.draw(self,dt)
 	for k in 2:
 		poles[k].visible = flags[k].is_finite()
 		if flags[k].is_finite():
@@ -568,6 +571,9 @@ func pack_rigs(f: PackedFloat32Array):
 	for r in rigs:
 		r.pack(f)
 
+func rig_words() -> int:
+	return rigs.size()*Rig.SIZE
+
 func unpack_rigs(f: PackedFloat32Array,k: int) -> int:
 	for r in rigs:
 		r.unpack(f,k,snap)
@@ -602,9 +608,32 @@ func unpack(f: PackedFloat32Array):
 		flags[pn] = at(f[k+7+pn*2],f[k+8+pn*2]) if f[k+7+pn*2]<998 else Vector3.INF
 	last_latch = int(f[k+6])
 	k += HEADER
+	var end := k+rig_words()+GOODS_SIZE*goods.size()
+	# Compare the entire physical section including handles and inventory.
+	# NPCs, timers, quest progress and the live render still update below.
+	var cached := false
+	var words := PackedFloat32Array()
+	if game.guest_view and not snap and not resting_packet.is_empty():
+		words = f.slice(FIRST,end)
+		cached = words==resting_packet
+	if not cached:
+		restore_bodies(f,k)
+		if game.guest_view and parked_fleet_unchanged():
+			resting_packet = f.slice(FIRST,end) if words.is_empty() else words
+		elif not resting_packet.is_empty(): resting_packet.clear()
+	restore_extra(f,end)
+	snap = false
+	refresh()
+
+func parked_fleet_unchanged() -> bool:
+	if hand[0]>=0 or hand[1]>=0 or not tie_down.motion.is_empty() or state.has(HOOK): return false
+	for r in rigs:
+		if r.pilot>=0 or r.rider>=0 or r.pusher>=0 or r.helper>=0 or r.snare>=0 or r.speed!=0. or r.operating or r.dynamics.engaged(): return false
+	return true
+
+func restore_bodies(f: PackedFloat32Array,k: int):
 	k = unpack_rigs(f,k)
-	unpack_goods(f,k)
-	k += GOODS_SIZE*goods.size()
+	unpack_goods(f,k,snap)
 	payloads()
 	for r in rigs:
 		r.dynamics.load_id = -1
@@ -618,9 +647,6 @@ func unpack(f: PackedFloat32Array):
 			Rig.Winch.restore(r)
 	validate_trays()
 	link_crew()
-	restore_extra(f,k)
-	snap = false
-	refresh()
 
 func validate_trays():
 	for r in rigs:

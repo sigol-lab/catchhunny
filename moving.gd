@@ -26,6 +26,7 @@ func origin_slot(i: int) -> int:
 var route: Route
 var estates := {}
 var loads: Array[RigidBody3D] = []
+var cargo_draw := preload("res://net/goods_playback.gd").new()
 var cargo_name := []
 var cargo_bands := []
 var bay_markers := []
@@ -73,13 +74,15 @@ func setup_cargo() -> void:
 		physics.friction = 0.15 if i in [7,19] else 0.64
 		b.physics_material_override = physics
 		solid(b,Vector3.ZERO,size)
-		Catalog.model(self,b,i)
+		var display := group(b)
+		cargo_draw.roots.append(display)
+		Catalog.model(self,display,i)
 		loads.append(b)
-		var label: Label3D = route.sign_text(b, Vector3.UP*(size.y*0.5+0.33),"%02d"%[i+1],Catalog.COLORS[i/5])
+		var label: Label3D = route.sign_text(display, Vector3.UP*(size.y*0.5+0.33),"%02d"%[i+1],Catalog.COLORS[i/5])
 		label.visibility_range_end = 12.0
 		label.pixel_size = 0.0042
 		cargo_name.append(label)
-		var band := group(b)
+		var band := group(display)
 		cargo_bands.append(band)
 		for s in SIDES:
 			box(band,Vector3(0,0,s*(size.z*0.5+0.05)),Vector3(0.095,size.y+0.16,0.048),DARK)
@@ -97,6 +100,7 @@ func setup_cargo() -> void:
 			box(marker,Vector3(0.59*s,0,0),Vector3(0.06,0.02,1.2),MILK)
 
 func configure_work(next: int, view_only: bool) -> void:
+	cargo_draw.reset()
 	super.configure_work(next,view_only)
 	for p in 2:
 		unhold(p)
@@ -495,16 +499,20 @@ func turn_to_load(p: int) -> float:
 		return atan2(v.x,v.z)
 	return super.turn_to_load(p)
 
+func load_pose(i: int) -> Transform3D:
+	if not cargo_draw.moving.has(i): return loads[i].transform
+	return loads[i].transform*cargo_draw.roots[i].transform
+
 func hand_task(p: int,k: int) -> Vector3:
 	if moving_job() and grabbing[p]>=0:
 		var i: int = grabbing[p]
+		var held := load_pose(i)
 		if Catalog.heavy(i):
 			var half: Vector3 = Catalog.DATA[i][2]*0.5
-			var along := loads[i].basis.z*float(SIDES[k]*grip_side[p])*minf(0.33,half.z*0.75)
-			return grip_world(i,grip_side[p])+along-loads[i].basis.y*maxf(0,half.y-0.66)
+			return held*Vector3(grip_side[p]*half.x*.98,-maxf(0,half.y-.66),float(SIDES[k]*grip_side[p])*minf(.33,half.z*.75))
 		if spare_grip[p]>=0:
-			return loads[spare_grip[p] if k==0 else i].position-players[p].basis.x*SIDES[k]*.19
-		return loads[i].position+players[p].basis.x*SIDES[k]*0.29
+			return (load_pose(spare_grip[p]).origin if k==0 else held.origin)-players[p].basis.x*SIDES[k]*.19
+		return held.origin+players[p].basis.x*SIDES[k]*0.29
 	return super.hand_task(p,k)
 
 func adjust_step(p: int, step: Vector3) -> Vector3:

@@ -11,17 +11,19 @@ func clear():
 	span = 0.0
 
 func advance(body: Node3D, goal: Transform3D, dt: float, predicted := false):
-	if dt <= 0.0:
-		return
+	var current := body.transform
+	var next := sample(current,goal,dt,predicted)
+	if next!=current: body.transform = next
+
+func sample(current: Transform3D,goal: Transform3D,dt: float,predicted:=false) -> Transform3D:
+	if dt<=0.: return current
 	if mode!=predicted:
 		clear()
 		mode = predicted
 	var period := 1.0/60.0 if predicted else 1.0/30.0
-	var current := body.transform
 	if current.origin.distance_squared_to(goal.origin)>16.0 or dt>=0.2:
 		clear()
-		body.transform = goal
-		return
+		return goal
 	if samples.is_empty():
 		samples.append([current,period])
 		span = period
@@ -30,7 +32,7 @@ func advance(body: Node3D, goal: Transform3D, dt: float, predicted := false):
 		if current == goal and samples.size()==1:
 			samples[0][1] = period
 			span = period
-			return
+			return current
 		samples.back()[1] += dt
 	else:
 		samples.append([goal,dt])
@@ -50,5 +52,4 @@ func advance(body: Node3D, goal: Transform3D, dt: float, predicted := false):
 	var next := current.interpolate_with(mean,1.0-exp(-(48.0 if predicted else 38.0)*dt))
 	if samples.size()==1 and next.origin.distance_squared_to(goal.origin)<0.00000001 and next.basis.is_equal_approx(goal.basis):
 		next = goal
-	if current != next:
-		body.transform = next
+	return next

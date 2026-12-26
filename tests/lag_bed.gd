@@ -11,6 +11,8 @@ func case(delay: int):
 	g.start_play()
 	peer.start_play()
 	var car: Rig = yard.rigs[2]
+	var palms := 0
+	var peak_error := 0.
 	for tick in 2100:
 		frames += 1
 		await physics_frame
@@ -22,6 +24,13 @@ func case(delay: int):
 			peer.animate(DT)
 			done1 = second.step(peer,1,DT,send_guest)
 			var remote: Rig = peer.site.rigs[2]
+			var scene = peer.site
+			if scene.hand[1]==1:
+				var visual: Vector3 = scene.skin[1].global_position-scene.global_position
+				var centre: Vector3 = (scene.hand_point(1,0)+scene.hand_point(1,1))*.5
+				check(centre.distance_to(visual)<.0002,"held box follows both palms")
+				peak_error = maxf(peak_error,visual.distance_to(scene.goods[1].position))
+				palms += 1
 			if peer.site.tie_down.free_count(remote)==2:
 				replies += 1
 				check(remote.pilot==0 and remote.rider==1 and peer.seat==[true,true],"no seat drift")
@@ -52,6 +61,8 @@ func case(delay: int):
 			var remote: Rig = peer.site.rigs[2]
 			check(not g.seat.has(true) and peer.seat==g.seat and remote.position.distance_to(car.position)<.08,"same stop")
 			check(yard.hand[1]==1 and peer.site.hand[1]==1 and peer.site.goods[1].position.distance_to(yard.goods[1].position)<.34,"same recovered item")
+			check(palms>30 and peak_error<.1901,"bounded display while held")
+			print("grip ",palms," samples at most ",peak_error)
 			check(g.book.data.rows.is_empty(),"no duplicate payment")
 			print("Bed ",roundi(lag*2000./60.)," ms dropped ",dropped," reports ",replies," shift ",first.shifted," vs ",second.shifted)
 			return

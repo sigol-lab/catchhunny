@@ -191,6 +191,10 @@ func adjust_step(i: int,step: Vector3) -> Vector3:
 
 func animate(dt: float) -> void:
 	visit.update(self,dt)
+	if guest_view and moving_job() and not cargo_draw.moving.is_empty():
+		for i in cargo_draw.moving.keys():
+			var position_in_frame: Transform3D = view.cargo.get(i,loads[i].transform)
+			cargo_draw.blend(i,position_in_frame,dt,grabbing.has(i) or spare_grip.has(i))
 	super.animate(dt)
 	if job==Job.HOME:
 		home.animate()
@@ -308,10 +312,15 @@ func start_play():
 	for unit in [self,roster.second]:
 		if unit:
 			unit.view.new_session()
+			unit.cargo_draw.reset()
 			unit.target.clear()
 			unit.input_delay = 0.
 			for area in [unit.site,unit.parked_town]:
-				if area is Field: area.exit_until.fill(0)
+				if area is Field:
+					area.exit_until.fill(0)
+					if unit.my==1:
+						area.snap = true
+						area.display_loads.reset()
 			unit.footing[0].reset()
 			unit.footing[1].reset()
 	syncing = false
@@ -911,15 +920,31 @@ func receive_state(payload: PackedByteArray) -> bool:
 			left_only[p] = grabbing[p]>=0 and spare_grip[p]<0 and bool(int(f[59])&(1<<(13+p)))
 		truck_risk = f[60]
 		truck_rock = f[61]
+		var replay: bool = guest_view and not target.is_empty()
+		if not replay: cargo_draw.reset()
+		var inverse: Transform3D = poses[2].affine_inverse()
 		if route.shattered!=int(f[62]):
 			route.set_glass(int(f[62]),not target.is_empty())
 		for i in loads.size():
 			var t := 63+i*8
+			var old_slot := int(bay[i])
 			bay[i] = clampi(int(f[t]),-2,3)
 			var location := Vector3(f[t+1],f[t+2],f[t+3])
 			var rotation_q := Quaternion(f[t+4],f[t+5],f[t+6],f[t+7])
 			if is_equal_approx(rotation_q.length_squared(),1.0):
-				loads[i].transform = Transform3D(Basis(rotation_q.normalized()),location)
+				var goal := Transform3D(Basis(rotation_q.normalized()),location)
+				if replay:
+					# On the truck, smooth only slip. Otherwise every acceleration
+					# would make secured furniture lag behind the rendered bed.
+					if bay[i]>=0 and bay[i]==old_slot and not straps_on and view.cargo.has(i):
+						cargo_draw.target_changed(i,view.cargo[i],inverse*goal,true)
+					elif bay[i]==FREE and old_slot!=DONE:
+						var before := load_pose(i)
+						if old_slot>=0: cargo_draw.stop(i)
+						cargo_draw.target_changed(i,before,goal,false)
+					else:
+						cargo_draw.stop(i)
+				if loads[i].transform!=goal: loads[i].transform = goal
 		if new_job==Job.IVY_MOVE:
 			route.screens.unpack(f,63+8*Catalog.DATA.size())
 	elif new_job==Job.BIG_WASH:

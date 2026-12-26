@@ -13,6 +13,7 @@ const GOODS_SIZE := 6
 var rigs: Array[Rig] = []
 var vehicle_parts := {}
 var settling := {}
+var display_loads := preload("res://net/goods_playback.gd").new()
 var tie_down := preload("res://jobs/bed_freight.gd").new()
 var landing := {}
 var goods: Array[RigidBody3D] = []
@@ -80,7 +81,8 @@ func item(where: Vector3,sz: Vector3,kg: float,color: String,label:="",mode:=LOO
 	body.physics_material_override.friction = 0.62
 	body.physics_material_override.bounce = 0.105
 	game.solid(body,Vector3.ZERO,sz)
-	var model := group(Vector3.ZERO,body)
+	var visual := display_loads.add(self,body)
+	var model := group(Vector3.ZERO,visual)
 	skin.append(model)
 	if not color.is_empty():
 		box(model,Vector3.ZERO,sz,color,minf(sz.y*0.28,0.11))
@@ -88,7 +90,7 @@ func item(where: Vector3,sz: Vector3,kg: float,color: String,label:="",mode:=LOO
 		box(model,at(sz.x*0.19,sz.z*0.51,0),Vector3(0.24,0.17,0.034),OAT)
 	if not label.is_empty():
 		sign_at(model,Vector3.UP*(sz.y*0.5+0.23),label,INK,0.0057)
-	var strap := group(Vector3.ZERO,body)
+	var strap := group(Vector3.ZERO,visual)
 	lines.append(strap)
 	for s in [-1,1]:
 		box(strap,at(sz.x*s*0.29,0,0),Vector3(0.062,sz.y+0.045,sz.z+0.045),INK,0.02)
@@ -252,10 +254,10 @@ func hand_point(pn: int,k: int) -> Vector3:
 	var j: int = hand[pn]
 	var side := 2*k-1
 	if j>=0:
-		var b := goods[j]
+		var held := display_loads.hand_pose(self,j)
 		if heavy(j):
-			return grab_point(j,grip_side[pn])+b.basis.z*side*grip_side[pn]*minf(dims[j].z*0.34,0.29)
-		return b.position+actor(pn).basis.x*side*minf(0.36,dims[j].x*0.41)
+			return held.origin+held.basis.x*(grip_side[pn]*dims[j].x*.455)+held.basis.z*side*grip_side[pn]*minf(dims[j].z*0.34,0.29)
+		return held.origin+actor(pn).basis.x*side*minf(0.36,dims[j].x*0.41)
 	for r in rigs:
 		if not r.available:
 			continue
@@ -548,11 +550,20 @@ func pack_goods(f: PackedFloat32Array):
 		if tie_down.motion.has(i): tie_down.pack(i,f)
 		elif state[i]==LOOSE and tie_down.departing.has(i): tie_down.pack_drop(i,b,f)
 
-func unpack_goods(f: PackedFloat32Array,k: int):
+func unpack_goods(f: PackedFloat32Array,k: int,reset_view:=true):
+	if game.guest_view and display_loads.unchanged(self,f,k,reset_view): return
+	var render: bool = game.guest_view and not reset_view and display_loads.roots.size()==goods.size()
 	for i in goods.size():
 		var bits := int(f[k+3])
 		var status := int(f[k+4])
 		var b := goods[i]
+		var was := state[i]
+		var prior_owner := owner_id[i]
+		var sliding := render and tie_down.motion.has(i)
+		var update: bool = render and ((status&7)==LOOSE or sliding or display_loads.moving.has(i))
+		var prior := Transform3D.IDENTITY
+		if update:
+			prior = display_loads.hand_pose(self,i) if was==CARGO and (status&7)==LOOSE else display_loads.prior(self,i)
 		b.position = Vector3(f[k],f[k+1],f[k+2])
 		b.rotation = Vector3(bits&63,(bits>>12)*0.5,(bits>>6)&63)*TAU/64
 		state[i] = status&7
@@ -571,4 +582,5 @@ func unpack_goods(f: PackedFloat32Array,k: int):
 				b.basis = tie_down.pose(i,slot_pose(rigs[owner_id[i]],slot[i],i)).basis
 		physical(i)
 		if falling: tie_down.restore_drop(self,i,f[k+4],f[k+3])
+		if update: display_loads.received(self,i,was,prior_owner,sliding,prior)
 		k += GOODS_SIZE

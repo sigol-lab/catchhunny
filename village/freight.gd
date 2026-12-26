@@ -558,6 +558,9 @@ func pack_rigs(f: PackedFloat32Array):
 		rigs[i].pack(f,not game.hub and i<8)
 	f.resize(start+RIG_WORDS)
 
+func rig_words() -> int:
+	return RIG_WORDS
+
 func unpack_rigs(f: PackedFloat32Array,k: int) -> int:
 	var end := k+RIG_WORDS
 	for i in rigs.size():
