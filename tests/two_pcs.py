@@ -100,7 +100,9 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             original = ticket.read_bytes()
             issued = ticket.stat().st_mtime_ns
             start("guest")
-            limit = time.monotonic() + (2750 if complete else 270 if scenario == "split" else 195 if deliver else 112)
+            # The split pilot checks payment within 252 s. Its separate
+            # return walk can use up to 33 s. Leave the same 18 s for boot.
+            limit = time.monotonic() + (2750 if complete else 303 if scenario == "split" else 195 if deliver else 112)
             progress = [0, 0, 0]
             show_at = time.monotonic()
             while any(p.poll() is None for p in procs):
@@ -247,6 +249,10 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 if path.exists():
                     data = path.read_text(encoding="utf-8", errors="replace").splitlines()
                     lines = [s for s in data if s.startswith(("Rendered pair","Delayed pair","Walk clock","WARNING:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
+                    if scenario in ("drive", "split") and any(child.returncode for child in procs):
+                        phases = [s for s in data if s.startswith(("split  side ", "delivery "))]
+                        if phases:
+                            print(path.name, *phases[-4:], sep="\n")
                     if complete:
                         print(path.name, *data[-14:], sep="\n")
                     elif caps or rtt:

@@ -4,6 +4,17 @@ extends "res://tests/live_delivery.gd"
 ## spare pickup. Continue with the shared delivery and payment.
 var went_back := false
 var active_hand := false
+var stopped_for := 0.
+
+# A single predicted zero can coincide with the last throttle sample.
+# Let the replicated vehicle settle before sending one exit tap. Never
+# retry F after a delayed response, which could put a worker back inside.
+func stopped(g,r,dt: float) -> bool:
+	if way!=5 or not g.motion[g.my].is_zero_approx() or absf(r.speed)>=.12:
+		stopped_for = 0.
+		return false
+	stopped_for += dt
+	return stopped_for>=.5
 
 func where(g,b) -> Vector3:
 	return b.position+g.visit.centre
@@ -92,7 +103,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 		51:
 			if cart.pilot==p:
 				east(g,cart,238.62)
-				if way==5 and absf(cart.speed)<0.13:
+				if stopped(g,cart,dt):
 					send.call("ride")
 					advance(52)
 		52:
@@ -179,7 +190,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 		75:
 			if cart.pilot==p:
 				west(g,cart)
-				if way==5 and absf(cart.speed)<0.12:
+				if stopped(g,cart,dt):
 					send.call("ride")
 					advance(76)
 		76:
@@ -204,7 +215,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 		80:
 			if s.rigs[11].pilot==1:
 				east(g,s.rigs[11],238.62)
-				if way==5 and absf(s.rigs[11].speed)<0.13:
+				if stopped(g,s.rigs[11],dt):
 					send.call("ride")
 					advance(81)
 		81:

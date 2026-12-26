@@ -1185,7 +1185,14 @@ func _process(dt: float) -> void:
 
 func smoke(dt: float) -> void:
 	test_age += dt
-	if test_age>(252 if "--scenario=split" in args else 174 if "--deliver" in args else 100):
+	var split := "--scenario=split" in args
+	var limit := 252 if split else 174 if "--deliver" in args else 100
+	# Keep the original budget through payment. A split crew may still be
+	# walking back from the rug when it expires. Allow the final walk its
+	# own phase watchdog, only after the pilot checked the exact payout.
+	if split and pilot and pilot.completed and pilot.phase in [41,16]:
+		limit += 33
+	if test_age>limit:
 		print("FAIL phase ",pilot.phase if pilot else test_phase," ",sofa.position, " truck ",truck.position," cash ",book.data.cash," revision ",home.layout.rev)
 		get_tree().quit(1)
 		return
