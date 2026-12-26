@@ -70,7 +70,7 @@ func catalog():
 		surfaces += mesh.get_surface_count()
 	var in_town := 0
 	for key in Collection.cache:
-		if Collection.source[key]!="moving": in_town += 1
+		if Collection.source[key] not in ["moving","homestead"]: in_town += 1
 	check(in_town==expected.size(),"no orphan village models")
 	check(groups.size()==12,"all asset groups")
 	print("Model groups ",groups)

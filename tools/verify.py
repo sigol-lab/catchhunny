@@ -149,6 +149,7 @@ SUITE = {
     "mainstreet": ("--solo","--inspect-art"),
     "field_review": ("--inspect-art",),
     "household": ("--inspect-art",),
+    "homestead": ("--inspect-art",),
     "coast_drive": (),
     "highlands": (),
     "rural_drive": (),

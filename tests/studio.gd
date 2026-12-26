@@ -59,7 +59,10 @@ func start():
 	illuminant("cedfff",.073,-23.,74.,false)
 	illuminant("ffdaab",.183,-38.,145.,false)
 	var selected := OS.get_cmdline_user_args()
-	var book = JSON.parse_string(FileAccess.get_file_as_string("res://assets/moving/catalog.json" if "moving" in selected else INDEX))
+	var index := INDEX
+	for pack in ["moving","homestead"]:
+		if pack in selected: index = "res://assets/"+pack+"/catalog.json"
+	var book = JSON.parse_string(FileAccess.get_file_as_string(index))
 	var amount := 0
 	for record in book.models:
 		if selected.size() and record.group not in selected and record.key not in selected: continue

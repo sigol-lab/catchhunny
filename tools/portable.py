@@ -22,7 +22,8 @@ def build(godot: Path, out: Path, cache: Path):
     for ext in ("*.gd", "*.gdshader"):
         files += [p.relative_to(root).as_posix() for p in sorted((root / "jobs").glob(ext))]
     verify(root)
-    files += ["assets/village/catalog.json", "assets/moving/moving.glb", "assets/moving/catalog.json"]
+    files += ["assets/village/catalog.json", "assets/moving/moving.glb", "assets/moving/catalog.json",
+              "assets/homestead/homestead.glb", "assets/homestead/catalog.json"]
     files.extend(f"assets/village/{name}.glb" for name in GROUPS)
     for folder in ("home", "net"):
         files += [p.relative_to(root).as_posix() for p in sorted((root / folder).glob("*.gd"))]

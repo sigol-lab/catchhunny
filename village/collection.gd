@@ -62,7 +62,7 @@ static func view(doc: Dictionary,bytes: PackedByteArray,id: int) -> PackedByteAr
 static func read_group(category: String) -> bool:
 	if seen.has(category): return seen[category]
 	seen[category] = false
-	var root := "res://assets/moving/" if category=="moving" else ROOT
+	var root := ("res://assets/"+category+"/") if category in ["moving","homestead"] else ROOT
 	var f := FileAccess.open(root+category+".glb",FileAccess.READ)
 	if not f or f.get_32()!=0x46546c67 or f.get_32()!=2 or f.get_32()!=f.get_length():
 		return false

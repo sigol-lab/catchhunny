@@ -113,7 +113,7 @@ def editable(obj, parent, slot, material):
     attr.data.foreach_set('color',col.ravel())
     variants = me.attributes.new(name='surface',type='INT',domain='POINT')
     variants.data.foreach_set('value',np.array([int(k[0]) for k in obj.uv],dtype=np.int32))
-    if obj.group=="moving":
+    if obj.group in ("moving","homestead"):
         tint = me.attributes.new(name="paint_mask",type="INT",domain="POINT")
         tint.data.foreach_set("value",np.array([2 if v<-.104 else int(v<-.08) for _,v in obj.uv],dtype=np.int32))
     tiers = me.attributes.new(name='tier',type='INT',domain='FACE')
@@ -133,8 +133,9 @@ def main():
     opts.add_argument('--ao',type=int,default=12)
     opts.add_argument('--out',type=Path,default=ROOT/'assets'/'village')
     args = opts.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
-    if args.only==["moving"] and args.out.resolve()==(ROOT/"assets"/"village").resolve():
-        args.out = ROOT/"assets"/"moving"
+    standalone = args.only in (["moving"],["homestead"])
+    if standalone and args.out.resolve()==(ROOT/"assets"/"village").resolve():
+        args.out = ROOT/"assets"/args.only[0]
     args.out.mkdir(parents=True,exist_ok=True)
     if args.blend:
         if not bpy.app.background:
@@ -155,6 +156,7 @@ def main():
             parent = bpy.data.collections.new(cat)
             bpy.context.scene.collection.children.link(parent)
         gap = 12 if cat in ('houses','trees','public','lanes','shore','commons','avenue','fair') else 5.
+        if cat=='homestead': gap = 10.
         for k,model in enumerate(__import__(cat).models()):
             assert model.group==cat and model.key not in names,model.key
             names.add(model.key)
@@ -166,10 +168,11 @@ def main():
             rows.append(row)
             if args.blend:
                 base = row["extent"][1]*.5 if cat=="moving" else 0
+                if cat=="homestead": base = -min(p[1] for p in model.xyz)
                 editable(model,parent,(gap*(k%8),y-gap*(k//8),base),mat)
         lib.finish(args.out/(cat+'.glb'))
         y -= gap*ceil(len(lib.entries)/8)+8.
-    if not args.only or args.only==["moving"]:
+    if not args.only or standalone:
         manifest = {'format':1,'count':len(rows),'models':rows}
         (args.out/'catalog.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n',
                                              encoding='utf8',newline='\n')
@@ -179,6 +182,10 @@ def main():
                 view = area.spaces.active
                 view.shading.color_type = 'VERTEX'
                 view.shading.light = 'STUDIO'
+                if args.only==["homestead"]:
+                    view.region_3d.view_distance = 58.
+                    view.region_3d.view_location = (35,-16,1.6)
+                    continue
                 view.region_3d.view_distance = 31. if args.only==["moving"] else 38.
                 view.region_3d.view_location = (17,-5,.7) if args.only==["moving"] else (25,-8,1.6)
                 view.clip_end = 2000.

@@ -125,6 +125,7 @@ def verify(root):
     path = root/'assets'
     rows = verify_pack(path/'village',GROUPS,201)
     rows.extend(verify_pack(path/'moving',('moving',),23))
+    rows.extend(verify_pack(path/'homestead',('homestead',),26))
     for key in ('key','shape','label'):
         ensure(len({r[key] for r in rows})==len(rows),path,'duplicate '+key)
 

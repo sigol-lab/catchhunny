@@ -20,6 +20,12 @@ var lamps := {}
 var welcome: Node3D
 var rafters: Node3D
 var barn_roof: Node3D
+var attic: Node3D
+var ceiling_supported := false
+# Local bounds above the eaves. They never participate in physics.
+const COTTAGE := AABB(Vector3(-11.69,2.451,-9.04),Vector3(8.29,2.69,7.59))
+const WORKSHOP := AABB(Vector3(-3.47,2.27,-9.17),Vector3(7.98,2.308,7.93))
+const BAY := AABB(Vector3(4.306,3.03,-9.346),Vector3(7.583,1.329,9.84))
 var labels := []
 var night := false
 var decorating := false
@@ -51,42 +57,18 @@ func setup(g) -> void:
 			g.field_art.pave(g.box(self,Vector3(5.535+1.688*i,0.054,-7.98+1.74*j),Vector3(1.669,0.018,1.727),"adb7b2",0),g.field_art.SLAB,"98a59f")
 	for i in 8:
 		g.box(self,Vector3(-7.25+0.99*i,0.055,-1.82),Vector3(0.97,0.023,0.63),WOOD)
-	for i in 17:
-		g.box(self,Vector3(7.98,0.034,-1.0+i*0.63),Vector3(5.46,0.012,0.041),"c29268",0)
 	if g.field_art.enabled: g.field_art.skyline(self,27.5,25.,false,false)
-	# Timber carport. The solid beams and roof lift out of view indoors.
 	rafters = g.group(self)
+	barn_roof = g.group(self)
+	attic = g.group(self)
+	welcome = g.group(self,Vector3(-2.34,0,6.23))
 	for x in [4.83,11.28]:
 		for z in [-8.75,-0.3]:
-			g.box(self,Vector3(x,1.68,z),Vector3(0.21,3.36,0.21),WOOD)
 			g.solid(base,Vector3(x,1.68,z),Vector3(0.23,3.36,0.23))
-		g.box(rafters,Vector3(x,3.32,-4.5),Vector3(0.28,0.23,8.95),WOOD)
-		g.box(rafters,Vector3(8.04,3.36,-8.8 if x<6 else -0.3),Vector3(7.45,0.29,0.27),WOOD)
-	for i in 16:
-		g.box(rafters,Vector3(4.57+0.462*i,3.61,-4.46),Vector3(0.485,0.21,9.5),"437171" if i%2 else "376862",0.088)
-	barn_roof = g.group(self)
-	for side in [-1,1]:
-		var tilt: float = -side*0.375
-		g.box(barn_roof,Vector3(0.52,3.19,-5.41+side*1.801),Vector3(8.44,0.226,4.1),"a14e3f").rotation.x = -tilt
-		for i in 13:
-			g.box(barn_roof,Vector3(-3.45+0.66*i,3.27,-5.41+side*1.812),Vector3(0.12,0.163,4.13),"ce6b4c").rotation.x = -tilt
-		g.box(barn_roof,Vector3(0.52,2.41,-5.41+side*3.69),Vector3(8.57,0.31,0.2),MILK)
-	g.box(barn_roof,Vector3(0.52,3.998,-5.41),Vector3(8.66,0.286,0.34),WOOD)
-	for x in [-3.31,4.34]:
-		g.box(barn_roof,Vector3(x,1.31,-2.38),Vector3(0.21,2.62,0.23),WOOD)
-	g.box(barn_roof,Vector3(0.51,2.94,-1.61),Vector3(3.72,0.93,0.213),"297b76",0.09)
-	make_sign(barn_roof,Vector3(0.51,2.98,-1.49),"심부름센터",0.011)
-	make_sign(rafters,Vector3(8.03,3.35,-0.08),"차 고",0.008)
-	welcome = g.group(self,Vector3(-2.34,0,6.23))
-	for s in [-1,1]:
-		g.box(welcome,Vector3(s*1.24,0.85,0),Vector3(0.156,1.7,0.16),WOOD)
-	g.box(welcome,Vector3(0,1.47,0),Vector3(3.06,0.88,0.211),"d6814c",0.063)
-	make_sign(welcome,Vector3(0,1.51,0.126),"Catch hunny",0.0081)
-	for i in 11:
-		var x := -3.29+i*0.76
-		var y := 2.38-0.24*sin(i*PI/10)
-		g.box(barn_roof,Vector3(x,y,-1.83),Vector3(0.81,0.038,0.04),WOOD).rotation.z = -0.1*cos(i*PI/10)
-		g.ball(barn_roof,Vector3(x,y-0.16,-1.83),Vector3(0.19,0.24,0.19),["ffe484","fffac8","ea8653"][i%3])
+	if g.field_art.enabled:
+		build_roofs(g)
+	else:
+		simple_roofs(g)
 	g.batch_props(self)
 	g.batch_props(rafters)
 	g.batch_props(barn_roof)
@@ -99,6 +81,50 @@ func setup(g) -> void:
 		lamp.omni_range = 6.45 if pos.z>0. else 8.2
 		light_cache.append(lamp)
 	enable(false)
+
+func build_roofs(g):
+	var art = g.field_art
+	art.stamp(rafters,"homestead","plot_canopy",art.pose(Vector3(8.055,3.36,-4.525)),116.)
+	for x in [4.83,11.28]:
+		for z in [-8.75,-0.3]:
+			art.stamp(self,"homestead","plot_bolster",art.pose(Vector3(x,0.,z)),112.)
+	art.stamp(barn_roof,"homestead","plot_gambrel",art.pose(Vector3(.51,2.499,-5.401)),117.)
+	art.stamp(attic,"homestead","plot_attic",art.pose(Vector3(-7.57,2.526,-5.4)),118.)
+	art.stamp(welcome,"homestead","plot_bee",Transform3D.IDENTITY,98.)
+	make_sign(barn_roof,Vector3(.51,2.933,-1.429),"심부름센터",.011)
+	make_sign(rafters,Vector3(8.055,3.291,.399),"차 고",.008)
+	make_sign(welcome,Vector3(0,1.5,.129),"Catch hunny",.0081)
+
+func simple_roofs(g):
+	# Timber carport. The solid beams and roof lift out of view indoors.
+	for x in [4.83,11.28]:
+		for z in [-8.75,-0.3]:
+			g.box(self,Vector3(x,1.68,z),Vector3(0.21,3.36,0.21),WOOD)
+		g.box(rafters,Vector3(x,3.32,-4.5),Vector3(0.28,0.23,8.95),WOOD)
+		g.box(rafters,Vector3(8.04,3.36,-8.8 if x<6 else -0.3),Vector3(7.45,0.29,0.27),WOOD)
+	for i in 16:
+		g.box(rafters,Vector3(4.57+0.462*i,3.61,-4.46),Vector3(0.485,0.21,9.5),"437171" if i%2 else "376862",0.088)
+	for side in [-1,1]:
+		var tilt: float = -side*0.375
+		g.box(barn_roof,Vector3(0.52,3.19,-5.41+side*1.801),Vector3(8.44,0.226,4.1),"a14e3f").rotation.x = -tilt
+		for i in 13:
+			g.box(barn_roof,Vector3(-3.45+0.66*i,3.27,-5.41+side*1.812),Vector3(0.12,0.163,4.13),"ce6b4c").rotation.x = -tilt
+		g.box(barn_roof,Vector3(0.52,2.41,-5.41+side*3.69),Vector3(8.57,0.31,0.2),MILK)
+	g.box(barn_roof,Vector3(0.52,3.998,-5.41),Vector3(8.66,0.286,0.34),WOOD)
+	for x in [-3.31,4.34]:
+		g.box(barn_roof,Vector3(x,1.31,-2.38),Vector3(0.21,2.62,0.23),WOOD)
+	g.box(barn_roof,Vector3(0.51,2.94,-1.61),Vector3(3.72,0.93,0.213),"297b76",0.09)
+	make_sign(barn_roof,Vector3(0.51,2.98,-1.49),"심부름센터",0.011)
+	make_sign(rafters,Vector3(8.03,3.35,-0.08),"차 고",0.008)
+	for s in [-1,1]:
+		g.box(welcome,Vector3(s*1.24,0.85,0),Vector3(0.156,1.7,0.16),WOOD)
+	g.box(welcome,Vector3(0,1.47,0),Vector3(3.06,0.88,0.211),"d6814c",0.063)
+	make_sign(welcome,Vector3(0,1.51,0.126),"Catch hunny",0.0081)
+	for i in 11:
+		var x := -3.29+i*0.76
+		var y := 2.38-0.24*sin(i*PI/10)
+		g.box(barn_roof,Vector3(x,y,-1.83),Vector3(0.81,0.038,0.04),WOOD).rotation.z = -0.1*cos(i*PI/10)
+		g.ball(barn_roof,Vector3(x,y-0.16,-1.83),Vector3(0.19,0.24,0.19),["ffe484","fffac8","ea8653"][i%3])
 
 func build_edge(next: int) -> void:
 	if next==wings:
@@ -130,7 +156,7 @@ func build_edge(next: int) -> void:
 			game.box(fence,Vector3(x,0.51,at),Vector3(0.17,1.03,0.17),MILK)
 			if k%4==1:
 				game.tree(Vector3(x+(1.9+(k%3)*0.69)*s,0,at),fence)
-				game.field_art.stamp(fence,"garden","hydrangea" if k%8 else "azalea",game.field_art.pose(Vector3(x-0.55*s,0.01,at+0.6),PI*.5),97.)
+				game.field_art.stamp(fence,"garden","hydrangea" if k%8==1 else "azalea",game.field_art.pose(Vector3(x-0.55*s,0.01,at+0.6),PI*.5),97.)
 		for k in range(0,int(area.size.x)+1,2):
 			var at := area.position.x+k
 			game.box(fence,Vector3(at,0.52,z),Vector3(0.179,1.06,0.179),MILK)
@@ -141,12 +167,12 @@ func build_edge(next: int) -> void:
 		for i in 8:
 			for j in 3:
 				var tile := Vector3(-10.5+i*2.9,0.03,-10.95-j*1.92)
-				game.box(foundation,tile,Vector3(2.885,0.037,1.905),"c79f79" if (i+j)%2 else "c49e77",0)
+				game.field_art.pave(game.box(foundation,tile,Vector3(2.885,0.037,1.905),"c79f79",0),game.field_art.BRICK,"b38962" if (i+j)%2 else "bd9673")
 	if wings & L.EAST:
 		for i in 4:
 			for j in 5:
 				var tile := Vector3(12.98+i*1.92,0.028,-8.91+j*1.94)
-				game.box(foundation,tile,Vector3(1.9,0.036,1.92),"a7afab" if (i+j)%2 else "a2aba8",0)
+				game.field_art.pave(game.box(foundation,tile,Vector3(1.9,0.036,1.92),"a7afab",0),game.field_art.SLAB,"9ca8a5" if (i+j)%2 else "97a3a1")
 		for i in [12.44,19.03]:
 			game.box(foundation,Vector3(i,0.052,-4.9),Vector3(0.13,0.01,8.9),MILK,0)
 	game.batch_props(fence)
@@ -198,6 +224,7 @@ func mood(evening: bool) -> void:
 		source.visible = evening
 
 func sightline(pos: Vector3) -> void:
+	attic.visible = ceiling_supported and not decorating and (pos.x< -12.23 or pos.x> -2.84 or pos.z> -1.24 or pos.z< -9.14)
 	rafters.visible = not decorating and (pos.x<2.25 or pos.z>1.98)
 	barn_roof.visible = not decorating and (pos.x< -5.31 or pos.x>6.25 or pos.z>0.72) and pos.z> -9.0
 	welcome.visible = not decorating and pos.z>7.1
@@ -213,6 +240,13 @@ func see_inside(camera: Camera3D, people: Array) -> void:
 	for p in people:
 		if p.position.distance_to(camera.position)>13.6:
 			continue
+		# A second player can be in the garden while the first is inside.
+		# Cut away just the roofs that cross an actual sight line.
+		var eye := camera.position
+		var head: Vector3 = p.position+Vector3.UP*1.59
+		if attic.visible and COTTAGE.intersects_segment(eye,head)!=null: attic.hide()
+		if barn_roof.visible and WORKSHOP.intersects_segment(eye,head)!=null: barn_roof.hide()
+		if rafters.visible and BAY.intersects_segment(eye,head)!=null: rafters.hide()
 		for height in [0.61,1.54]:
 			var goal: Vector3 = p.position+Vector3.UP*height
 			var ray := PhysicsRayQueryParameters3D.create(camera.position,goal,1)
@@ -322,6 +356,25 @@ func show_photo(source: Image):
 	for picture in pictures.values():
 		hang(picture)
 
+# Keep the original floor fully editable. The cap belongs to four
+# supported corners, not to item IDs or the initial version of the save.
+func supports_attic() -> bool:
+	var support := 0
+	for uid in rows:
+		var entry: Array = rows[uid]
+		if entry[L.KIND]<20 or entry[L.KIND]>23: continue
+		var piece: Node3D = pieces[uid]
+		var inverse := piece.transform.affine_inverse()
+		var radius := L.extent(entry[L.KIND]).x*.5+.16
+		for x in 2:
+			for z in 2:
+				var corner := Vector3(-11.5+8.*x,0.,-8.5+6.2*z)
+				var rel := inverse*corner
+				if absf(rel.z)<.185 and absf(rel.x)<radius:
+					support |= 1<<(x+2*z)
+		if support==15: return true
+	return false
+
 func apply(plot: Dictionary) -> void:
 	build_edge(plot.wings)
 	if visible:
@@ -347,6 +400,8 @@ func apply(plot: Dictionary) -> void:
 					continue
 			remove_piece(uid)
 		put(r,plot)
+	ceiling_supported = game.field_art.enabled and supports_attic()
+	attic.visible = ceiling_supported and not decorating
 	game.calendar.needs_render = true
 	mood(visible and (night or game.calendar.darkness()>0.18))
 

@@ -8,21 +8,27 @@ const SHOTS := {
 	"front":[0,Vector3(-4.,2.98,8.15),Vector3(.29,1.18,.28),46.],
 	"bakery":[0,Vector3(-1.17,2.83,-16.16),Vector3(9.4,2.08,-21.83),46.],
 	"lane":[0,Vector3(-3.53,3.19,-11.51),Vector3(.65,1.93,-23.73),52.],
-	"loft":[0,Vector3(1.14,3.75,6.23),Vector3(-9.67,1.94,-.63),50.],
+	"loft":[0,Vector3(-1.08,3.23,5.27),Vector3(-9.67,1.94,-.63),50.],
 	"porch":[16,Vector3(1.77,3.77,12.4),Vector3(10.,1.7,7.67),52.],
 	"shops":[17,Vector3(1.38,3.13,-9.351),Vector3(11.25,2.31,-18.87),49.],
-	"orchard":[31,Vector3(13.48,2.37,16.85),Vector3(20.96,2.28,10.64),51.],
+	"orchard":[31,Vector3(15.137,2.2,15.99),Vector3(20.96,2.28,10.64),51.],
 	"harbor":[24,Vector3(3.39,4.73,-32.18),Vector3(-6.,1.28,-41.28),48.],
-	"station":[26,Vector3(2.3,3.61,-49.23),Vector3(14.1,1.71,-54.),52.],
+	"station":[26,Vector3(4.16,2.847,-50.18),Vector3(13.21,2.422,-54.48),45.],
 	"safety":[40,Vector3(8.,4.71,21.7),Vector3(.3,1.8,3.),49.],
 	"street":[44,Vector3(-1.51,4.42,49.6),Vector3(1.8,1.63,20.38),49.],
 	"unlit":[45,Vector3(-2.4,3.416,63.62),Vector3(-7.11,4.27,53.31),55.],
 	"lit":[45,Vector3(-2.4,3.416,63.62),Vector3(-7.11,4.27,53.31),55.],
 	"nightshift":[45,Vector3(-1.27,4.89,32.6),Vector3(-13.4,2.3,13.21),53.],
 	"crossing":[3,Vector3(-1.14,4.67,-10.91),Vector3(.02,1.18,-28.04),59.],
-	"wheel":[11,Vector3(-2.31,3.43,-18.78),Vector3(-10.33,1.94,-12.86),50.],
+	"wheel":[11,Vector3(-2.89,3.37,-17.31),Vector3(-10.2,2.132,-12.33),47.],
+	"villa":[6,Vector3(-10.25,2.673,6.71),Vector3(-7.09,2.15,-2.711),43.],
+	"shopfront":[6,Vector3(2.87,2.498,5.067),Vector3(.43,1.663,-2.348),47.],
+	"carport":[6,Vector3(10.71,2.973,8.36),Vector3(7.419,1.942,-3.512),46.],
+	"yard_dusk":[6,Vector3(-5.726,4.57,10.481),Vector3(.081,1.916,-1.088),50.],
+	"garden":[6,Vector3(-6.228,1.861,8.417),Vector3(-9.386,.885,3.714),42.],
+	"parlor":[6,Vector3(-5.03,1.972,-3.957),Vector3(-9.421,1.106,-5.972),49.],
 	"yard":[6,Vector3(7.14,6.78,13.71),Vector3(.35,1.47,-3.85),54.],
-	"inn":[9,Vector3(-1.91,4.23,11.64),Vector3(3.,1.42,-7.),53.],
+	"inn":[9,Vector3(-2.51,5.577,15.49),Vector3(2.04,.624,-2.845),48.],
 	"breaker":[7,Vector3(4.,4.72,10.43),Vector3(-.31,1.73,-6.41),53.],
 	"bank":[26,Vector3(-5.786,1.79,37.04),Vector3(-1.,.19,32.24),49.],
 	"mowing":[30,Vector3(6.42,1.41,41.21),Vector3(1.,.19,36.24),47.],
@@ -91,7 +97,7 @@ func start():
 			if args.size()>1 and not id in args: continue
 			var row: Array = SHOTS[id]
 			scene(row[0])
-			g.calendar.restore(1878. if id in ["nightshift","unlit","lit"] else 30.)
+			g.calendar.restore(1878. if id in ["nightshift","unlit","lit","yard_dusk"] else 30.)
 			g.calendar.light(g)
 			g.animate(.1)
 			g.ui.hide()
@@ -105,6 +111,14 @@ func start():
 				check(lamp.visible==(id=="lit") and (lamp.light_energy>0.)==lamp.visible,"near lamp "+id)
 			g.cam.fov = row[3]
 			g.cam.look_at_from_position(row[1],row[2])
+			if row[0]==6:
+				var home = g.home.space
+				home.mood(id=="yard_dusk")
+				if id in ["shopfront","yard_dusk"]:
+					for pn in 2:
+						g.players[pn].position = Vector3(-1.06+2.*pn,.079,-.46) if id=="shopfront" else Vector3(1.03+2.0*pn,.073,2.14)
+						g.players[pn].reset_physics_interpolation()
+				home.sightline(Vector3(-7.,.08,-4.8) if id=="parlor" else row[1])
 			await capture(id)
 			bodies.clear()
 			models = 0

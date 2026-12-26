@@ -29,6 +29,14 @@ void vertex() {
 }
 float weathered(vec2 p) { return texture(grain,p).r-.5; }
 
+// Exact coverage of a thin pair of tile joints inside this pixel. Sampling
+// the joint at a single point makes it break into dots on a sloped view.
+float joint(vec2 delta, vec2 half_pixel, float radius) {
+	vec2 span = min(delta+half_pixel,vec2(radius))-max(delta-half_pixel,vec2(-radius));
+	vec2 c = clamp(span/(half_pixel*2.),vec2(0.),vec2(1.));
+	return c.x+c.y-c.x*c.y;
+}
+
 void fragment() {
 	vec2 p = point.xz;
 	float mottled = weathered(p*.068);
@@ -44,9 +52,10 @@ void fragment() {
 		if (soil==0) { uv.x += mod(floor(uv.y),2.)*.5; }
 		vec2 dist = min(fract(uv),1.-fract(uv))*size;
 		float fade = 1.-smoothstep(.016,.143,max(fwidth(p.x),fwidth(p.y)));
-		float seam = min(dist.x,dist.y)+.004*speckle;
-		float grout = (1.-smoothstep(.002,.009,seam))*fade;
-		float bevel = smoothstep(.004,.011,seam)*(1.-smoothstep(.012,.022,seam))*fade;
+		vec2 spread = max(vec2(.0036),fwidth(p)*.54);
+		vec2 offset = abs(dist+vec2(.0021*speckle));
+		float grout = joint(offset,spread,.0055)*fade;
+		float bevel = (joint(offset,spread,.017)-joint(offset,spread,.008))*fade;
 		float variance = fract(52.982*fract(dot(floor(uv),vec2(.06711056,.00583715))))-.5;
 		tint *= 1.+variance*fade*(soil==0?.129:.066)-grout*.287+bevel*.083;
 		tint *= 1.+grit*.155+mottled*.197+speckle*.063;

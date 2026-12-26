@@ -1,0 +1,396 @@
+{
+  "format": 1,
+  "count": 26,
+  "models": [
+    {
+      "key": "plot_clapboard",
+      "label": "가로 널판 벽",
+      "group": "homestead",
+      "vertices": 1776,
+      "triangles": 2584,
+      "mid": 1144,
+      "far": 264,
+      "extent": [
+        1.995,
+        2.4165,
+        0.222
+      ],
+      "shape": "e03ba9e8ab4f116cd58a565f41bb1ca45a862ed3c1d2863e65a35d7671cc527d"
+    },
+    {
+      "key": "plot_sash",
+      "label": "줄창과 덧창",
+      "group": "homestead",
+      "vertices": 2544,
+      "triangles": 4440,
+      "mid": 2200,
+      "far": 792,
+      "extent": [
+        1.995,
+        2.4165,
+        0.37
+      ],
+      "shape": "e2f8a042b6b1667032bcbbe62e4ebc0d083e38fc8f8d61300d9b0959e97ecc38"
+    },
+    {
+      "key": "plot_portal",
+      "label": "꿀벌 문틀",
+      "group": "homestead",
+      "vertices": 1140,
+      "triangles": 1880,
+      "mid": 1048,
+      "far": 176,
+      "extent": [
+        2.0,
+        2.4165,
+        0.2493
+      ],
+      "shape": "4472164522027e7292ba55d1f487fc11a7c43d83d3546e5c3a570a99d4a409f9"
+    },
+    {
+      "key": "plot_divider",
+      "label": "반 칸 쪽벽",
+      "group": "homestead",
+      "vertices": 1776,
+      "triangles": 2584,
+      "mid": 1144,
+      "far": 264,
+      "extent": [
+        0.995,
+        2.4165,
+        0.222
+      ],
+      "shape": "ca5778606d651968451e5d7a84dfddb6681a9024ce65d3aa888042ebd522f8b2"
+    },
+    {
+      "key": "plot_plaid",
+      "label": "수술 체크 러그",
+      "group": "homestead",
+      "vertices": 2472,
+      "triangles": 3252,
+      "mid": 524,
+      "far": 44,
+      "extent": [
+        2.6498,
+        0.0261,
+        1.85
+      ],
+      "shape": "81b79e4d7117417e6bec46087536a855066e373878c54b0c7aa0e378d09a9b66"
+    },
+    {
+      "key": "plot_parquet",
+      "label": "참나무 쪽매마루",
+      "group": "homestead",
+      "vertices": 1656,
+      "triangles": 3036,
+      "mid": 3036,
+      "far": 2860,
+      "extent": [
+        1.994,
+        0.03,
+        1.994
+      ],
+      "shape": "ab290887e534d7d36247a24de3f628330288c520c76a3b7cee197e23b7a086f3"
+    },
+    {
+      "key": "plot_pavers",
+      "label": "엇갈린 점토벽돌",
+      "group": "homestead",
+      "vertices": 888,
+      "triangles": 1628,
+      "mid": 1628,
+      "far": 1628,
+      "extent": [
+        1.996,
+        0.0305,
+        1.996
+      ],
+      "shape": "3cbc898b282764acdfb3a41b3c233526c56f1e2bc96e3205b7b4fb925c4cead5"
+    },
+    {
+      "key": "plot_porcelain",
+      "label": "정비소 타일",
+      "group": "homestead",
+      "vertices": 624,
+      "triangles": 856,
+      "mid": 748,
+      "far": 748,
+      "extent": [
+        1.993,
+        0.031,
+        1.993
+      ],
+      "shape": "6bab925407ea4d9038e5621004a7bd98db90de041a9173582531aacd938eee10"
+    },
+    {
+      "key": "plot_joinery",
+      "label": "목수 작업대",
+      "group": "homestead",
+      "vertices": 2012,
+      "triangles": 3240,
+      "mid": 2972,
+      "far": 748,
+      "extent": [
+        2.464,
+        1.909,
+        0.8975
+      ],
+      "shape": "cbed20d25e94cf82fe924210d56b47f4d2779e588ffee9379ba76f2b08116052"
+    },
+    {
+      "key": "plot_tyres",
+      "label": "타이어 거치대",
+      "group": "homestead",
+      "vertices": 8880,
+      "triangles": 10488,
+      "mid": 8952,
+      "far": 2152,
+      "extent": [
+        1.89,
+        1.88,
+        0.8155
+      ],
+      "shape": "237ff1b14281e657d06f29d6747f05cb930d1b4d0f0d4823ad64ec7c88f25862"
+    },
+    {
+      "key": "plot_compressor",
+      "label": "이동식 압축기",
+      "group": "homestead",
+      "vertices": 2620,
+      "triangles": 3660,
+      "mid": 3264,
+      "far": 1308,
+      "extent": [
+        1.3336,
+        1.088,
+        0.67
+      ],
+      "shape": "24252bfd8b7b6ca0559682f562e77ad3b262b8468aad693d762d6527a325882f"
+    },
+    {
+      "key": "plot_toolchest",
+      "label": "공구 캐비닛",
+      "group": "homestead",
+      "vertices": 2064,
+      "triangles": 2860,
+      "mid": 2224,
+      "far": 584,
+      "extent": [
+        1.509,
+        1.2485,
+        0.7635
+      ],
+      "shape": "3418668ef9cd6705880a96a5d256db56814098a9a74e13eb890f0f1c9bf01105"
+    },
+    {
+      "key": "plot_photostand",
+      "label": "기념사진 이젤",
+      "group": "homestead",
+      "vertices": 834,
+      "triangles": 1368,
+      "mid": 920,
+      "far": 308,
+      "extent": [
+        1.887,
+        2.0235,
+        0.467
+      ],
+      "shape": "3b8a48cab954740d41b07f2e8cccb8a65ee9cd027254ef67915a1d8da62a0194"
+    },
+    {
+      "key": "plot_hoist",
+      "label": "두 기둥 정비 리프트",
+      "group": "homestead",
+      "vertices": 1080,
+      "triangles": 1488,
+      "mid": 872,
+      "far": 308,
+      "extent": [
+        4.379,
+        3.1425,
+        0.933
+      ],
+      "shape": "a64b78eb4f2e9ab59c0af6f26d2a0239af116664ddb6521c0ba27546330325ff"
+    },
+    {
+      "key": "plot_hose",
+      "label": "고압 호스 릴",
+      "group": "homestead",
+      "vertices": 2330,
+      "triangles": 4208,
+      "mid": 4208,
+      "far": 1004,
+      "extent": [
+        1.088,
+        1.544,
+        0.744
+      ],
+      "shape": "c63d00544a6fe22ce5b87df0776dcbba2cf3497f53d2758fcedfc74e465d8476"
+    },
+    {
+      "key": "plot_pasture",
+      "label": "농장 목책",
+      "group": "homestead",
+      "vertices": 624,
+      "triangles": 920,
+      "mid": 440,
+      "far": 264,
+      "extent": [
+        1.997,
+        0.9395,
+        0.18
+      ],
+      "shape": "3b70aa7625cf81a0454a89a8fd9ed13ab63cf263aabd343db9f0433fa37acc9c"
+    },
+    {
+      "key": "plot_lantern",
+      "label": "육각 정원등",
+      "group": "homestead",
+      "vertices": 856,
+      "triangles": 1128,
+      "mid": 1128,
+      "far": 456,
+      "extent": [
+        0.54,
+        2.579,
+        0.4677
+      ],
+      "shape": "f1861d8555dc54aad28ec17620358ed673e824028c2205b2ba07e4ef0d39a8cf"
+    },
+    {
+      "key": "plot_tulips",
+      "label": "튤립 화분",
+      "group": "homestead",
+      "vertices": 2424,
+      "triangles": 4148,
+      "mid": 2852,
+      "far": 944,
+      "extent": [
+        1.398,
+        0.743,
+        0.559
+      ],
+      "shape": "f97d44231f24c0d570902b0f006ac62e557fdf569dd45cf6fe5d4c096f0abfc2"
+    },
+    {
+      "key": "plot_settee",
+      "label": "주철 정원 벤치",
+      "group": "homestead",
+      "vertices": 892,
+      "triangles": 1436,
+      "mid": 1076,
+      "far": 620,
+      "extent": [
+        2.11,
+        1.0516,
+        0.8506
+      ],
+      "shape": "e91a510b183707fea22496bd4dbfce6eef5533ce3a357e5d547c5f44cc57c45e"
+    },
+    {
+      "key": "plot_topiary",
+      "label": "둥근 정원수",
+      "group": "homestead",
+      "vertices": 2360,
+      "triangles": 4072,
+      "mid": 2884,
+      "far": 2124,
+      "extent": [
+        2.6236,
+        3.512,
+        2.6076
+      ],
+      "shape": "dbf4dc9b991bccee883d6198b00179a99d13fc2d7f07a791e31d303563ffe5e0"
+    },
+    {
+      "key": "plot_postbox",
+      "label": "빨간 깃발 우편함",
+      "group": "homestead",
+      "vertices": 710,
+      "triangles": 1232,
+      "mid": 1144,
+      "far": 364,
+      "extent": [
+        0.539,
+        1.455,
+        0.6851
+      ],
+      "shape": "f38497e0b97b8a3fdd95c9bf088f500dd64a101b5e9ca7aed8385160e399b9f8"
+    },
+    {
+      "key": "plot_attic",
+      "label": "물빛 다락 지붕",
+      "group": "homestead",
+      "vertices": 11250,
+      "triangles": 19642,
+      "mid": 19642,
+      "far": 3310,
+      "extent": [
+        8.2009,
+        2.7217,
+        7.625
+      ],
+      "shape": "8d116603083a0dfaf4577534706d6a5a6cd0577fc73dd5ca97152bfd254f3498"
+    },
+    {
+      "key": "plot_gambrel",
+      "label": "전구 달린 심부름센터",
+      "group": "homestead",
+      "vertices": 5044,
+      "triangles": 8278,
+      "mid": 8038,
+      "far": 1242,
+      "extent": [
+        7.997,
+        4.5093,
+        7.7478
+      ],
+      "shape": "c3e95498814037c3f013450232b6b4393cde86c92543468707bd7eff76c78bd5"
+    },
+    {
+      "key": "plot_canopy",
+      "label": "차고 금속 차양",
+      "group": "homestead",
+      "vertices": 1344,
+      "triangles": 2408,
+      "mid": 2288,
+      "far": 1496,
+      "extent": [
+        7.46,
+        1.3907,
+        9.656
+      ],
+      "shape": "a37755d54ce684b18ba81efd2a560c9897d4bab302529b47d1ac02d0ebb4334e"
+    },
+    {
+      "key": "plot_bolster",
+      "label": "차고 보호 기둥",
+      "group": "homestead",
+      "vertices": 576,
+      "triangles": 944,
+      "mid": 264,
+      "far": 176,
+      "extent": [
+        0.228,
+        3.36,
+        0.242
+      ],
+      "shape": "ae423fb2e9e7e5dfd130912a6426e1c0c592080d8463b5c3d3f93c0bbd5cdd55"
+    },
+    {
+      "key": "plot_bee",
+      "label": "꿀벌 문패",
+      "group": "homestead",
+      "vertices": 1266,
+      "triangles": 2164,
+      "mid": 1836,
+      "far": 584,
+      "extent": [
+        3.256,
+        2.217,
+        0.5355
+      ],
+      "shape": "5759f740b08c80467bfd444cf3ab6ebd85bf911a85c9aa9c3decda1cbc5c4d52"
+    }
+  ]
+}

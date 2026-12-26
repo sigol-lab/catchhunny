@@ -17,6 +17,14 @@ const SKY := "9ed3d2"
 const SEA := "287e7d"
 const BRICK := "d96452"
 
+# IDs 20 through 40 are part of existing plot saves. Changing the mesh
+# must not alter their order, material ownership or reachable doorways.
+const FITTINGS := [
+	"clapboard","sash","portal","divider","plaid","parquet","pavers","porcelain",
+	"joinery","tyres","compressor","toolchest","photostand","hoist","hose",
+	"pasture","lantern","tulips","settee","topiary","postbox"
+]
+
 static func decorate(g,root: Node3D,k: int,dye: int) -> void:
 	var size := L.extent(k)
 	var skin: String = L.PIGMENT[dye]
@@ -45,6 +53,10 @@ static func decorate(g,root: Node3D,k: int,dye: int) -> void:
 			dye = 4
 		Catalog.model(g,body,k,skin if dye else "")
 		return
+	if g.field_art.enabled:
+		var key: String = "plot_"+FITTINGS[k-20]
+		if g.field_art.stamp(root,"homestead",key,Transform3D.IDENTITY,99.,true,false,"#"+skin if dye else ""):
+			return
 	if not dye:
 		skin = [PLANK,PLANK,PLANK,PLANK,BRICK,"cd985e","c08061","77979b",SEA,STEEL,BRICK,BRICK,
 			BARK,SEA,SEA,CREAM,"28554d",PLANK,PLANK,"70a24e",BRICK][k-20]
