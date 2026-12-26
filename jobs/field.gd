@@ -458,10 +458,27 @@ func settle_items(dt: float):
 		if state[j]==LOOSE and resting(j,dt,goods[j].position.y<=2.75,.32):
 			drop(-1,j)
 
+func underfoot(pn: int):
+	var step = game.footing[pn]
+	if game.guest_view:
+		var id: int = (step.display_tag&31)-1
+		if id<0 or id>=rigs.size() or bool(step.display_tag&32)!=(self==game.parked_town): return null
+		return rigs[id] if rigs[id].available else null
+	if game.seat[pn]: return null
+	var r = step.support_vehicle()
+	return r if r and r.site==self else null
+
 func payloads():
 	# Accumulate once per scene, including offset from the centreline.
 	for r in rigs:
 		if r.dynamics.load_kg>0.: r.dynamics.clear_payload()
+	# A worker on a roof, blade or rail is neither a seat nor a cargo slot.
+	# Count their mass before forwarding the supported vehicle's full load.
+	for pn in 2:
+		var floor_rig = underfoot(pn)
+		if floor_rig:
+			var pos: Vector3 = game.footing[pn].display_position if game.guest_view else actor(pn).position
+			floor_rig.dynamics.add_standing(floor_rig,pos,game.guest_view)
 	if state.has(CARGO) or state.has(HOOK):
 		for j in goods.size():
 			var k := owner_id[j]
@@ -660,7 +677,7 @@ func unpack(f: PackedFloat32Array):
 	# NPCs, timers, quest progress and the live render still update below.
 	var cached := false
 	var words := PackedFloat32Array()
-	if game.guest_view and not snap and not resting_packet.is_empty():
+	if game.guest_view and not snap and not resting_packet.is_empty() and not game.footing[0].display_tag and not game.footing[1].display_tag:
 		words = f.slice(FIRST,end)
 		cached = words==resting_packet
 	if not cached:
@@ -673,6 +690,7 @@ func unpack(f: PackedFloat32Array):
 	refresh()
 
 func parked_fleet_unchanged() -> bool:
+	if game.footing[0].display_tag or game.footing[1].display_tag: return false
 	if hand[0]>=0 or hand[1]>=0 or not tie_down.motion.is_empty() or state.has(HOOK): return false
 	for r in rigs:
 		if r.pilot>=0 or r.rider>=0 or r.pusher>=0 or r.helper>=0 or r.snare>=0 or r.speed!=0. or r.operating or r.dynamics.engaged(): return false

@@ -5,6 +5,7 @@ const V = preload("res://jobs/vehicle_art.gd")
 const Space = preload("res://jobs/space.gd")
 const Roll = preload("res://jobs/roll_frame.gd")
 const Flight = preload("res://jobs/road_flight.gd")
+const WORKER_KG := 70.
 const KG := [910.,1570.,2350.,2920.,6950.,9400.,3510.,485.,2830.,45.,36.,280.,960.,
 	6320.,2130.,5360.,6240.,8720.,7400.,2910.,3760.,8680.,6220.,4430.,6840.]
 enum { ROAD, FORKS, HOOK, BED, AIR, OVERTURNED, FLIGHT }
@@ -25,6 +26,7 @@ var heading := 0.
 var kick := Vector3.ZERO
 var lockout := 0.
 var load_kg := 0.
+var standing := 0
 var moment := Vector3.ZERO
 var compression := 0.
 var list := 0.
@@ -45,7 +47,7 @@ var strain := 0.
 var overload := 0.
 
 func mass(r) -> float:
-	return KG[r.kind]+load_kg+float(int(r.pilot>=0)+int(r.rider>=0))*70.
+	return KG[r.kind]+load_kg+float(int(r.pilot>=0)+int(r.rider>=0))*WORKER_KG
 
 func roof(r) -> float:
 	if r.kind in [V.SKATE,V.TROLLEY,V.MOWER]: return 1.06
@@ -281,6 +283,7 @@ func prime(r):
 	r.shell.position.y = -compression
 	r.shell.rotation.z = list-r.body_roll*.59
 	r.shell.rotation.x = trim
+	r.sync_roof()
 	r.update_gear()
 	r.contacts.sync_guard()
 
@@ -492,12 +495,19 @@ func advance(r,dt: float):
 
 # Ground response -----------------------------------------------------------
 func clear_payload():
+	standing = 0
 	load_kg = 0.
 	moment = Vector3.ZERO
 
 func add_mass(r,weight: float,position: Vector3):
 	load_kg += weight
 	moment += (r.transform.affine_inverse()*position)*weight
+
+func add_standing(r,feet: Vector3,remote: bool):
+	var frame: Transform3D = r.target_pose if remote else r.transform
+	standing += 1
+	load_kg += WORKER_KG
+	moment += (frame.affine_inverse()*(feet+Vector3.UP*.78))*WORKER_KG
 
 func spring_load(r) -> float:
 	# Deployed stabilisers take most of the static moment off the springs.

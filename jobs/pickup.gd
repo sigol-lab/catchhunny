@@ -73,7 +73,7 @@ func build(r):
 	r.plate = part("bed")
 	# Separate low chassis, cab and open-topped bed. No concave moving collider.
 	g.solid(r,Vector3(0,0.926,0),Vector3(2.225,1.0,4.85))
-	g.solid(r,Vector3(0,1.954,-0.206),Vector3(2.04,1.05,1.722))
+	r.cab_floor = g.solid(r,Vector3(0,1.954,-0.206),Vector3(2.04,1.05,1.722))
 	g.solid(r,Vector3(0,1.492,-1.736),Vector3(2.16,0.28,1.38))
 	g.solid(r,Vector3(0,1.467,1.522),Vector3(1.892,0.086,1.578))
 	for side in [-1,1]:

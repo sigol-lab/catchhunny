@@ -535,6 +535,7 @@ func obstruction(bay: int) -> String:
 	var r := rigs[index]
 	if r.pilot>=0 or r.rider>=0 or r.pusher>=0:
 		return "차를 세우고 둘 다 내려야 해요"
+	if underfoot(0)==r or underfoot(1)==r: return "차 위에 사람이 있어요. 내려온 뒤 다시 골라 주세요"
 	if r.dynamics.tow_id>=0 or r.dynamics.tow_owner>=0: return "견인 줄을 먼저 풀어 주세요"
 	if r.dynamics.engaged() or r.operating or r.snare>=0 or r.pinned or absf(r.speed)>0.1 or (r.tool and r.tool.raised()) or r.controls_cab.raised:
 		return "장치를 접고 정차해 주세요"

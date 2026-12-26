@@ -251,7 +251,7 @@ func open_room(is_host: bool, text: String) -> void:
 			street_test = true
 			break
 	legacy_test = "--smoke" in args and not street_test
-	if ("--scenario=machines" in args or "--scenario=lift" in args or "--scenario=winch" in args or "--scenario=deck" in args or "--scenario=roll" in args or "--scenario=rescue" in args) and "--smoke" in args:
+	if ("--scenario=machines" in args or "--scenario=roof" in args or "--scenario=lift" in args or "--scenario=winch" in args or "--scenario=deck" in args or "--scenario=roll" in args or "--scenario=rescue" in args) and "--smoke" in args:
 		start = Job.MACHINES if "--scenario=machines" in args else Job.TEST_YARD
 		practice = false
 	if street_test:
@@ -862,11 +862,9 @@ func apply_action(i: int,key: String) -> void:
 # rig, including the secondary yard. Never turn this contact into a seat.
 func worker_state(id: int) -> float:
 	var pose: int = playtime.packing(id,pulling[id])
-	var support = footing[id]
-	if seat[id] or not is_instance_valid(support.base) or not support.on(support.base): return pose
-	var r = support.base
-	if r.collision_layer&Footing.TOOLS: r = r.get_parent()
-	if not r is Field.Rig or r.machine_id<0 or r.machine_id>=31: return pose
+	if seat[id]: return pose
+	var r = footing[id].support_vehicle()
+	if not r or r.machine_id<0 or r.machine_id>=31: return pose
 	var tag: int = (r.machine_id+1)|(32 if r.site==parked_town else 0)
 	return float(pose)+tag/64.
 
@@ -979,6 +977,11 @@ func receive_state(payload: PackedByteArray) -> bool:
 	work_done = int(f[52])
 	horn = f[53]
 	elapsed = f[54]
+	# Decode standing contacts before load and spring reconstruction.
+	# The previous frame may have had the character in a vehicle seat.
+	for i in 2:
+		footing[i].display_tag = roundi((f[42+i]-int(f[42+i]))*64.) if not bool(f[30+i]) else 0
+		footing[i].display_position = poses[i].origin
 	if site:
 		site.unpack(f)
 	elif new_job==Job.WASH:
@@ -1075,7 +1078,6 @@ func receive_state(payload: PackedByteArray) -> bool:
 	pulling = [bool(int(f[42])&1),bool(int(f[43])&1)]
 	for i in 2:
 		playtime.unpack(i,int(f[42+i]))
-		footing[i].display_tag = roundi((f[42+i]-int(f[42+i]))*64.) if not seat[i] else 0
 	save_error = bool(int(f[44])&1)
 	controls_cab.unpack((int(f[45])>>5)|(((int(f[44])>>11)&31)<<14),(int(f[44])>>1)&1023)
 	parked = bool(int(f[45])&1)

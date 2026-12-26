@@ -618,6 +618,7 @@ func body_response(dt: float):
 	shell.rotation.z = lerpf(shell.rotation.z,roll,1.0-exp(-dt*7))
 	shell.position.y = rise
 	shell.rotation.x = lerpf(shell.rotation.x,clampf(surge*0.0029,-0.043,0.043)+dynamics.trim,1.0-exp(-dt*8))
+	sync_roof()
 
 var idle := 0.
 var idle_pose := Transform3D.IDENTITY
@@ -628,7 +629,7 @@ func tick(dt: float):
 	if dynamics.mode!=dynamics.ROAD: return
 	dynamics.lockout = maxf(0.,dynamics.lockout-dt)
 	var tray := kind==TOW and attached
-	var moving := (tray and height>0.) or pilot>=0 or operating or absf(speed)>.01 or blade_down or busy>0 or not dynamics.kick.is_zero_approx() or (tool and tool.raised())
+	var moving := (tray and height>0.) or dynamics.standing>0 or pilot>=0 or operating or absf(speed)>.01 or blade_down or busy>0 or not dynamics.kick.is_zero_approx() or (tool and tool.raised())
 	var last := transform
 	var geometry := Vector4(height,tilt,reach,yaw_arm)
 	var old_sway := sway

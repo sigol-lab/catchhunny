@@ -1,6 +1,7 @@
 extends RefCounted
 ## On a moving roof or work platform, carry the contact point, not merely
 ## the linear velocity of the chassis. The platform can extend or rotate.
+const Carrier = preload("res://jobs/vehicle_art.gd")
 const TOOLS = preload("res://jobs/link_contacts.gd").TOOL_LAYER
 const SUPPORT := 2|TOOLS
 var base: PhysicsBody3D
@@ -10,6 +11,7 @@ var last := Vector3.INF
 var momentum := Vector3.ZERO
 var support_probe: KinematicCollision3D
 var display_tag := 0
+var display_position := Vector3.ZERO
 
 func reset():
 	display_tag = 0
@@ -55,6 +57,11 @@ func carry(p: CharacterBody3D,dt: float):
 	p.remove_collision_exception_with(base)
 	if bump and bump.get_remainder().length()>.12:
 		reset()
+
+func support_vehicle():
+	if not is_instance_valid(base) or not on(base) or not base.is_inside_tree() or (base.collision_layer&SUPPORT)==0: return null
+	var r = base.get_parent() if base.collision_layer&TOOLS else base
+	return r if r is Carrier and r.available else null
 
 func contact(p: CharacterBody3D,result: KinematicCollision3D,idx:=0) -> bool:
 	if result.get_normal(idx).y<.69: return false

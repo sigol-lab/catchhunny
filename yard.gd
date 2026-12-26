@@ -1285,6 +1285,13 @@ func smoke(dt: float) -> void:
 			print("PASS 2PC rear cable, guest winch, neutral car, joint drive, manual release and exit")
 			get_tree().quit(0)
 		return
+	if "--scenario=roof" in args:
+		if not pilot:
+			pilot = load("res://tests/live_roof.gd").new()
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC two unseated workers, 140 to 70 to zero kg and spring recovery")
+			get_tree().quit(0)
+		return
 	if "--scenario=lift" in args:
 		if not pilot:
 			pilot = load("res://tests/live_lift.gd").new()

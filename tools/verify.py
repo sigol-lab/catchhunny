@@ -16,6 +16,8 @@ SUITE = {
     "rig_dynamics": (),
     "rig_motion": (),
     "ride_links": (),
+    "twins": (),
+    "lag_roof": (),
     "lag_platform": (),
     "lag_lift": (),
     "winch": (),

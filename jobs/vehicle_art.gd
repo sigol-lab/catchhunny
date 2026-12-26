@@ -44,6 +44,8 @@ var kind := 0
 var tone := ""
 var spec: Array
 var shell := Node3D.new()
+var cab_floor: CollisionShape3D
+var cab_rest := Transform3D.IDENTITY
 var pickup
 var fleet_model
 var under := Node3D.new()
@@ -416,6 +418,11 @@ func skiff():
 	site.game.batch_props(shell)
 	lights.append(dot(shell,p(0,1.19,-2.28),Vector3.ONE*0.25,CREAM))
 
+func sync_roof():
+	if not cab_floor: return
+	var desired := shell.transform*cab_rest
+	if not cab_floor.transform.is_equal_approx(desired): cab_floor.transform = desired
+
 func build(where,model: int,origin: Vector3,yaw: float):
 	site = where
 	kind = model
@@ -444,7 +451,7 @@ func build(where,model: int,origin: Vector3,yaw: float):
 		if kind in [MINI,VAN,TOW,CART,LADDER,SKYLIFT,TIPPER,MIXER,FIRE,REFUSE]:
 			var top: float = spec[6]+1.63
 			var depth := 1.515 if kind in [MINI,CART] else 1.785
-			site.game.solid(self,p(0,(top+high+.22)*.5,spec[5]),p(spec[0]*.973,top-high-.22,depth))
+			cab_floor = site.game.solid(self,p(0,(top+high+.22)*.5,spec[5]),p(spec[0]*.973,top-high-.22,depth))
 		if kind==CRANE:
 			industrial()
 	else:
@@ -462,6 +469,7 @@ func build(where,model: int,origin: Vector3,yaw: float):
 			_:
 				if not pickup:
 					road_body()
+	if cab_floor: cab_rest = cab_floor.transform
 	mode_light = site.group(p(0,2.21 if kind==SKATE else 2.94,0),shell)
 	if kind in [FORK,DIGGER,CRANE,TOW,TRACTOR] or kind>=LADDER:
 		dot(mode_light,p(0,-0.21,0),p(0.22,0.147,0.22),GOLD)

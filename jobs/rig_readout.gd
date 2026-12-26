@@ -35,6 +35,8 @@ static func lift(r) -> Dictionary:
 		var note := "감속  ·  쏠림 주의" if risk>.84 else "포크 운반 중" if forks else "차량 인양 중"
 		return card(note,"%.2f / %.2f t"%[weight*.001,capacity*.001],weight/capacity,CAUTION if risk>.84 or weight>capacity else READY)
 	if not r.operating: return {}
+	if dyn.standing:
+		return card("발판 위에 동료가 있어요","높이  %.2f m"%r.height,r.height/2.69 if forks else r.height/6.92,CAUTION)
 	if dyn.load_kg>0. or r.snare>=0:
 		return card("화물  ·  %d kg"%roundi(dyn.load_kg),"높이  %.2f m"%r.height,dyn.load_kg/capacity)
 	var target = dyn.fork_target(r) if forks else dyn.hook_target(r)
