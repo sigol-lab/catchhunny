@@ -18,6 +18,14 @@ func box(node: Node3D,center: Vector3,size: Vector3):
 	shape.size = size.max(Vector3.ONE*.09)
 	links.append([node,center,shape,Transform3D.IDENTITY])
 
+# The cage is open at the top. The old solid envelope left a standing
+# passenger almost a metre above the deck and blocked a jump into it.
+func basket(node: Node3D,width: float,depth: float):
+	box(node,Vector3.ZERO,Vector3(width,.152,depth))
+	for side in [-1,1]:
+		box(node,Vector3(side*width*.47,.526,0),Vector3(.102,.919,depth))
+		box(node,Vector3(0,.526,side*depth*.45),Vector3(width,.919,.104))
+
 func build(r):
 	r.collision_mask |= TOOL_LAYER
 	query.exclude = [r.get_rid()]
@@ -51,9 +59,10 @@ func build(r):
 				box(section,Vector3(0,0,1.921),Vector3(width+.169,.112,4.039))
 				for side in [-1,1]:
 					box(section,Vector3(side*width*.5,.373,1.921),Vector3(.132,.132,4.039))
-			box(r.bucket,Vector3(0,.51,-.012),Vector3(1.84,1.17,1.42))
+			basket(r.bucket,1.831,1.396)
 		V.SKYLIFT:
-			box(r.bucket,Vector3(0,.49,0),Vector3(1.96,1.14,3.15))
+			basket(r.bucket,1.995,1.774)
+			box(r.plate,Vector3.ZERO,Vector3(2.097,.143,1.876))
 			for pair in r.tool.arms:
 				box(pair[0],Vector3.ZERO,Vector3(.11,2.32,.11))
 		V.LOADER:
@@ -114,8 +123,10 @@ func sync_guard():
 	var local := guard.global_transform.affine_inverse()
 	for part in links:
 		var volume: CollisionShape3D = part[4]
-		volume.disabled = not part[0].visible or part[0]==docked
-		volume.transform = local*pose(part)
+		var disabled: bool = not part[0].visible or part[0]==docked
+		if volume.disabled!=disabled: volume.disabled = disabled
+		var desired := local*pose(part)
+		if not volume.transform.is_equal_approx(desired): volume.transform = desired
 
 func pose(part: Array) -> Transform3D:
 	var node: Node3D = part[0]
@@ -171,6 +182,10 @@ func resolve(r,dt: float):
 				var normal: Vector3 = point.direction_to(center)
 				if velocity.dot(normal)<-.1: continue
 				if worker>=0:
+					# A deck reaching descending feet just before the character
+					# step should catch the worker, not deliver a body blow.
+					if r.kind in [V.FORK,V.SKYLIFT,V.LADDER] and velocity.y>.1 and body.velocity.y<=0. and normal.y>.91 and absf(point.y-body.global_position.y)<.082:
+						continue
 					strike(r,worker,velocity,normal)
 				elif body is Road:
 					body.push(velocity.normalized(),velocity.length(),true)
@@ -218,12 +233,52 @@ func resolve(r,dt: float):
 				touched[body] = true
 	sync_guard()
 
+var clearance: PhysicsShapeQueryParameters3D
+
+# Test the space swept by the player's own upright capsule before moving
+# their support. A roof can be too low even when a fork passes under it.
+func headroom(r) -> bool:
+	var g = r.site.game
+	for i in 2:
+		var foot = g.footing[i]
+		var seated: bool = i==r.rider and r.tool and r.tool.platform and (r.operating or r.tool.raised())
+		if not seated and not foot.base: continue
+		if not seated and not foot.on(r) and not (guard and foot.on(guard)): continue
+		var player: CharacterBody3D = g.players[i]
+		var dest: Vector3
+		if seated:
+			dest = r.seat_frame(i).origin
+		else:
+			if player.global_position.distance_squared_to(foot.last)>.09: continue
+			if foot.base==r:
+				dest = foot.surface.to_global(foot.local)
+			else:
+				var k: int = foot.surface.get_index()
+				if k>=links.size() or links[k][4]!=foot.surface: continue
+				dest = pose(links[k])*foot.local
+		var step := dest-player.global_position
+		if step.length_squared()<.00000001 or step.length_squared()>1.96: continue
+		var capsule := player.get_child(0) as CollisionShape3D
+		if not capsule: continue
+		if not clearance:
+			clearance = PhysicsShapeQueryParameters3D.new()
+			clearance.collision_mask = 1
+			clearance.margin = .003
+		clearance.shape = capsule.shape
+		clearance.transform = capsule.global_transform
+		clearance.motion = step
+		var limits := player.get_world_3d().direct_space_state.cast_motion(clearance)
+		if not limits.is_empty() and limits[0]<.9999: return false
+	return true
+
 # Check the actual swept attachment instead of the chassis AABB. Treat each
 # shape of a combined village collider separately. A tool resting on a floor
 # may still retract or move across it. Small steps catch thin walls.
 var obstacle := PhysicsShapeQueryParameters3D.new()
 func hits_wall(r) -> bool:
-	if links.is_empty() or r.site.game.guest_view: return false
+	if r.site.game.guest_view: return false
+	if not headroom(r): return true
+	if links.is_empty(): return false
 	var space: PhysicsDirectSpaceState3D = r.get_world_3d().direct_space_state
 	obstacle.collision_mask = 1
 	for part in links:
@@ -268,5 +323,7 @@ func hits_wall(r) -> bool:
 				if points.is_empty(): return true
 				for i in range(0,points.size(),2):
 					var normal := points[i].direction_to(points[i+1])
-					if normal.y<.72: return true
+					# A roof or shelf is a stop even if its normal points up.
+					# Only tolerate unmarked road lips near the wheel datum.
+					if normal.y<.72 or points[i+1].y>r.global_position.y+.66: return true
 	return false

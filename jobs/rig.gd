@@ -659,6 +659,8 @@ func tick(dt: float):
 	if not operating and tool and tool.raised():
 		controls = Vector2.ZERO
 	var old_height := height
+	var folding := not operating and kind in [LADDER,SKYLIFT]
+	if folding: tool.fold(dt)
 	if tray:
 		tray_origin = last
 		tray_deploy = height
@@ -684,7 +686,7 @@ func tick(dt: float):
 	if kind==SKATE and absf(speed)>4.5 and int(absf(position.z)/6.0)!=int(absf(position.z+speed*basis.z.z*dt)/6.0):
 		bounce = 0.26
 	update_gear()
-	dynamics.blocked = moving and (operating or (tray and old_height!=height) or last!=transform) and contacts.hits_wall(self)
+	dynamics.blocked = moving and (operating or folding or (tray and old_height!=height) or last!=transform) and contacts.hits_wall(self)
 	if dynamics.blocked:
 		height = geometry.x
 		tilt = geometry.y

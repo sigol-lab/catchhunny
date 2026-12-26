@@ -534,6 +534,8 @@ func animate(dt: float):
 			if r.dynamics.tow_id>=0: r.draw_cable()
 			elif r.kind==Rig.TOW and r.attached: r.update_gear()
 	if game.guest_view:
+		for i in 2:
+			if game.footing[i].display_tag: game.footing[i].display(self,i)
 		follow_cargo()
 		if not display_loads.moving.is_empty(): display_loads.draw(self,dt)
 	for k in 2:

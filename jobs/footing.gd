@@ -8,8 +8,11 @@ var surface: CollisionShape3D
 var local := Vector3.ZERO
 var last := Vector3.INF
 var momentum := Vector3.ZERO
+var support_probe: KinematicCollision3D
+var display_tag := 0
 
 func reset():
+	display_tag = 0
 	base = null
 	surface = null
 	last = Vector3.INF
@@ -17,6 +20,25 @@ func reset():
 
 func on(body: PhysicsBody3D) -> bool:
 	return is_instance_valid(base) and base==body and is_instance_valid(surface) and not surface.disabled
+
+# Player and vehicle interpolators have different histories. Evaluate
+# the contact in the rendered chassis space once the vehicle has moved.
+func display(area,i: int):
+	var index := (display_tag&31)-1
+	if index<0 or index>=area.rigs.size(): return
+	var g = area.game
+	if g.target.is_empty() or g.seat[i] or g.hit[i]>.0 or bool(display_tag&32)!=(area==g.parked_town): return
+	var rig = area.rigs[index]
+	if not rig.available: return
+	var relative: Vector3 = rig.target_pose.affine_inverse()*g.target[i].origin
+	if relative.length_squared()>324.: return
+	var desired: Vector3 = rig.transform*relative
+	var actor: CharacterBody3D = g.players[i]
+	if i==1:
+		var drag: Vector3 = g.view.offset
+		drag.y = 0.
+		desired += drag.limit_length(.14)
+	actor.position = desired
 
 func carry(p: CharacterBody3D,dt: float):
 	if not is_instance_valid(surface) or not is_instance_valid(base) or not base.is_inside_tree() or surface.disabled or (base.collision_layer&SUPPORT)==0 or p.global_position.distance_squared_to(last)>.09:
@@ -34,21 +56,30 @@ func carry(p: CharacterBody3D,dt: float):
 	if bump and bump.get_remainder().length()>.12:
 		reset()
 
+func contact(p: CharacterBody3D,result: KinematicCollision3D,idx:=0) -> bool:
+	if result.get_normal(idx).y<.69: return false
+	var b := result.get_collider(idx) as PhysicsBody3D
+	if not b or b.collision_layer&SUPPORT==0: return false
+	var id := b.shape_find_owner(result.get_collider_shape_index(idx))
+	var part := b.shape_owner_get_owner(id) as CollisionShape3D
+	if not part: return false
+	base = b
+	surface = part
+	last = p.global_position
+	local = surface.to_local(last)
+	return true
+
 func track(p: CharacterBody3D):
 	if p.is_on_floor():
 		for k in p.get_slide_collision_count():
-			var collision := p.get_slide_collision(k)
-			if collision.get_normal().y<.69: continue
-			var b := collision.get_collider() as PhysicsBody3D
-			if not b or b.collision_layer&SUPPORT==0: continue
-			var id := b.shape_find_owner(collision.get_collider_shape_index())
-			var part := b.shape_owner_get_owner(id) as CollisionShape3D
-			if not part: continue
-			base = b
-			surface = part
-			last = p.global_position
-			local = surface.to_local(last)
-			return
+			if contact(p,p.get_slide_collision(k)): return
+		# The engine may only report the rail after sliding into a corner.
+		# Verify the floor is still here before the next hydraulic step.
+		if is_instance_valid(base) and last.distance_squared_to(p.global_position)<.36:
+			if not support_probe: support_probe = KinematicCollision3D.new()
+			if p.test_move(p.global_transform,Vector3.DOWN*.026,support_probe,.0005,false,4):
+				for k in support_probe.get_collision_count():
+					if contact(p,support_probe,k): return
 	# Use the velocity of the point of departure for the first free step.
 	if is_instance_valid(base) and not p.is_on_floor():
 		p.velocity += momentum
@@ -72,4 +103,18 @@ func jump(g,i: int,normal: float) -> float:
 	var hit := space.intersect_ray(query)
 	if hit.is_empty() or hit.collider.collision_layer&SUPPORT==0 or hit.normal.y<.73: return normal
 	var step: float = hit.position.y-start.y
+	# The end of the step can be inside the basket two frames after
+	# approaching the rail. Include the rim actually crossed, using
+	# intervals shorter than the thinnest tool collider.
+	if hit.collider.collision_layer&TOOLS:
+		var toward := dir.normalized()
+		var target: PhysicsBody3D = hit.collider
+		for n in 8:
+			var sample := start+toward*(.84-.08*n)
+			query.from = sample+Vector3.UP*3.1
+			query.to = sample+Vector3.UP*maxf(.32,step)
+			if query.to.y>=query.from.y: break
+			var upper := space.intersect_ray(query)
+			if not upper.is_empty() and upper.collider==target and upper.normal.y>=.73:
+				step = maxf(step,upper.position.y-start.y)
 	return maxf(normal,sqrt(26.*(step+.26))) if step<2.84 else normal

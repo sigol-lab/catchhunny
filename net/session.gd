@@ -22,6 +22,7 @@ var last_action := 0
 var last_direction := Vector2.ZERO
 var last_buttons := 0
 var last_input_ack := 0
+var last_jump := -1
 var view := preload("res://net/guest_view.gd").new()
 var last_sent := 0
 var guest_rows := []
@@ -255,6 +256,9 @@ func open_room(is_host: bool, text: String) -> void:
 		practice = false
 	if street_test:
 		practice = false
+	if ("--scenario=platform" in args or "--scenario=platform_guest" in args) and "--smoke" in args:
+		start = Job.MACHINES
+		practice = false
 	if "--scenario=sprayer" in args and "--smoke" in args:
 		start = Job.BIG_WASH
 		practice = false
@@ -306,6 +310,7 @@ func start_play():
 	last_move = last_frame
 	last_sent = 0
 	last_input_ack = 0
+	last_jump = -1
 	last_action = 0
 	allowance = 8.
 	input_delay = 0.
@@ -601,6 +606,14 @@ func request(key: String) -> void:
 # Bind toggles to what the guest actually saw. Retried pickup and boarding
 # requests must never release cargo or eject an already seated player.
 func intent(key: String) -> String:
+	# Reliable jump commands and motion reports use different channels.
+	# Include the takeoff direction so a scramble is evaluated against the
+	# same edge even if the first movement report is late or missing.
+	if key=="jump":
+		var active = current(1)
+		if not active.seat[1]:
+			var axes: Vector2 = motion[1].limit_length()
+			return "hop/%d/%d/%d/%d/%d/%d"%[active.job,active.round_id,int(active.on_road(1)),view.sequence,roundi(axes.x*1000),roundi(axes.y*1000)]
 	if key not in ["grab","offhand","ride","strap","pull","punch","recover"]: return key
 	var unit = current(1)
 	# Duplicate Q on high latency must not switch the forklift back into
@@ -742,7 +755,36 @@ func matches_transition(key: String,action: String,expected: String) -> bool:
 	var prefix := "intent/"+action+"/"
 	return key==tool_transition.before.replace("intent/strap/",prefix) and expected==tool_transition.after.replace("intent/strap/",prefix)
 
+func guest_jump(key: String):
+	if key.length()>68: return
+	var data := key.split("/")
+	if data.size()!=7: return
+	for k in range(1,7):
+		if data[k].length()>10 or not data[k].is_valid_int(): return
+	var unit = current(1)
+	if unit.seat[1] or int(data[1])!=unit.job or int(data[2])!=unit.round_id or int(data[3])!=int(unit.on_road(1)): return
+	var serial := int(data[4])
+	if serial<0 or serial>0xffffffff: return
+	if last_jump>=0 and (serial==last_jump or ((serial-last_jump)&0xffffffff)>=0x80000000): return
+	var dir := Vector2(int(data[5]),int(data[6]))*.001
+	if dir.length_squared()>1.003: return
+	last_jump = serial
+	var prior: Vector2 = motion[1]
+	var local: Vector2 = unit.motion[1]
+	motion[1] = dir.limit_length()
+	unit.motion[1] = motion[1]
+	apply_action(1,"jump")
+	# Do not replace a newer release or reverse input with a delayed jump.
+	if last_input_ack and ((serial-last_input_ack)&0xffffffff)>=0x80000000:
+		motion[1] = prior
+		unit.motion[1] = local
+	else:
+		last_move = Time.get_ticks_msec()
+
 func decide(i: int,key: String) -> void:
+	if i==1 and key.begins_with("hop/"):
+		guest_jump(key)
+		return
 	if key.begins_with("intent/"):
 		var action := key.get_slice("/",1)
 		if i!=1 or action not in ["ride","grab","offhand","strap","pull","punch","recover"]: return
@@ -814,6 +856,20 @@ func apply_action(i: int,key: String) -> void:
 		act(i,key)
 
 # The wire format is numerical only. Never deserialize a remote object or resource.
+# The gesture word uses 18 integer bits. A float32 carries another six
+# exact fractional bits in this range. Old peers still read the integer.
+# Zero means free movement. Other values identify a floor on the displayed
+# rig, including the secondary yard. Never turn this contact into a seat.
+func worker_state(id: int) -> float:
+	var pose: int = playtime.packing(id,pulling[id])
+	var support = footing[id]
+	if seat[id] or not is_instance_valid(support.base) or not support.on(support.base): return pose
+	var r = support.base
+	if r.collision_layer&Footing.TOOLS: r = r.get_parent()
+	if not r is Field.Rig or r.machine_id<0 or r.machine_id>=31: return pose
+	var tag: int = (r.machine_id+1)|(32 if r.site==parked_town else 0)
+	return float(pose)+tag/64.
+
 func encode_state() -> PackedByteArray:
 	var fields := PackedFloat32Array()
 	for n in [players[0],players[1],truck,sofa]:
@@ -822,7 +878,7 @@ func encode_state() -> PackedByteArray:
 		fields.append_array([v.x,v.y,v.z,q.x,q.y,q.z,q.w])
 	fields.append_array([carried[0],carried[1],int(seat[0]),int(seat[1]),driver,
 		int(belted),int(finished),speed,motion[0].x,motion[0].y,hit[0],hit[1],
-		punch[0],punch[1],playtime.packing(0,pulling[0]),playtime.packing(1,pulling[1]),int(save_error)|(0 if legacy_batch else SHORT_BATCH)|(int(second_fleet)<<18)|(Visit.STREET_BIT if street_plot else 0)|(controls_cab.reserve()<<1)|((controls_cab.bits()>>14)<<11),
+		punch[0],punch[1],worker_state(0),worker_state(1),int(save_error)|(0 if legacy_batch else SHORT_BATCH)|(int(second_fleet)<<18)|(Visit.STREET_BIT if street_plot else 0)|(controls_cab.reserve()<<1)|((controls_cab.bits()>>14)<<11),
 		int(parked)|(cab_damage<<1)|((controls_cab.bits()&16383)<<5)])
 	fields.append_array([job,round_id,votes[0],votes[1],int(acting[0]),int(acting[1]),work_done,horn,elapsed])
 	if site:
@@ -1019,6 +1075,7 @@ func receive_state(payload: PackedByteArray) -> bool:
 	pulling = [bool(int(f[42])&1),bool(int(f[43])&1)]
 	for i in 2:
 		playtime.unpack(i,int(f[42+i]))
+		footing[i].display_tag = roundi((f[42+i]-int(f[42+i]))*64.) if not seat[i] else 0
 	save_error = bool(int(f[44])&1)
 	controls_cab.unpack((int(f[45])>>5)|(((int(f[44])>>11)&31)<<14),(int(f[44])>>1)&1023)
 	parked = bool(int(f[45])&1)

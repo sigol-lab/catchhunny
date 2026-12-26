@@ -415,6 +415,18 @@ func position_parts():
 	elif r.bucket:
 		contact = tip_position()
 
+# The automatic return stroke shares the same sweep and rollback as
+# commanded motion, including when the operator has left the cab.
+func fold(dt: float):
+	if r.kind in HIGH and not r.operating:
+		if r.kind==V.LADDER:
+			r.height = move_toward(r.height,0.053,dt*0.64)
+			r.reach = move_toward(r.reach,4.159,dt*3.5)
+			r.yaw_arm = move_toward(r.yaw_arm,0.0,dt*1.12)
+		else:
+			r.height = move_toward(r.height,0.28,dt*2.38)
+			r.reach = move_toward(r.reach,0,dt*1.36)
+
 func physics(dt: float):
 	if r.kind in [V.FORK,V.DIGGER]:
 		if r.kind==V.DIGGER and site.code in ["yard","village"] and r.operating and r.busy<=0:
@@ -424,14 +436,6 @@ func physics(dt: float):
 				grip()
 				r.busy = 0.13
 		return
-	if r.kind in HIGH and not r.operating:
-		if r.kind==V.LADDER:
-			r.height = move_toward(r.height,0.053,dt*0.64)
-			r.reach = move_toward(r.reach,4.159,dt*3.5)
-			r.yaw_arm = move_toward(r.yaw_arm,0.0,dt*1.12)
-		else:
-			r.height = move_toward(r.height,0.28,dt*2.38)
-			r.reach = move_toward(r.reach,0,dt*1.36)
 	if r.kind==V.REFUSE and r.blade_down:
 		r.sway.y += dt*0.752
 		if r.sway.y>=1.0:

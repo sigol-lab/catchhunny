@@ -103,7 +103,10 @@ static func status(r,pn: int,bindings) -> Dictionary:
 					if not Flatbed.aligned(tug,car): return card(line,"두 차를 일렬로 맞추세요",load,CAUTION)
 					return card(line,"계속 감으면 데크에 올라요",load,READY)
 			return card(line,stress if load>.025 else "줄 느슨함",load,READY)
-	if dyn.blocked: return card("장비가 닿았어요","반대 방향으로 조작",-1.,CAUTION)
+	if dyn.blocked:
+		if r.kind in [V.LADDER,V.SKYLIFT] and not r.operating and r.tool.raised():
+			return card("접는 길이 막혔어요","Q  다시 펼쳐 옆으로 이동",-1.,CAUTION)
+		return card("장비가 닿았어요","반대 방향으로 조작",-1.,CAUTION)
 	if r.kind==V.TOW and r.attached:
 		var car = dyn.load_body(r)
 		if not car: return {}

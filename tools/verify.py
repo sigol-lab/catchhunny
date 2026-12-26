@@ -15,6 +15,8 @@ SUITE = {
     "attachment_hits": (),
     "rig_dynamics": (),
     "rig_motion": (),
+    "ride_links": (),
+    "lag_platform": (),
     "lag_lift": (),
     "winch": (),
     "flatbed": (),

@@ -1292,6 +1292,14 @@ func smoke(dt: float) -> void:
 			print("PASS 2PC guest lifts occupied car, reverses, sets down and unlocks driver")
 			get_tree().quit(0)
 		return
+	if "--scenario=platform" in args or "--scenario=platform_guest" in args:
+		if not pilot:
+			pilot = load("res://tests/live_platform.gd").new()
+			pilot.who = int("--scenario=platform_guest" in args)
+		if pilot.step(self,my,dt,request):
+			print("PASS 2PC jump onto deck, hydraulic rise and extension, jump off and retract")
+			get_tree().quit(0)
+		return
 	if "--scenario=machines" in args:
 		if not pilot:
 			pilot = load("res://tests/live_machines.gd").new()
