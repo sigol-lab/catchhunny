@@ -155,10 +155,12 @@ func update(s,pn: int):
 		if target.is_equal_approx(s.art.belt.depot_at):
 			front = Vector2(target.x,-12 if target==R.OFFICE else 168)
 			caption = "출동 창고"
-	elif s.ticket<0:
+	elif s.ticket<0 or (s.game.at_site(pn) and not pickup):
 		route.clear()
 		destination = Vector2.INF
 		caption = ""
+		step = p
+		remaining = 0.
 		return
 	elif pickup:
 		target = s.art.belt.depot_at
@@ -185,6 +187,11 @@ func update(s,pn: int):
 						target = s.map_point(body.position)
 						front = Vector2.INF
 						caption = r.NAMES[r.kind]
+	elif s.game.seat[pn] and absf(p.x-R.gate(s.job_id()).x)<8.5 and absf(p.y-R.gate(s.job_id()).y)<10.:
+		# Once in the driveway, the parking bay is already behind the cab.
+		# Keep pointing at the entrance until the active boundary is crossed.
+		target = R.gate(s.job_id())
+		caption = "현장 입구"
 	elif not s.game.seat[pn] and p.distance_to(s.map_point(s.check_in()))<26 and (p.y>=R.gate(s.job_id()).y+2.5 or absf(p.x-R.gate(s.job_id()).x)<7.):
 		# After parking each player has their own last stretch on foot.
 		target = s.map_point(s.check_in())

@@ -46,13 +46,14 @@ func setup(g):
 		[g.Job.TEST_YARD,Layout.WINCH,"윈치로 다른 차 견인하기"],
 		[g.Job.VILLAGE,Layout.CREST,"남쪽 산길에서 언덕 넘기"],
 		[g.Job.VILLAGE,Layout.FREIGHT,"픽업 짐 묶기와 하역"],
-		[g.Job.TEST_YARD,Layout.ROLL,"굴삭기로 짐 실은 카트 뒤집기"]
+		[g.Job.TEST_YARD,Layout.ROLL,"굴삭기로 짐 실은 카트 뒤집기"],
+		[g.Job.VILLAGE,Layout.GATE,"차를 들고 현장 통과하기"]
 	]
 	for i in layouts.size():
 		var item = layouts[i]
 		g.btn(chooser,item[2],386,139+i*50,336,g.open_practice.bind(item[0],item[1]))
-	g.label_at(chooser,"F2로 바꿔도 운전자는 자리에 남아요.",390,490,15)
-	g.label_at(chooser,"차량 연습에서는 따라오기가 꺼져 있어요.",390,512,15)
+	g.label_at(chooser,"F2로 바꿔도 운전자는 자리에 남아요.",30,466,15)
+	g.label_at(chooser,"차량 연습에서는 따라오기가 꺼져 있어요.",30,490,15)
 	g.btn(chooser,"계속하기   F5",28,546,694,chooser.hide)
 	chooser.hide()
 	refresh(g)

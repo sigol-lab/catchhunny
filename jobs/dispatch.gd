@@ -7,6 +7,7 @@ var garage: Garage
 var inn: Inn
 var site
 var parked_town
+var prepared_field
 const Field = preload("res://jobs/field.gd")
 const FIELDS := {
 	"tow":preload("res://jobs/tow.gd"),
@@ -66,9 +67,14 @@ func configure_work(next: int, view_only: bool) -> void:
 		if not scene:
 			push_error("Missing work site: "+key)
 			return
-		site = scene.new()
-		add_child(site)
-		site.enter(self,next)
+		if prepared_field:
+			site = prepared_field
+			prepared_field = null
+			site.activate(self)
+		else:
+			site = scene.new()
+			add_child(site)
+			site.enter(self,next)
 
 func field_job() -> bool:
 	return job>=Atlas.FIRST
@@ -104,11 +110,17 @@ func on_road(p: int) -> bool:
 		return false
 	if parked_town.vehicle(p) or parked_town.seated[p]>=0 or parked_town.hand[p]>=0 or parked_town.pushing[p]>=0:
 		return true
-	if holding_work(p):
-		return false
+	return not at_site(p)
+
+# on_road selects which world owns interaction and physics. An unassigned
+# vehicle can be physically inside a job and still use all its town controls.
+# The clock and wayfinding must use the player's actual place instead.
+func at_site(p: int) -> bool:
+	if not street_plot or not parked_town: return false
+	if holding_work(p): return true
 	var here: Vector3 = players[p].position
 	var lot: Array = parked_town.Roads.LOTS[job]
-	return absf(here.x)>lot[0] or here.z< -lot[1] or here.z>lot[2]+0.32
+	return absf(here.x)<=lot[0] and here.z>=-lot[1] and here.z<=lot[2]+.32
 
 # Pick the closest actual chassis, even in the shared parking area or
 # after a machine from the garage has been driven through the job gate.

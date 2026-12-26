@@ -51,7 +51,7 @@ func next_task(g) -> String:
 	var s = unit.street()
 	if not s or s.ticket<0: return "길 안내를 따라 현장으로 가세요."
 	if unit.finished: return "정산 완료! "+g.binds.label("book")+" 키로 가계부와 창고 재건 현황을 확인해 보세요."
-	if unit.street_plot and not unit.on_road(g.my):
+	if unit.at_site(g.my):
 		if unit.visit.waiting_for>=0: return "정산 중"
 		if unit.moving_job(): return "작은 짐은 좌클릭과 Ctrl + 좌클릭으로 양손에, 무거운 짐은 둘이 함께 드세요."
 		if s.job_id()>=Roads.M.FIRST: return Roads.M.NOTE[s.job_id()-Roads.M.FIRST].left(43)

@@ -33,6 +33,8 @@ var message_time := 0.0
 
 func close_preview():
 	if is_instance_valid(preview):
+		if preview.field_job() and is_instance_valid(preview.site):
+			preview.site.free()
 		preview.free()
 	preview = null
 	drawing = -1
@@ -187,10 +189,14 @@ func restore_outside(g,snap:=true):
 	town.follow_cargo()
 
 func before(g,next: int):
-	close_preview()
 	homeward = g.street_plot and g.parked_town!=null and next==Atlas.VILLAGE
 	arriving = R.LOTS.has(next) and ((g.my==0 and g.job==Atlas.VILLAGE and g.site and g.site.job_id()==next and g.site.ready_for_work) or (g.my==1 and incoming))
 	incoming = false
+	# Only promote the exact preview on an ordinary street crossing.
+	# A reconnect or old, longer order always uses its original layout.
+	if arriving and drawing==next and is_instance_valid(preview) and preview.field_job() and not g.legacy_batch and g.job==Atlas.VILLAGE and g.site.ticket<g.site.RESUME:
+		g.prepared_field = preview.take_field()
+	close_preview()
 	if homeward:
 		remember(g,centre)
 		if not g.hub:

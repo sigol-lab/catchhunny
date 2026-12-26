@@ -4,7 +4,7 @@ extends RefCounted
 const V = preload("res://jobs/rig.gd")
 const Fleet = preload("res://village/fleet.gd")
 const Space = preload("res://jobs/space.gd")
-enum { FREE, FORK, SWING, TRANSFER, WINCH, CREST, FREIGHT, ROLL }
+enum { FREE, FORK, SWING, TRANSFER, WINCH, CREST, FREIGHT, ROLL, GATE }
 
 static func place(r: V,pos: Vector3,yaw:=0.):
 	r.transform = Transform3D(Basis(Vector3.UP,yaw),pos)
@@ -58,6 +58,20 @@ static func open(g,layout: int) -> bool:
 			place(car,Vector3(pivot.x+1.97,0,pivot.z))
 			near_door(g,0,dig,-1)
 			near_door(g,1,car,1)
+		return true
+	if layout==GATE and g.job==g.Job.VILLAGE:
+		var lift: V = g.site.rigs[Fleet.FIRST]
+		var car: V = g.site.rigs[3]
+		if lift.kind!=V.FORK or car.kind!=V.MINI: return false
+		# Use the actual barn contract entrance, including traffic, save
+		# logic and physical handoff. Neither player starts in a seat.
+		g.site.new_ticket(14)
+		var start: Vector3 = g.site.gate()+Vector3(1.8,0,16.)
+		lift.height = .116
+		place(lift,start)
+		place(car,start+Vector3.FORWARD*2.65,PI*.5)
+		near_door(g,0,lift,-1)
+		near_door(g,1,car,1)
 		return true
 	if layout==ROLL and g.job==g.Job.TEST_YARD:
 		return roll_lane(g)

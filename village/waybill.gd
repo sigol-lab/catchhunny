@@ -59,7 +59,9 @@ func _gui_input(e: InputEvent):
 		accept_event()
 
 func summary_only(unit) -> bool:
-	return unit.street_plot and not unit.on_road(g.my) and unit.street().supplied()
+	if not unit.at_site(g.my) or unit.street().goal.is_finite(): return false
+	var town = unit.street()
+	return town.supplied() or (not town.issued.has(true) and town.hand[g.my]<town.FIRST_KIT)
 
 func height_for(unit) -> int:
 	var h := 76
@@ -104,7 +106,7 @@ func partner() -> String:
 	var s = unit.street()
 	var where: Vector3 = unit.players[p].position
 	var role := letter(unit)+" 현장"
-	if unit.on_road(p):
+	if not unit.at_site(p):
 		if s.distance(where,s.depot_point())<15:
 			role = "출동 창고"
 		elif s.ticket>=0 and s.distance(where,s.check_in())<22:
@@ -189,7 +191,7 @@ func _draw():
 		label(Vector2(242,y),status_text,13,SEA if done or loaded else WOOD)
 	var y := 110+maxi(0,kits.size()-1)*26
 	draw_dashed_line(Vector2(12,y-17),Vector2(281,y-17),Color("e7d8ba"),1,4)
-	if unit.street_plot and not unit.on_road(g.my):
+	if unit.at_site(g.my) and not s.goal.is_finite():
 		label(Vector2(16,y+5),"차량·장비 선택   ·   목표 달성 시 정산",14,SEA)
 		return
 	if s.recoverable_case(g.my)>=0:

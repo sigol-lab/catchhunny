@@ -25,17 +25,12 @@ var exit_until := [0,0]
 var exit_vehicle := [-1,-1]
 var recent := 0.0
 
-func enter(g,id: int):
+func enter(g,id: int,preparing:=false):
 	game = g
 	alt = (id-Atlas.FIRST)%2==1
 	code = Atlas.trade(id)
 	main_title = Atlas.TITLE[id]
-	game.training_area.hide()
-	game.training_ground.collision_layer = 0
-	game.truck.hide()
-	game.truck.collision_layer = 0
-	game.truck.transform = Transform3D(Basis.IDENTITY,Vector3.DOWN*12)
-	game.truck.force_update_transform()
+	if not preparing: clear_yard()
 	setup()
 	game.batch_props(land)
 	if game.street_plot or id==Atlas.VILLAGE:
@@ -51,6 +46,27 @@ func enter(g,id: int):
 		r.force_update_transform()
 	if not game.guest_view:
 		refresh()
+
+func clear_yard():
+	game.training_area.hide()
+	game.training_ground.collision_layer = 0
+	game.truck.hide()
+	game.truck.collision_layer = 0
+	game.truck.transform = Transform3D(Basis.IDENTITY,Vector3.DOWN*12)
+	game.truck.force_update_transform()
+
+# The approach already built this site with frozen goods, fake workers
+# and the street's origin. Adopt it without rebuilding the scenery.
+func activate(g):
+	game = g
+	clear_yard()
+	for r in rigs:
+		r.controls_cab.calendar = g.hub.calendar if g.hub else g.calendar
+		r.force_update_transform()
+	for j in goods.size():
+		goods[j].force_update_transform()
+		if not g.guest_view: physical(j)
+	if not g.guest_view: refresh()
 
 func setup():
 	build_land(20,23,"d7be8b")

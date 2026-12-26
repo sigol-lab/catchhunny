@@ -12,6 +12,9 @@ func after_stop():
 	keep("retreat")
 	observe()
 	check(g.visit.gate_ready(g),"closing in seats on street")
+	var seconds: float = g.elapsed
+	await advance(14)
+	check(not g.counting_time() and g.elapsed==seconds,"both outside pauses bonus while still loaded")
 	var start: Vector3 = car.position+yard.datum
 	var site_packet := g.live_frame()
 	var road := g.visit.live_packet(g)

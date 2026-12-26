@@ -230,8 +230,11 @@ func act(i: int, key: String) -> void:
 	if key in ["punch","jump","pull"]:
 		super.act(i,key)
 
+func at_site(p: int) -> bool:
+	return not on_road(p)
+
 func counting_time() -> bool:
-	return not finished and (not street_plot or not on_road(0) or not on_road(1))
+	return not finished and (not street_plot or at_site(0) or at_site(1))
 
 func pay_work(i: int) -> void:
 	if finished or save_error:
