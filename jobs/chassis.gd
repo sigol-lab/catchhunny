@@ -468,6 +468,8 @@ func airborne(r,dt: float):
 	if (rolled and absf(lean)>=PI) or (not rolled and previous*lean<0.) or (absf(lean-dest)<.012 and absf(spin)<.55):
 		if rolled:
 			mode = OVERTURNED
+			lockout = .36
+			lean = turn*PI
 			spin = 0.
 			r.pinned = true
 			loose_velocity = Vector3.ZERO
@@ -568,6 +570,37 @@ func collide(r,other,normal: Vector3,point: Vector3) -> float:
 	if shove.length()>11.:
 		other.dynamics.tip(other,shove,point,shove.length()*.33)
 	return closing
+
+# Use the road's upward normal and the roof as the pivot. Inverted
+# cars have a reversed local X axis, but their front still faces the
+# same way. Assign the equivalent sign of PI before unwinding so an
+# initial contact never snaps to the opposite side of the arc.
+func lever(r,point: Vector3,velocity: Vector3,hydraulic: bool) -> bool:
+	if mode!=OVERTURNED or not r.pinned or lockout>0.: return false
+	var ground := ground_pose(r,r.position,r.rotation.y)
+	var arm: Vector3 = ground.affine_inverse()*r.site.to_local(point)
+	var push := ground.basis.transposed()*velocity
+	var high := clampf(arm.y,0.,r.position.y-ground.origin.y)
+	var width: float = r.spec[0]*.5
+	var side := clampf(arm.x,-width,width)
+	# An upward force off centre, or a sideways push far from the
+	# roof, has greater leverage than contact near the ground.
+	var lift := maxf(0.,push.y)*2.65 if hydraulic else 0.
+	var torque := side*lift-high*push.x
+	# Approximate inertia about the roof contact from the width of the
+	# body and the distance to its centre. A short cart responds very
+	# differently from a truck even for the same approach velocity.
+	var half_height: float = (r.position.y-ground.origin.y)*.5
+	var inertia := maxf(.6,half_height*half_height+width*width/3.)
+	var impulse := absf(torque)*sqrt(1070./(mass(r)*inertia))
+	if impulse<1.25: return false
+	var direction := signf(torque)
+	var carry := ground.basis.x*push.x*.23+ground.basis.z*push.z*.08
+	r.pinned = false
+	fall(r,carry.limit_length(3.2),direction*minf(6.,impulse))
+	lean = -direction*PI
+	r.site.latch()
+	return true
 
 func tip(r,force: Vector3,point: Vector3,strength: float) -> bool:
 	if engaged() or r.pinned or r.operating or r.attached or r.snare>=0 or r.kind==V.BOAT or (r.tool and r.tool.raised()): return false

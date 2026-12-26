@@ -24,6 +24,9 @@ static func near_door(g,p: int,r: V,side: int):
 static func roll_lane(g) -> bool:
 	var dig: V = g.site.rigs[V.DIGGER]
 	var cart: V = g.site.rigs[V.CART]
+	# At the normal automatic rest position the time between Q and G
+	# does not change the initial height. Inputs remain unassisted.
+	dig.height = V.REST_BUCKET
 	place(dig,Vector3(0,0,3))
 	var pivot := dig.bucket.global_position
 	place(cart,Vector3(pivot.x+1.84,0,pivot.z))

@@ -17,7 +17,10 @@ static func pack(r,f: PackedFloat32Array,k: int,crew: int):
 	var y := clampi(roundi(d.loose_velocity.y/VERTICAL_UNITS),-63,63)+63
 	var height := clampi(roundi(r.position.y*HEIGHT_UNITS),-262144,262143)+262144
 	var spin := clampi(roundi(d.spin/ANGULAR_UNITS),-60,60)+60
+	# Keep the direction of travel across the +/- PI seam. Rounding
+	# +PI to -PI mid-rescue would invert the next gravity impulse.
 	var roll := roundi(d.lean*4096./TAU)&4095
+	if roll==2048 and d.lean>0.: roll = 2047
 	var pitch := roundi(d.pitch*4096./TAU)&4095
 	f[k+2] = float(yaw|(x<<12)|(z<<18))/32.
 	f[k+3] = float(roll|(pitch<<12))/32.

@@ -1193,11 +1193,11 @@ func smoke(dt: float) -> void:
 			print("PASS 2PC traffic, pedestrian shove, pet carry, sudden crossing and restart")
 			get_tree().quit(0)
 		return
-	if "--scenario=roll" in args:
+	if "--scenario=roll" in args or "--scenario=rescue" in args:
 		if not pilot:
-			pilot = load("res://tests/live_roll.gd").new()
+			pilot = load("res://tests/live_roll.gd").new("--scenario=rescue" in args)
 		if pilot.step(self,my,dt,request):
-			print("PASS 2PC host strikes cart, unrestrained boxes spill, guest rights vehicle and both exit")
+			print("PASS 2PC bucket rescue, wheels down, guest exits" if pilot.assist else "PASS 2PC host strikes cart, unrestrained boxes spill, guest rights vehicle and both exit")
 			get_tree().quit(0)
 		return
 	if "--scenario=bed" in args:

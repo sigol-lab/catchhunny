@@ -47,9 +47,35 @@ static func lift(r) -> Dictionary:
 		return card("포크  %.2f m"%r.height,"기울기  %+.0f°"%rad_to_deg(r.tilt),r.height/2.69)
 	return card("붐  %.1f m"%r.reach,"후크 높이  %.2f m"%r.height,r.reach/6.92)
 
+# Use the same world positions on both screens. This is a measurement
+# only. The tool has to touch the vehicle before it can apply a force.
+static func recovery_height(r) -> Dictionary:
+	var fork: bool = r.kind==V.FORK
+	var point: Vector3 = r.plate.to_global(Vector3(0,0,-.79)) if fork else r.bucket.global_position
+	var nearest
+	var radius := 3.35*3.35
+	for car in r.site.rigs:
+		if car.dynamics.mode!=D.OVERTURNED or not car.available or not car.visible: continue
+		var distance := point.distance_squared_to(car.global_position)
+		if distance<radius:
+			nearest = car
+			radius = distance
+	if not nearest: return {}
+	var base: float = r.site.game.floor_at(nearest.position)+r.site.global_position.y
+	var name := "포크" if fork else "버킷 축"
+	var axle: float = nearest.global_position.y
+	var label := "바퀴 끝"
+	if not nearest.wheels.is_empty():
+		axle = nearest.wheels[0][0].global_position.y
+		label = "상대 차축"
+	return card(name+"  %.2f m"%(point.y-base),label+"  %.2f m"%(axle-base))
+
 static func status(r,pn: int,bindings) -> Dictionary:
 	var dyn = r.dynamics
 	var reason: int = r.site.denial(pn)
+	# These warnings are already derived from the current snapshot.
+	# A late denial must not persist after the wheels land.
+	if reason in [Field.Exit.ROLL,Field.Exit.FALL]: reason = Field.Exit.OK
 	if reason and (reason!=Field.Exit.CARRIED or dyn.supported()):
 		return exit_reason(reason,bindings)
 	if dyn.mode==D.OVERTURNED or r.pinned: return exit_reason(Field.Exit.ROLL,bindings)
@@ -98,6 +124,9 @@ static func status(r,pn: int,bindings) -> Dictionary:
 				return card("뒤판에 짐이 걸쳐 있어요",bindings.label("ride")+" 꾹  다시 묶기",-1.,CAUTION)
 			var note: String = "뒤판 열림   ·   이탈 주의" if r.site.tie_down.gate_open(r) else "정차 후 "+bindings.label("ride")+" 꾹  다시 묶기"
 			return card("짐 %d개 고정 풀림"%count,note,-1.,CAUTION)
+	if r.operating and r.kind in [V.DIGGER,V.LOADER,V.FORK] and dyn.load_id<0:
+		var nearby := recovery_height(r)
+		if nearby: return nearby
 	if r.kind in [V.FORK,V.CRANE]: return lift(r)
 	if r.kind==V.TIPPER and (r.operating or dyn.load_id>=0):
 		var label := "뒤판 열림" if r.open else "뒤판 닫힘"

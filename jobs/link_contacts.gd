@@ -158,7 +158,10 @@ func resolve(r,dt: float):
 				var worker: int = r.site.game.players.find(body) if body is CharacterBody3D else -1
 				var center: Vector3 = body.global_position
 				if body is V:
-					center.y = clampf(query.transform.origin.y,center.y+.22,center.y+1.64)
+					if body.dynamics.mode==body.dynamics.OVERTURNED:
+						center.y = clampf(query.transform.origin.y,center.y-body.dynamics.roof(body)+.12,center.y-.05)
+					else:
+						center.y = clampf(query.transform.origin.y,center.y+.22,center.y+1.64)
 				if worker>=0:
 					center.y = clampf(query.transform.origin.y,center.y+.36,center.y+1.2)
 				var pt: Vector3 = (query.transform.affine_inverse()*center).clamp(-half,half)
@@ -181,6 +184,12 @@ func resolve(r,dt: float):
 					body.apply_impulse(change*minf(body.mass,85.)*.62,point-body.global_position)
 				elif body is CharacterBody3D and (body is V or body==r.site.game.truck):
 					if body is V:
+						if body.dynamics.mode==body.dynamics.OVERTURNED:
+							var bucket: bool = r.kind in [V.DIGGER,V.LOADER] and part[0]==r.bucket
+							var blade: bool = r.kind==V.FORK and part[0]==r.plate
+							if (bucket or blade) and body.site==r.site and body.dynamics.lever(body,point,velocity,r.operating):
+								touched[body] = true
+							continue
 						if body.dynamics.mode!=body.dynamics.ROAD or body==r.dynamics.load_body(r): continue
 						if r.kind==V.DIGGER and part[0]==r.bucket:
 							var leverage: float = maxf(velocity.y*2.65,velocity.length() if point.y>body.global_position.y+1.08 else 0.)

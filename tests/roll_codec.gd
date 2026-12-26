@@ -13,6 +13,7 @@ func records(car: Rig,copy: Rig,compact: bool):
 		car.position = Vector3(113.25,243.*(2.*t-1.),-61.25)
 		d.heading = wrapf(n*.313,-PI,PI)
 		d.lean = wrapf(n*.791,-PI,PI)
+		if n<4: d.lean = [PI,-PI,PI-.0001,-PI+.0001][n]
 		d.pitch = .34*sin(n*.119)
 		d.spin = (n%121-60)*.1
 		d.loose_velocity = Vector3(sin(n*.47),cos(n*.059),cos(n*.27)).normalized()*22.
@@ -24,6 +25,7 @@ func records(car: Rig,copy: Rig,compact: bool):
 		for word in f: check(is_finite(word) and absf(word)<1000000.,"finite save")
 		copy.unpack(f,2,true,compact)
 		check(other.mode==D.AIR and car.pilot==copy.pilot and car.rider==copy.rider,"both seats in motion")
+		if n<4: check(signf(d.lean)==signf(other.lean),"roll direction preserved at PI")
 		check(absf(d.spin-other.spin)<.001 and other.loose_velocity.distance_to(d.loose_velocity)<.564,"spin and velocity")
 		check(car.position.distance_to(copy.position)<.0011 and car.quaternion.angle_to(copy.quaternion)<.003,"pose precision")
 		# RC15 records had angles and altitude, without momentum.

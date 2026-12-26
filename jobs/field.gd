@@ -440,6 +440,10 @@ func tick_rigs(dt: float):
 	var pulling := false
 	for r in rigs:
 		if not r.available: continue
+		if r.dynamics.mode==r.dynamics.OVERTURNED:
+			# Resting on a roof needs no second pass through the fleet.
+			if r.dynamics.lockout>0.: r.dynamics.lockout = maxf(0.,r.dynamics.lockout-dt)
+			continue
 		if r.dynamics.mode!=r.dynamics.ROAD:
 			active = true
 			continue

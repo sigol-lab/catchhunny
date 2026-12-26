@@ -5,6 +5,7 @@ const Space = preload("res://jobs/space.gd")
 ## One independent vehicle per body. Pilot, rider and trolley pusher are crew
 ## roles, never peer IDs. All collisions and tool contacts run on the host.
 const SIZE := 14
+const REST_BUCKET := 2.03
 const Winch = preload("res://jobs/winch.gd")
 const Flatbed = preload("res://jobs/flatbed.gd")
 var tray_origin := Transform3D.IDENTITY
@@ -423,7 +424,7 @@ func cycle_tool(dt: float,ctrl: Vector2):
 			else:
 				reach = clampf(reach-ctrl.y*dt*1.81,2.25,5.39)
 				# Clear the demolition crew's marking path between swings.
-				var stowed := 2.65 if site.code=="demo" else 2.03
+				var stowed := 2.65 if site.code=="demo" else REST_BUCKET
 				height = move_toward(height,.43 if lift else stowed,dt*3.8)
 				tilt = move_toward(tilt,0.83 if snare>=0 else (0.58 if lift else 0.0),dt*2.45)
 		TOW:
