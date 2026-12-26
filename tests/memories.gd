@@ -33,6 +33,7 @@ func run():
 	a.frame_style = 0
 	a.enabled = true
 	a.toggle()
+	while a.loading_local: await process_frame
 	check(a.file_list.is_empty(),"fresh empty album")
 	a.toggle_auto()
 	a.cycle_theme()
@@ -41,6 +42,7 @@ func run():
 	a.load_preferences()
 	check(not a.enabled and a.frame_style==1,"saved local choice")
 	a.toggle()
+	while a.loading_local: await process_frame
 	g.players[0].position = Vector3(-2.74,0.05,6.9)
 	g.players[1].position = Vector3(-1.23,0.05,6.9)
 	g.players[0].rotation.y = 1.57
@@ -75,6 +77,7 @@ func run():
 			await process_frame
 		if gpu:
 			a.toggle()
+			while a.loading_local: await process_frame
 			check(a.file_list.size()==i+1,"automatic photo count for "+str(i))
 			if a.file_list.size()==i+1:
 				var stem: String = a.file_list[0].trim_suffix("_frame.png")
@@ -96,12 +99,15 @@ func run():
 				check(a.draft.visible and a.draft.desc==note and a.draft.when.ends_with("21:04:17"),"live edit preview")
 				a.advance(1)
 				a.toggle()
+				while a.loading_local: await process_frame
 				check(a.screen.visible and a.moment_index==0 and a.memo_field.text==note,"protect unsaved draft")
 				await a.save_edit()
 				check(not a.busy and FileAccess.get_md5(stem+"_original.png")==digest,"photo is immutable")
 				check(FileAccess.get_md5(stem+"_frame.png")!=old,"frame refreshed")
 				a.toggle()
+				while a.loading_local: await process_frame
 				a.toggle()
+				while a.loading_local: await process_frame
 				check(a.details.date=="2028-02-29 21:04:17" and a.details.captured_at==data.date and a.details.memo==note and a.details.frame==data.frame,"edit survives reopen")
 				check(a.memo_field.text==note and a.time_field.text=="21:04:17","entry text")
 				a.reset_stamp()
@@ -116,6 +122,7 @@ func run():
 					root.get_texture().get_image().save_png("res://.tests/album_edit.png")
 
 			a.toggle()
+			while a.loading_local: await process_frame
 		a.cycle_theme()
 		g.decide(0,"pose/0")
 		a.react(g)

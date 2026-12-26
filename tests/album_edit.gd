@@ -50,6 +50,7 @@ func start():
 	await frames(2)
 	check(g.minimap.enlarged,"map open")
 	key(KEY_P)
+	while a.loading_local: await process_frame
 	await frames(2)
 	check(a.screen.visible and not g.minimap.enlarged and a.file_list.size()==1,"open from map")
 	check(a.memo_field.text==data.title and a.time_field.text=="20:06:37","0.18 values")
@@ -64,12 +65,14 @@ func start():
 	var old_frame: Texture2D
 	if gpu:
 		a.toggle()
+		while a.loading_local: await process_frame
 		g.home.image_path = stem+"_frame.png"
 		g.configure_work(g.Job.HOME,false)
 		var house = g.home.space
 		old_frame = house.frame_image
 		check(old_frame!=null and house.pictures.size()>=1,"initial wall frame")
 		a.toggle()
+		while a.loading_local: await process_frame
 		await process_frame
 	type_into(a.date_field,"2028-02-29")
 	type_into(a.time_field,"21:04")
@@ -95,10 +98,12 @@ func start():
 	else:
 		a.load_details()
 	a.toggle()
+	while a.loading_local: await process_frame
 	check(g.calendar.seconds==clock,"album never sets game time")
 	var raw := stem+"_original.png"
 	check(DirAccess.rename_absolute(raw,raw+".missing")==OK,"simulate missing original")
 	a.toggle()
+	while a.loading_local: await process_frame
 	check(a.screen.visible and a.slide.texture and a.save_button.disabled and not a.date_field.editable,"orphan frame still viewable")
 	check(DirAccess.rename_absolute(raw+".missing",raw)==OK,"restore fixture")
 	g.started = false

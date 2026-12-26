@@ -33,6 +33,12 @@ func toggle_filter(index: int):
 var remote
 var export_button: Button
 var worker: Thread
+# PNG decompression runs off the rendering thread. Keep only the most
+# recent page request. Capture and edit have a separate writer.
+var reader: Thread
+var loading_local := false
+var wanted := ""
+var selection := 0
 var file_list := PackedStringArray()
 var moment_index := 0
 var slide: TextureRect
@@ -209,15 +215,18 @@ func preview_edit(_text: String):
 static func display_stamp(stamp: String) -> String:
 	return stamp.left(10).replace("-",".")+"   "+stamp.substr(11,8)
 
-func load_details():
-	if busy:
-		return
+func blank_fields():
 	draft.hide()
 	draft.texture = null
 	details.clear()
 	allow_edits(false)
 	for field in [date_field,time_field,memo_field]:
 		field.text = ""
+
+func load_details():
+	if busy or loading_local:
+		return
+	blank_fields()
 	if file_list.is_empty() or not slide.texture:
 		return
 	if remote:
@@ -288,10 +297,13 @@ func save_edit():
 	busy = true
 	allow_edits(false)
 	caption.text = "프레임을 다시 만들고 있어요…"
+	var account: int = remote.epoch if remote else -1
 	var decorated := await render_frame(original,data)
+	if remote and account!=remote.epoch: return
 	var ok := false
 	if decorated and not decorated.is_empty() and remote:
 		ok = await remote.edit(data)
+		if account!=remote.epoch: return
 	elif decorated and not decorated.is_empty():
 		worker = Thread.new()
 		if worker.start(store_pair.bind(stem,decorated,data))==OK:
@@ -405,7 +417,7 @@ func moment(g) -> String:
 	return ["꼭 안아 주던 날","우리 둘의 하이파이브","오늘도 고생했어","둘만의 춤","손잡고 한 걸음","오늘은 내가 업어 줄게","내 품에 쏙"][Play.PAIR.find(kind)]
 
 func set_picture() -> void:
-	if editing() or file_list.is_empty() or not slide.texture:
+	if loading_local or editing() or file_list.is_empty() or not slide.texture:
 		return
 	var g = get_parent()
 	if remote:
@@ -439,6 +451,8 @@ func toggle() -> void:
 	g.ledger.hide()
 	g.minimap.enlarged = false
 	screen.visible = not screen.visible
+	if not screen.visible and not remote:
+		cancel_local()
 	if screen.visible:
 		if remote:
 			remote.open()
@@ -454,27 +468,67 @@ func toggle() -> void:
 		moment_index = 0
 		advance(0)
 
+func cancel_local():
+	selection += 1
+	wanted = ""
+	loading_local = false
+	slide.texture = null
+	slide.modulate = Color.WHITE
+	blank_fields()
+
+static func read_local(path: String) -> Image:
+	if not FileAccess.file_exists(path): return null
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.is_empty(): return null
+	var image := Image.new()
+	return image if image.load_png_from_buffer(bytes)==OK else null
+
+func read_latest():
+	if reader: return
+	while loading_local:
+		var mark := selection
+		var path := wanted
+		var picture: Image
+		reader = Thread.new()
+		if reader.start(read_local.bind(path))==OK:
+			while reader.is_alive():
+				await get_tree().process_frame
+			picture = reader.wait_to_finish()
+		else:
+			picture = read_local(path)
+		reader = null
+		if mark!=selection: continue
+		if not screen.visible or remote or file_list.is_empty() or file_list[moment_index]!=path:
+			cancel_local()
+			return
+		loading_local = false
+		wanted = ""
+		slide.modulate = Color.WHITE
+		if not picture or picture.is_empty():
+			slide.texture = null
+			caption.text = "사진을 읽을 수 없어요"
+			return
+		slide.texture = ImageTexture.create_from_image(picture)
+		load_details()
+
 func advance(step: int) -> void:
 	if editing():
 		return
 	if remote:
 		remote.show_one(step)
 		return
-	slide.texture = null
-	load_details()
 	if file_list.is_empty():
-		slide.texture = null
+		cancel_local()
 		caption.text = "첫 사진을 남겨 보세요    ·    "+get_parent().binds.label("photo")
 		return
 	moment_index = posmod(moment_index+step,file_list.size())
-	var path := file_list[moment_index]
-	var image := Image.load_from_file(path)
-	if not image or image.is_empty():
-		slide.texture = null
-		caption.text = "사진을 읽을 수 없어요"
-		return
-	slide.texture = ImageTexture.create_from_image(image)
-	load_details()
+	selection += 1
+	wanted = file_list[moment_index]
+	loading_local = true
+	blank_fields()
+	slide.modulate = Color(1,1,1,.45)
+	caption.text = "%d / %d   ·   사진을 불러오고 있어요"%[moment_index+1,file_list.size()]
+	read_latest()
 
 func manual() -> void:
 	var g = get_parent()
@@ -490,6 +544,7 @@ func react(g) -> void:
 	panel_buttons.visible = g.hud.visible and not screen.visible and not g.ledger.visible and not g.board.visible
 	notice.visible = panel_buttons.visible and Time.get_ticks_msec()<notice_until
 	if not g.hud.visible:
+		if loading_local: cancel_local()
 		screen.hide()
 		return
 	if remote and remote.until and remote.until<=Time.get_ticks_msec():
@@ -519,18 +574,22 @@ func capture(title: String) -> void:
 	var day := now.left(10)
 	var path := folder.path_join(day)
 	var clock := now.substr(11).replace(":","")
-	var filename := clock+"_"+str(Time.get_ticks_usec())+"_"+Crypto.new().generate_random_bytes(3).hex_encode()
+	var filename := clock+"_%016d_"%Time.get_ticks_usec()+Crypto.new().generate_random_bytes(3).hex_encode()
 	var stem := path.path_join(filename)
 	var slot: int = g.my
 	var theme := frame_style
 	var place: String = g.Wallet.JOBS[g.current(slot).job]
 	var unix_time := Time.get_unix_time_from_system()
 	var zone := Time.get_time_zone_from_system()
+	var account: int = remote.epoch if remote else -1
 	await get_tree().process_frame
+	if remote and account!=remote.epoch: return
+	var restore_ui: bool = g.ui.visible
 	g.ui.hide()
 	await RenderingServer.frame_post_draw
+	g.ui.visible = restore_ui
+	if remote and account!=remote.epoch: return
 	var picture := get_viewport().get_texture().get_image()
-	g.ui.show()
 	if not picture or picture.is_empty() or (not remote and DirAccess.make_dir_recursive_absolute(path)!=OK):
 		busy = false
 		announce("저장 공간과 권한을 확인해 주세요")
@@ -577,6 +636,7 @@ func render_frame(picture: Image,data: Dictionary) -> Image:
 	return decorated
 
 func _exit_tree() -> void:
+	if reader and reader.is_started(): reader.wait_to_finish()
 	if worker and worker.is_started():
 		worker.wait_to_finish()
 

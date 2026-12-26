@@ -153,6 +153,7 @@ SUITE = {
     "pickup": (),
     "memories": (),
     "album_edit": (),
+    "gallery_order": (),
     "calendar": (),
     "expansion": (),
     "dividers": (),

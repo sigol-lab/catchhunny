@@ -45,11 +45,18 @@ func reset():
 	a.file_list.clear()
 	a.screen.hide()
 	a.busy = false
-	a.slide.texture = null
-	a.draft.texture = null
-	a.details = {}
+	a.cancel_local()
+	a.moment_index = 0
+	a.caption.text = ""
+	a.notice.text = ""
+	a.notice_until = 0
 	a.enabled = false
 	a.frame_style = 0
+	a.auto_button.disabled = false
+	a.style_button.disabled = false
+	a.auto_button.text = "자동  OFF"
+	a.style_button.text = "프레임   ·   "+a.THEMES[0]
+	version = 0
 	a.was_finished = false
 	until = 0
 	remove_button.text = "사진 삭제"
@@ -93,6 +100,7 @@ func options():
 	if d.has("error") and mark==epoch:
 		a.caption.text = "설정을 저장하지 못했어요. 연결을 확인해 주세요."
 		await refresh()
+	if mark!=epoch: return
 	a.auto_button.disabled = false
 	a.style_button.disabled = false
 
@@ -154,9 +162,7 @@ func open():
 		return
 	a.busy = true
 	a.slide.texture = null
-	a.draft.hide()
-	a.details = {}
-	a.allow_edits(false)
+	a.blank_fields()
 	remove_button.disabled = true
 	a.caption.text = "내 온라인 앨범을 불러오고 있어요…"
 	var mark := epoch
@@ -172,9 +178,7 @@ func open():
 
 func show_one(step: int):
 	a.slide.texture = null
-	a.draft.hide()
-	a.allow_edits(false)
-	a.details = {}
+	a.blank_fields()
 	remove_button.disabled = true
 	remove_button.text = "사진 삭제"
 	until = 0
@@ -225,7 +229,9 @@ func choose():
 	if not current or a.busy or not a.slide.texture:
 		return
 	a.busy = true
+	var mark := epoch
 	var result := await query({"p_action":"display","p_id":current})
+	if mark!=epoch: return
 	a.busy = false
 	if result.has("error"):
 		a.caption.text = "액자 사진을 변경하지 못했어요."
@@ -243,7 +249,9 @@ func remove_one():
 		a.caption.text = "한 번 더 누르면 이 사진과 메모를 영구 삭제해요."
 		return
 	a.busy = true
+	var mark := epoch
 	var d := await query({"p_action":"remove","p_id":current,"p_version":version})
+	if mark!=epoch: return
 	a.busy = false
 	if d.has("error"):
 		a.caption.text = "사진이 변경됐거나 서버에 연결되지 않았어요. 다시 열어 주세요."
