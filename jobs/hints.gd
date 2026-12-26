@@ -13,8 +13,9 @@ const CONTROLS := {
 }
 
 static func hydraulic(r,pn: int) -> String:
-	if r.dynamics.mode==r.dynamics.OVERTURNED or r.pinned: return "전복    R  바로 세우기"
-	if r.dynamics.supported(): return "운반 중    착지 후 하차    정차 시 R  비상 하차"
+	if r.dynamics.mode==r.dynamics.AIR: return ""
+	if r.dynamics.mode==r.dynamics.OVERTURNED or r.pinned: return "R  바로 세우기"
+	if r.dynamics.supported(): return "" if r.site.denial(pn) else "착지 후 하차    정차 시 R  비상 하차"
 	if r.dynamics.load_id>=0:
 		if r.kind==V.CRANE: return "차량 인양    좌클릭+W·S  높이    A·D  회전    G  놓기"
 		if r.kind==V.FORK: return "차량 운반    Q  조작 전환    좌클릭  놓기"
@@ -67,6 +68,8 @@ static func controls(unit,pn: int) -> String:
 		var machine = street.vehicle(pn) if street else null
 		if not machine and unit.field_job() and unit.site:
 			machine = unit.site.vehicle(pn)
+		if machine and (machine.dynamics.mode!=machine.dynamics.ROAD or machine.pinned):
+			return hydraulic(machine,pn)
 		var car = machine.controls_cab if machine else unit.controls_cab
 		if car.motorized:
 			if car.fuel<=0.0:

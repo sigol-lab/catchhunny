@@ -6,6 +6,9 @@ const Space = preload("res://jobs/space.gd")
 const KG := [910.,1570.,2350.,2920.,6950.,9400.,3510.,485.,2830.,45.,36.,280.,960.,
 	6320.,2130.,5360.,6240.,8720.,7400.,2910.,3760.,8680.,6220.,4430.,6840.]
 enum { ROAD, FORKS, HOOK, BED, AIR, OVERTURNED }
+const FORK_LIMIT := 3500.
+const HOOK_LIMIT := 7400.
+const WALL_FLAG := 4096
 var mode := ROAD
 var owner_id := -1
 var load_id := -1
@@ -191,24 +194,33 @@ func fork_under(r,car) -> bool:
 		if absf(tip.x)>car.spec[0]*.47 or absf(tip.z)>car.spec[1]*.43: return false
 	return true
 
-func try_forks(r):
-	if r.height>.33 or r.height<.145 or engaged() or r.snare>=0: return
+func fork_target(r,limit:=FORK_LIMIT):
+	if r.height>.33 or engaged() or r.snare>=0: return null
 	for car in r.site.rigs:
-		if car.position.distance_squared_to(r.position)<15 and can_lift(r,car,3500.) and fork_under(r,car):
-			car.dynamics.bind_to(car,r,FORKS)
-			return
+		if car.position.distance_squared_to(r.position)<15 and can_lift(r,car,limit) and fork_under(r,car):
+			return car
+	return null
 
-func try_hook(r) -> bool:
+func try_forks(r):
+	if r.height<.145: return
+	var car = fork_target(r)
+	if car: car.dynamics.bind_to(car,r,FORKS)
+
+func hook_target(r,limit:=HOOK_LIMIT):
 	var hook := anchor(r,HOOK)
 	var best := 1.4 if r.magnetic else 1.13
 	var picked
 	for car in r.site.rigs:
-		if not can_lift(r,car,7400.): continue
+		if not can_lift(r,car,limit): continue
 		var gap: Vector3 = hook.origin-car.position
 		gap.y -= car.dynamics.roof(car)
 		if gap.y<-.55 or gap.length()>=best: continue
 		best = gap.length()
 		picked = car
+	return picked
+
+func try_hook(r) -> bool:
+	var picked = hook_target(r)
 	if not picked: return false
 	picked.dynamics.bind_to(picked,r,HOOK)
 	r.height = maxf(r.height,picked.position.y-r.position.y+picked.dynamics.roof(picked)+.07)

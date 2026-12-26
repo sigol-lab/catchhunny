@@ -52,5 +52,21 @@ func run():
 	await wait_frames(15)
 	g = current_scene
 	check(g.job==42 and not g.cloud and g.my==0 and not g.link.active and g.book.memory_only,"fresh machine yard")
-	if not failures: print("PASS login to solo, guest NPC, blocked room and restart")
+	g.solo.key(g,KEY_F5)
+	for child in g.solo.chooser.get_children():
+		if child is Button and child.text.contains("크레인"):
+			press(child)
+			break
+	await wait_frames(22)
+	g = current_scene
+	check(g.job==41 and not g.solo.follow and g.site.rigs[8].kind==5 and g.site.rigs[9].kind==16,"crane and dump selection")
+	g.solo.key(g,KEY_F5)
+	for child in g.solo.chooser.get_children():
+		if child is Button and child.text.contains("마을 산책"):
+			press(child)
+			break
+	await wait_frames(22)
+	g = current_scene
+	check(g.job==41 and g.solo.follow and g.site.rigs[8].kind==3 and g.site.rigs[9].kind==1 and not g.cloud and not g.link.active,"leave training, restore garage")
+	if not failures: print("PASS login to solo, guest NPC, blocked room, restart, training and original fleet")
 	quit(int(failures>0))

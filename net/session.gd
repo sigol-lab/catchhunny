@@ -309,6 +309,8 @@ func start_play():
 			unit.view.new_session()
 			unit.target.clear()
 			unit.input_delay = 0.
+			for area in [unit.site,unit.parked_town]:
+				if area is Field: area.exit_until.fill(0)
 			unit.footing[0].reset()
 			unit.footing[1].reset()
 	syncing = false
@@ -528,6 +530,16 @@ func receive_book(payload: PackedByteArray) -> void:
 func receive_world(body: PackedByteArray) -> void:
 	if body.size()<=110000:
 		var d = JSON.parse_string(body.get_string_from_utf8())
+		if d is Dictionary and d.get("type")=="exit":
+			if my!=1 or not online: return
+			var room = current(1)
+			if not room.seat[1] or d.get("round")!=room.round_id: return
+			var rig = room.mounted_body(1)
+			if not rig is Field.Rig or d.get("vehicle")!=rig.machine_id or d.get("kind")!=rig.kind: return
+			var reason = d.get("reason")
+			if reason is float and is_finite(reason) and reason==int(reason) and reason>0 and reason<=Field.Exit.BUSY:
+				rig.site.feedback(1,rig,int(reason))
+			return
 		if d is Dictionary and d.get("type")=="contacts":
 			if my==1 and street():
 				street().contacts.receive(street(),d)

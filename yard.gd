@@ -123,13 +123,14 @@ func btn(base: Node, s: String, x: int,y: int,w: int, fn: Callable) -> Button:
 	base.add_child(b)
 	return b
 
-func open_practice(id:=Job.VILLAGE):
+func open_practice(id:=Job.VILLAGE,layout:=0):
 	if closing or (not solo and (started or (cloud and cloud.finishing))): return
 	if solo and album.busy:
 		album.announce("사진을 저장한 뒤 장소를 바꿔 주세요")
 		return
 	closing = true
 	get_tree().set_meta("practice_job",id)
+	get_tree().set_meta("practice_layout",layout)
 	get_tree().call_deferred("reload_current_scene")
 
 func _ready() -> void:
@@ -408,13 +409,20 @@ func show_work() -> void:
 	cam.fresh = true
 	minimap.enlarged = false
 
+var last_keys := ""
+var last_bound := {}
+
 func work_ui() -> void:
 	var unit: Room = current(my)
 	dialogue.update()
 	task_button.text = "초대 도착" if votes[1-my]>=0 else ("의뢰 관리  Esc" if roster.busy(self) else "마을 지도  "+binds.label("map") if unit.job==Job.VILLAGE else "마을로  Esc")
 	home_button.visible = not compact and (unit.job==Job.HOME or (unit==self and unit.on_road(my)))
 	home_button.text = ("마을 꾸미기  " if unit.on_road(my) else "집 꾸미기  ")+binds.label("build")
-	keys_label.text = binds.describe(Hints.controls(unit,my))
+	var raw := Hints.controls(unit,my)
+	if raw!=last_keys or (not raw.is_empty() and binds.bound!=last_bound):
+		last_keys = raw
+		last_bound = binds.bound.duplicate()
+		keys_label.text = binds.describe(raw)
 
 func move_hint() -> String:
 	var unit: Room = current(my)

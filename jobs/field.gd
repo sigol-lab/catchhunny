@@ -18,6 +18,10 @@ var controls := "F 물건    Q 도구·회전    E 승하차·높이    G 작업
 var total := 0
 var completed := 0
 var snap := true
+enum Exit { OK, MOVING, CARRIED, LOWER, DOCK, DOOR, FALL, ROLL, BUSY }
+var exit_note := [0,0]
+var exit_until := [0,0]
+var exit_vehicle := [-1,-1]
 var recent := 0.0
 
 func enter(g,id: int):
@@ -118,6 +122,8 @@ func link_crew():
 		if r.pilot>=0 and r.pilot<2: pilot_id[r.pilot] = r.machine_id
 		if r.rider>=0 and r.rider<2: pilot_id[r.rider] = r.machine_id
 		if r.pusher>=0 and r.pusher<2: pushing[r.pusher] = r.machine_id
+	for pn in 2:
+		if pilot_id[pn]!=exit_vehicle[pn]: exit_until[pn] = 0
 
 func reseat():
 	var previous := pilot_id
@@ -146,13 +152,27 @@ func reseat():
 		else:
 			actor(pn).collision_layer = 0 if game.playtime.passenger(pn) or game.playtime.seated(game,pn) else 8
 
+func feedback(pn: int,r: Rig,reason: int) -> bool:
+	var now := Time.get_ticks_msec()
+	if exit_note[pn]==reason and exit_vehicle[pn]==r.machine_id and now+1700<exit_until[pn]: return false
+	exit_vehicle[pn] = r.machine_id
+	exit_note[pn] = reason
+	exit_until[pn] = now+2350
+	var main = game.hub if game.hub else game
+	if pn==1 and main.my==0 and main.online and not main.solo:
+		main.link.send("W",JSON.stringify({"type":"exit","round":game.round_id,"vehicle":r.machine_id,"kind":r.kind,"reason":reason}).to_utf8_buffer())
+	return false
+
+func denial(pn: int) -> int:
+	return exit_note[pn] if pilot_id[pn]==exit_vehicle[pn] and Time.get_ticks_msec()<exit_until[pn] else Exit.OK
+
 func escape_load(pn: int,r: Rig) -> bool:
 	# A parked carrier can be abandoned or its driver can disconnect. A
 	# seated worker must still have a path to reach the controls on foot.
 	var carrier = r.dynamics.support(r)
-	if not carrier or absf(carrier.speed)>.35 or carrier.dynamics.kick.length()>.42: return false
+	if not carrier or absf(carrier.speed)>.35 or carrier.dynamics.kick.length()>.42: return feedback(pn,r,Exit.BUSY)
 	var exit: Vector3 = carrier.exit_place(pn)
-	if not exit.is_finite(): return false
+	if not exit.is_finite(): return feedback(pn,r,Exit.DOOR)
 	r.leave(pn)
 	actor(pn).position = exit
 	actor(pn).velocity = Vector3.ZERO
@@ -166,11 +186,14 @@ func escape_load(pn: int,r: Rig) -> bool:
 func ride(pn: int):
 	var r := vehicle(pn)
 	if r:
-		if r.dynamics.mode!=r.dynamics.ROAD or absf(r.speed)>0.66 or not can_exit(pn,r):
-			return
+		if r.dynamics.supported(): return feedback(pn,r,Exit.CARRIED)
+		if r.dynamics.mode==r.dynamics.AIR: return feedback(pn,r,Exit.FALL)
+		if r.dynamics.mode==r.dynamics.OVERTURNED: return feedback(pn,r,Exit.ROLL)
+		if absf(r.speed)>.66 or r.dynamics.kick.length()>.9: return feedback(pn,r,Exit.MOVING)
+		if not can_exit(pn,r): return feedback(pn,r,Exit.DOCK if r.kind==Rig.BOAT else Exit.LOWER)
 		var exit := r.exit_place(pn)
 		if not exit.is_finite():
-			return
+			return feedback(pn,r,Exit.DOOR)
 		r.leave(pn)
 		actor(pn).position = exit
 		actor(pn).velocity = Vector3.ZERO
@@ -185,6 +208,7 @@ func ride(pn: int):
 			return
 		stop_push(pn)
 		game.pulling = [false,false]
+	exit_until[pn] = 0
 	reseat()
 	latch(pn)
 

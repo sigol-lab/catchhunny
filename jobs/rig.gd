@@ -831,6 +831,9 @@ func animate(dt: float):
 func pack(f: PackedFloat32Array,compact:=false):
 	var flags := int(operating)+int(open)*2+int(light)*4+int(magnetic)*8+int(attached)*16+int(pinned)*32+int(blade_down)*64+int(brake)*128+broken*256
 	var crew := pilot+1+3*(rider+1)+9*(pusher+1)+27*(helper+1)+81*(snare+1)
+	# Positive crew records have spare space above the 12 role bits.
+	# Negative records already use those bits for the support vehicle.
+	if dynamics.mode==dynamics.ROAD and dynamics.blocked: crew |= dynamics.WALL_FLAG
 	# Each integer remains exact in a float32. Only the tractor needs a trailer
 	# angle, and it has no rotating arm. Preserve the original packet size.
 	# Keep the original half-percent fields below the one-million frame
@@ -879,7 +882,8 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool,compact:=false):
 	blade_down = flags&64!=0
 	brake = flags&128!=0
 	broken = (flags>>8)&15
-	var crew := int(f[k+6]) if f[k+6]>=0 else ((-int(f[k+6])-1)&4095)
+	dynamics.blocked = f[k+6]>=0 and bool(int(f[k+6])&dynamics.WALL_FLAG)
+	var crew := (int(f[k+6]) if f[k+6]>=0 else -int(f[k+6])-1)&4095
 	pilot = crew%3-1
 	rider = (crew/3)%3-1
 	pusher = (crew/9)%3-1

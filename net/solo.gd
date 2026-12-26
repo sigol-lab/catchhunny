@@ -1,5 +1,6 @@
 extends RefCounted
 # The selected player owns the camera, never the network role.
+const Layout = preload("res://net/practice.gd")
 var follow := true
 var assist := true
 var trail: Array[Vector3] = []
@@ -18,7 +19,7 @@ func setup(g):
 	g.started = true
 	g.online = true # Enables shared-room gameplay, without opening a link.
 	g.quality = "싱글 · 임시"
-	g.configure_work(g.get_tree().get_meta("practice_job",g.Job.VILLAGE),false)
+	if Layout.setup(g): follow = false
 	g.decorate()
 	g.enter()
 	g.refresh_book()
@@ -26,18 +27,29 @@ func setup(g):
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner = g.label_at(strip,"",12,6,15)
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chooser = g.panel(420,123,440,474)
-	g.label_at(chooser,"싱글 테스트",25,18,25)
-	g.label_at(chooser,"장소를 선택하면 새 연습이 시작돼요.",25,60,16)
-	g.label_at(chooser,"10만 코인 지급 · 온라인 저장과 분리",25,84,15,"936044")
+	chooser = g.panel(265,103,750,514)
+	g.label_at(chooser,"싱글 테스트",28,18,25)
+	g.label_at(chooser,"새 연습을 고르면 현재 연습은 끝나요. 온라인 마을은 바뀌지 않아요.",29,59,16)
+	g.label_at(chooser,"장소 선택   ·   10만 코인",29,104,17,"936044")
+	g.label_at(chooser,"차량 연습   ·   두 사람 모두 차 옆에서 시작",386,104,17,"936044")
 	var options := [
 		[g.Job.VILLAGE,"마을 산책과 의뢰"],[g.Job.MOVE,"소파 한 개 운반"],
 		[g.Job.BIG_MOVE,"가구 20개 이사"],[g.Job.TEST_YARD,"굴삭기 · 지게차 시승장"],
 		[g.Job.MACHINES,"사다리차 · 특수차 시승장"],[44,"야적장 공동 작업"]
 	]
 	for i in options.size():
-		g.btn(chooser,options[i][1],24,118+i*49,392,g.open_practice.bind(options[i][0]))
-	g.btn(chooser,"계속하기   F5",24,416,392,chooser.hide)
+		g.btn(chooser,options[i][1],28,139+i*50,334,g.open_practice.bind(options[i][0]))
+	var layouts := [
+		[g.Job.TEST_YARD,Layout.FORK,"지게차로 경차 들어 올리기"],
+		[g.Job.TEST_YARD,Layout.SWING,"굴삭기로 경차 밀기"],
+		[g.Job.VILLAGE,Layout.TRANSFER,"크레인으로 덤프트럭에 싣기"]
+	]
+	for i in layouts.size():
+		var item = layouts[i]
+		g.btn(chooser,item[2],386,139+i*50,336,g.open_practice.bind(item[0],item[1]))
+	g.label_at(chooser,"F2로 바꿔도 운전자는 자리에 남아요.",390,351,15)
+	g.label_at(chooser,"차량 연습에서는 따라오기가 꺼져 있어요.",390,379,15)
+	g.btn(chooser,"계속하기   F5",28,447,694,chooser.hide)
 	chooser.hide()
 	refresh(g)
 

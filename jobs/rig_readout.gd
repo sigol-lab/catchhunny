@@ -1,0 +1,78 @@
+extends RefCounted
+## Read only. Attachment eligibility is shared with the physics code. Never
+## perform a second grab, clearance query or mutation from the HUD.
+const V = preload("res://jobs/vehicle_art.gd")
+const Field = preload("res://jobs/field.gd")
+const D = preload("res://jobs/chassis.gd")
+enum { NORMAL, READY, CAUTION }
+const LOW := [V.DIGGER,V.LOADER,V.LOGGER,V.DOZER,V.AUGER]
+
+static func card(title: String,line: String,progress:=-1.,level:=NORMAL) -> Dictionary:
+	return {"title":title,"line":line,"fraction":clampf(progress,-1.,1.),"level":level}
+
+static func exit_reason(code: int,bindings) -> Dictionary:
+	match code:
+		Field.Exit.MOVING: return card("주행 중","정차하면 내릴 수 있어요",-1.,CAUTION)
+		Field.Exit.CARRIED: return card("차량 운반 중","정차 후 "+bindings.label("recover")+" 비상 하차",-1.,CAUTION)
+		Field.Exit.LOWER: return card("발판이 높아요","장비를 접어 주세요",-1.,CAUTION)
+		Field.Exit.DOCK: return card("배에서 내리기","부두에 붙여 주세요",-1.,CAUTION)
+		Field.Exit.DOOR: return card("내릴 곳이 없어요","차 옆을 비워 주세요",-1.,CAUTION)
+		Field.Exit.FALL: return card("공중에 있어요","착지 후 하차할 수 있어요",-1.,CAUTION)
+		Field.Exit.ROLL: return card("차량 전복",bindings.label("recover")+"  바로 세우기",-1.,CAUTION)
+		Field.Exit.BUSY: return card("비상 하차 대기","운반 차량이 움직여요",-1.,CAUTION)
+	return {}
+
+static func lift(r) -> Dictionary:
+	var dyn = r.dynamics
+	var forks: bool = r.kind==V.FORK
+	var capacity: float = D.FORK_LIMIT if forks else D.HOOK_LIMIT
+	var car = dyn.load_body(r)
+	if car:
+		var weight: float = car.dynamics.mass(car)
+		var risk := absf(dyn.weight_shift(r,r.turn_rate()*r.speed))
+		var note := "감속  ·  쏠림 주의" if risk>.84 else "포크 운반 중" if forks else "차량 인양 중"
+		return card(note,"%.2f / %.2f t"%[weight*.001,capacity*.001],weight/capacity,CAUTION if risk>.84 or weight>capacity else READY)
+	if not r.operating: return {}
+	if dyn.load_kg>0. or r.snare>=0:
+		return card("화물  ·  %d kg"%roundi(dyn.load_kg),"높이  %.2f m"%r.height,dyn.load_kg/capacity)
+	var target = dyn.fork_target(r) if forks else dyn.hook_target(r)
+	if not target: target = dyn.fork_target(r,INF) if forks else dyn.hook_target(r,INF)
+	if target:
+		var kg: float = target.dynamics.mass(target)
+		var heavy := kg>capacity
+		return card("하중 초과" if heavy else "양쪽 포크 정렬" if forks else "후크 연결 가능","%.2f / %.2f t"%[kg*.001,capacity*.001],kg/capacity,CAUTION if heavy else READY)
+	if forks:
+		return card("포크  %.2f m"%r.height,"기울기  %+.0f°"%rad_to_deg(r.tilt),r.height/2.69)
+	return card("붐  %.1f m"%r.reach,"후크 높이  %.2f m"%r.height,r.reach/6.92)
+
+static func status(r,pn: int,bindings) -> Dictionary:
+	var dyn = r.dynamics
+	var reason: int = r.site.denial(pn)
+	if reason and (reason!=Field.Exit.CARRIED or dyn.supported()):
+		return exit_reason(reason,bindings)
+	if dyn.mode==D.OVERTURNED or r.pinned: return exit_reason(Field.Exit.ROLL,bindings)
+	if dyn.mode==D.AIR: return exit_reason(Field.Exit.FALL,bindings)
+	if dyn.supported():
+		var transport = dyn.support(r)
+		if not transport: return {}
+		var ground: float = r.site.game.floor_at(r.position)
+		return card(V.NAMES[transport.kind]+" 운반 중","지면에서  %.1f m"%maxf(0.,r.position.y-ground))
+	if dyn.blocked: return card("장비가 닿았어요","반대 방향으로 조작",-1.,CAUTION)
+	if r.kind in [V.FORK,V.CRANE]: return lift(r)
+	if r.kind==V.TIPPER and (r.operating or dyn.load_id>=0):
+		var label := "뒤판 열림" if r.open else "뒤판 닫힘"
+		return card("적재함  %.0f°"%rad_to_deg(r.height),label+"   %.2f t"%(dyn.load_kg*.001),r.height/.949,CAUTION if r.height>.25 and r.open else NORMAL)
+	if not r.operating and not (r.tool and r.tool.raised()): return {}
+	if r.kind in [V.LADDER,V.SKYLIFT]:
+		var rise: float = r.bucket.global_position.y-r.global_position.y
+		var detail := "사다리  %.1f m"%r.reach if r.kind==V.LADDER else "돌출  %.1f m"%r.reach
+		return card("발판  %.1f m"%rise,detail,(r.reach-4.159)/6.542 if r.kind==V.LADDER else r.height/6.341)
+	if r.kind in LOW:
+		var name := "버킷" if r.kind in [V.DIGGER,V.LOADER] else "집게" if r.kind==V.LOGGER else "블레이드" if r.kind==V.DOZER else "드릴"
+		var tip = r.tool.tip_position() if r.tool else r.bucket.global_position-r.site.global_position
+		var h: float = tip.y-r.site.game.floor_at(tip)
+		return card(name+"  %+.2f m"%h,"회전  %+.0f°"%rad_to_deg(r.yaw_arm) if r.kind==V.DIGGER else "기울기  %+.0f°"%rad_to_deg(r.tilt))
+	if r.kind==V.TOW: return card("윈치  %.1f m"%r.reach,"연결됨" if r.snare>=0 else "데크 내림",r.reach/11.5)
+	if r.kind in [V.FIRE,V.MIXER]:
+		return card("물탱크" if r.kind==V.FIRE else "드럼","잔량  %d%%"%roundi(100*r.sway.x),r.sway.x,CAUTION if r.sway.x<.15 else NORMAL)
+	return {}

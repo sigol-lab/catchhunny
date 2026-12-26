@@ -1,0 +1,63 @@
+extends RefCounted
+## Only a starting layout. After spawning, every lever, seat, object and
+## collision uses the exact same simulation and controls as an online room.
+const V = preload("res://jobs/rig.gd")
+const Fleet = preload("res://village/fleet.gd")
+const Space = preload("res://jobs/space.gd")
+enum { FREE, FORK, SWING, TRANSFER }
+
+static func place(r: V,pos: Vector3,yaw:=0.):
+	r.transform = Transform3D(Basis(Vector3.UP,yaw),pos)
+	r.starting = r.transform
+	r.update_gear()
+	r.contacts.sync_guard()
+	Space.place_vehicle(r)
+	r.reset_physics_interpolation()
+
+static func near_door(g,p: int,r: V,side: int):
+	var person = g.players[p]
+	person.position = r.to_global(Vector3((r.spec[0]*.5+.82)*side,.08,r.spec[5]))
+	person.velocity = Vector3.ZERO
+	person.force_update_transform()
+	person.reset_physics_interpolation()
+
+static func open(g,layout: int) -> bool:
+	if not g.solo or g.cloud or g.link.active or not g.book.memory_only: return false
+	if g.job==g.Job.TEST_YARD and layout in [FORK,SWING]:
+		var car: V = g.site.rigs[V.MINI]
+		if layout==FORK:
+			var lift: V = g.site.rigs[V.FORK]
+			lift.height = .116
+			place(lift,Vector3(0,0,2.65))
+			place(car,Vector3.ZERO,PI*.5)
+			near_door(g,0,lift,-1)
+			near_door(g,1,car,1)
+		else:
+			var dig: V = g.site.rigs[V.DIGGER]
+			place(dig,Vector3(0,0,3))
+			var pivot := dig.bucket.global_position
+			place(car,Vector3(pivot.x+1.97,0,pivot.z))
+			near_door(g,0,dig,-1)
+			near_door(g,1,car,1)
+		return true
+	if layout==TRANSFER and g.job==g.Job.VILLAGE:
+		var crane: V = g.site.rigs[Fleet.FIRST]
+		var tipper: V = g.site.rigs[Fleet.FIRST+1]
+		if crane.kind!=V.CRANE or tipper.kind!=V.TIPPER: return false
+		var origin := Vector3(-61,0,-16)
+		var sweep := 5.99
+		place(crane,origin)
+		place(g.site.rigs[3],origin+Vector3(0,0,sweep+crane.head.position.z))
+		place(tipper,origin+Vector3(sweep+.84,0,crane.head.position.z-.97))
+		near_door(g,0,crane,-1)
+		near_door(g,1,tipper,1)
+		return true
+	return false
+
+static func setup(g):
+	var layout: int = g.get_tree().get_meta("practice_layout",FREE)
+	var scene: int = g.get_tree().get_meta("practice_job",g.Job.VILLAGE)
+	if layout==TRANSFER and scene==g.Job.VILLAGE and g.book.memory_only:
+		g.book.data.garage = [Fleet.BONUS|(1<<V.CRANE)|(1<<V.TIPPER),V.CRANE,V.TIPPER]
+	g.configure_work(scene,false)
+	return open(g,layout)

@@ -1,6 +1,7 @@
 extends Control
 ## North-up inset. Use the same road graph, route and world datum as M.
 const Fuel = preload("res://village/fuel.gd")
+const Readout = preload("res://jobs/rig_readout.gd")
 const PAPER := Color("fff6df")
 const MINT := Color("6ce6be")
 const AMBER := Color("ffbd56")
@@ -13,6 +14,10 @@ var center := Vector2.ZERO
 var zoom := 1.0
 var cached_at := Vector2.INF
 var nearby := []
+var gauge := {}
+var gauge_bounds := Rect2()
+var last_operator := -1
+var last_map := 0
 
 func setup(game):
 	g = game
@@ -25,15 +30,32 @@ func setup(game):
 	skin.shadow_color = Color("0a1c223a")
 	hide()
 
+func route_for(u,pn: int):
+	var town = u.street()
+	if not town: return null
+	var selected = g.roster.selected(g,pn)
+	if not town.goal.is_finite() and selected!=u and selected.street() and selected.street().ticket>=0:
+		return selected.street().path
+	return town.path
+
 func refresh(dt: float):
 	var was := visible
 	var u = g.current(g.my)
 	visible = g.hand_available() and not g.minimap.enlarged and (u.seat[g.my] or (u.street() and u.on_road(g.my)))
-	if visible:
-		cooldown -= dt
-		if not was or cooldown<=0:
-			cooldown = 0.05
-			queue_redraw()
+	if not visible:
+		gauge.clear()
+		gauge_bounds = Rect2()
+		return
+	cooldown -= dt
+	if not was or cooldown<=0 or last_operator!=g.my:
+		last_operator = g.my
+		cooldown = .05
+		var body = u.mounted_body(g.my) if u.seat[g.my] else null
+		gauge = Readout.status(body,g.my,g.binds) if body and body!=u.truck else {}
+		var path = route_for(u,g.my) if u.on_road(g.my) else null
+		var nav: bool = path!=null and path.route.size()>1
+		gauge_bounds = Rect2(size.x-174.,-58. if nav else 30.,174,61) if gauge else Rect2()
+		queue_redraw()
 
 func box(rect: Rect2,color: Color):
 	skin.bg_color = color
@@ -100,9 +122,35 @@ func guide(path,heading: Vector2,speed: float):
 		var tip := points[-1]
 		var d := points[-2].direction_to(tip)
 		draw_colored_polygon([tip+d*6,tip-d*5+d.orthogonal()*7,tip-d*5-d.orthogonal()*7],ink)
-	text(Vector2(237,37),"도착" if close else "%s  %d m"%[info[0],roundi(dist)],15,ink,120)
+	var instruction := "지금 "+str(info[0]) if turn and dist<2. else "%s  %d m"%[info[0],roundi(dist)]
+	text(Vector2(237,37),"도착" if close else instruction,15,ink,120)
 	text(Vector2(237,58),path.caption,13,PAPER,116)
 	text(Vector2(237,77),"남은 거리  %d m"%roundi(remain),12,Color("bfdbd7"),116)
+
+func draw_gauge():
+	if gauge.is_empty(): return
+	var p := gauge_bounds.position
+	var tone := AMBER if gauge.level==Readout.CAUTION else MINT if gauge.level==Readout.READY else PAPER
+	box(gauge_bounds,DARK)
+	draw_circle(p+Vector2(15,17),3.3,tone,true,-1,true)
+	text(p+Vector2(26,22),gauge.title,14,tone,143)
+	text(p+Vector2(12,42),gauge.line,13,Color("e2efe7"),152)
+	if gauge.fraction>=0:
+		var a := p+Vector2(13,51)
+		draw_line(a,a+Vector2(146,0),Color("49616a"),3)
+		if gauge.fraction>0.:
+			draw_line(a,a+Vector2(146*gauge.fraction,0),AMBER if gauge.fraction>.92 else MINT,3)
+
+func driver_label(unit,pn: int,body) -> String:
+	if body!=unit.truck:
+		if body.dynamics.mode!=body.dynamics.ROAD or body.pinned: return "조작 대기"
+		if body.operating: return "작업 기어"
+	if not unit.mounted_driver(pn): return "동승 중"
+	var cab = unit.controls_cab if body==unit.truck else body.controls_cab
+	if not cab.motorized: return "자유 주행"
+	if not cab.running(): return "시동 꺼짐"
+	if cab.locked(): return "잠금"
+	return g.binds.label("sprint")+" 가속" if body==unit.truck or body.can_boost() else "저속 주행"
 
 func _draw():
 	if not visible: return
@@ -113,8 +161,14 @@ func _draw():
 	var body = u.mounted_body(pn) if driving else u.players[pn]
 	var speed: float = (u.speed if body==u.truck else body.speed) if driving else 0.
 	var front: Vector3 = -body.global_basis.z if driving else -g.cam.global_basis.z
+	if driving and body!=u.truck and body.dynamics.supported():
+		var carrier = body.dynamics.support(body)
+		if carrier:
+			speed = carrier.speed
+			front = -carrier.global_basis.z
 	var heading := Vector2(front.x,front.z).normalized()
 	if driving:
+		draw_gauge()
 		var pos := Vector2(size.x-174,100)
 		box(Rect2(pos,Vector2(174,80)),DARK)
 		text(pos+Vector2(12,36),"%03d"%roundi(absf(speed)*3.6),30)
@@ -124,7 +178,7 @@ func _draw():
 		text(pos+Vector2(135,33),gear,16,AMBER)
 		var fuel: float = clampf(cab.fuel,0,100)
 		text(pos+Vector2(13,57),"연료 %d%%"%roundi(fuel) if cab.motorized else "무동력",12,AMBER if fuel<20 else PAPER)
-		text(pos+Vector2(83,57),g.binds.label("sprint")+" 가속" if body==u.truck or body.can_boost() else "작업 기어",12,MINT,80)
+		text(pos+Vector2(83,57),driver_label(u,pn,body),12,MINT,80)
 		draw_line(pos+Vector2(14,67),pos+Vector2(152,67),Color("49616a"),4)
 		draw_line(pos+Vector2(14,67),pos+Vector2(14+1.38*fuel,67),AMBER if fuel<20 else MINT,4)
 	if not road: return
@@ -133,7 +187,8 @@ func _draw():
 	zoom = 1.35/(1.+absf(speed)*.036)
 	draw_circle(C,86,DARK,true,-1,true)
 	draw_circle(C,80,Color("416962"),true,-1,true)
-	if center.distance_squared_to(cached_at)>900.:
+	if last_map!=s.get_instance_id() or center.distance_squared_to(cached_at)>900.:
+		last_map = s.get_instance_id()
 		cached_at = center
 		nearby.clear()
 		for link in s.path.links:
@@ -159,10 +214,7 @@ func _draw():
 	if depot.distance_to(C)<69:
 		draw_circle(depot,9,DARK)
 		text(depot+Vector2(-6,4),"창",11,MINT)
-	var selected = g.roster.selected(g,pn)
-	var path = s.path
-	if not s.goal.is_finite() and selected.street() and selected!=u and selected.street().ticket>=0:
-		path = selected.street().path
+	var path = route_for(u,pn)
 	if path.route.size()>1:
 		for i in range(1,path.route.size()):
 			stroke(center if i==1 else path.route[i-1],path.route[i],4,AMBER)
