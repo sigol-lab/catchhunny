@@ -134,6 +134,8 @@ func build_yard(g):
 			g.box(self,Vector3(s*8.24,3.4,z),Vector3(0.21,6.82,0.21),IRON)
 			g.box(self,Vector3(s*7.45,6.78,z),Vector3(1.97,0.2,0.34),IRON)
 			g.box(self,Vector3(s*6.81,6.63,z),Vector3(0.64,0.18,0.46),CREAM)
+
+func build_stations(g):
 	for i in TARGETS.size():
 		var depot: Node3D = g.group(self,TARGETS[i])
 		bins.append(depot)
@@ -167,6 +169,8 @@ func build_yard(g):
 		g.box(self,Vector3(side*1.39,0.088,0),Vector3(0.55,0.026,6.27),"716675",0)
 		for k in range(-3,4):
 			g.box(self,Vector3(k*0.86,0.086,3.64*side),Vector3(0.52,0.027,0.18),CREAM)
+
+func build_press(g):
 	press = g.group(self)
 	press_head = g.group(press)
 	for s in [-1,1]:
@@ -197,6 +201,8 @@ func build_yard(g):
 			var limit: AABB = part.transform*part.get_aabb()
 			obstructors.append([part,limit.grow(0.44),material,soft])
 	g.batch_props(self)
+
+func build_tools(g):
 	for p in 2:
 		var tool: Node3D = g.group(self)
 		repair_tools.append(tool)
@@ -209,7 +215,9 @@ func build_yard(g):
 			drops.append(g.ball(self,Vector3.ZERO,Vector3.ONE*0.113,CREAM))
 	chassis = g.group(self)
 	build_shell(g)
-	for j in SPEC.size():
+
+func build_parts(g,count: int):
+	for j in range(ware.size(),mini(ware.size()+count,SPEC.size())):
 		var part := RigidBody3D.new()
 		add_child(part)
 		part.mass = SPEC[j][3]

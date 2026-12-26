@@ -6,6 +6,7 @@ const WORKSHOPS := [7,8,9]
 const HOUSES := [3,5,10,11]
 var early := false
 var transferred := 0
+var pools := 0
 
 func yard():
 	if at in HOUSES: return g.route
@@ -49,6 +50,14 @@ func exercise(town,replica: bool):
 		g.visit.show_street(g)
 		ticks += 1
 	var scene
+	var original
+	if at==g.Job.BIG_WASH:
+		original = g.wash_accessories if g.wash_accessories else view.wash_accessories
+	if at in HOUSES:
+		if at==5:
+			original = g.clean_yard if g.clean_yard else view.clean_yard
+		elif not g.loads.is_empty() or not view.loads.is_empty():
+			original = g.loads[0] if not g.loads.is_empty() else view.loads[0]
 	if not early:
 		check(not view.streaming and view.visible,"ready")
 		scene = view.route if at in HOUSES else view.site
@@ -62,6 +71,22 @@ func exercise(town,replica: bool):
 	if is_instance_valid(scene):
 		check(scene==yard(),"reused")
 		transferred += 1
+	if at==g.Job.BIG_WASH:
+		check(g.wash_accessories==original and original.get_parent()==g.training_area,"wash equipment retained")
+		check(g.van_tops.size()==6 and g.brushes.size()==2,"full wash inventory")
+		for brush in g.brushes: check(brush.get_parent()==g,"brush ownership")
+		for top in g.van_tops: check(top.get_parent()==g.truck,"cargo parent")
+		pools += 1
+	elif original!=null:
+		var expected = g.clean_yard if at==5 else g.loads[0]
+		check(is_instance_valid(original) and original==expected,"inventory reused or retained")
+		pools += 1
+	if at in [3,10,11]:
+		check(g.cargo_draw.roots.size()==20 and g.bay_markers.size()==4,"displays and latches")
+		for i in 20:
+			check(g.loads[i].get_parent()==g and g.cargo_draw.roots[i].get_parent()==g.loads[i],"owned display")
+			check(g.loads[i].freeze==replica and g.loads[i].collision_layer==g.CARGO_LAYER,"authority over furniture")
+		for marker in g.bay_markers: check(marker.get_parent()==g.truck,"new truck")
 	entrance(true)
 	if not replica: g.tick(1./60)
 	g.animate(1./60)
@@ -104,9 +129,10 @@ func run():
 			g.visit.show_street(g)
 			check(not is_instance_valid(partial),"old property removed")
 			await physics_frame
+	check(pools==20,"all inventory handoffs "+str(pools))
 	check(transferred>=5,"transfer count "+str(transferred))
 	g.started = false
 	g.free()
 	await process_frame
-	if not errors: print("PASS original 11 layouts, staggered and immediate entry on both peers, 14 standalone transitions, 22 cancellations")
+	if not errors: print("PASS original 11 layouts, 20 reused inventories, staggered and immediate entry on both peers, 14 standalone transitions, 22 cancellations")
 	quit(int(errors>0))

@@ -24,6 +24,12 @@ var binned := 0
 var mopping := [false,false]
 
 func build_cleanup() -> void:
+	build_bins()
+	build_debris(SCRAPS)
+	build_spills(STAINS)
+	batch_props(clean_yard)
+
+func build_bins() -> void:
 	# The movable litter belongs to the crew. A route can be replaced
 	# when its entrance opens to the village or returned to practice.
 	clean_yard = group(self)
@@ -52,9 +58,13 @@ func build_cleanup() -> void:
 			var at := Vector3((k*3.2+0.6)*SIDES[i],0.52,-8.56)
 			box(clean_yard,at,Vector3(3.24,1.07,0.88),"6aa354",0.29)
 			solid(receptacles,at,Vector3(3.22,1.06,0.86))
-	for i in SCRAPS:
+
+func build_debris(count: int) -> void:
+	for i in range(litter.size(),mini(litter.size()+count,SCRAPS)):
 		var obj := RigidBody3D.new()
 		clean_yard.add_child(obj)
+		obj.freeze = true
+		obj.collision_layer = 0
 		obj.mass = [1.4,0.63,2.32][i%3]
 		obj.continuous_cd = true
 		obj.angular_damp = 1.6
@@ -85,7 +95,9 @@ func build_cleanup() -> void:
 		gone.append(false)
 		thrower.append(0)
 		litter_start.append(Vector3.ZERO)
-	for j in STAINS:
+
+func build_spills(count: int) -> void:
+	for j in range(mess.size(),mini(mess.size()+count,STAINS)):
 		var v: Vector2 = SPILLS[j%6]
 		var gate: Vector3 = route.room_fronts[j/6]
 		var stain := group(clean_yard,Vector3(signf(gate.x)*(11.06+v.x),0.067,gate.z+v.y))
@@ -96,7 +108,6 @@ func build_cleanup() -> void:
 			ball(stain,offset*1.88,Vector3(0.21,0.02,0.23),RESIDUE[j%3])
 		mess.append(stain)
 		erased.append(0.0)
-	batch_props(clean_yard)
 
 func configure_work(next: int, view_only: bool) -> void:
 	super.configure_work(next,view_only)

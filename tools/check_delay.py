@@ -16,12 +16,15 @@ PROFILES = {
 }
 
 
-def probe(engine, profile, route, lag):
+def probe(engine, profile, route, lag, loss=0):
     flags = [] if route == "base" else ["--" + route]
     guest = (route == "base") != (profile == "reverse")
     if guest:
         flags.append("--guest-driver")
     case = f"{profile}-{route}-{lag}"
+    if loss:
+        case += f"-loss{loss}"
+        flags.append(f"--loss={loss}")
     log = ROOT / ".tests" / ("delay-" + case + ".log")
     command = [str(engine), "--headless", "--path", str(ROOT), "--log-file", str(log),
                "--fixed-fps", "60", "--quit-after", "6500", "--script", "res://tests/latency.gd",
@@ -43,11 +46,12 @@ def main():
     parser.add_argument("godot", type=Path)
     parser.add_argument("--profiles", nargs="+", choices=PROFILES, default=list(PROFILES))
     parser.add_argument("--frames", type=int, nargs="+", choices=range(1,31), default=[15,18,21])
+    parser.add_argument("--loss", type=int, choices=range(1,11), help="percent of each state/input channel, plus the existing gap")
     parser.add_argument("--workers", type=int, default=3)
     args = parser.parse_args()
     (ROOT / ".tests").mkdir(exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-        jobs = [pool.submit(probe, args.godot.resolve(), mode, route, lag)
+        jobs = [pool.submit(probe, args.godot.resolve(), mode, route, lag, args.loss)
                 for mode in dict.fromkeys(args.profiles) for lag in dict.fromkeys(args.frames)
                 for route in ("base","hill","ivy")]
         passed = sum(job.result() for job in jobs)

@@ -19,7 +19,13 @@ var swap_cooldown := [0.0,0.0]
 var water_level := [1.0,1.0]
 
 func build_pad() -> void:
+	build_wash_bays()
+	build_vans(FLEET.size())
+
+func build_wash_bays() -> void:
 	wash_accessories = group(training_area)
+	var style := SystemFont.new()
+	style.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	for k in 2:
 		var side: int = SIDES[k]
 		var reel := group(wash_accessories, PAD+Vector3(side*4.8,0,0))
@@ -42,8 +48,6 @@ func build_pad() -> void:
 			box(wash_accessories,at+Vector3.UP*2.35,Vector3(2.53,0.89,0.19),color,0.075)
 			var label := Label3D.new()
 			wash_accessories.add_child(label)
-			var style := SystemFont.new()
-			style.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 			label.font = style
 			label.text = "차량 인수" if post==PICKUP else ("세차장" if post==PAD else "출고")
 			label.position = at+Vector3(0,2.36,0.108)
@@ -56,7 +60,10 @@ func build_pad() -> void:
 			wash_accessories.add_child(back)
 			back.position.z -= 0.216
 			back.rotation.y = PI
-	for n in FLEET.size():
+	batch_props(wash_accessories)
+
+func build_vans(count: int) -> void:
+	for n in range(van_tops.size(),mini(van_tops.size()+count,FLEET.size())):
 		var top := group(truck,Vector3(0,0.94,1.02))
 		van_tops.append(top)
 		for x in [-1,1]:
@@ -88,7 +95,6 @@ func build_pad() -> void:
 						box(bin,pos,Vector3(0.4,0.43,0.66),"bc915c")
 						box(bin,pos,Vector3(0.42,0.45,0.098),MILK)
 		batch_props(top)
-	batch_props(wash_accessories)
 
 func configure_work(next: int, view_only: bool) -> void:
 	super.configure_work(next,view_only)

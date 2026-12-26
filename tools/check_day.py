@@ -1,4 +1,4 @@
-"""Run a 40-minute day in two headless Godot clients with an isolated save."""
+"""Check real-time room stability using an isolated save and two headless Godot clients."""
 import argparse
 import json
 import os
@@ -10,9 +10,9 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main(exe, project, quick=False, internet=False):
-    run = "trial" if quick else "wall"
-    duration = 7 if quick else 2402
+def main(exe, project, quick=False, internet=False, rehearse=False, marathon=False):
+    run = "trial" if quick else "rehearse" if rehearse else "marathon" if marathon else "wall"
+    duration = dict(trial=7, rehearse=66, marathon=10802, wall=2402)[run]
     logs = ROOT / ".tests"
     logs.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="ch-check-day-") as temp:
@@ -29,6 +29,8 @@ def main(exe, project, quick=False, internet=False):
                         "--", "--smoke", "--scenario=village", "--" + role]
                 if quick:
                     args.append("--quick")
+                if rehearse or marathon:
+                    args.append("--" + run)
                 if internet:
                     args.append("--internet")
                 p = subprocess.Popen(args, cwd=project, env=env,
@@ -47,11 +49,11 @@ def main(exe, project, quick=False, internet=False):
                     raise RuntimeError("Room test timed out")
                 if any(p.poll() not in (None, 0) for p, _ in children.values()):
                     raise RuntimeError("Unexpected exit, see room logs")
-                time.sleep(0.25)
+                time.sleep(1 if marathon else 0.25)
             for role, (p, log) in children.items():
                 text = log.read_text(encoding="utf-8")
                 if (p.returncode != 0 or "PASS realtime room" not in text
-                        or "ERROR:" in text or "FAIL" in text):
+                        or "ERROR:" in text or "WARNING:" in text or "FAIL" in text):
                     raise RuntimeError(role + " failed, see " + str(log))
             [file] = folder.glob("test_*.json")
             data = json.loads(file.read_text(encoding="utf-8"))
@@ -72,7 +74,10 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("godot", type=Path)
     cli.add_argument("--project", default=ROOT, type=Path)
-    cli.add_argument("--quick", action="store_true", help="only check startup and first save")
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--marathon", action="store_true", help="three hours and 1000 two-player boarding cycles")
+    mode.add_argument("--rehearse", action="store_true", help="one minute and 15 two-player boarding cycles")
+    mode.add_argument("--quick", action="store_true", help="only check startup and first save")
     cli.add_argument("--internet", action="store_true", help="use automatic room connection")
     opt = cli.parse_args()
-    main(opt.godot.resolve(), opt.project.resolve(), opt.quick, opt.internet)
+    main(opt.godot.resolve(), opt.project.resolve(), opt.quick, opt.internet, opt.rehearse, opt.marathon)

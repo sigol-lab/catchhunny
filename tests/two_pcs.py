@@ -10,7 +10,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False):
+def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None):
     with tempfile.TemporaryDirectory(prefix="ch-room-") as temp:
         ticket = Path(temp) / "invite"
         procs = []
@@ -18,7 +18,11 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
         def start(role, returning=False):
             log = Path(temp) / ("returning.log" if returning else role + ".log")
             cmd = [str(godot), "--path", str(project), "--log-file", str(log)]
-            if not render:
+            if caps:
+                fps = caps[0 if role == "host" else 1]
+                cmd += ["--verbose", "--disable-vsync", "--max-fps", str(fps), "--resolution", "1280x720",
+                        "--audio-driver", "Dummy", "--script", str(ROOT / "tests" / "display_pair.gd")]
+            elif not render:
                 cmd += ["--headless"]
             cmd += ["--", "--smoke", "--" + role, "--scenario=" + scenario]
             if internet:
@@ -120,6 +124,8 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     raise RuntimeError("Host save does not match the guest's confirmed purchase")
             for log in logs:
                 data = log.read_text(encoding="utf-8", errors="replace")
+                if caps and ("Rendered pair role=" not in data or "WARNING:" in data):
+                    raise RuntimeError("Incomplete rendered check or engine warning in " + str(log))
                 if "PASS 2PC" not in data or "ERROR:" in data or "FAIL" in data:
                     raise RuntimeError("Playthrough failed")
             print("PASS 2PC", scenario, "automatic" if internet else "manual")
@@ -131,7 +137,11 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             for path in logs:
                 if path.exists():
                     data = path.read_text(encoding="utf-8", errors="replace").splitlines()
-                    print(path.name, *data[:6], *data[-4:], sep="\n")
+                    lines = [s for s in data if s.startswith(("Rendered pair","WARNING:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
+                    if caps:
+                        print(path.name, *lines[:24], sep="\n")
+                    else:
+                        print(path.name, *data[:6], *data[-4:], sep="\n")
 
 
 if __name__ == "__main__":
@@ -142,10 +152,13 @@ if __name__ == "__main__":
     p.add_argument("--scenario", default="move")
     p.add_argument("--deliver", action="store_true", help="finish the sofa contract after a drive and check the shared ledger")
     p.add_argument("--render", action="store_true")
+    p.add_argument("--caps", metavar=("HOST","GUEST"), type=int, nargs=2, help="render and time both clients with independent frame caps")
     p.add_argument("--rejoin", action="store_true", help="restart a village or active work-site guest on the same invitation")
     a = p.parse_args()
     if a.rejoin and a.scenario not in ("village", "drive", "split", "parallel", "walk", "gate"):
         p.error("--rejoin needs --scenario village, drive, split, parallel, walk or gate")
     if a.deliver and a.scenario not in ("drive", "split"):
         p.error("--deliver needs --scenario drive")
-    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver)
+    if a.caps and any(x < 10 or x > 480 for x in a.caps):
+        p.error("frame caps must be between 10 and 480")
+    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps)

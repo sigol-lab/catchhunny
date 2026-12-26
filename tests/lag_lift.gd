@@ -85,7 +85,8 @@ func run_case(delay: int):
 			commands.clear()
 			g.on_packet("-",PackedByteArray())
 			var high := car.position
-			for gap in 9: await physics_frame
+			var gap_ticks: int = {15:180,18:360,21:600,30:600}[lag]
+			for gap in gap_ticks: await physics_frame
 			check(not g.online and car.position.distance_to(high)<.002 and not g.acting[1],"disconnect freezes suspended occupant")
 			g.start_play()
 			peer.start_play()
@@ -110,8 +111,8 @@ func start():
 	g.book.memory_only = true
 	peer.book.memory_only = true
 	g.legacy_test = true
-	for delay in [15,18,21]:
+	for delay in [15,18,21,30]:
 		await run_case(delay)
 		if errors: break
-	if not errors: print("PASS 500/600/700ms forklift with guest driver, double tap, loss bursts, reconnect while raised and exits")
+	if not errors: print("PASS 500/600/700/1000ms forklift, 3/6/10s suspended with guest driver, double tap, loss bursts, reconnect while raised and exits")
 	quit(int(errors>0))

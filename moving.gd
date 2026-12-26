@@ -14,7 +14,7 @@ var grip_wait := 0.
 
 func sample_delay(seq: int,ack: int):
 	if ack<=0 or seq<ack: return
-	var sample := minf(.85,float(seq-ack)/Engine.physics_ticks_per_second)
+	var sample := minf(1.10,float(seq-ack)/Engine.physics_ticks_per_second)
 	input_delay = lerpf(input_delay,sample,.08)
 
 
@@ -54,8 +54,11 @@ var completed_by := 0
 var warped := 0.0
 var held_exceptions := [-1,-1]
 
-func setup_cargo() -> void:
-	for i in Catalog.DATA.size():
+# Distant street views build a few complete items at a time. Bodies stay
+# asleep and non-colliding until place_at_start assigns their real location.
+func setup_cargo(batch:=0) -> void:
+	var last := mini(loads.size()+batch,Catalog.DATA.size()) if batch>0 else Catalog.DATA.size()
+	for i in range(loads.size(),last):
 		var spec: Array = Catalog.DATA[i]
 		var size: Vector3 = spec[2]
 		var b := RigidBody3D.new()
@@ -64,7 +67,8 @@ func setup_cargo() -> void:
 		b.mass = spec[1]
 		b.max_contacts_reported = 6
 		b.contact_monitor = true
-		b.collision_layer = CARGO_LAYER
+		b.freeze = true
+		b.collision_layer = 0
 		b.collision_mask = 1|2|CARGO_LAYER
 		b.continuous_cd = true
 		b.angular_damp = 4.4 if i not in [3,18] else 2.35
@@ -92,6 +96,7 @@ func setup_cargo() -> void:
 		settled.append(0.0)
 		wobble.append(Vector2.ZERO)
 		cargo_motion.append(Vector2.ZERO)
+	if loads.size()<Catalog.DATA.size() or not bay_markers.is_empty(): return
 	for pos in BAY_CENTERS:
 		var marker := group(truck,pos+Vector3.UP*0.955)
 		bay_markers.append(marker)
@@ -140,7 +145,7 @@ func configure_work(next: int, view_only: bool) -> void:
 			estates[style] = route
 		else:
 			route = estates[style]
-		if loads.is_empty():
+		if big and loads.is_empty():
 			setup_cargo()
 	if route:
 		route.enable(estate)
@@ -419,7 +424,9 @@ func act(p: int, key: String) -> void:
 	super.act(p,key)
 	if boarding and seat[p]:
 		if vacant and p==0:
-			cab_claim = clampf(input_delay*.5,.0,.38)
+			# Reserve one measured one-way trip, never a full RTT. The
+			# passenger can have asked to board before we sat down.
+			cab_claim = clampf(input_delay*.5,.0,.55)
 		elif p==1 and driver==0 and cab_claim>0 and is_zero_approx(speed) and motion[0].is_zero_approx():
 			driver = 1
 			cab_claim = 0.
@@ -753,7 +760,7 @@ func tick(dt: float) -> void:
 	if counting_time():
 		elapsed += dt
 	if moving_job():
-		cab_claim = maxf(0.,cab_claim-dt) if is_zero_approx(speed) and seat[0] else 0.
+		cab_claim = maxf(0.,cab_claim-dt) if is_zero_approx(speed) and seat[0] and motion[0].is_zero_approx() else 0.
 		grip_wait = maxf(0.,grip_wait-dt)
 		move_tick(dt)
 	else:

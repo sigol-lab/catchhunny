@@ -175,7 +175,7 @@ func room(id: int):
 		spray.append(game.ball(wet,Vector3.ZERO,Vector3.ONE*0.12,"51b9d7"))
 	glints.append(spray)
 
-func build(g):
+func build_courtyard(g):
 	game = g
 	ink.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	add_child(ground)
@@ -202,8 +202,8 @@ func build(g):
 				g.tree(p*1.22+direction*j,self)
 				if j%2==0 and not g.street_plot:
 					g.ball(self,p*2.3+direction*j*2.1,Vector3(0.1,0.1,0.1)+Vector3(37,17+5*cos(j),33),"8db287")
-	for id in 4:
-		room(id)
+
+func build_supplies(g):
 	var bin: Node3D = g.group(self,SKIP)
 	g.box(bin,Vector3(0,0.048,0),Vector3(5.8,0.058,3.81),"85533b")
 	for s in [-1,1]:
@@ -231,7 +231,9 @@ func build(g):
 		buckets.append(g.cylinder(wand,Vector3(0,0.15,0.46),0.18,0.67,PALETTE[k]))
 		buckets[k].rotation.z = PI/2
 	g.batch_props(self)
-	for i in PLACES:
+
+func build_boards(g,count: int):
+	for i in range(planks.size(),mini(planks.size()+count,PLACES)):
 		var b := RigidBody3D.new()
 		add_child(b)
 		planks.append(b)

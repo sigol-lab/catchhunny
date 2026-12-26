@@ -72,8 +72,8 @@ func start():
 	setup_pair()
 	g.book.memory_only = true
 	peer.book.memory_only = true
-	for delay in [15,18,21]:
+	for delay in [15,18,21,30]:
 		await case(delay)
 		if errors: break
-	if not errors: print("PASS 500/600/700ms, lost reports, duplicate straps, mid-spill reconnect, both exit and second box recovered")
+	if not errors: print("PASS 500/600/700/1000ms, lost reports, duplicate straps, mid-spill reconnect, both exit and second box recovered")
 	quit(int(errors>0))

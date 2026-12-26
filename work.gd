@@ -95,6 +95,8 @@ func setup_work() -> void:
 	floor_sheet.material_override = runoff
 	wash_ground.add_child(floor_sheet)
 	film.mount(starter_model.model if starter_model else truck,spots)
+	var label_font := SystemFont.new()
+	label_font.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	for i in 2:
 		var spray := group(self)
 		sprayers.append(spray)
@@ -122,8 +124,6 @@ func setup_work() -> void:
 		signboard.font_size = 38
 		signboard.outline_size = 12
 		signboard.outline_modulate = Color(BIN_COLORS[i])
-		var label_font := SystemFont.new()
-		label_font.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 		signboard.font = label_font
 	for j in LITTER_POINTS.size():
 		var obj := RigidBody3D.new()

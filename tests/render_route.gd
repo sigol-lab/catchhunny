@@ -61,6 +61,10 @@ func stats():
 		for t in serie:
 			if t>33334: slow += 1
 			elapsed += t
+		var bottom := maxi(1,ceili(n*.01))
+		var tail := 0
+		for i in range(n-bottom,n): tail += serie[i]
+		print("low1 ",tag," ","%.1f"%(bottom*1e6/tail))
 		print("draw_us ",tag," ",serie[n/2],"/",serie[n*95/100],"/",serie[n*99/100],"/",serie[-1]," n=",n," avg_fps=%.1f"%(n*1e6/elapsed)," calls=",draws[tag][n/2]," over33=",slow)
 	print("gate_frame_us ",transition," frame ",open_frame," max_us ",peak," start_ms ",load_ms," res ",root.size)
 

@@ -135,8 +135,8 @@ func trip(delay: int, reconnect: bool):
 func start():
 	setup_pair()
 	var reconnect := "--at-gate" in OS.get_cmdline_user_args()
-	for delay in [21,18,15]:
+	for delay in [30,21,18,15]:
 		await trip(delay,reconnect)
 		if errors: break
-	if not errors: print("PASS 500/600/700ms separate route guidance, handoff, unassisted sofa, two messages and one receipt, rejoin=",reconnect)
+	if not errors: print("PASS 500/600/700/1000ms separate route guidance, handoff, unassisted sofa, two messages and one receipt, rejoin=",reconnect)
 	quit(int(errors>0))

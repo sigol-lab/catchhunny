@@ -7,7 +7,97 @@ class Observer:
 	var stage := -1
 	var milestone := 0
 	var errors := 0
-	var short_run := false
+	const PARK := Vector3(-61,0,-15)
+	var limit := 2402
+	var final_phase := 2
+	var ride_goal := 0
+	var done := 0
+	var next_board := 2.
+	var step_id := 0
+	var until := 0.
+	var warmed := 0
+	var peak := 0
+	var baseline_orphans := -1
+	var peak_orphans := 0
+
+	func prepare_run(t: float):
+		if "--marathon" in args or "--rehearse" in args:
+			var long_run := "--marathon" in args
+			limit = 10802 if long_run else 66
+			final_phase = 8 if long_run else 0
+			ride_goal = 1000 if long_run else 15
+			# Start once, away from the traffic lanes. No further movement
+			# corrections, seating or clock changes from the harness.
+			if my==0:
+				if not book.path.get_file().begins_with("test_") or cloud or t>8.:
+					print("FAIL expected a fresh test session")
+					get_tree().quit(1)
+					return
+				var car = site.rigs[2]
+				car.transform = Transform3D(Basis.IDENTITY,PARK)
+				car.target_pose = car.transform
+				car.update_gear()
+				car.contacts.sync_guard()
+				Space.place_vehicle(car)
+				for i in 2:
+					site.mount_item(car,i,i)
+					players[i].position = car.to_global(Vector3((i*2-1)*1.88,.08,car.spec[5]))
+					players[i].force_update_transform()
+				site.settling.clear()
+				site.follow_cargo()
+		elif "--quick" in args:
+			limit = 7
+			final_phase = 0
+
+	func ride(t: float):
+		if done>=ride_goal or not site or (my and target.is_empty()): return
+		var car = site.rigs[2]
+		if t>next_board+5.9 or car.position.distance_to(PARK)>.65 and t>1.5:
+			print("FAIL boarding ",done," phase ",step_id," seats ",seat," driver ",car.pilot," rider ",car.rider," positions ",players[0].position," ",players[1].position," truck ",car.position)
+			get_tree().quit(1)
+			return
+		var driver_id := done%2
+		match step_id:
+			0:
+				if t>=next_board and car.rider==-1 and (not seat.has(true) or (my!=driver_id and car.pilot==driver_id)):
+					if my==driver_id: request("ride")
+					step_id = 1
+			1:
+				if car.pilot==driver_id and seat[driver_id]:
+					if my!=driver_id: request("ride")
+					step_id = 2
+			2:
+				if seat==[true,true] and car.pilot==driver_id and car.rider==1-driver_id:
+					verify(site.tie_down.count(car)==2,"load lost while boarding")
+					until = t+.65
+					step_id = 3
+			3:
+				if t>=until:
+					if my!=driver_id: request("ride")
+					step_id = 4
+			4:
+				# The passenger can receive both exits in one state frame.
+				if not seat[1-driver_id] and car.rider==-1 and (my!=driver_id or (seat[driver_id] and car.pilot==driver_id)):
+					if my==driver_id: request("ride")
+					step_id = 5
+			5:
+				if not seat.has(true) and car.pilot==-1 and car.rider==-1:
+					done += 1
+					next_board += 10. if ride_goal>=1000 else 4.
+					step_id = 0
+					if done%100==0 or done==ride_goal:
+						print("BOTH OUT ",my," rides=",done," time=",t)
+
+	func sample(t: float,elapsed: float):
+		var used := OS.get_static_memory_usage()
+		var lost := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+		if t>=(300 if limit>300 else 8):
+			if not warmed:
+				warmed = used
+				baseline_orphans = lost
+			peak = maxi(peak,used)
+			peak_orphans = maxi(peak_orphans,lost)
+		print("Sample %d t=%.3f elapsed=%.3f mem=%.2fMB nodes=%d orphans=%d rides=%d"%[my,t,elapsed,used*0.000001,Performance.get_monitor(Performance.OBJECT_NODE_COUNT),lost,done])
 
 	func verify(ok: bool,problem: String):
 		if not ok:
@@ -17,7 +107,7 @@ class Observer:
 	func smoke(_dt: float) -> void:
 		if not online or (my==1 and not calendar.synced):
 			if base>=0 and not online:
-				if my==0 and stage==(0 if short_run else 2):
+				if my==0 and stage==final_phase and calendar.seconds>=limit-1.:
 					# A guest exiting leaves the host waiting for the same invitation.
 					finish()
 				else:
@@ -28,27 +118,36 @@ class Observer:
 		var t := calendar.seconds
 		if base<0.0:
 			base = wall-t
-			short_run = "--quick" in args
+			prepare_run(t)
 			verify(t<8.0 and calendar.date_text()=="1월 1일","fresh clock")
 		var phase := calendar.phase_id()
 		if phase!=stage:
 			verify(phase==stage+1,"skipped phase")
 			stage = phase
-			verify(calendar.night()==(phase==1),"wrong phase")
-			verify(calendar.date_text()==("1월 1일" if phase<2 else "1월 2일"),"wrong day")
+			verify(calendar.night()==(phase%2==1),"wrong phase")
+			verify(calendar.date_text()==("1월 %d일"%(1+floori(phase*.5))),"wrong day")
 			verify(absf(wall-base-t)<6.0,"time drift "+str(wall-base-t))
 			verify(my or calendar.seconds<0.1 or book.data.get(calendar.KEY,-1)>=t-0.1,"phase checkpoint")
 			print("PHASE %d t=%.3f elapsed=%.3f %s %s"%[phase,t,wall-base,calendar.date_text(),calendar.countdown()])
+		if ride_goal>0: ride(t)
 		if t>=milestone:
-			print("Sample %d t=%.3f elapsed=%.3f mem=%.2fMB nodes=%d"%[my,t,wall-base,OS.get_static_memory_usage()*0.000001,Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
-			milestone += 300
-		var limit := 7 if short_run else 2402
+			sample(t,wall-base)
+			milestone += 300 if limit>300 else 10
 		if t>=limit+(0 if my else 3):
 			finish()
 
 	func finish():
 		test = false
-		verify(stage==(0 if short_run else 2),"all phases")
+		verify(stage==final_phase,"all phases")
+		verify(done==ride_goal,"all boarding cycles")
+		var elapsed := Time.get_ticks_usec()*0.000001-base
+		verify(absf(elapsed-calendar.seconds)<6.,"clock drift")
+		sample(calendar.seconds,elapsed)
+		if warmed>0:
+			print("Static bytes ",warmed," peak ",peak," growth %.3f%%"%((peak-warmed)*100./warmed)," extra orphans ",peak_orphans-baseline_orphans)
+			verify(peak<=warmed*1.10 and peak_orphans<=baseline_orphans+1,"growth since warmup")
+		if ride_goal:
+			verify(not seat.has(true) and site.tie_down.count(site.rigs[2])==2,"final vehicle")
 		if my==0:
 			verify(calendar.flush(self) and not calendar.failed,"save")
 			verify(book.data.rows.is_empty(),"calendar ledger noise")

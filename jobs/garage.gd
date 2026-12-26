@@ -28,8 +28,24 @@ var stack_panels := []
 var roadside := false
 
 func init(g) -> void:
-	roadside = g.street_plot
-	build_yard(g)
+	while not build_step(g): pass
+
+func build_step(g) -> bool:
+	if not game:
+		roadside = g.street_plot
+		build_yard(g)
+		return false
+	if not paint_rig:
+		build_stations(g)
+		return false
+	if not press:
+		build_press(g)
+		return false
+	if not chassis:
+		build_tools(g)
+		return false
+	build_parts(g,3)
+	if ware.size()<SPEC.size(): return false
 	for i in SPEC.size():
 		state.append(FIXED)
 	for k in 4:
@@ -45,6 +61,7 @@ func init(g) -> void:
 		for s in [-1,1]:
 			g.box(stack,Vector3(0.75*s,0,0),Vector3(0.114,0.55,3.31),IRON)
 			g.box(stack,Vector3(0.39*s,0,1.58),Vector3(0.33,0.15,0.16),CREAM)
+	return true
 
 func enter(repair: bool) -> void:
 	for i in stack_panels.size():

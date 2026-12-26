@@ -82,8 +82,8 @@ func crossing(delay: int):
 
 func start():
 	setup_pair()
-	for delay in [21,18,15]:
+	for delay in [30,21,18,15]:
 		await crossing(delay)
 		if errors: break
-	if not errors: print("PASS 500/600/700ms forklift arrival, loss, reorder, restart, both exits, single job cab")
+	if not errors: print("PASS 500/600/700/1000ms forklift arrival, loss, reorder, restart, both exits, single job cab")
 	quit(int(errors>0))

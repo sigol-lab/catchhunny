@@ -61,7 +61,20 @@ var last_speed := 0.0
 var last_cab := 0
 
 func create_game(host: bool) -> void:
+	prepare_yard()
+	create_crew(host)
+
+func prepare_yard() -> void:
+	# A preview can be cancelled between the landscape and character
+	# steps. Give both preallocated bodies an owner before yielding.
 	landscape()
+	truck.collision_layer = 0
+	sofa.freeze = true
+	sofa.collision_layer = 0
+	add_child(truck)
+	add_child(sofa)
+
+func create_crew(host: bool,draw_players:=true) -> void:
 	unloading_mat = group(self,RUG)
 	box(unloading_mat,Vector3(0,0.035,0),Vector3(4.5,0.05,2.85),"b35244",0.025)
 	box(unloading_mat,Vector3(0,0.06,0),Vector3(4.31,0.04,2.68),MILK,0.02)
@@ -74,7 +87,6 @@ func create_game(host: bool) -> void:
 			box(wing,Vector3(k*0.105,0,0),Vector3(0.37,0.115,0.13),MILK,0.05).rotation.z = k*0.69
 		unload_wings.append(wing)
 	unloading_mat.hide()
-	add_child(truck)
 	truck.collision_layer = 2
 	truck.collision_mask = 1
 	truck.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -84,7 +96,6 @@ func create_game(host: bool) -> void:
 	for part in truck.get_children():
 		if part is MeshInstance3D and part.material_override == paint(TEAL):
 			truck_parts.append(part)
-	add_child(sofa)
 	sofa.mass = 42
 	sofa.freeze = not host
 	sofa.collision_layer = 4
@@ -117,6 +128,7 @@ func create_game(host: bool) -> void:
 		hitbox.position.y = 0.78
 		p.add_child(hitbox)
 		players.append(p)
+		if not draw_players: continue
 		var doll := doll(p,players.size()-1)
 		dolls.append(doll)
 		var hat := group(doll.head,Vector3(0,0.445,0))

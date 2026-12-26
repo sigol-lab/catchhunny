@@ -62,10 +62,10 @@ func start():
 	g.book.memory_only = true
 	peer.book.memory_only = true
 	g.legacy_test = true
-	for delay in [15,18,21]:
+	for delay in [15,18,21,30]:
 		for assist in [false,true]:
 			await case(delay,assist)
 			if errors: break
 		if errors: break
-	if not errors: print("PASS 500/600/700ms, guest reconnect during roll, restraints, R and physical rescue")
+	if not errors: print("PASS 500/600/700/1000ms, guest reconnect during roll, restraints, R and physical rescue")
 	quit(int(errors>0))

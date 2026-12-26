@@ -86,6 +86,7 @@ SUITE = {
     "turn_pickup": (),
     "street_day": (),
     "pair_day": (),
+    "visit_cycles": ("--short",),
     "burst": (),
     "wake": (),
     "town_carry": (),

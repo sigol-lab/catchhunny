@@ -15,6 +15,7 @@ var lost := 0
 var host_finished := false
 var guest_finished := false
 var lag := 5
+var loss := 0
 var stamped := "--intent" in OS.get_cmdline_user_args()
 var slow := "--careful" in OS.get_cmdline_user_args()
 var both := "--both-doors" in OS.get_cmdline_user_args()
@@ -39,6 +40,7 @@ func start():
 	guest.my = 1
 	var job := 11 if "--hill" in OS.get_cmdline_user_args() else 10 if "--ivy" in OS.get_cmdline_user_args() else 3
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--loss="): loss = clampi(int(arg.get_slice("=",1)),0,10)
 		if arg.begins_with("--frames="):
 			lag = clampi(int(arg.get_slice("=",1)),1,30)
 	if job==11:
@@ -111,13 +113,17 @@ func step():
 	if host.seat[0] and host.seat[1] and host.speed>1.0:
 		actual_driver = host.driver
 	var packet := guest.view.motion_frame(guest,dt)
-	if frames%17:
+	# 37 and 73 are coprime to 100. Reproduce the exact number of
+	# transient drops over every complete block, with different offsets.
+	var keep_input: bool = (frames*37+11)%100>=loss if loss else frames%17!=0
+	if keep_input:
 		moves.append([frames,frames+lag+(2 if frames%7==0 else 0),packet])
 	else:
 		lost += 1
 	if frames%2==0:
 		series += 1
-		if series%19 and frames not in range(1290,1308):
+		var keep_frame: bool = (series*73+7)%100>=loss if loss else series%19!=0
+		if keep_frame and frames not in range(1290,1308):
 			pictures.append([frames,frames+lag+(3 if series%11==0 else 0),host.live_frame()])
 		else:
 			lost += 1

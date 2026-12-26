@@ -59,8 +59,8 @@ func start():
 	g.book.memory_only = true
 	peer.book.memory_only = true
 	g.legacy_test = true
-	for delay in [15,18,21]:
+	for delay in [15,18,21,30]:
 		await deck_case(delay)
 		if errors: break
-	if not errors: print("PASS 500/600/700ms, duplicate deck commands, loss, loaded travel, release and reconnect on ramp")
+	if not errors: print("PASS 500/600/700/1000ms, duplicate deck commands, loss, loaded travel, release and reconnect on ramp")
 	quit(int(errors>0))

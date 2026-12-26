@@ -29,8 +29,21 @@ var complete := [0,0,0,0,0]
 var roadside := false
 
 func init(g):
-	roadside = g.street_plot
-	build(g)
+	while not build_step(g): pass
+
+func build_step(g) -> bool:
+	if not game:
+		roadside = g.street_plot
+		build_courtyard(g)
+		return false
+	if racks.is_empty():
+		if valves.size()<4:
+			room(valves.size())
+		else:
+			build_supplies(g)
+		return false
+	build_boards(g,5)
+	if planks.size()<PLACES: return false
 	for j in PLACES:
 		state.append(OLD)
 		stock.append(ABSENT)
@@ -38,6 +51,7 @@ func init(g):
 		color.append(0)
 		painted.append(0.0)
 		undercoat.append(-1)
+	return true
 
 func enter(_repair: bool) -> void:
 	visible = true

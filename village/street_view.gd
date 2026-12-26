@@ -7,7 +7,36 @@ var online := false
 var covered := []
 var streaming := false
 var original_job := -1
-var room_number := -1
+var room_number := -2
+var debris_ready := false
+var structure_ready := false
+
+func markers():
+	for k in 2:
+		players.append(CharacterBody3D.new())
+		players[k].collision_layer = 0
+		add_child(players[k])
+	sofa.freeze = true
+	sofa.collision_layer = 0
+	truck.collision_layer = 0
+	add_child(sofa)
+	add_child(truck)
+
+func compact_yard():
+	# The working building supplies its own floor, equipment and boundary.
+	# Only the layout references shared by configure_work are needed here.
+	markers()
+	training_area = group(self)
+	training_ground = StaticBody3D.new()
+	training_ground.collision_layer = 0
+	training_area.add_child(training_ground)
+	training_gate = group(training_area)
+	training_horizon = group(training_area)
+	training_stop = CollisionShape3D.new()
+	training_ground.add_child(training_stop)
+	bins = group(self)
+	wash_ground = group(self)
+	room_number = 0
 
 func fill(g,id: int,progressive:=false):
 	rehearsal = true
@@ -21,15 +50,7 @@ func fill(g,id: int,progressive:=false):
 		# position markers, not a second fully built playground.
 		job = id
 		guest_view = true
-		for k in 2:
-			players.append(CharacterBody3D.new())
-			players[k].collision_layer = 0
-			add_child(players[k])
-		sofa.freeze = true
-		sofa.collision_layer = 0
-		truck.collision_layer = 0
-		add_child(sofa)
-		add_child(truck)
+		markers()
 		site = FIELDS[Atlas.trade(id)].new()
 		# Use the final parent from the start. Reparenting a complete
 		# job at the gate rebuilds both broad phase and render instances.
@@ -39,15 +60,15 @@ func fill(g,id: int,progressive:=false):
 		site.enter(self,id,true,progressive)
 	else:
 		position = g.site.Roads.origin(id)
-		create_game(false)
-		if progressive:
-			hide()
-			for actor in players: actor.collision_layer = 0
-			original_job = id
-			streaming = true
-			return
-		setup_work()
-		configure_work(id,true)
+		original_job = id
+		streaming = true
+		hide()
+		if id in MOVES or id in [Job.SCRAP,Job.RESTORE,Job.REMODEL]:
+			compact_yard()
+		else:
+			prepare_yard()
+		if not progressive: advance(g,true)
+		return
 	streaming = field_job() and site.assembling
 	if not streaming: reveal(g,id)
 
@@ -64,6 +85,11 @@ func advance(g,immediate: bool):
 	if not streaming: reveal(g,job)
 
 func advance_house(g):
+	if room_number==-2:
+		create_crew(false,false)
+		for actor in players: actor.collision_layer = 0
+		room_number = -1
+		return
 	if room_number<0:
 		setup_work()
 		room_number = 0
@@ -82,14 +108,77 @@ func advance_house(g):
 			route.finish_build()
 			estates[route.style] = route
 			return
+		if original_job in MOVES and loads.size()<Catalog.DATA.size():
+			setup_cargo(2)
+			return
+		if original_job==Job.BIG_CLEAN and not debris_ready:
+			if not clean_yard:
+				build_bins()
+			elif litter.size()<SCRAPS:
+				build_debris(8)
+			elif mess.size()<STAINS:
+				build_spills(5)
+			else:
+				batch_props(clean_yard)
+				debris_ready = true
+			return
+	if original_job==Job.BIG_WASH and van_tops.size()<FLEET.size():
+		if not wash_accessories:
+			build_wash_bays()
+		else:
+			build_vans(1)
+		return
+	if not structure_ready and original_job in [Job.SCRAP,Job.RESTORE]:
+		if not garage:
+			garage = Garage.new()
+			add_child(garage)
+		structure_ready = garage.build_step(self)
+		return
+	if not structure_ready and original_job==Job.REMODEL:
+		if not inn:
+			inn = Inn.new()
+			add_child(inn)
+		structure_ready = inn.build_step(self)
+		return
 	configure_work(original_job,true)
 	streaming = false
 	reveal(g,original_job)
 	show()
 
 func take_house(g):
-	# Only static architecture crosses to the full game. Furniture,
-	# grips, the van, and saved work are set up by the real crew.
+	# Transfer a complete, unopened inventory only into an empty pool.
+	# configure_work resets the items before the host applies real grips,
+	# progress or saved placements. Never replace an existing pool.
+	if not loads.is_empty() and g.loads.is_empty():
+		for b in loads: b.reparent(g,false)
+		for marker in bay_markers: marker.reparent(g.truck,false)
+		g.loads = loads
+		g.cargo_draw = cargo_draw
+		g.cargo_name = cargo_name
+		g.cargo_bands = cargo_bands
+		g.bay_markers = bay_markers
+		g.bay = bay
+		g.settled = settled
+		g.wobble = wobble
+		g.cargo_motion = cargo_motion
+	if wash_accessories and not g.wash_accessories:
+		wash_accessories.reparent(g.training_area,false)
+		for top in van_tops: top.reparent(g.truck,false)
+		for brush in brushes: brush.reparent(g,false)
+		g.wash_accessories = wash_accessories
+		g.van_tops = van_tops
+		g.brushes = brushes
+	if clean_yard and not g.clean_yard:
+		clean_yard.reparent(g,false)
+		g.clean_yard = clean_yard
+		g.receptacles = receptacles
+		g.litter = litter
+		g.litter_start = litter_start
+		g.mess = mess
+		g.erased = erased
+		g.gone = gone
+		g.thrower = thrower
+		g.mops = mops
 	if route and not g.estates.has(route.style):
 		route.reparent(g,false)
 		route.g = g

@@ -59,8 +59,8 @@ func start():
 	g.book.memory_only = true
 	peer.book.memory_only = true
 	g.legacy_test = true
-	for delay in [15,18,21]:
+	for delay in [15,18,21,30]:
 		await tow_case(delay)
 		if errors: break
-	if not errors: print("PASS 500/600/700ms, duplicate winch commands, loss, occupied two-way tow and mid-reel resume")
+	if not errors: print("PASS 500/600/700/1000ms, duplicate winch commands, loss, occupied two-way tow and mid-reel resume")
 	quit(int(errors>0))
