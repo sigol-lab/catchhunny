@@ -43,6 +43,42 @@ func overlap(cancel: bool):
 	check(not is_instance_valid(show),"old showroom removed")
 	await physics_frame
 
+# Stop during a row, not just while parsing a model. Forcing an expired
+# deadline after each complete item makes the cut independent of CPU speed.
+func detail_swap(id: int,key: String,total: int,cancel: bool):
+	at = id
+	var town = g.site
+	town.new_ticket(id)
+	approach(town,150.)
+	g.visit.show_street(g)
+	var work = g.visit.preview.site
+	var target := total/3+1
+	if id in [20,21]:
+		# Stop partway through the second facade.
+		target += 32
+	for i in 500:
+		if not work.assembling or work.get(key).size()>=target: break
+		work.slice_until = 1
+		work.build_more.emit()
+	var n: int = work.get(key).size()
+	check(n>=target and n<total and work.assembling and not work.visible,"hidden partial "+key+" "+str(n))
+	check(g.site==town and not g.prepared_field,"no premature handover")
+	if cancel:
+		town.new_ticket(-1)
+		g.visit.show_street(g)
+		check(not is_instance_valid(work) and not g.visit.preview,"drop partial "+key)
+	else:
+		approach(town,0.)
+		town.travel_tick(.6)
+		g.configure_work(id,false)
+		check(work==g.site and work.visible and not work.assembling,"complete on arrival "+key)
+		check(work.get(key).size()==total,"no duplicated parts "+key)
+		g.tick(1./60.)
+		g.configure_work(41,false)
+		check(g.site==town,"same town after entry "+key)
+	await physics_frame
+	check(not is_instance_valid(work),"released "+key)
+
 func run():
 	root.add_child(g)
 	g.create_game(false)
@@ -81,8 +117,12 @@ func run():
 			check(g.site==work and g.site.rigs.size()==12 and not work.assembling,"join before model ready")
 			g.configure_work(41,false)
 		await physics_frame
+	for cancel in [true,false]:
+		for id in [20,21]: await detail_swap(id,"products",324,cancel)
+		await detail_swap(45,"lanterns",96,cancel)
+		for id in [46,47]: await detail_swap(id,"tiles",144,cancel)
 	g.started = false
 	g.free()
 	await process_frame
-	if not errors: print("PASS overlapping machine and depot jobs, all 12 GLBs, cancel second world, swap in flight and early arrival")
+	if not errors: print("PASS overlapping machine and depot jobs, all 12 GLBs, cancel second world, swap in flight, early arrival and ten partial facade, light and road transitions")
 	quit(int(errors>0))

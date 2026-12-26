@@ -41,4 +41,5 @@ func run():
 		action(lot%2,"grab")
 		await advance(14)
 		check(s.state[lot]==s.FIXED,"safe")
+		if resume_walk and lot+1==s.LOTS/2: save_resume()
 	await end()

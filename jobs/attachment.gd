@@ -183,15 +183,29 @@ func key(pn: int,action: String) -> bool:
 	site.latch(pn)
 	return true
 
+# The cage moves much farther than the pivot. Limit the remote operator's
+# commanded travel during one feedback loop, separately from the other
+# worker's input. Keep the normal rate on short links and small inputs.
+const CAGE_TRAVEL := 0.34
+func cage_axis(who: int,axis: float,metres_per_second: float) -> float:
+	if who!=1 or axis==0.0: return axis
+	var delay: float = site.game.input_delay
+	if delay<=.09: return axis
+	var cap := CAGE_TRAVEL/(maxf(.001,delay*smoothstep(.09,.17,delay))*maxf(.1,metres_per_second))
+	return clampf(axis,-cap,cap)
+
 func controls(dt: float,ctrl: Vector2):
 	var held: bool = r.pilot>=0 and site.game.acting[r.pilot]
 	var stick: Vector2 = site.game.motion[r.rider] if r.rider>=0 else Vector2.ZERO
 	match r.kind:
 		V.LADDER:
-			r.yaw_arm = clampf(r.yaw_arm-ctrl.x*dt*0.91,-1.511,1.511)
+			var turn := cage_axis(r.pilot,ctrl.x,0.91*r.reach*cos(r.height))
+			var tilt := cage_axis(r.pilot,ctrl.y,2.48 if held else 0.51*r.reach)
+			var extension := cage_axis(r.rider,stick.y,2.48)
+			r.yaw_arm = clampf(r.yaw_arm-turn*dt*0.91,-1.511,1.511)
 			if not held:
-				r.height = clampf(r.height-ctrl.y*dt*0.51,0.023,1.107)
-			r.reach = clampf(r.reach-((ctrl.y if held else 0.0)+stick.y)*dt*2.48,4.159,10.701)
+				r.height = clampf(r.height-tilt*dt*0.51,0.023,1.107)
+			r.reach = clampf(r.reach-((tilt if held else 0.0)+extension)*dt*2.48,4.159,10.701)
 		V.SKYLIFT:
 			r.height = clampf(r.height-ctrl.y*dt*1.881,0.284,6.341)
 			r.reach = clampf(r.reach+(ctrl.x+stick.x)*dt*1.17,-0.564,1.69)

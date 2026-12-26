@@ -95,17 +95,42 @@ func run():
 		action(1,"grab")
 		check(s.loaded(k) and s.loaded(k+3),"balance")
 		await advance(12)
-	await walk(s.CONTROL,at(2.34,4.76))
+	# The job may end with either worker still holding the crank.
+	var operator := int(variant)
+	var mate := 1-operator
+	var watch := at(2.34,4.76)
+	if operator:
+		await walk(at(-7.42,7.08),watch)
+		await one(1,s.CONTROL)
+		await one(0,watch)
+	else:
+		await walk(s.CONTROL,watch)
 	check(s.ready_for_test(),"pairs")
-	action(0,"grab")
-	action(0,"punch")
+	action(operator,"grab")
+	action(operator,"punch")
+	sync()
+	check(s.driver==operator and peer.site.driver==operator,"same lever on both screens")
 	await advance(125)
 	check(s.trial and s.lap>0.0,"start")
-	await one(1,s.support(1))
+	await one(mate,s.support(1))
 	var lap: float = s.lap
 	await advance(23)
 	check(is_equal_approx(s.lap,lap),"safety stop")
-	await one(1,at(2.34,4.76))
+	await one(mate,watch)
 	await advance(1160)
 	check(s.lap>=TAU,"complete revolution")
+	sync()
+	check(g.finished and s.driver<0 and peer.site.driver<0 and s.locked and not s.trial,"disengage after trial")
+	# A delayed click, dial and test arriving after payment cannot
+	# reclaim the crank or change the paid state.
+	for key in ["grab","strap","punch"]: action(operator,key)
+	await advance(5)
+	sync()
+	check(s.driver<0 and peer.site.driver<0 and s.locked and not s.trial and s.lap>=TAU,"late lever input")
+	var was := pos(operator)
+	g.motion[operator] = Vector2.DOWN
+	await advance(29)
+	stop(operator)
+	print("Park exit by ",operator," after final rotation ",pos(operator).distance_to(was))
+	check(pos(operator).z>was.z+.91,"walking away without a hidden release")
 	await end()

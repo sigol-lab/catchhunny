@@ -117,6 +117,7 @@ func tick(dt: float) -> void:
 		var town = street()
 		town.dealer.live(town.town_time(),dt)
 		town.contacts.step(town,dt)
+	if not braking_exit.is_empty(): finish_stop(dt)
 
 var strain := [0.0,0.0]
 
@@ -277,6 +278,7 @@ func open_room(is_host: bool, text: String) -> void:
 	link.start(is_host,text)
 
 func leave_room(reason := "") -> void:
+	braking_exit.clear()
 	if not cloud or (cloud.town and book.writable):
 		shifts.save_current(self)
 		calendar.flush(self)
@@ -303,6 +305,7 @@ func _exit_tree() -> void:
 	link.close()
 
 func start_play():
+	braking_exit.clear()
 	home.begin_session()
 	tool_transition.clear()
 	online = true
@@ -368,6 +371,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			if cloud:
 				cloud.receive(body)
 		"-":
+			braking_exit.clear()
 			if cloud:
 				cloud.peer_down()
 				if not online and my==0:
@@ -744,6 +748,39 @@ func drive_speed(previous: float, control: Vector2, dt: float, inertia: float, f
 # Ordered guest commands can arrive together before the guest has seen
 # Q take effect. Accept one follow-up on exactly the same newly deployed
 # tool. Closing a tool must never turn a delayed G into a broken window.
+# Reliable exit and neutral motion can arrive in either order. When
+# coasting to a stop, allow the last few ticks of braking to finish. No
+# new movement packet means no exit, even if the connection timeout zeros
+# the stick. Keep the original instance and ride intent through the wait.
+var braking_exit := {}
+
+func wait_for_stop(key: String) -> bool:
+	if not online or my!=0 or hub or solo: return false
+	var unit = current(1)
+	if not unit.seat[1] or not unit.street(): return false
+	var r = unit.street().vehicle(1)
+	if not r or not r.can_forecast() or r.dynamics.kick.length()>.9: return false
+	if absf(r.speed)<=.66 or absf(r.speed)>3.35: return false
+	braking_exit = {"id":r.get_instance_id(),"tag":key,"seen":last_input_ack,"age":0.,"released":false}
+	return true
+
+func finish_stop(dt: float):
+	var unit = current(1)
+	var r = unit.street().vehicle(1) if online and unit.seat[1] and unit.street() else null
+	if not r or r.get_instance_id()!=braking_exit.id or not r.can_forecast() or r.dynamics.kick.length()>.9 or intent("ride")!=braking_exit.tag:
+		braking_exit.clear()
+		return
+	braking_exit.age += dt
+	var idle: bool = motion[1].length_squared()<.0016
+	if idle and last_input_ack!=braking_exit.seen:
+		braking_exit.released = true
+	if braking_exit.age>.52 or (braking_exit.age>.15 and not braking_exit.released) or (braking_exit.released and not idle):
+		braking_exit.clear()
+		if absf(r.speed)>.66: r.site.feedback(1,r,Field.Exit.MOVING)
+	elif braking_exit.released and absf(r.speed)<=.66:
+		braking_exit.clear()
+		apply_action(1,"ride")
+
 var tool_transition := {}
 
 func matches_transition(key: String,action: String,expected: String) -> bool:
@@ -782,6 +819,9 @@ func guest_jump(key: String):
 		last_move = Time.get_ticks_msec()
 
 func decide(i: int,key: String) -> void:
+	if i==1 and not braking_exit.is_empty():
+		if key==braking_exit.tag: return
+		braking_exit.clear()
 	if i==1 and key.begins_with("hop/"):
 		guest_jump(key)
 		return
@@ -791,6 +831,7 @@ func decide(i: int,key: String) -> void:
 		var expected := intent(action)
 		if key!=expected and not matches_transition(key,action,expected): return
 		tool_transition.clear()
+		if action=="ride" and wait_for_stop(key): return
 		if action=="strap":
 			var unit = current(i)
 			var r = unit.mounted_body(i)

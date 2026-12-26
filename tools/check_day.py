@@ -10,9 +10,11 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main(exe, project, quick=False, internet=False, rehearse=False, marathon=False):
+def main(exe, project, quick=False, internet=False, rehearse=False, marathon=False, braking=False):
     run = "trial" if quick else "rehearse" if rehearse else "marathon" if marathon else "wall"
     duration = dict(trial=7, rehearse=66, marathon=10802, wall=2402)[run]
+    if braking:
+        run = "braking_" + run
     logs = ROOT / ".tests"
     logs.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="ch-check-day-") as temp:
@@ -30,7 +32,9 @@ def main(exe, project, quick=False, internet=False, rehearse=False, marathon=Fal
                 if quick:
                     args.append("--quick")
                 if rehearse or marathon:
-                    args.append("--" + run)
+                    args.append("--rehearse" if rehearse else "--marathon")
+                if braking:
+                    args.append("--braking")
                 if internet:
                     args.append("--internet")
                 p = subprocess.Popen(args, cwd=project, env=env,
@@ -79,5 +83,8 @@ if __name__ == "__main__":
     mode.add_argument("--rehearse", action="store_true", help="one minute and 15 two-player boarding cycles")
     mode.add_argument("--quick", action="store_true", help="only check startup and first save")
     cli.add_argument("--internet", action="store_true", help="use automatic room connection")
+    cli.add_argument("--braking", action="store_true", help="repeat a guest drive, brake, handoff and exit for one day")
     opt = cli.parse_args()
-    main(opt.godot.resolve(), opt.project.resolve(), opt.quick, opt.internet, opt.rehearse, opt.marathon)
+    if opt.braking and (opt.quick or opt.marathon):
+        cli.error("--braking supports --rehearse or a full 40-minute day")
+    main(opt.godot.resolve(), opt.project.resolve(), opt.quick, opt.internet, opt.rehearse, opt.marathon, opt.braking)

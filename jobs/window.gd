@@ -74,6 +74,7 @@ func add_facade(id: int):
 	box(sign_bar,Vector3.ZERO,Vector3(4.37,1.24,0.21),tint,0.1)
 	sign_at(sign_bar,at(0,0.18),"마을 시청",tint,0.009)
 	for i in PANES:
+		if slice_until and i%4==0 and await build_pause(): return
 		var n := id*PANES+i
 		var pt := panel_point(n)
 		var holder := group(pt)
@@ -103,6 +104,7 @@ func add_facade(id: int):
 		var reel := post(skyline,at(6.07*j,0.24,16.25),0.61,0.56,GOLD)
 		reel.rotation.z = PI/2
 		wheels.append(reel)
+	if slice_until and await build_pause(): return
 	game.batch_props(skyline)
 	meter.append(sign_at(skyline,at(0,0.71,2),"",tint,0.01))
 	pins.append([pos,["서관","중앙","동관"][id],tint])
@@ -118,7 +120,9 @@ func setup():
 	await build_land(27,17,"d6c6ac" if alt else "c6aa84","town" if alt else "pier")
 	if discarded: return
 	for id in FACADES:
-		add_facade(id)
+		await add_facade(id)
+		if discarded: return
+	if slice_until and await build_pause(): return
 	controls = "E 승강대   A·D 발판 이동   W·S 로프   Q 도구   F 닦기   G 낙엽   R 수평"
 	gondola = group(base(0))
 	box(gondola,at(0,0,-0.065),Vector3(12.76,0.25,1.27),GOLD,0.094)

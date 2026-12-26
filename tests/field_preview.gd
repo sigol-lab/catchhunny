@@ -61,6 +61,9 @@ func check(ok: bool,why: String):
 
 func geometry(site) -> Array:
 	var result := []
+	for shape in site.ground.get_children():
+		if shape is CollisionShape3D and shape.shape is BoxShape3D:
+			result.append([shape.transform,shape.shape.size,shape.disabled])
 	for r in site.rigs:
 		result.append([r.kind,r.visible,r.collision_layer,r.collision_mask])
 		check(r.controls_cab.calendar==g.calendar or not r.controls_cab.motorized,"cabin clock")

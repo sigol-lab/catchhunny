@@ -8,6 +8,7 @@ var covered := []
 var streaming := false
 var original_job := -1
 var room_number := -2
+var sections: Array[Callable] = []
 var debris_ready := false
 var structure_ready := false
 
@@ -98,15 +99,12 @@ func advance_house(g):
 		if not route:
 			route = Route.new()
 			add_child(route)
-			route.begin_build(self,maxi(0,MOVES.find(original_job)))
+			sections = route.begin_build(self,maxi(0,MOVES.find(original_job)))
 			return
-		if room_number<8:
-			route.build_section(room_number)
-			room_number += 1
-			return
-		if not estates.has(route.style):
-			route.finish_build()
-			estates[route.style] = route
+		if not sections.is_empty():
+			var step: Callable = sections.pop_front()
+			step.call()
+			if sections.is_empty(): estates[route.style] = route
 			return
 		if original_job in MOVES and loads.size()<Catalog.DATA.size():
 			setup_cargo(2)

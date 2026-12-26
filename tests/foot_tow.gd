@@ -1,11 +1,36 @@
 extends "res://tests/field_replay.gd"
 
+# From the village gate, walking diagonally to the far front corner of
+# the last car meets its rear bumper. Require that collision, then back
+# away on foot and split to either side of the vehicle before servicing it.
+func rear_approach(car: RigidBody3D,start: Vector3):
+	var contacts := 0
+	for tick in 1080:
+		toward(0,start+at(-2.21,-4))
+		toward(1,start+at(2.21,-4))
+		await advance()
+		var worker: CharacterBody3D = g.players[0]
+		for k in worker.get_slide_collision_count():
+			if worker.get_slide_collision(k).get_collider()==car:
+				contacts += 1
+				break
+		if contacts>=4: break
+	stop(0)
+	stop(1)
+	check(contacts>=4 and pos(0).z>start.z+1.4 and s.distance(car.position,start)<.30,"rear bumper blocks direct walk")
+	var blocked := pos(0)
+	await walk(start+at(-2.52,4.6),start+at(2.52,4.6))
+	check(pos(0).z>blocked.z+1.3 and pos(0).x<start.x-2.3,"step away from bumper and go around")
+	print("Bumper ",contacts," at ",blocked," retreated to ",pos(0))
+
 func run():
 	await begin(12)
 	for j in ([2,1,0] if detour else [0,1,2]):
 		var car = s.goods[j]
 		var start: Vector3 = car.position
 		var end_pos: Vector3 = s.destination(j)
+		if detour and from_town and j==2:
+			await rear_approach(car,start)
 		await walk(start+at(-2.21,-4),start+at(2.21,-4),.19,2400)
 		await walk(start+at(-2.21,1),start+at(2.21,1))
 		for p in 2: action(p,"punch")
@@ -36,4 +61,5 @@ func run():
 		await advance(188)
 		check(s.state[j]==s.FIXED,"bay "+str([j,car.position,car.rotation,car.linear_velocity]))
 		print("pushed ",j)
+		if resume_walk and j==1: save_resume()
 	await end()

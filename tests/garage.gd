@@ -283,6 +283,7 @@ func reload_data():
 	peer.on_packet("F",g.live_frame())
 	if peer.job!=g.job or not peer.site or peer.site.state!=q.state or peer.work_done!=done:
 		fail("guest after resume")
+	print("RESUMED ",g.job," ",done," at ",round_time," s")
 	await stop(12)
 
 func start():
@@ -355,6 +356,11 @@ func start():
 			fail("settlement")
 			return
 		print("PASS full ",g.Wallet.JOBS[g.job]," 36 parts, 3 cars, paid once at ",int(g.elapsed)," s")
+		if "--round-trip" in OS.get_cmdline_user_args():
+			physics_frame.disconnect(moment)
+			if not await preload("res://tests/homeward.gd").check_trip(g):
+				quit(1)
+				return
 	if visual:
 		g.get("sound").stop_all()
 		await stop(15)

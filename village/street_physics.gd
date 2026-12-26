@@ -83,7 +83,7 @@ func drive(s,b: Body,i: int,dt: float):
 	var home := sim.road_pose(s,i,at)
 	var pos: Vector2 = s.flat(home.origin)
 	var car := i<CARS
-	var aim := sim.shoulder[i] if car else Vector2.ZERO
+	var aim := sim.shoulder[i]
 	var displacement := b.offset.move_toward(aim,dt*(1.12 if car else 1.54)) if b.recovery<=0 else b.offset
 	displacement = (displacement+b.drift*dt).limit_length(.93 if car else 2.12)
 	var target := home.translated(Vector3(displacement.x,0,displacement.y))

@@ -45,4 +45,5 @@ func run():
 				await one(0,at(x,z+9.46))
 				await walk(at(-6,z+9.46),at(6,z+6.35))
 			await walk(at(-7,z+6.35),at(7,z+6.35))
+		if resume_walk and row+1==s.STOPS/2: save_resume()
 	await end()

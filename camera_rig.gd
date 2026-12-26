@@ -124,6 +124,19 @@ func follow(game, dt: float) -> void:
 		tilt = maxf(tilt,0.235)
 		if game.field_job() or mount!=game.truck:
 			tilt = maxf(tilt,0.25 if game.on_road(me) else 0.32)
+			if mount!=game.truck and (mount.dynamics.mode==mount.dynamics.BED or mount.dynamics.tow_owner>=0):
+				# A rear-first load puts the tow cab right between the driver
+				# and the camera. Follow the two bodies from the side. Keep
+				# normal steering view for front-first towing on the road.
+				var on_tray: bool = mount.dynamics.mode==mount.dynamics.BED
+				var tug = mount.dynamics.support(mount) if on_tray else mount.Winch.truck(mount)
+				if tug and tug.kind==mount.TOW and (on_tray or tug.dynamics.tow_rear):
+					var cab: Vector3 = tug.global_position
+					var gap := pose.origin.distance_to(cab)
+					work_angle = 1.28
+					work_distance = maxf(0.0,gap*.72-3.65)
+					tilt = maxf(pitch,.415)
+					aim = pose.origin.lerp(cab,.32)+Vector3.UP*1.03
 			if mount!=game.truck and mount.kind==mount.TOW and mount.attached and not mount.operating:
 				# Look over the load without turning the driving axis sideways.
 				tilt = maxf(tilt,.48)

@@ -32,6 +32,8 @@ func winch():
 	await show_frame("ride")
 	await press(KEY_F2)
 	check(g.my==1 and g.road_hud.gauge.get("title","").contains("견인"),"trailing gauge")
+	await frames(42)
+	check(absf(g.cam.work_orbit)<.015 and absf(g.cam.relative_yaw)<.015,"keep forward view on a front tow")
 	await press(KEY_R)
 	check(car.dynamics.tow_owner<0 and tow.dynamics.tow_id<0 and g.seat==[true,true],"emergency unhook in car")
 	check(not tow.cable or not tow.cable.visible,"stow line")

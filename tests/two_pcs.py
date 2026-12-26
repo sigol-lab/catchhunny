@@ -1,8 +1,10 @@
 """Run an isolated real Godot pair, exchanging the invite without printing it."""
+from contextlib import contextmanager
 from pathlib import Path
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -10,9 +12,50 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None):
-    with tempfile.TemporaryDirectory(prefix="ch-room-") as temp:
+@contextmanager
+def private_room():
+    # Windows can keep the helper's loaded DLL open after Godot exits.
+    # Retry only cleanup of the directory we allocated, never the test.
+    storage = tempfile.TemporaryDirectory(prefix="ch-room-")
+    folder = Path(storage.name)
+    parent = Path(tempfile.gettempdir()).resolve()
+    try:
+        yield storage.name
+    finally:
+        deadline = time.monotonic() + 12
+        while True:
+            if folder.resolve().parent != parent or not folder.name.startswith("ch-room-"):
+                raise RuntimeError("Unexpected test directory")
+            try:
+                storage.cleanup()
+                break
+            except OSError as exc:
+                if getattr(exc, "winerror", None) not in (5, 32, 145, 267) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(.2)
+
+
+def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False):
+    # The walk is a complete sofa delivery too. Its normal 23 s
+    # per-phase watchdog stays active. Allow the same startup, restart
+    # and crossing budget as the truck delivery before killing the room.
+    deliver = deliver or scenario == "walk"
+    with private_room() as temp:
         ticket = Path(temp) / "invite"
+        if complete:
+            # Stage a private copy of the extracted build, adding only missing
+            # test drivers. Leave all original runtime files byte-for-byte.
+            if project != ROOT:
+                work = Path(temp) / "scene"
+                if not (project / "runtime" / "pythonw.exe").is_file():
+                    raise RuntimeError("Need a packaged game directory")
+                shutil.copytree(project, work)
+                for src in (ROOT / "tests").glob("*.gd"):
+                    dest = work / "tests" / src.name
+                    if not dest.exists():
+                        dest.parent.mkdir(exist_ok=True)
+                        shutil.copyfile(src, dest)
+                godot, project = work / godot.name, work
         procs = []
         logs = []
         def start(role, returning=False):
@@ -24,7 +67,15 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                         "--audio-driver", "Dummy", "--script", str(ROOT / "tests" / "display_pair.gd")]
             elif not render:
                 cmd += ["--headless"]
+                if complete:
+                    cmd += ["--script", "res://tests/full_move.gd"]
+                if rtt:
+                    cmd += ["--script", str(ROOT / "tests" / "delay_pair.gd")]
             cmd += ["--", "--smoke", "--" + role, "--scenario=" + scenario]
+            if rtt:
+                cmd += [f"--rtt={rtt}", f"--jitter={jitter}", f"--loss={loss}"]
+            if complete:
+                cmd.append("--full-move")
             if internet:
                 cmd.append("--internet")
             if rejoin:
@@ -47,8 +98,19 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             original = ticket.read_bytes()
             issued = ticket.stat().st_mtime_ns
             start("guest")
-            limit = time.monotonic() + (270 if scenario == "split" else 195 if deliver else 112)
+            limit = time.monotonic() + (2750 if complete else 270 if scenario == "split" else 195 if deliver else 112)
+            progress = [0, 0, 0]
+            show_at = time.monotonic()
             while any(p.poll() is None for p in procs):
+                if complete and time.monotonic() >= show_at:
+                    show_at = time.monotonic() + 9
+                    for i, log in enumerate(logs):
+                        if log.exists():
+                            recent = log.read_text(encoding="utf8", errors="replace").splitlines()
+                            for line in recent[progress[i]:]:
+                                if line.startswith(("Checkpoint ", "Set stool ", "Settling ", "Settled ", "Removal", "Loaded ", "Inventory ", "Delivered ", "Receipt ", "FAIL")):
+                                    print(line, flush=True)
+                            progress[i] = len(recent)
                 if any(p.poll() not in (None, 0) for p in procs):
                     raise RuntimeError("Child failed")
                 if time.monotonic() > limit:
@@ -61,7 +123,39 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 time.sleep(.2)
             if rejoin and len(procs) != 3:
                 raise RuntimeError("The guest never returned")
-            if deliver or scenario in ("split", "walk"):
+            if complete:
+                for log in logs:
+                    if "FAIL" in log.read_text(encoding="utf-8", errors="replace"):
+                        raise RuntimeError("Removal input replay failed in " + log.name)
+                [file] = Path(temp).glob("test_*.json")
+                state = json.loads(file.read_text(encoding="utf-8"))
+                if (len(state["rows"]) != 1 or state["rows"][0][3] != state["cash"]
+                        or state.get("shifts") or state["cash"] <= 0):
+                    raise RuntimeError("Bad completed removal in the ledger")
+                if rejoin:
+                    inventories = []
+                    for label, log in zip(("host", "guest", "return"), logs):
+                        prefix = "Checkpoint " + label + " "
+                        text = log.read_text(encoding="utf-8", errors="replace")
+                        [bays] = [s[len(prefix):] for s in text.splitlines() if s.startswith(prefix)]
+                        if "WARNING:" in text or len(json.loads(bays)) != 20:
+                            raise RuntimeError("Invalid checkpoint in " + log.name)
+                        inventories.append(bays)
+                    if len(set(inventories)) != 1:
+                        raise RuntimeError("Different loads on reconnect")
+                    print("PASS guest restart with matching cargo in all three logs")
+                for log in (logs[0], logs[-1]):
+                    text = log.read_text(encoding="utf-8", errors="replace")
+                    if (f'entries=1 cash={state["cash"]} ' not in text
+                            or "PASS 2PC 20 deliveries" not in text or "WARNING:" in text):
+                        raise RuntimeError("Client receipt mismatch")
+                print("PASS two clients and disk agree", state["cash"])
+            if scenario == "walk":
+                for log in (logs[0], logs[-1]):
+                    data = log.read_text(encoding="utf-8", errors="replace")
+                    if "PASS 2PC walked, carried without truck, paid once and exited town site" not in data:
+                        raise RuntimeError("Missing street exit in " + log.name)
+            if deliver or scenario == "split":
                 [save_file] = Path(temp).glob("test_*.json")
                 saved = json.loads(save_file.read_text(encoding="utf-8"))
                 if ("outbound" in saved or "visit" in saved or saved["cash"] not in (378, 414, 450) or len(saved["rows"]) != 1
@@ -135,6 +229,8 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     raise RuntimeError("Host save does not match the guest's confirmed purchase")
             for log in logs:
                 data = log.read_text(encoding="utf-8", errors="replace")
+                if rtt and ("Delayed pair role=" not in data or "WARNING:" in data):
+                    raise RuntimeError("Incomplete delayed room or engine warning in " + str(log))
                 if caps and ("Rendered pair role=" not in data or "WARNING:" in data):
                     raise RuntimeError("Incomplete rendered check or engine warning in " + str(log))
                 if "PASS 2PC" not in data or "ERROR:" in data or "FAIL" in data:
@@ -148,8 +244,10 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             for path in logs:
                 if path.exists():
                     data = path.read_text(encoding="utf-8", errors="replace").splitlines()
-                    lines = [s for s in data if s.startswith(("Rendered pair","WARNING:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
-                    if caps:
+                    lines = [s for s in data if s.startswith(("Rendered pair","Delayed pair","Walk clock","WARNING:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
+                    if complete:
+                        print(path.name, *data[-14:], sep="\n")
+                    elif caps or rtt:
                         print(path.name, *lines[:24], sep="\n")
                     else:
                         print(path.name, *data[:6], *data[-4:], sep="\n")
@@ -161,15 +259,25 @@ if __name__ == "__main__":
     p.add_argument("--project", type=Path, default=ROOT)
     p.add_argument("--internet", action="store_true")
     p.add_argument("--scenario", default="move")
+    p.add_argument("--complete", action="store_true", help="run all seven truck journeys in a 20-item removal")
     p.add_argument("--deliver", action="store_true", help="finish the sofa contract after a drive and check the shared ledger")
     p.add_argument("--render", action="store_true")
     p.add_argument("--caps", metavar=("HOST","GUEST"), type=int, nargs=2, help="render and time both clients with independent frame caps")
     p.add_argument("--rejoin", action="store_true", help="restart a village or active work-site guest on the same invitation")
+    p.add_argument("--rtt", type=int, default=0, help="add 2 to 1000 ms round-trip delivery delay in two headless clients")
+    p.add_argument("--jitter", type=int, default=0, help="vary each one-way wait by up to this many ms")
+    p.add_argument("--loss", type=int, default=0, help="discard this percent of transient reports, never reliable actions")
     a = p.parse_args()
-    if a.rejoin and a.scenario not in ("village", "drive", "split", "parallel", "walk", "gate", "return"):
+    if (a.rtt or a.jitter or a.loss) and (a.render or a.caps or not 2 <= a.rtt <= 1000
+            or a.rtt % 2 or not 0 <= a.jitter <= a.rtt // 2 or not 0 <= a.loss <= 20):
+        p.error("delayed headless pair needs even --rtt 2..1000, --jitter 0..rtt/2 and --loss 0..20")
+    if a.complete and (a.scenario not in ("move20", "ivy", "hill") or a.rtt or a.deliver
+                       or a.render or a.caps):
+        p.error("--complete needs a headless move20, ivy or hill without render, delay or delivery options")
+    if a.rejoin and not a.complete and a.scenario not in ("village", "drive", "split", "parallel", "walk", "gate", "return"):
         p.error("--rejoin needs --scenario village, drive, split, parallel, walk, gate or return")
-    if a.deliver and a.scenario not in ("drive", "split"):
-        p.error("--deliver needs --scenario drive")
+    if a.deliver and a.scenario not in ("drive", "split", "walk"):
+        p.error("--deliver needs --scenario drive, walk or split")
     if a.caps and any(x < 10 or x > 480 for x in a.caps):
         p.error("frame caps must be between 10 and 480")
-    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps)
+    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete)

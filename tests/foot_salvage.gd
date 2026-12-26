@@ -22,4 +22,5 @@ func run():
 		g.sprinting = [false,false]
 		g.acting = [false,false]
 		check(s.state[j]==s.FIXED and s.state[j+1]==s.FIXED,"shore "+str(s.goods[j].position))
+		if resume_walk and j==10: save_resume()
 	await end()

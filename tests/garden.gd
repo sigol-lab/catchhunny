@@ -84,6 +84,7 @@ func run():
 			stop(0)
 			stop(1)
 			check(s.clippings==0,"empty bag")
+			if resume_walk and col==2: save_resume()
 		await end()
 		return
 	r = s.mower

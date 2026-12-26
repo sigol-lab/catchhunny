@@ -5,6 +5,7 @@ var from_town := "--from-town" in OS.get_cmdline_user_args()
 const Game = preload("res://net/session.gd")
 var g := Game.new()
 var frames := 0
+var intermission := "--resume" in OS.get_cmdline_user_args()
 var phase := 0
 var car := 0
 var paths := [[],[]]
@@ -144,6 +145,12 @@ func run():
 				car += 1
 				phase = 0
 	g.tick(1.0/60)
+	if intermission and g.work_done>=36:
+		intermission = false
+		if not preload("res://tests/shift_break.gd").resume(g):
+			print("FAIL unpaid shift ",g.job," ",g.work_done," ",g.elapsed)
+			quit(1)
+			return
 	if frames%120==0:
 		var f := g.live_frame()
 		if f.size()>1079:
@@ -156,6 +163,11 @@ func run():
 			quit(1)
 			return
 		print("PASS all 3 vans, 72 spots, 216 passes, payout, %.1f simulated s"%g.elapsed)
+		if "--round-trip" in OS.get_cmdline_user_args():
+			physics_frame.disconnect(run)
+			if not await preload("res://tests/homeward.gd").check_trip(g):
+				quit(1)
+				return
 		quit()
 	elif frames-last_change>11500 or frames>85000:
 		print("FAIL after ",int(g.elapsed)," at ",car," phase ",phase," stage ",stage," tank ",g.water_level," seat ",g.seat," driver ",g.driver," pos ",g.truck.position," p ",g.players[0].position," ",g.players[1].position)

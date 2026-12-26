@@ -18,6 +18,9 @@ func lights(i: int):
 			stop(0)
 			stop(1)
 			check(s.lamps[i]&(1<<q)!=0,"partner boost")
+			if resume_walk and i==1 and q==1:
+				save_resume()
+				check(s.lamps[i]==2,"partner boost saved before the second lamp")
 		return
 	var start: Vector3 = s.storage(i)
 	var x := at(2.24,0)

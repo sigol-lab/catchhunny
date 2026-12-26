@@ -5,6 +5,7 @@ const Game = preload("res://net/session.gd")
 var g := Game.new()
 var nav := preload("res://tests/walk_grid.gd").new()
 var frames := 0
+var intermission := "--resume" in OS.get_cmdline_user_args()
 var last := 0
 var done := 0
 var paths := [[],[]]
@@ -163,6 +164,12 @@ func run():
 	for p in 2:
 		play(p)
 	g.tick(1.0/60)
+	if intermission and g.work_done>=42:
+		intermission = false
+		if not preload("res://tests/shift_break.gd").resume(g):
+			print("FAIL unpaid shift ",g.job," ",g.work_done," ",g.elapsed)
+			quit(1)
+			return
 	if g.work_done!=done:
 		done = g.work_done
 		last = frames
@@ -174,6 +181,11 @@ func run():
 			quit(1)
 			return
 		print("PASS full cleanup ",g.binned," items + ",g.swept," spills. Time ",int(g.elapsed)," s, walks ",walked," m")
+		if "--round-trip" in OS.get_cmdline_user_args():
+			physics_frame.disconnect(run)
+			if not await preload("res://tests/homeward.gd").check_trip(g):
+				quit(1)
+				return
 		quit(0)
 	elif frames>last+2400 or frames>=89000:
 		print("FAIL ",int(g.elapsed)," done ",done," phase ",phase," targets ",target," held ",g.held," panes ",g.route.shattered)

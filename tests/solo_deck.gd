@@ -1,5 +1,16 @@
 extends "res://tests/solo_rigs.gd"
 
+func at_tray(car,tow):
+	var viewport: Rect2 = root.get_visible_rect()
+	var c: Vector3 = car.global_position + Vector3.UP * .77
+	var t: Vector3 = tow.to_global(Vector3(0,1.24,-1.67))
+	var a: Vector2 = g.cam.unproject_position(c)
+	var b: Vector2 = g.cam.unproject_position(t)
+	var gap := absf(a.x-b.x)/viewport.size.y # KEEP_HEIGHT
+	print("Deck camera ",a," ",b," horizontal space ",gap," angle ",g.cam.work_orbit)
+	check(not g.cam.is_position_behind(c) and not g.cam.is_position_behind(t),"camera faces both vehicles")
+	check(viewport.has_point(a) and viewport.has_point(b) and gap>.20,"cab and car clearly separated")
+
 func flatbed():
 	await launch(Layout.WINCH)
 	var tow = g.site.rigs[V.TOW]
@@ -33,7 +44,20 @@ func flatbed():
 	await show_frame("deck")
 	await press(KEY_F2)
 	check(g.my==1 and g.road_hud.gauge.get("title","").contains("운반"),"passenger gauge")
+	await frames(40)
+	at_tray(car,tow)
 	await show_frame("passenger")
+	mouse(true,CENTER,MOUSE_BUTTON_RIGHT)
+	var drag := InputEventMouseMotion.new()
+	drag.position = CENTER
+	drag.relative = Vector2(110,0)
+	root.push_input(drag,true)
+	await frames(2)
+	check(g.cam.looking and absf(g.cam.relative_yaw)>.4,"inspect the ramp manually")
+	mouse(false,CENTER,MOUSE_BUTTON_RIGHT)
+	await frames(40)
+	check(not g.cam.looking and absf(g.cam.relative_yaw)<.02,"release restores deck view")
+	at_tray(car,tow)
 	await press(KEY_F)
 	check(g.seat[1],"don't step through deck")
 	await press(KEY_F2)
@@ -52,6 +76,8 @@ func flatbed():
 	await press(KEY_F2)
 	await press(KEY_F)
 	check(g.seat==[false,false],"exit")
+	await frames(50)
+	check(absf(g.cam.work_orbit)<.01 and absf(g.cam.work_zoom)<.01,"no camera offset after unloading")
 	intact()
 
 func start():

@@ -43,4 +43,5 @@ func run():
 			if not g.finished:
 				await tandem(at(0,-22))
 				await tandem(at(0,34))
+		if resume_walk and k+1==s.PAIRS/2: save_resume()
 	await end()

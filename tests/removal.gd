@@ -5,7 +5,7 @@ var from_town := "--from-town" in OS.get_cmdline_user_args()
 const Game = preload("res://net/session.gd")
 const Pilot = preload("res://tests/pilot.gd")
 const Grid = preload("res://tests/walk_grid.gd")
-var g := Game.new()
+var g: Game
 var frames := 0
 var current := -1
 var pilot := -1
@@ -23,6 +23,7 @@ func _initialize():
 	call_deferred("start")
 
 func start():
+	g = Game.new()
 	root.add_child(g)
 	g.create_game(true)
 	g.setup_work()
@@ -53,6 +54,9 @@ func start():
 			for i in batches[j]:
 				g.loads[i].position = g.route.target_map[i]+Vector3.UP*(g.Catalog.DATA[i][2].y*0.5+0.07)
 	physics_frame.connect(run)
+	await replay()
+
+func replay():
 	await rest(30)
 	if foot:
 		if not from_town: g.visit.prepare_fleet(g)
@@ -68,6 +72,11 @@ func start():
 			await clear_pane(pt(g.route.gates[i/5+4]))
 			await load_heavy(i,0)
 			await deliver_heavy(i)
+			if i==11 and "--resume" in OS.get_cmdline_user_args():
+				await rest(16)
+				if not preload("res://tests/shift_break.gd").resume(g):
+					failed("foot shift")
+					return
 		for pair in [[3,8],[2,7],[4,9],[14,17],[-1,18]]:
 			for i in pair:
 				if i>=0:
@@ -82,6 +91,11 @@ func start():
 			failed("foot payment")
 			return
 		print("PASS 20 on foot, one receipt, ",g.elapsed," s")
+		if "--round-trip" in OS.get_cmdline_user_args():
+			physics_frame.disconnect(run)
+			if not await preload("res://tests/homeward.gd").check_trip(g,walking_grid()):
+				quit(1)
+				return
 		quit()
 		return
 	if active_trip(0):
@@ -147,12 +161,13 @@ func start():
 		if g.work_done!=20 or not g.finished or g.book.data.cash!=g.Atlas.payment(g.job,g.elapsed) or g.book.data.rows.size()!=1:
 			failed("payment after full delivery")
 			return
+		await paid()
 		print("PASS complete 20-item household, 7 journeys, paid once")
 	quit(0)
 
 func reload_after_shift() -> void:
 	await rest(16)
-	g.act(0,"strap")
+	await tap(0,"strap")
 	await rest(35)
 	var at := g.truck.position
 	var bays := g.bay.duplicate()
@@ -175,7 +190,7 @@ func reload_after_shift() -> void:
 		return
 	print("Restored fully loaded truck at ",at," with ",g.work_done," delivered, t=",int(g.elapsed))
 	await rest(36)
-	g.act(1,"strap")
+	await tap(1,"strap")
 
 func active_trip(n: int) -> bool:
 	return n>=start_at and n<=through
@@ -195,8 +210,24 @@ func failed(why: String):
 		print("item ",b.position," rotation ",b.rotation," holds ",g.grip_side," free slot ",g.available_slot(current)," bay ",g.bay[current])
 	quit(1)
 
+# Shared inputs for the deterministic replay and its connected driver.
+func stick(p: int,value: Vector2):
+	g.motion[p] = value
+
+func release_keys():
+	for p in 2: stick(p,Vector2.ZERO)
+
+func tap(p: int,action: String):
+	g.act(p,action)
+
+func paid():
+	pass
+
+func wait_on_floor(_item: int):
+	pass
+
 func rest(n: int):
-	g.motion = [Vector2.ZERO,Vector2.ZERO]
+	release_keys()
 	for k in n:
 		await physics_frame
 
@@ -213,7 +244,7 @@ func engage(p: int):
 	if g.nearest(p)!=current:
 		failed("cannot grab: nearest to %d is %d"%[p,g.nearest(p)])
 		return
-	g.act(p,"grab")
+	await tap(p,"grab")
 	if g.grabbing[p]!=current:
 		failed("grip refused %d"%p)
 
@@ -240,7 +271,7 @@ func approach(targets: Array, occupants := [0,1]) -> void:
 	for frame in (2300 if foot else 980):
 		var there := true
 		for p in occupants:
-			g.motion[p] = Vector2.ZERO
+			stick(p,Vector2.ZERO)
 			if paths[p].is_empty():
 				continue
 			there = false
@@ -248,19 +279,19 @@ func approach(targets: Array, occupants := [0,1]) -> void:
 			if delta.length()<(0.209 if paths[p].size()==1 else 0.125):
 				paths[p].pop_front()
 				continue
-			g.motion[p] = (delta*4.6).limit_length()
+			stick(p,(delta*4.6).limit_length())
 			if g.punch[p]<=0 and g.route.shattered < (1<<g.route.panels.size())-1:
 				for j in g.route.panels.size():
 					var pane: Vector3 = g.route.panels[j].position
 					if not (g.route.shattered&(1<<j)) and pt(pane).distance_to(body(p))<1.24 and body(p).distance_to(body(1-p))>2.12:
-						g.act(p,"punch")
+						await tap(p,"punch")
 		if there:
 			await rest(3)
 			return
 		if frame>0 and frame%135==0 and body(0).distance_to(body(1))<1.12:
-			g.act(0,"jump")
-			g.motion[0] = Vector2(0,1)
-			g.motion[1] = Vector2(0,-1)
+			await tap(0,"jump")
+			stick(0,Vector2(0,1))
+			stick(1,Vector2(0,-1))
 			for k in 8:
 				await physics_frame
 		await physics_frame
@@ -289,14 +320,14 @@ func pair_at(to: Vector2,width := 0.0,close := 0.36) -> void:
 			return
 		for p in 2:
 			var delta: Vector2 = goal[p]-body(p)
-			g.motion[p] = (delta*4.5).limit_length()
+			stick(p,(delta*4.5).limit_length())
 			if delta.length()>0.211:
 				ready = false
 		if not foot and i==13 and to.y> -4.0 and g.available_slot(i)==2 and g.truck.to_local(g.loads[i].position).z<2.1:
-			g.motion = [Vector2.ZERO,Vector2.ZERO]
+			release_keys()
 			return
 		if ready and pt(g.loads[i].position).distance_to(to)<close:
-			g.motion = [Vector2.ZERO,Vector2.ZERO]
+			release_keys()
 			return
 		await physics_frame
 	failed("carrying toward "+str(goal))
@@ -319,7 +350,7 @@ func clear_pane(gate: Vector2):
 			stops[p] = base+Vector2(side*(0.91 if inside else -0.94),0)
 			await approach(stops,[p])
 			await rest(9)
-			g.act(p,"punch")
+			await tap(p,"punch")
 			await rest(80)
 			print("Shoved ",j," now ",screens.shift(j)," from ",body(p))
 			if screens.shift(j)<1.83:
@@ -334,7 +365,7 @@ func clear_pane(gate: Vector2):
 			stops[p] = Vector2(signf(point.x)*2.44,point.y)
 			await approach(stops,[p])
 			if not (g.route.shattered&(1<<j)):
-				g.act(p,"punch")
+				await tap(p,"punch")
 			await rest(6)
 
 func load_heavy(i: int, slot: int):
@@ -342,10 +373,18 @@ func load_heavy(i: int, slot: int):
 	var start_pos := pt(g.loads[i].position)
 	var gate := pt(g.route.gates[i/5])
 	await clear_pane(gate)
-	if g.nearest(0)!=i or g.nearest(1)!=i:
+	if hill and not foot and i==15:
+		# The wardrobe leaves a one-person landing. The worker going
+		# around the back must enter before the near worker takes a grip.
+		await approach([body(0),Vector2(9.73,13.37)],[1])
+	if not foot and i==16:
+		# Both routes go through a second narrow doorway. Let the
+		# person heading for the far end of the bed through first.
+		for person in [1,0]: await approach(ends(start_pos,span(i)),[person])
+	elif g.nearest(0)!=i or g.nearest(1)!=i:
 		await approach(ends(start_pos,span(i)),[1] if ivy and i==0 and g.nearest(0)==0 else [0,1])
-	engage(0)
-	engage(1)
+	await engage(0)
+	await engage(1)
 	await rest(39)
 	if ivy and i==1:
 		await pair_at(Vector2(-13.26,3.39))
@@ -388,7 +427,7 @@ func load_heavy(i: int, slot: int):
 		return
 	await pair_at(Vector2(-0.075 if i==13 else 0.0,final.y),2.04 if i==13 else width,0.29)
 	await rest(1 if i==13 else 20)
-	g.act(0,"grab")
+	await tap(0,"grab")
 	await wait_for_bed([i])
 	if g.bay[i]<0:
 		failed("load did not register")
@@ -397,9 +436,15 @@ func load_heavy(i: int, slot: int):
 func carry(p: int,goal: Vector2, limit := 0.14):
 	for frame in 520:
 		var delta := goal-body(p)
-		g.motion[p] = (delta*4.4).limit_length()
+		stick(p,(delta*4.4).limit_length())
+		# The kitchen table sometimes stops the walker half a step
+		# early. A stool already past its edge can be put down there.
+		if current==14 and goal.y==11.04 and frame>120 and delta.length()<0.72 and g.grabbing[p]==14 and pt(g.loads[14].position).y<10.61:
+			print("Set stool down beyond the table at ",g.loads[14].position)
+			stick(p,Vector2.ZERO)
+			return
 		if delta.length()<limit:
-			g.motion[p] = Vector2.ZERO
+			stick(p,Vector2.ZERO)
 			return
 		if g.grabbing[p]!=current:
 			failed("dropped on way to %s"%goal)
@@ -413,23 +458,23 @@ func dst(z: float) -> float:
 func shift_stool():
 	current = 14
 	await approach([Vector2(-10.23,14.61),body(1)],[0])
-	engage(0)
+	await engage(0)
 	await rest(24)
 	await carry(0,Vector2(-10.23,13.77))
 	await carry(0,Vector2(-10.23,11.04))
 	await rest(23)
-	g.act(0,"grab")
+	await tap(0,"grab")
 	await rest(38)
 
 func place_aside():
 	current = 19
 	await approach([body(0),Vector2(10.32,dst(-64.23))],[1])
-	engage(1)
+	await engage(1)
 	await rest(20)
 	await carry(1,Vector2(10.03,dst(-63.88)))
 	await carry(1,Vector2(10.03,dst(-61.48)))
 	await rest(24)
-	g.act(1,"grab")
+	await tap(1,"grab")
 	await rest(32)
 	print("Set suitcase aside to clear partition ",g.loads[19].position)
 
@@ -437,15 +482,18 @@ func put_back():
 	current = 19
 	var at := pt(g.loads[19].position)
 	await approach([body(0),at-Vector2(0.78,0.16)],[1])
-	engage(1)
+	await engage(1)
 	await rest(16)
 	await carry(1,Vector2(10.04,dst(-64.31)))
 	await carry(1,Vector2(10.25,dst(-64.31)))
 	await rest(18)
-	g.act(1,"grab")
+	await tap(1,"grab")
 	await rest(58)
 	if g.bay[19]!=-2:
+		await wait_on_floor(19)
+	if g.bay[19]!=-2:
 		failed("suitcase")
+		return
 	print("Replaced suitcase ",g.loads[19].position)
 
 func deliver_heavy(i: int):
@@ -459,13 +507,13 @@ func deliver_heavy(i: int):
 	if not foot:
 		var shelf := pt(g.loads[i].position)
 		await approach(ends(Vector2(0,shelf.y),width))
-		engage(0)
-		engage(1)
+		await engage(0)
+		await engage(1)
 		await rest(38)
 	await pair_at(Vector2(0,gate.y),width)
 	if hill:
 		for p in 2:
-			g.act(p,"ride")
+			await tap(p,"ride")
 		await rest(34)
 	if i==10:
 		await pair_at(Vector2(-8.57,gate.y),1.65)
@@ -482,7 +530,9 @@ func deliver_heavy(i: int):
 		await pair_at(Vector2(8.86,gate.y))
 		await pair_at(Vector2(8.86,dst(-54.61)))
 		await pair_at(Vector2(dest.x,dst(-54.61)))
-	elif (hill or (foot and not ivy)) and i==13:
+	# A direct diagonal run wedges the washer behind the jamb if
+	# the trailing worker lags. Line up and shorten the grip span first.
+	elif not ivy and i==13:
 		await pair_at(Vector2(-5.32,gate.y-0.39),1.45)
 		await pair_at(Vector2(-8.08,gate.y+0.04),1.24,0.49)
 		await pair_at(Vector2(-8.54,gate.y+0.82),1.34)
@@ -497,15 +547,18 @@ func deliver_heavy(i: int):
 		await pair_at(Vector2(dest.x,gate.y))
 	if hill:
 		for p in 2:
-			g.act(p,"ride")
+			await tap(p,"ride")
 		await rest(33)
 	await pair_at(dest,1.66 if i==16 else 0.0)
 	await rest(12)
-	g.act(0,"grab")
-	g.act(1,"grab")
+	await tap(0,"grab")
+	await tap(1,"grab")
 	await rest(65)
 	if g.bay[i]!=-2:
+		await wait_on_floor(i)
+	if g.bay[i]!=-2:
 		failed("unsettled "+str(dest))
+		return
 	print("Delivered ",i," t=",int(g.elapsed))
 
 func drive(forward: bool,z: float):
@@ -516,10 +569,10 @@ func drive(forward: bool,z: float):
 	if not g.near_truck(0) or not g.near_truck(1):
 		await approach(ends(base,2.09))
 	if forward:
-		g.act(0,"strap")
+		await tap(0,"strap")
 		trips += 1
-	g.act(0,"ride")
-	g.act(1,"ride")
+	await tap(0,"ride")
+	await tap(1,"ride")
 	if not g.seat[0] or not g.seat[1]:
 		failed("not seated")
 	var points := Pilot.WAYPOINTS.duplicate()
@@ -539,22 +592,22 @@ func drive(forward: bool,z: float):
 				passed = true
 				break
 			if last and -delta.y*sign_dir<=maxf(0.23,g.speed*g.speed*(1.0+g.payload_kg()/535.0)/24.0):
-				g.motion[0] = Vector2.ZERO
+				stick(0,Vector2.ZERO)
 				if absf(g.speed)<0.01:
 					passed = true
 					break
 			else:
 				var facing := -g.truck.basis.z*sign_dir
 				var error := facing.signed_angle_to(pos3(delta).normalized(),Vector3.UP)
-				g.motion[0] = Vector2(clampf(-error*3.45*sign_dir,-1,1),-sign_dir*minf(0.68,delta.length()*0.19 if last else 0.68))
+				stick(0,Vector2(clampf(-error*3.45*sign_dir,-1,1),-sign_dir*minf(0.68,delta.length()*0.19 if last else 0.68)))
 			await physics_frame
 		if not passed:
 			failed("truck stalled before "+str(point))
 			return
 	if forward:
-		g.act(0,"strap")
+		await tap(0,"strap")
 	for p in 2:
-		g.act(p,"ride")
+		await tap(p,"ride")
 	await rest(16)
 	if trace:
 		print("parked ",g.truck.position)
@@ -566,7 +619,7 @@ func move_paths(routes: Array, cargoes: Array, pace := 1.0):
 	for frame in (2600 if foot else 1320):
 		var complete := true
 		for p in 2:
-			g.motion[p] = Vector2.ZERO
+			stick(p,Vector2.ZERO)
 			var i: int = cargoes[p]
 			if i<0:
 				continue
@@ -581,7 +634,7 @@ func move_paths(routes: Array, cargoes: Array, pace := 1.0):
 				if delta.length()<(0.054 if near_bed else 0.14):
 					commands[p].pop_front()
 				else:
-					g.motion[p] = (delta*4.2).limit_length(pace)
+					stick(p,(delta*4.2).limit_length(pace))
 		if complete:
 			await rest(42)
 			return
@@ -645,12 +698,12 @@ func solo_load(ids: Array,row: int):
 	await approach(pickup,occupants)
 	for p in occupants:
 		current = ids[p]
-		engage(p)
+		await engage(p)
 	await rest(27)
 	await move_paths(paths,ids)
 	if foot: return
 	for p in occupants:
-		g.act(p,"grab")
+		await tap(p,"grab")
 	await wait_for_bed(ids)
 	for p in occupants:
 		current = ids[p]
@@ -700,15 +753,17 @@ func solo_deliver(ids: Array):
 		await approach(pickup,occupants)
 		for p in occupants:
 			current = ids[p]
-			engage(p)
+			await engage(p)
 	await rest(23)
 	await move_paths(paths,ids)
 	for p in occupants:
-		g.act(p,"grab")
+		await tap(p,"grab")
 	await rest(85)
 	for p in occupants:
 		current = ids[p]
 		if g.bay[current]!=-2:
-			failed("single not settled at %s"%g.route.target_map[current])
-			return
+			await wait_on_floor(current)
+			if g.bay[current]!=-2:
+				failed("single not settled at %s"%g.route.target_map[current])
+				return
 	print("Delivered ",ids," t=",int(g.elapsed))

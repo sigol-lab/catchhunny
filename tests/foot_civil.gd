@@ -23,6 +23,10 @@ func run():
 					steps[p] += 1
 				toward(p,at(s.lane_x(lane),s.section_z(i)))
 		await advance()
+		if resume_walk and not checkpointed and g.work_done>=s.WORK/2:
+			save_resume()
+			g.acting = [true,true]
+			g.sprinting = [true,true]
 		if g.finished: break
 	check(g.finished,"paving "+str(steps))
 	await end()

@@ -139,47 +139,46 @@ func mill_house(g, origin: Vector3, side: int) -> void:
 	g.box(cabin,Vector3(-side*2.63,2.24,0),Vector3(2.03,0.32,0.32),timber,0.121)
 	g.batch_props(cabin)
 
-func village(r) -> void:
+func pond(r,mill: Vector3,side: int) -> void:
 	var g = r.g
-	pools = Node3D.new()
-	add_child(pools)
-	for side in [-1,1]:
-		var mill := Vector3(side*10.6,0,-12.65 if side<0 else -43.4)
-		mill_house(g,mill,side)
-		r.barrier(mill+Vector3.UP*0.25,Vector3(9.9,0.6,4.2),"88a668",false)
-		g.box(self,mill+Vector3.UP*0.05,Vector3(10.16,0.24,4.89),"58bcb9",0.115)
-		for k in range(-3,4):
-			var near := mill+Vector3(-side*(4.94+sin(k*2.38)*0.06),0.24,k*0.655)
-			g.ball(self,near,Vector3(0.69,0.59,0.83),"b7b394" if k%3 else "a39e8c")
-			if k%2:
-				g.ball(self,near+Vector3(-side*0.31,0.09,0),Vector3(0.52,0.6,0.61),"7eb745")
-				g.ball(self,near+Vector3(-side*0.29,0.39,0),Vector3(0.22,0.24,0.21),"fff5cd")
-		for j in 13:
-			var centre := mill+Vector3((j-6)*0.73,0.187,cos(j*3.5)*1.59)
-			var wave: Node3D = g.box(pools,centre,Vector3(0.64+cos(j*4)*0.22,0.06,0.103),"c0fdea",0.03)
-			ripples.append([wave,centre.x,float(j)*3.0])
-		for z in [-2.34,2.34]:
-			for i in range(-5,6):
-				g.ball(self,mill+Vector3(i*0.88,0.16,z+0.07*cos(i*11.8)),Vector3(1.0,0.61+0.21*sin(i*5.1),0.68),"a3a18e" if i%2==0 else "b3aca0")
-		var centre := mill+Vector3.UP*2.24
-		var wheel: Node3D = g.group(self,centre)
-		wheels.append(wheel)
-		for rim in [-1,1]:
-			var pin := centre+Vector3(rim*0.89,0,0)
-			for k in [-1,1]:
-				g.box(self,pin+Vector3(0,-1.01,k*0.45),Vector3(0.26,2.67,0.32),BARK,0.043).rotation.x = -k*0.37
-			g.ball(self,pin,Vector3(0.67,0.74,0.74),CREAM)
-			g.ball(self,pin+Vector3(rim*0.17,0,0),Vector3(0.48,0.54,0.54),ACCENT)
-			for j in 16:
-				var a := j*TAU/16
-				var out := Vector3(0,cos(a),sin(a))
-				g.box(wheel,out*1.72+Vector3.RIGHT*rim*0.55,Vector3(0.16,0.26,0.79),BARK,0.036).rotation.x = a
-				if j%2==0:
-					g.box(wheel,out*0.83+Vector3.RIGHT*rim*0.55,Vector3(0.16,1.77,0.15),OAK[0],0.033).rotation.x = a
-				if rim>0:
-					g.box(wheel,out*1.85,Vector3(1.23,0.35,0.13),OAK[2],0.047).rotation.x = a
-		g.batch_props(wheel)
-	g.batch_props(self)
+	if not pools:
+		pools = Node3D.new()
+		add_child(pools)
+	r.barrier(mill+Vector3.UP*0.25,Vector3(9.9,0.6,4.2),"88a668",false)
+	g.box(self,mill+Vector3.UP*0.05,Vector3(10.16,0.24,4.89),"58bcb9",0.115)
+	for k in range(-3,4):
+		var near := mill+Vector3(-side*(4.94+sin(k*2.38)*0.06),0.24,k*0.655)
+		g.ball(self,near,Vector3(0.69,0.59,0.83),"b7b394" if k%3 else "a39e8c")
+		if k%2:
+			g.ball(self,near+Vector3(-side*0.31,0.09,0),Vector3(0.52,0.6,0.61),"7eb745")
+			g.ball(self,near+Vector3(-side*0.29,0.39,0),Vector3(0.22,0.24,0.21),"fff5cd")
+	for j in 13:
+		var centre := mill+Vector3((j-6)*0.73,0.187,cos(j*3.5)*1.59)
+		var wave: Node3D = g.box(pools,centre,Vector3(0.64+cos(j*4)*0.22,0.06,0.103),"c0fdea",0.03)
+		ripples.append([wave,centre.x,float(j)*3.0])
+	for z in [-2.34,2.34]:
+		for i in range(-5,6):
+			g.ball(self,mill+Vector3(i*0.88,0.16,z+0.07*cos(i*11.8)),Vector3(1.0,0.61+0.21*sin(i*5.1),0.68),"a3a18e" if i%2==0 else "b3aca0")
+
+func waterwheel(g,mill: Vector3) -> void:
+	var centre := mill+Vector3.UP*2.24
+	var wheel: Node3D = g.group(self,centre)
+	wheels.append(wheel)
+	for rim in [-1,1]:
+		var pin := centre+Vector3(rim*0.89,0,0)
+		for k in [-1,1]:
+			g.box(self,pin+Vector3(0,-1.01,k*0.45),Vector3(0.26,2.67,0.32),BARK,0.043).rotation.x = -k*0.37
+		g.ball(self,pin,Vector3(0.67,0.74,0.74),CREAM)
+		g.ball(self,pin+Vector3(rim*0.17,0,0),Vector3(0.48,0.54,0.54),ACCENT)
+		for j in 16:
+			var a := j*TAU/16
+			var out := Vector3(0,cos(a),sin(a))
+			g.box(wheel,out*1.72+Vector3.RIGHT*rim*0.55,Vector3(0.16,0.26,0.79),BARK,0.036).rotation.x = a
+			if j%2==0:
+				g.box(wheel,out*0.83+Vector3.RIGHT*rim*0.55,Vector3(0.16,1.77,0.15),OAK[0],0.033).rotation.x = a
+			if rim>0:
+				g.box(wheel,out*1.85,Vector3(1.23,0.35,0.13),OAK[2],0.047).rotation.x = a
+	g.batch_props(wheel)
 
 func _process(dt: float) -> void:
 	if not is_visible_in_tree():

@@ -45,6 +45,8 @@ var sway_clock := 0.0
 var tow_pos := Vector3.ZERO
 var playback := preload("res://net/motion_track.gd").new()
 var target_pose: Transform3D
+var forecast: Transform3D
+var has_forecast := false
 var body_roll := 0.0
 var springs := []
 var sample_time := 0.
@@ -435,15 +437,21 @@ func cycle_tool(dt: float,ctrl: Vector2):
 			if dynamics.tow_id>=0: reach = maxf(reach,maxf(Winch.MIN_LEN,dynamics.stop_length))
 			else: tilt = clampf(tilt+ctrl.x*dt*0.53,-0.53,0.53)
 
+func can_forecast() -> bool:
+	return pilot==1 and kind in [CART,MINI,PICKUP,VAN] and available and not (pinned or brake or operating or dynamics.engaged() or controls_cab.locked()) and controls_cab.running() and controls_cab.gear!=controls_cab.NEUTRAL
+
 func turn_rate() -> float:
+	return steering_rate(wheel_input,speed)
+
+func steering_rate(steering: float,velocity_mps: float) -> float:
 	if kind==DIGGER:
-		return -wheel_input*1.28
+		return -steering*1.28
 	var cap := 2.24 if kind in [SKATE,TROLLEY,MOWER] else 1.35 if kind!=BOAT else 0.96
-	if absf(speed)>14.0:
-		cap = minf(cap,19./absf(speed))
+	if absf(velocity_mps)>14.0:
+		cap = minf(cap,19./absf(velocity_mps))
 	if controls_cab.flat:
 		cap *= .74
-	var rate := -wheel_input*clampf(speed*spec[4],-cap,cap)
+	var rate := -steering*clampf(velocity_mps*spec[4],-cap,cap)
 	if kind==FORK:
 		# Move the rear, pivot the front axle near the load.
 		rate *= 1.27
@@ -863,9 +871,11 @@ func at_rest(dt: float) -> bool:
 
 func animate(dt: float):
 	if spray_trail or absf(speed)>6: road_spray()
-	if site.game.guest_view and not initial and (target_pose!=transform or playback.samples.size()>1):
+	var local_drive := has_forecast and can_forecast()
+	var goal := forecast if local_drive else target_pose
+	if site.game.guest_view and not initial and (goal!=transform or playback.samples.size()>1):
 		var before := transform
-		playback.advance(self,target_pose,dt)
+		playback.advance(self,goal,dt,local_drive)
 		if transform != before and dynamics.tow_id<0:
 			update_gear()
 	if at_rest(dt):
@@ -944,8 +954,12 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool,compact:=false):
 	dynamics.tow_rear = false
 	var next := dynamics.decode(self,f,k)
 	report_pose = next
-	initial = snap or position.distance_to(next.origin)>4.0
+	# An unacknowledged drive can legitimately lead the last delivery by
+	# several metres. Detect a teleport against successive host positions.
+	var last_origin := target_pose.origin if has_forecast else position
+	initial = snap or last_origin.distance_squared_to(next.origin)>16.
 	if initial:
+		has_forecast = false
 		playback.clear()
 		transform = next
 	target_pose = next

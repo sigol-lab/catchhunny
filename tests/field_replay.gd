@@ -19,6 +19,7 @@ var foot := "--foot" in OS.get_cmdline_user_args()
 var from_town := "--from-town" in OS.get_cmdline_user_args()
 var variant := "--alt" in OS.get_cmdline_user_args()
 var detour := "--detour" in OS.get_cmdline_user_args()
+var resume_walk := "--resume" in OS.get_cmdline_user_args()
 var checkpointed := false
 var primary := -1
 var ready := false
@@ -124,6 +125,9 @@ func save_resume():
 	without_fleet()
 	check(absf(g.elapsed-time)<0.02 and hands==s.hand and state==s.state,"resume gear")
 	sync()
+	if resume_walk:
+		check(current>0 and not g.finished and g.book.data.rows.is_empty(),"unpaid partial shift")
+		print("RESUMED ",job," ",current," at ",time," s")
 	checkpointed = true
 
 func action(pn: int,key: String):
@@ -218,4 +222,8 @@ func end():
 	check(checkpointed or foot,"no checkpoint")
 	if failures==0:
 		print("PASS ",g.Wallet.JOBS[g.job]," ",g.work_done," units, ",snappedf(g.elapsed,0.1)," s, walks ",roundi(travel[0])," + ",roundi(travel[1])," m, ",peak," bytes, one payment")
+		if "--round-trip" in OS.get_cmdline_user_args():
+			if not await preload("res://tests/homeward.gd").check_trip(g):
+				quit(1)
+				return
 	quit(int(failures!=0))

@@ -20,4 +20,5 @@ func run():
 			g.acting = [false,false]
 			g.sprinting = [false,false]
 		check(s.completed>=(i+1)*12,"lights "+str(s.lit))
+		if resume_walk and i+1==s.SPANS/2: save_resume()
 	await end()

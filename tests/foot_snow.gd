@@ -26,6 +26,7 @@ func run():
 					check(j>=0,"snow target")
 					action(p,"punch" if s.layer[j]==2 else "grab")
 				await advance(34)
+		if resume_walk and row==5: save_resume()
 		print("cleared ",row," ",s.cached_path," ",s.scraped)
 	await advance(10)
 	await end()

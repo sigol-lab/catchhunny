@@ -4,6 +4,7 @@ extends RefCounted
 const MAX_STEPS := 60
 const MAX_LEAD := 3.6
 const Track = preload("res://net/motion_track.gd")
+var road := preload("res://net/road_driver.gd").new()
 var tracks := [Track.new(),Track.new(),Track.new(),Track.new()]
 var sequence := 0
 var ack_seen := 0
@@ -21,6 +22,7 @@ func new_session() -> void:
 	restart()
 
 func restart(continued:=false) -> void:
+	road.reset()
 	for track in tracks:
 		track.clear()
 	cargo.clear()
@@ -36,7 +38,12 @@ func bridge_walk(g,last_point: Vector3):
 	g.players[1].position = g.target[1].origin+offset
 
 func longer_approach(g) -> bool:
-	return not g.seat[1] and (g.job==g.Job.MOVE or g.job==g.Job.VILLAGE or (g.street_plot and g.on_road(1)))
+	if g.seat[1]: return false
+	if g.job==g.Job.MOVE or g.job==g.Job.VILLAGE or (g.street_plot and g.on_road(1)): return true
+	if g.job in [g.Job.SCRAP,g.Job.RESTORE,g.Job.REMODEL]: return true
+	# A free walk across a yard can have as many unconfirmed steps as
+	# crossing the road. Leave hands, shared platforms and grabs host-led.
+	return g.field_job() and g.site and g.site.hand[1]<0 and not g.footing[1].display_tag and not g.site.fixed_view(1)
 
 func reset() -> void:
 	history.clear()
@@ -54,12 +61,14 @@ func confirm(ack: int) -> void:
 		return
 	if ack<ack_seen: return
 	ack_seen = ack
+	road.confirm(ack)
 	while not history.is_empty() and history[0][0]<=ack:
 		remove_oldest()
 
 func motion_frame(g, dt: float) -> PackedByteArray:
 	sequence += 1
 	if sequence>0xffffffff:
+		road.reset()
 		reset()
 		sequence = 1
 		ack_seen = 0
@@ -68,6 +77,7 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 	packet.resize(20)
 	packet.encode_u32(16,ack_seen)
 	packet.encode_u32(12,sequence)
+	road.step(g,sequence,stick,dt)
 	var steer: bool = not g.field_job() and g.seat[1] and g.driver==1 and (not g.parked or g.finished)
 	if driving!=steer:
 		reset()

@@ -7,11 +7,22 @@ class Observer:
 	var stage := -1
 	var milestone := 0
 	var errors := 0
+	const RoadUserBody = preload("res://village/road_body.gd")
 	const PARK := Vector3(-61,0,-15)
 	var limit := 2402
 	var final_phase := 2
 	var ride_goal := 0
 	var done := 0
+	var braking := false
+	var direction := Vector2.ZERO
+	var start_at := Vector3.ZERO
+	var travel := 0.
+	var queued := 0
+	var move_ticks := 0
+	var high_speed := 0.
+	var obstacles := {}
+	var drive_start := 0.
+	var drive_wall := 0
 	var next_board := 2.
 	var step_id := 0
 	var until := 0.
@@ -21,13 +32,19 @@ class Observer:
 	var peak_orphans := 0
 
 	func prepare_run(t: float):
-		if "--marathon" in args or "--rehearse" in args:
+		braking = "--braking" in args
+		if "--marathon" in args or "--rehearse" in args or braking:
 			var long_run := "--marathon" in args
 			limit = 10802 if long_run else 66
 			final_phase = 8 if long_run else 0
 			ride_goal = 1000 if long_run else 15
-			# Start once, away from the traffic lanes. No further movement
-			# corrections, seating or clock changes from the harness.
+			if braking:
+				limit = 66 if "--rehearse" in args else 2402
+				final_phase = 0 if limit==66 else 2
+				ride_goal = 8 if limit==66 else 200
+				next_board = 5.
+			# Start on the verge. The nose overlaps a walking path. No
+			# further pose, seating or clock corrections from the harness.
 			if my==0:
 				if not book.path.get_file().begins_with("test_") or cloud or t>8.:
 					print("FAIL expected a fresh test session")
@@ -48,6 +65,80 @@ class Observer:
 		elif "--quick" in args:
 			limit = 7
 			final_phase = 0
+
+	# Place both workers once, then use real actions. Seat 1 releases the
+	# throttle and taps F in the same frame. The host must inherit the cab
+	# on the ground, exit and be able to board again with both cases intact.
+	func manoeuvre(t: float):
+		motion[my] = Vector2.ZERO
+		if done>=ride_goal or not site or (my and target.is_empty()): return
+		var car = site.rigs[2]
+		if t>next_board+6.75 or car.position.distance_to(PARK)>1.6 and t>3.:
+			print("FAIL handoff ",done," step ",step_id," t ",t," seats ",seat," car ",car.position," v ",car.speed," crew ",players[0].position," ",players[1].position)
+			get_tree().quit(1)
+			return
+		match step_id:
+			0:
+				if t>=next_board and (not seat.has(true) or car.pilot==1):
+					if my==1: request("ride")
+					step_id = 1
+			1:
+				if car.pilot==1 and seat[1]:
+					if my==0: request("ride")
+					step_id = 2
+			2:
+				if seat==[true,true] and car.pilot==1 and car.rider==0:
+					start_at = car.position
+					until = t+.42
+					direction = Vector2.UP if car.position.z>PARK.z else Vector2.DOWN
+					step_id = 3
+			3:
+				if t>=until:
+					obstacles.clear()
+					high_speed = 0.
+					move_ticks = 0
+					drive_start = t
+					drive_wall = Time.get_ticks_msec()
+					step_id = 4
+			4:
+				high_speed = maxf(high_speed,absf(car.speed))
+				if my==0:
+					if motion[1]!=Vector2.ZERO:
+						move_ticks += 1
+						var hit := KinematicCollision3D.new()
+						if car.test_move(car.global_transform,car.basis.z*motion[1].y*.045,hit,.001,true):
+							var other = hit.get_collider()
+							var kind := str(other.kind) if other is RoadUserBody else "solid"
+							obstacles[kind] = obstacles.get(kind,0)+1
+					if not braking_exit.is_empty():
+						queued += 1
+						step_id = 5
+					elif not seat[1]: step_id = 5
+				elif t<drive_start+.35:
+					motion[1] = direction
+					move_ticks += 1
+				else:
+					request("ride")
+					step_id = 5
+			5:
+				if car.pilot==0 and seat==[true,false]:
+					var stride := start_at.distance_to(car.position)
+					print("BRAKE role=",my," n=",done+1," ticks=",move_ticks," peak=",high_speed," stride=",stride," t=",t-drive_start," ms=",Time.get_ticks_msec()-drive_wall," at=",car.position," fuel=",car.controls_cab.reserve()," cases=",site.tie_down.count(car)," near=",obstacles)
+					verify(stride>.05 and stride<1.2 and absf(car.speed)<.01 and site.tie_down.count(car)==2,"stopped with both cases "+str([stride,car.speed]))
+					travel += stride
+					until = t+.5
+					step_id = 6
+			6:
+				if t>=until:
+					if my==0: request("ride")
+					step_id = 7
+			7:
+				if not seat.has(true) and car.pilot==-1 and car.rider==-1:
+					done += 1
+					next_board += 7.4 if limit==66 else 11.8
+					step_id = 0
+					if done%10==0 or limit==66:
+						print("BOTH OUT ",my," rides=",done," time=",t," metres=",travel," queued=",queued)
 
 	func ride(t: float):
 		if done>=ride_goal or not site or (my and target.is_empty()): return
@@ -129,7 +220,8 @@ class Observer:
 			verify(absf(wall-base-t)<6.0,"time drift "+str(wall-base-t))
 			verify(my or calendar.seconds<0.1 or book.data.get(calendar.KEY,-1)>=t-0.1,"phase checkpoint")
 			print("PHASE %d t=%.3f elapsed=%.3f %s %s"%[phase,t,wall-base,calendar.date_text(),calendar.countdown()])
-		if ride_goal>0: ride(t)
+		if braking: manoeuvre(t)
+		elif ride_goal>0: ride(t)
 		if t>=milestone:
 			sample(t,wall-base)
 			milestone += 300 if limit>300 else 10
@@ -140,6 +232,9 @@ class Observer:
 		test = false
 		verify(stage==final_phase,"all phases")
 		verify(done==ride_goal,"all boarding cycles")
+		if braking:
+			verify(travel>ride_goal*.1 and (my or queued*10>=ride_goal*9),"braking before transfer")
+			print("Guest parking ",my," travel=",travel," queued=",queued," transfers=",done)
 		var elapsed := Time.get_ticks_usec()*0.000001-base
 		verify(absf(elapsed-calendar.seconds)<6.,"clock drift")
 		sample(calendar.seconds,elapsed)

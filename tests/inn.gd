@@ -206,6 +206,7 @@ func save_and_return():
 		g.decide(p,"vote109")
 	if g.job!=9 or before!=g.work_done or absf(g.elapsed-now)>0.02:
 		fail("resumed work")
+	print("RESUMED ",g.job," ",before," at ",now," s")
 	await wait_frames(8)
 
 func start():
@@ -258,6 +259,11 @@ func start():
 		return
 	if not once:
 		print("PASS inn 28 sections, 4 leaks, 4 paints, progress, shared payment at ",int(g.elapsed)," s, ",g.live_frame().size()," bytes")
+		if "--round-trip" in OS.get_cmdline_user_args():
+			physics_frame.disconnect(simulate)
+			if not await preload("res://tests/homeward.gd").check_trip(g):
+				quit(1)
+				return
 	if visual:
 		g.get("sound").stop_all()
 		await wait_frames(15)

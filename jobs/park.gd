@@ -301,7 +301,9 @@ func drop(pn: int,j: int) -> bool:
 	return false
 
 func custom(pn: int,key: String) -> bool:
-	if hand[pn]>=0:
+	# The paid attraction no longer steps. A late click must not pin
+	# a worker to its crank or unlock the restored seats afterwards.
+	if game.finished or hand[pn]>=0:
 		return false
 	if driver==pn:
 		if key in ["grab","ride"]:
@@ -382,6 +384,7 @@ func step(dt: float):
 				locked = true
 				trial = false
 				angular = 0
+				driver = -1
 	var done := 0
 	for k in COUNT:
 		done += int(fixed_at(k))+int(balanced(k))+int(state[k+COUNT]==FIXED)
@@ -472,6 +475,6 @@ func restore_extra(f: PackedFloat32Array,k: int):
 	lap = f[k+2]
 	phase = f[k+3]
 	angular = f[k+4]
-	driver = clampi(int(f[k+5]),-1,1)
+	driver = -1 if game.finished else clampi(int(f[k+5]),-1,1)
 	for i in COUNT:
 		paired[i] = clampi(int(f[k+6+i]),-1,COUNT-1)

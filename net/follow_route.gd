@@ -6,6 +6,7 @@ var spacing := .24
 var margin := .46
 const EDGE := 6.
 const RANGE := 14.
+const MAX_CELLS := 196
 const PATIENCE := 14
 const CARDINAL := [Vector2i.RIGHT,Vector2i.LEFT,Vector2i.DOWN,Vector2i.UP]
 var points: Array[Vector3] = []
@@ -135,18 +136,30 @@ func plan(g,p: int,start: Vector3,dest: Vector3):
 		margin = .36
 		search(g,p,start,dest)
 
-func search(g,p: int,start: Vector3,dest: Vector3):
-	var target := start.move_toward(dest,RANGE)
+	if not active() and flat(dest-start).length_squared()>=10.*10.:
+		# A wall can be longer than the local scan. Look as far as the
+		# next corridor on a failed search, keeping the cell budget fixed.
+		spacing = .24
+		margin = .392
+		search(g,p,start,dest,26.,17.)
+
+func search(g,p: int,start: Vector3,dest: Vector3,reach:=RANGE,edge:=EDGE):
+	var target := start.move_toward(dest,reach)
 	var a := cell(start)
 	var b := cell(target)
-	var pad := Vector2i.ONE*ceili(EDGE/spacing)
+	# A long partition may have its only opening far to one side.
+	# Spend the available cells per axis, keeping a hard limit on both.
+	var extent := (a-b).abs()+Vector2i.ONE
+	var room := Vector2i.ONE*MAX_CELLS-extent
+	if room.x<0 or room.y<0: return
+	var pad := (Vector2i.ONE*ceili(edge/spacing)).min(Vector2i(room.x>>1,room.y>>1))
 	var first := a.min(b)-pad
 	var last := a.max(b)+pad
 	var limits: Rect2 = g.bounds.grow(-.36)
 	first = first.max(Vector2i((limits.position/spacing).ceil()))
 	last = last.min(Vector2i((limits.end/spacing).floor()))
 	var rect := Rect2i(first,last-first+Vector2i.ONE)
-	if not rect.has_area() or rect.size.x>196 or rect.size.y>196: return
+	if not rect.has_area() or rect.size.x>MAX_CELLS or rect.size.y>MAX_CELLS: return
 	grid.region = rect
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE

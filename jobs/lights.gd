@@ -165,7 +165,9 @@ func setup():
 		indicators.append(orb(r.bucket,at(0.662,0.263,1.284),Vector3.ONE*0.245,AMBER))
 		beams.append(cord(self,OAT,0.072))
 		for i in SPANS:
+			if slice_until and await build_pause(): return
 			span(lane,i)
+			if slice_until and await build_pause(): return
 			var where := curb(lane,i)+at(-11.462 if not lane else 10.517,2)
 			shack(where,PI*0.5*(1 if lane==0 else -1),"c19b77",PALETTE[(i+lane)%6])
 			game.tree(where+at(2.46,4.38),land)

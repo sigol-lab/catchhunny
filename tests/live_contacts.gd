@@ -71,11 +71,15 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 			if body.lean.length()>.046:
 				observed = true
 			if p and not sent:
-				if observed:
+				# A passing vehicle can make the animal dodge into the
+				# verge. Follow the actual replicated animal rather than
+				# running straight past the place where it used to be.
+				var way: Vector2 = pet.pos-s.pets.point(s,p)
+				if observed and way.length()<1.16:
 					send.call("liftpet")
 					sent = true
 				else:
-					g.motion[1] = Vector2.UP
+					g.motion[1] = way.normalized()
 			if observed and s.pets.carried[1]==0 and not body.active:
 				print("pet contact and lift on ",p)
 				advance(4)

@@ -41,4 +41,5 @@ func run():
 			await one(1,at(1.35,bz))
 			await one(0,at(-1.35,az))
 			await walk(at(-1.35,35),at(1.35,35),.18,2300)
+		if resume_walk and batch==0: save_resume()
 	await end()

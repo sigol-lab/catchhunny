@@ -20,6 +20,9 @@ func wait_until(condition: Callable,why: String,ms:=35000):
 	until = Time.get_ticks_msec()+ms
 	while not condition.call():
 		if Time.get_ticks_msec()>until:
+			if why=="street yield" or why=="guest saw stop":
+				var sim = g.site.traffic
+				print("FAIL traffic ",g.my," seq ",sim.serial," car ",sim.centre[0]," speed ",sim.pace[0]," ped ",sim.centre[28]," player ",g.players[1].position)
 			fail(why+" / "+g.info.text+" / "+g.cloud.phase+" / job "+str(g.job)+" / online "+str(g.online))
 			await process_frame
 			return
@@ -163,6 +166,15 @@ const PURCHASES := [60,47,41,42,43,44,45,46,48,49,50,51,52,53,54,55,56,57,58,59]
 func living():
 	var sim = g.site.traffic
 	await wait_until(func():return sim.serial>3 and (host or sim.received),"live traffic")
+	if not host and OS.get_environment("CH_TEST_LATE_TRAFFIC")=="1":
+		await create_timer(4.8).timeout
+	# A guest loading the scene may first see the already stopped vehicle.
+	# Acknowledge the initial traffic sample over the game connection before
+	# the host steps into the lane. Keep the movement checks on both sides.
+	if host:
+		await wait_until(func():return g.playtime.gentle[1],"guest has traffic")
+		await wait_until(func():return sim.pace[0]>3. and sim.forward[0].dot(sim.paths[0].direction(sim.phase[0]+13.5))>.995,"straight approach")
+	print("PASS initial traffic ",g.my," seq ",sim.serial," car ",sim.centre[0]," speed ",sim.pace[0]," ped ",sim.centre[28]," player ",g.players[1].position)
 	var first: int = sim.serial
 	var walk: Vector2 = sim.centre[28]
 	var journey: Vector2 = sim.centre[0]
@@ -170,11 +182,14 @@ func living():
 		var ahead: Vector2 = sim.paths[0].sample(sim.phase[0]+13.5)
 		g.players[1].position = Vector3(ahead.x,.05,ahead.y)
 		g.players[1].force_update_transform()
+	else:
+		g.request("gentle")
+		await wait_until(func():return g.playtime.gentle[1],"traffic acknowledged")
 	await wait_until(func():return sim.pace[0]<.01 and sim.serial>=first+6 and sim.centre[28].distance_to(walk)>1.2 and sim.centre[0].distance_to(journey)>1. and sim.centre[0].distance_to(g.site.flat(g.players[1].position))<4.6,"street yield")
 	var stop: Vector2 = sim.centre[0]
-	print("PASS both players see walking resident, stopped car at ",stop.snapped(Vector2.ONE*.01))
+	print("PASS traffic role ",g.my," walked ",sim.centre[28].distance_to(walk)," travelled ",stop.distance_to(journey)," stopped ",stop," speed ",sim.pace[0])
 	if host:
-		await wait_until(func():return g.playtime.gentle[1],"guest saw stop")
+		await wait_until(func():return not g.playtime.gentle[1],"guest saw stop")
 		for p in 2:
 			g.players[p].position = g.site.residents[1].position+Vector3((float(p)-.5)*1.18,.05,1.19)
 			g.players[p].force_update_transform()
@@ -276,7 +291,7 @@ func living():
 	if not host:
 		g.request("gentle")
 	else:
-		await wait_until(func():return not g.playtime.gentle[1],"guest checked motion")
+		await wait_until(func():return g.playtime.gentle[1],"guest checked motion")
 		g.request("gentle")
 	await wait_until(func():return g.playtime.gentle[0],"host checked motion")
 	g.request("jump")

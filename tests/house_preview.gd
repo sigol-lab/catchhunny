@@ -27,6 +27,9 @@ func entrance(roadside: bool):
 	if at in HOUSES:
 		check(g.route.g==g and g.route.start_map.size()==20 and g.route.target_map.size()==20,"rooms and destinations")
 		if g.route.ivy: check(g.route.screens.game==g,"divider owner")
+		if g.route.hill:
+			check(g.route.hill.wheels.size()==2 and g.route.hill.ripples.size()==26,"both waterwheels and ponds")
+			check(g.route.hill.pools.get_child_count()==26 and not g.route.cutaways.is_empty(),"animations and wall visibility")
 		if at!=5:
 			check(g.loads.size()==20,"all furniture")
 			for j in g.loads.size(): check(g.loads[j].visible,"item "+str(j))

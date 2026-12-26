@@ -257,6 +257,11 @@ func homes():
 				landmark(87,q.x,house.y)
 				landmark(12,q.x-6,house.y)
 				continue
+			"post":
+				# West of the post office the public cart exits between
+				# a planter and the wall. Keep the artwork, collider and
+				# reserved footprint aligned, including for old parked saves.
+				size = Vector2(6.1,5.24)
 			"garage","wash":
 				size = Vector2(7.574,5.424)
 			"snow":

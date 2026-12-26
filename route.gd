@@ -77,13 +77,12 @@ func surface(pos: Vector3) -> float:
 	return hill.surface(pos) if hill else 0.0
 
 func build(game, design := 0) -> void:
-	begin_build(game,design)
-	for n in 8: build_section(n)
-	finish_build()
+	for step in begin_build(game,design):
+		step.call()
 
-# Previews may build one room per frame. A direct start uses the exact
-# same construction order synchronously.
-func begin_build(game,design: int):
+# Share the construction order between an immediate start and a preview.
+# Only the preview keeps the remaining steps, and drops them on cancel.
+func begin_build(game,design: int) -> Array[Callable]:
 	g = game
 	roadside = game.street_plot
 	style = design
@@ -102,27 +101,41 @@ func begin_build(game,design: int):
 	glass.roughness = 0.21
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	barrier(Vector3(0,-0.52,-27.5),Vector3(32 if g.street_plot else 180,1.04,95 if g.street_plot else 204),"7cb86e").set_meta(&"base_floor",true)
-	for s in [-1,1]:
-		barrier(Vector3(s*16.24,1.25,-27.5),Vector3(0.48,2.5,95),FENCE,false)
-		var access: bool = g.street_plot and s>0
-		if access:
-			for wing in [-1,1]:
-				barrier(Vector3(wing*12.1,1.25,20.25),Vector3(7.8,2.5,0.5),FENCE,false)
-				g.box(self,Vector3(wing*12.1,0.7,20),Vector3(7.8,0.23,0.16),FENCE)
-		else:
-			barrier(Vector3(0,1.25,-27.5+s*47.75),Vector3(32,2.5,0.5),FENCE,false)
-			g.box(self,Vector3(0,0.7,-27.5+s*47.5),Vector3(32,0.23,0.16),FENCE)
-		g.box(self,Vector3(s*16,0.7,-27.5),Vector3(0.16,0.23,95),FENCE)
-		for z in range(-74,21,3):
-			g.box(self,Vector3(s*16,0.56,z),Vector3(0.24,1.19,0.24),FENCE)
-			if z%2==0:
-				g.tree(Vector3(s*18.8,0,z),self)
-		for x in range(-15,16,3):
-			if access and abs(x)<=9:
-				continue
-			g.box(self,Vector3(x,0.56,-27.5+s*47.5),Vector3(0.24,1.19,0.24),FENCE)
-			if x%2==0:
-				g.tree(Vector3(x,0,-27.5+s*50),self)
+	var steps: Array[Callable] = [build_edge.bind(-1),build_edge.bind(1),build_road]
+	for n in 8: steps.append(build_section.bind(n))
+	steps.append(build_receivers)
+	if hill:
+		for side in [-1,1]:
+			var mill := Vector3(side*10.6,0,-12.65 if side<0 else -43.4)
+			steps.append(hill.mill_house.bind(g,mill,side))
+			steps.append(hill.pond.bind(self,mill,side))
+			steps.append(hill.waterwheel.bind(g,mill))
+	steps.append(finish_build)
+	return steps
+
+func build_edge(s: int):
+	barrier(Vector3(s*16.24,1.25,-27.5),Vector3(0.48,2.5,95),FENCE,false)
+	var access: bool = g.street_plot and s>0
+	if access:
+		for wing in [-1,1]:
+			barrier(Vector3(wing*12.1,1.25,20.25),Vector3(7.8,2.5,0.5),FENCE,false)
+			g.box(self,Vector3(wing*12.1,0.7,20),Vector3(7.8,0.23,0.16),FENCE)
+	else:
+		barrier(Vector3(0,1.25,-27.5+s*47.75),Vector3(32,2.5,0.5),FENCE,false)
+		g.box(self,Vector3(0,0.7,-27.5+s*47.5),Vector3(32,0.23,0.16),FENCE)
+	g.box(self,Vector3(s*16,0.7,-27.5),Vector3(0.16,0.23,95),FENCE)
+	for z in range(-74,21,3):
+		g.box(self,Vector3(s*16,0.56,z),Vector3(0.24,1.19,0.24),FENCE)
+		if z%2==0:
+			g.tree(Vector3(s*18.8,0,z),self)
+	for x in range(-15,16,3):
+		if access and abs(x)<=9:
+			continue
+		g.box(self,Vector3(x,0.56,-27.5+s*47.5),Vector3(0.24,1.19,0.24),FENCE)
+		if x%2==0:
+			g.tree(Vector3(x,0,-27.5+s*50),self)
+
+func build_road():
 	for i in (0 if g.street_plot else 24):
 		var v := Vector3(cos(i*TAU/24),0,sin(i*TAU/24))
 		g.ball(self,Vector3(-2,-5,-28)+Vector3(v.x*57,0,v.z*88),Vector3(49,31+9*sin(i*4.0),58),"80a18e" if i%2 else "9cb58b")
@@ -178,7 +191,7 @@ func build_section(n: int):
 			g.box(self,Vector3(3*s,0.034,dock_z),Vector3(0.14,0.015,8.5),FENCE,0)
 			g.box(self,Vector3(0,0.034,dock_z+4.24*s),Vector3(6,0.015,0.14),FENCE,0)
 
-func finish_build():
+func build_receivers():
 	for i in 20:
 		start_map.append(room_coordinates(i,false))
 		target_map.append(room_coordinates(i,true))
@@ -195,8 +208,9 @@ func finish_build():
 	if ivy:
 		g.batch_props(screens)
 		assert(screens.leaves.size()==Screens.COUNT)
-	if hill:
-		hill.village(self)
+
+func finish_build():
+	if hill: g.batch_props(hill)
 	g.batch_props(self)
 	for piece in walls.get_children():
 		if piece.position.y<0.16 or piece.get_aabb().size.y<0.04:

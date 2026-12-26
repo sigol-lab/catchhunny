@@ -19,7 +19,7 @@ SCRIPTS = {
 }
 
 
-def run(engine, job, detour, from_town=False):
+def run(engine, job, detour, from_town=False, resume=False, round_trip=False):
     flags = {8: ["--restore"], 10: ["--ivy"], 11: ["--hill"]}.get(job, [])
     if (12 <= job < 40 or job >= 46) and job % 2:
         flags.append("--alt")
@@ -29,6 +29,14 @@ def run(engine, job, detour, from_town=False):
     if from_town:
         flags.append("--from-town")
         prefix = "town_" + prefix
+    if round_trip:
+        flags.append("--round-trip")
+        prefix = "round_" + prefix
+    if resume:
+        flags.append("--resume")
+        if job in (7, 8, 9):
+            flags.append("--overnight")
+        prefix = "resume_" + prefix
     log = ROOT / ".tests" / f"{prefix}_{job}.log"
     cmd = [
         engine, "--headless", "--path", str(ROOT), "--log-file", str(log),
@@ -47,6 +55,11 @@ def run(engine, job, detour, from_town=False):
     if from_town:
         walked = re.findall(r"^WALKED (\d+) ", out, re.M)
         ok = ok and walked == (["1", "2"] if job == 1 else [str(job)])
+    if round_trip:
+        exits = re.findall(r"^HOMEWARD (\d+) ", out, re.M)
+        ok = ok and exits == (["1", "2"] if job == 1 else [str(job)])
+    if resume:
+        ok = ok and bool(re.search(rf"^RESUMED {job} [1-9]\d* ", out, re.M))
     detail = lines[-1] if ok else out[-1200:] or result.stderr[-600:].decode(errors="replace")
     print("1+2" if job == 1 else job, "OK" if ok else "BAD", detail, flush=True)
     return ok
@@ -60,18 +73,28 @@ def main():
     parser.add_argument("--detour", action="store_true", help="Alternate tow, mill and fire routes")
     parser.add_argument("--from-town", action="store_true",
                         help="Accept each offer at its NPC and walk both characters to the gate first")
+    parser.add_argument("--resume", action="store_true",
+                        help="interrupt each of the 43 long jobs, reload the wallet and finish on foot")
+    parser.add_argument("--round-trip", action="store_true",
+                        help="Also walk out, close, reread payment and retake the same offer")
     args = parser.parse_args()
+    if args.round_trip:
+        args.from_town = True
     if args.workers < 1 or not args.engine.is_file():
         parser.error("Supply a Godot console executable and a positive worker count.")
     # The wash and sorting tutorial share one continuous save and ledger.
     jobs = list(dict.fromkeys(1 if i == 2 else i for i in args.jobs)) or ([12, 13, 44, 48, 49] if args.detour else list(SCRIPTS))
+    if args.resume:
+        if args.from_town or args.detour or (args.jobs and any(i < 3 for i in args.jobs)):
+            parser.error("--resume starts at the site and requires long contracts")
+        jobs = [i for i in jobs if i >= 3]
     if args.detour and not set(jobs).issubset({12, 13, 44, 48, 49}):
         parser.error("No detour for that job")
     if not set(jobs).issubset(SCRIPTS):
         parser.error("Unknown or unpaid contract ID")
     (ROOT / ".tests").mkdir(exist_ok=True)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        results = list(pool.map(lambda job: run(args.engine.resolve(), job, args.detour, args.from_town), jobs))
+        results = list(pool.map(lambda job: run(args.engine.resolve(), job, args.detour, args.from_town, args.resume, args.round_trip), jobs))
     passed = sum(2 if i == 1 else 1 for i, ok in zip(jobs, results) if ok)
     print(f"Passed {passed}/{len(jobs) + int(1 in jobs)} contracts")
     return int(not all(results))

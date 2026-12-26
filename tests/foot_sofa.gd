@@ -58,6 +58,10 @@ func run():
 	sync()
 	if g.finished and not g.parked and not g.belted and g.book.data.rows.size()==1 and g.book.data.cash==g.Atlas.payment(0,g.elapsed) and not g.truck.visible:
 		print("PASS sofa carried direct, one payment")
+		if "--round-trip" in OS.get_cmdline_user_args():
+			if not await preload("res://tests/homeward.gd").check_trip(g):
+				quit(1)
+				return
 		quit()
 	else:
 		print("FAIL ",g.sofa.position,g.carried)

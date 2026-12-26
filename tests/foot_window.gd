@@ -19,4 +19,5 @@ func run():
 			g.acting = [false,false]
 			if s.stage!=wall or g.finished: break
 		check(s.swept[wall]>=s.NEED,"facade "+str(s.swept))
+		if resume_walk and wall==0: save_resume()
 	await end()

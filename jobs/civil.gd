@@ -129,6 +129,7 @@ func setup():
 		box(land,at(line_x(),k*3.827,0.027),Vector3(0.161,0.026,1.392),OAT)
 	for lane in LANES:
 		for i in LENGTH:
+			if slice_until and i%4==0 and await build_pause(): return
 			cell(lane,i)
 		pins.append([at(lane_x(lane),0),"포장 "+str(lane+1),GOLD])
 	for j in PITS:
@@ -157,6 +158,7 @@ func setup():
 			for side in [-1,1]:
 				post(land,pier+at(side*2.31,0,0.699),0.209,1.385,PLANK)
 	for k in 7:
+		if slice_until and await build_pause(): return
 		shack(at(22.468,47.783-k*15.3),-PI/2,EDGE,PALETTE[(2*k+int(alt))%6])
 	var x := lane_x(0)
 	if slice_until and await stage_model(Rig.DOZER): return

@@ -7,6 +7,7 @@ const Models = preload("res://village/passers.gd")
 const B = Routes.B
 const L = preload("res://village/layout.gd")
 const R = L.Town.Roads
+const STREETS := R.MERIDIANS+R.CENTRAL
 const N := Routes.COUNT
 const CARS := Routes.CARS
 const STEP := .2
@@ -26,6 +27,7 @@ var blockers := PackedVector3Array()
 var shoo := PackedVector2Array()
 var vehicles := PackedVector2Array()
 var shoulder := PackedVector2Array()
+var parked := {}
 
 func build():
 	Routes.prepare()
@@ -33,7 +35,7 @@ func build():
 	shown.resize(N)
 	centre.resize(N)
 	forward.resize(N)
-	shoulder.resize(CARS)
+	shoulder.resize(N)
 	pace = Routes.cruise.duplicate()
 	visuals.resize(N)
 	for i in N:
@@ -66,7 +68,13 @@ func work_traffic(unit,origin: Vector3):
 	for site in groups:
 		for car in site.rigs:
 			if not car.available: continue
+			var n := blockers.size()
 			obstacle(car,origin,1.65)
+			if blockers.size()>n and absf(car.speed)<.28:
+				# A narrow car across the sidewalk can block much more of it
+				# than one parallel to it. Keep the projected chassis extent.
+				var span: Vector3 = (car.global_basis.x.abs()*car.spec[0]+car.global_basis.z.abs()*car.spec[1])*.5
+				parked[blockers[-1]] = Vector2(span.x,span.z)
 			if car.trail:
 				obstacle(car.trail,origin,1.79)
 		loads(site.goods,origin)
@@ -90,6 +98,7 @@ func player_blocks(s):
 		blockers.append(Vector3(p.x,p.y,.55))
 	# Secondary and on-site chassis share this World3D but not a local origin.
 	vehicles.clear()
+	parked.clear()
 	work_traffic(s.game,origin)
 	if s.game.roster.second:
 		work_traffic(s.game.roster.second,origin)
@@ -188,6 +197,32 @@ func reserve_turns(next: PackedFloat32Array):
 			if who>=0:
 				next[who] = minf(next[who],0. if gap<=.08 else minf(gap/STEP,sqrt(7.08*gap)))
 
+# Plan a walk around a parked chassis on a straight stretch. Reserve the
+# full width of the capsule and return gradually. Keep pedestrians off the
+# through lanes. Moving traffic, walls and people still meet the real body.
+func walk_past(i: int,delta: Vector2,extent: Vector2,along: float) -> bool:
+	var axis := forward[i].abs()
+	if maxf(axis.x,axis.y)<.999: return false
+	var side := Vector2.DOWN if axis.x>.99 else Vector2.RIGHT
+	var width := side.dot(extent)+.62
+	var offset := delta.dot(side)
+	if absf(offset)>=width: return true
+	var length := axis.dot(extent)
+	if along>length+3.5 or along< -length-1.4: return true
+	var road := 8.
+	for line in (R.CROSSINGS if side.y else STREETS):
+		var dist: float = centre[i].dot(side)-line
+		if absf(dist)<absf(road): road = dist
+	if absf(road)<4.08 or absf(road)>6.9: return false
+	var outward := signf(road)
+	var shift := offset+outward*width
+	if absf(road)+offset*outward-width>=4.08 and offset*outward>.04:
+		shift = offset-outward*width
+	var last := shoulder[i].dot(side)
+	if absf(shift)>2.08 or last*shift<0.: return false
+	if absf(shift)>absf(last): shoulder[i] = side*shift
+	return true
+
 func limit(i: int) -> float:
 	var cap := Routes.cruise[i]*(road_factor if i<CARS else foot_factor)
 	var car := i<CARS
@@ -205,6 +240,8 @@ func limit(i: int) -> float:
 			cap = minf(cap,4.14+maxf(0.,turn-.56)*4.5)
 	for obj in blockers:
 		var d := Vector2(obj.x,obj.y)-place
+		if not car and obj.z>1.3 and d.length_squared()<60. and parked.has(obj):
+			if walk_past(i,d,parked[obj],d.dot(facing)): continue
 		if d.length_squared()>reach2:
 			continue
 		var along := d.dot(facing)
@@ -354,7 +391,7 @@ func skirt(index: L,p: Vector2,axis: Vector2) -> Vector2:
 	var amount := 1.-smoothstep(.51,1.68,closest)
 	var across := absf(axis.x)>absf(axis.y)
 	var normal := Vector2.DOWN if across else Vector2.RIGHT
-	for line in (R.CROSSINGS if across else R.MERIDIANS+R.CENTRAL):
+	for line in (R.CROSSINGS if across else STREETS):
 		var gap: float = normal.dot(p)-line
 		if absf(gap)<6.7 and absf(gap)>3.7:
 			var safe := 3.69 if line in R.CENTRAL or line in L.Town.BRIDGES else 4.68
@@ -415,6 +452,13 @@ func draw(s,dt: float):
 			model.bend = -path.direction(at).cross(path.direction(at+6.4)) if car else 0.0
 		var pose: Transform3D = model.lane_pose
 		var shift: Vector2 = b.offset
+		if guest and not car:
+			# The 5 Hz path is already smoothed along the street. Ease the
+			# 10 Hz side steps too, keeping fresh impacts and big jumps direct.
+			var prior: Vector2 = model.get("side_step",shift)
+			if node.visible and b.lean.length_squared()<.0001 and prior.distance_squared_to(shift)<.16:
+				shift = prior.lerp(shift,1.-exp(-23.*dt))
+			model.side_step = shift
 		pose.origin += Vector3(shift.x,0,shift.y)
 		node.show()
 		node.transform = pose if car else pose.scaled_local(Vector3.ONE*Models.walker_scale(i-CARS))

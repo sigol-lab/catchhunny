@@ -1033,6 +1033,13 @@ func prompt() -> String:
 		var total := "%s 완료!   +%d 코인"%[Wallet.JOBS[unit.job],Atlas.payment(unit.job,unit.elapsed)]
 		if bonus:
 			total += "  (빠른 완료 +%d)"%bonus
+		# The result replaces the tool strip. A worker on a ladder or
+		# suspended platform still has to get down before walking away.
+		if unit.field_job() and unit.site:
+			if unit.site.code=="window" and unit.site.aboard[my]:
+				return total+("    ·    승강대가 내려오고 있어요" if unit.site.cable.max()>=.21 else "    ·    E  승강대에서 내리기")
+			if unit.site.code=="repair" and unit.site.climber[my]>=0:
+				return total+"    ·    E  사다리에서 내리기"
 		if unit.job==Job.REMODEL:
 			return total+"    ·    떠나기 전에도 Q로 색을 바꿔 다시 칠할 수 있어요"
 		return total+("    ·    각자 마을길로 나가세요" if unit.street_plot else "    ·    Esc로 함께 마을로 돌아가요")

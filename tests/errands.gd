@@ -117,6 +117,10 @@ func step():
 			physics_frame.disconnect(step)
 			g.acting = [false,false]
 			g.motion = [Vector2.ZERO,Vector2.ZERO]
+			if "--round-trip" in OS.get_cmdline_user_args():
+				if not await preload("res://tests/homeward.gd").check_trip(g):
+					quit(1)
+					return
 			if not await Journey.approach(g,g.Job.CLEAN):
 				fail("walk to cleanup")
 				return
@@ -129,5 +133,10 @@ func step():
 		fail("cleanup count or payout")
 		return
 	print("PASS 24 foamed and rinsed in %.1f s, 12 sorted in %.1f s, saved 375+400 once each"%[wash_time,g.elapsed])
+	if "--round-trip" in OS.get_cmdline_user_args():
+		physics_frame.disconnect(step)
+		if not await preload("res://tests/homeward.gd").check_trip(g):
+			quit(1)
+			return
 	stop = true
 	quit()
