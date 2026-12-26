@@ -1,6 +1,7 @@
 extends "res://tests/render_route.gd"
 ## Drive from outside the prefetch radius toward a village job. This
 ## windowed test times every rendered frame, including streaming work.
+## Add --through-gate for a full keyboard approach to a removal (3, 10, 11).
 var first_seen := false
 var cold_frame := -1
 var warm_frame := -1
@@ -31,6 +32,11 @@ func start():
 	if "--cold-control" in OS.get_cmdline_user_args(): preload("res://village/paint_start.gd").loaded = true
 	set_meta("practice_job",41)
 	set_meta("practice_layout",Layout.FREE)
+	var enter := "--through-gate" in OS.get_cmdline_user_args()
+	if enter and address not in [3,10,11]:
+		print("FAIL select removal 3, 10 or 11 for --through-gate")
+		quit(1)
+		return
 	var t := Time.get_ticks_msec()
 	root.add_child(g)
 	if not "--cold-control" in OS.get_cmdline_user_args():
@@ -67,16 +73,20 @@ func start():
 	record("outside")
 	await ticks(42)
 	record("approach")
-	pedal(KEY_W,true)
-	await ticks(336)
-	pedal(KEY_W,false)
-	await ticks(40)
-	record("coast")
-	await ticks(102)
+	if enter:
+		await through_gate(s,road,direction)
+	else:
+		pedal(KEY_W,true)
+		await ticks(336)
+		pedal(KEY_W,false)
+		await ticks(40)
+		record("coast")
+		await ticks(102)
 	watch = false
 	RenderingServer.frame_post_draw.disconnect(post)
 	stats()
-	print("approach site ",address," travelled ",car.position.distance_to(origin)," duration_frames ",warm_frame-cold_frame)
+	var travelled: float = (car.position+g.visit.centre).distance_to(origin)
+	print("approach site ",address," travelled ",travelled," duration_frames ",warm_frame-cold_frame)
 	if address==45 and g.visit.preview:
 		var set_lights = g.visit.preview.site
 		for l in set_lights.lights:
@@ -97,6 +107,38 @@ func start():
 		set_lights.fixes[0] = 0.
 		set_lights.refresh()
 
-	check(car.position.distance_to(origin)>48. and first_seen and warm_frame>=0,"route and field")
+	check(travelled>48. and first_seen and warm_frame>=0,"route and field")
+	if enter:
+		check(g.street_plot and g.job==address and transition>0,"registered at the requested house")
+		check(g.seat[0] and g.street()==s and g.visit.centre==s.Roads.origin(address),"driver kept")
 	if not errors: print("PASS rendered road approach in solo, job ",address)
 	g.close_game()
+
+# Only the initial car, crew and ticket are staged. Use the keys to drive
+# from outside the preview radius, brake, turn, cross and come to a stop.
+func through_gate(s,road: Vector2,direction: float):
+	var turn := false
+	var held := [false,false,false]
+	var keymap := [KEY_W,KEY_A,KEY_D]
+	for step in 3850:
+		if g.street_plot: break
+		var spot: Vector3 = car.position+g.visit.centre
+		var left := (road.x-spot.x)*direction
+		if section=="approach" and left<95.: record("turnoff")
+		if left<4.85: turn = true
+		if turn and spot.z<road.y-9. and section!="gate": record("gate")
+		var goal := Vector2(road.x,spot.z-7.) if turn else Vector2(spot.x+direction*7.,road.y+direction*1.8)
+		var delta := goal-Vector2(spot.x,spot.z)
+		var error := wrapf(atan2(-delta.x,-delta.y)-car.rotation.y,-PI,PI)
+		var top := 4.15 if turn else 5. if left<28. else 9.5
+		var next := [car.speed<top,error>.045,error< -.045]
+		for i in 3:
+			if next[i]!=held[i]: pedal(keymap[i],next[i])
+		held = next
+		await physics_frame
+	for i in 3:
+		if held[i]: pedal(keymap[i],false)
+	print("arrival ",car.position," job ",g.job," on property ",g.street_plot," ticket ",s.ticket)
+	await ticks(5)
+	record("settle")
+	await ticks(146)

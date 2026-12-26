@@ -245,13 +245,13 @@ SUITE = {
 }
 
 
-def run(godot: Path, names, workers=1):
+def run(godot: Path, names, workers=1, *, inspect_art=False):
     # Every job owns a headless process, a log and an isolated save file.
     # Keep one process by default for timing and slower machines.
     if workers > 1:
         unique = list(dict.fromkeys(names or SUITE))
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            statuses = list(pool.map(lambda name: run(godot, [name]), unique))
+            statuses = list(pool.map(lambda name: run(godot, [name], inspect_art=inspect_art), unique))
         print(f"Passed {len(statuses) - sum(statuses)}/{len(statuses)} independent checks")
         return int(any(statuses))
     (BASE / ".tests").mkdir(exist_ok=True)
@@ -263,10 +263,13 @@ def run(godot: Path, names, workers=1):
         log = BASE / ".tests" / ("verify_" + name + ".log")
         start = time.monotonic()
         full_day = name in ("street_day", "pair_day")
+        args = SUITE[name]
+        if inspect_art and "--inspect-art" not in args:
+            args = (*args, "--inspect-art")
         command = [str(godot), "--headless", "--path", str(BASE),
                    "--log-file", str(log), "--fixed-fps", "144" if name=="host_motion" else "60",
                    "--quit-after", "155000" if full_day else "120000", "--script", f"res://tests/{program}.gd",
-                   "--", *SUITE[name]]
+                   "--", *args]
         try:
             result = subprocess.run(command, cwd=BASE, capture_output=True, timeout=1500 if name=="pair_day" else 600 if full_day else 230)
             output = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
@@ -287,8 +290,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("godot", type=Path)
     parser.add_argument("--workers", type=int, choices=range(1,9), default=1, help="Independent headless game processes")
+    parser.add_argument("--inspect-art", action="store_true",
+                        help="Load the real meshes in every headless scenario")
     parser.add_argument("tests", nargs="*", metavar="TEST")
-    opt = parser.parse_args()
+    opt = parser.parse_intermixed_args()
     if not opt.godot.is_file() or any(name not in SUITE for name in opt.tests):
         parser.error("Supply a Godot executable and optional test names from " + ", ".join(SUITE))
-    sys.exit(run(opt.godot.resolve(), opt.tests, opt.workers))
+    sys.exit(run(opt.godot.resolve(), opt.tests, opt.workers, inspect_art=opt.inspect_art))
