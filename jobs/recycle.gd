@@ -49,7 +49,8 @@ func setup():
 		STOPS = 6
 		BUNDLES = STOPS*4
 		BITS = STOPS*30
-	build_land(29,65,"c69c73","town")
+	await build_land(29,65,"c69c73","town")
+	if discarded: return
 	controls = "좌클릭 들기·놓기    G 던지기    E 승하차    Q 장치    N 지도"
 	box(land,at(0,0,0.002),Vector3(18.576,0.012,129.82),"777e7d",0)
 	for i in range(-31,32):
@@ -57,6 +58,7 @@ func setup():
 	for x in [-8.9,8.9]:
 		box(land,at(x,0,0.012),Vector3(0.173,0.017,129.79),GOLD)
 	for z in CHUTES:
+		if slice_until and await build_pause(): return
 		var center := at(-4.49,z)
 		pad(center,8.136,3.31,"598576")
 		marker(center+at(-5.34,0),"노면 집하",SEA)
@@ -64,6 +66,7 @@ func setup():
 		for i in 9:
 			box(land,center+at((i-4)*0.887,0,0.049),Vector3(0.41,0.064,2.19),IRON)
 	for row in STOPS:
+		if slice_until and await build_pause(): return
 		var z := lane(row)
 		for side in [-1,1]:
 			market_stall(at(side*26.216,z-1.35),PALETTE[(row+int(side<0)*2)%6],row)
@@ -109,7 +112,9 @@ func setup():
 			paper.rotation = Vector3(0.216,k*2.94,0.084)
 			debris.append(paper)
 	swept.resize(BITS)
+	if slice_until and await stage_model(Rig.REFUSE): return
 	freight = spawn(Rig.REFUSE,at(3.82,lane(0)-3.823))
+	if slice_until and await stage_model(Rig.SWEEPER): return
 	brush = spawn(Rig.SWEEPER,at(-6.54,61.781))
 	pair_start(at(0.614,52.27))
 	progress(0,BITS+2*BUNDLES)

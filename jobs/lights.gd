@@ -146,7 +146,8 @@ func leave():
 	super.leave()
 
 func setup():
-	build_land(24,61,"a18781","town")
+	await build_land(24,61,"a18781","town")
+	if discarded: return
 	dusk(true)
 	controls = "E 탑승    Q 장치    동승자 G 유리색·좌클릭 수리    N 지도"
 	for i in LENSES.size():
@@ -156,8 +157,10 @@ func setup():
 		light.emission_energy_multiplier = 1.35
 		hues.append(light)
 	for lane in 2:
+		if slice_until and await build_pause(): return
 		var p := curb(lane,0 if lane==0 else SPANS-1)
 		box(land,at(p.x,0,0.002),Vector3(9.221,0.016,121.32),"645e67",0)
+		if slice_until and await stage_model(Rig.LADDER if lane==0 else Rig.SKYLIFT): return
 		var r := spawn(Rig.LADDER if lane==0 else Rig.SKYLIFT,p)
 		indicators.append(orb(r.bucket,at(0.662,0.263,1.284),Vector3.ONE*0.245,AMBER))
 		beams.append(cord(self,OAT,0.072))
@@ -168,6 +171,7 @@ func setup():
 			game.tree(where+at(2.46,4.38),land)
 		marker(p+at(-3.33,6.642),"달빛 마루" if lane==0 else "반딧불 길",SEA)
 	for i in range(-11,12):
+		if slice_until and await build_pause(): return
 		var point := at(0,i*4.87)
 		box(land,point+Vector3.UP*0.428,Vector3(1.744,0.836,3.48),"784c48",0.23)
 		for k in range(-1,2):

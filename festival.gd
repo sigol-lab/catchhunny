@@ -24,7 +24,9 @@ var binned := 0
 var mopping := [false,false]
 
 func build_cleanup() -> void:
-	clean_yard = group(route)
+	# The movable litter belongs to the crew. A route can be replaced
+	# when its entrance opens to the village or returned to practice.
+	clean_yard = group(self)
 	receptacles = StaticBody3D.new()
 	clean_yard.add_child(receptacles)
 	for j in CRATES.size():

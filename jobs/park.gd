@@ -76,7 +76,8 @@ func fixture(k: int) -> Vector3:
 	return at(sin(turn)*RADIUS,cos(turn)*RADIUS) if alt else at(sin(turn)*RADIUS,0,-cos(turn)*RADIUS)
 
 func setup():
-	build_land(26,44,"e3bc8f" if not alt else "d9a999","town")
+	await build_land(26,44,"e3bc8f" if not alt else "d9a999","town")
+	if discarded: return
 	controls = "F 부품·레버   Q 축·잠금   G 핀·시험   E 높이   R 복구   N 지도"
 	pad(at(0,2.21),22.73,11.3,"b7846f")
 	pad(at(0,32.58),32.77,15.56,"a87960")
@@ -85,6 +86,7 @@ func setup():
 	marker(SALVAGE+at(1.89,-2.13),"헌 부품",IRON)
 	marker(at(-14.37,0),"별사탕" if alt else "노을바퀴",RED)
 	for side in [-1,1]:
+		if slice_until and await build_pause(): return
 		fence(at(side*16.63,-25),at(side*16.63,12.33),OAT)
 		for k in 5:
 			var pos := at(side*20.17,11-k*8.21)
@@ -113,6 +115,7 @@ func setup():
 	paired.fill(-1)
 	attraction()
 	for i in COUNT:
+		if slice_until and await build_pause(): return
 		var j := item(shelf(i),Vector3(2.09,0.93,0.9),weight(i),"","%d kg"%weight(i),RACK)
 		var part: Node3D = skin[j]
 		box(part,Vector3.DOWN*0.24,Vector3(2.06,0.41,0.93),colour(i),0.13)
@@ -126,6 +129,7 @@ func setup():
 		for k in [-1,1]:
 			box(skin[j],at(k*0.37,0),Vector3(0.141,0.59,0.78),"77503c")
 	for i in 6:
+		if slice_until and await build_pause(): return
 		pad(base(i),2.42,2.61,"86646c")
 		var stock := dial_stock(i)
 		var u := item(stock,Vector3(0.92,1.22,0.93),23.81,"","장식축" if alt else "균형추",RACK)

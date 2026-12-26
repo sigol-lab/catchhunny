@@ -53,7 +53,8 @@ func material(n: Node3D,engine: bool,tint: String):
 			box(n,at(0,0.59*end),Vector3(1.116,0.794,0.127),tint)
 
 func setup():
-	build_land(38,51,"aba081")
+	await build_land(38,51,"aba081")
+	if discarded: return
 	controls = "E 승하차    Q 장치    좌클릭 작업    R 근처 짐 회수    N 지도"
 	box(land,at(0,-2.5,0.006),Vector3(20.3,0.016,93.63),"757977",0)
 	for i in range(-11,10):
@@ -63,6 +64,7 @@ func setup():
 	# Fork in the road. There is enough clearance to turn a loaded truck
 	# and to back in, as well as to drive nose-first.
 	for side in [-1,1]:
+		if slice_until and await build_pause(): return
 		for z in [12.8,1.2,-14.63]:
 			var off: float = side*(8.537 if z>0 else 9.173)
 			block(at(off,z,0.452),Vector3(3.912,0.905,1.853),IRON)
@@ -108,6 +110,7 @@ func setup():
 		pad(center,7.15,4.242,"aa835c")
 		marker(center+at(0,2.714),"중고 엔진" if k==0 else "폐목재",IRON if not k else PLANK)
 	for j in 2*PAIRS:
+		if slice_until and await build_pause(): return
 		var steel := j%2==0
 		var shape := Vector3(1.858,0.828,1.152) if steel else Vector3(1.86,0.796,1.11)
 		var n := item(hopper(j),shape,62 if steel else 47,"","",RACK if j<2 else STOWED)
@@ -121,8 +124,11 @@ func setup():
 		var unit := group(offset+at(j/2%3*1.82,0,0.533+j/6*0.917))
 		material(unit,steel,tint)
 		batches.append(unit)
+	if slice_until and await stage_model(Rig.TIPPER): return
 	dump = spawn(Rig.TIPPER,at(0,LOAD))
+	if slice_until and await stage_model(Rig.LOGGER): return
 	picker = spawn(Rig.LOGGER,at(4.29,LOAD))
+	if slice_until and await stage_model(Rig.LOADER): return
 	loader = spawn(Rig.LOADER,at(-27.817,LOAD+1.435),-PI/2)
 	marker(at(-4.18,LOAD-5.68),"검수대",SEA)
 	pins.append([dump.position,"검수대",SEA])

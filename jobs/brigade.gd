@@ -150,7 +150,8 @@ func overpass(lot: int):
 				orb(pin,at(0.311*side,0.12,0.866),Vector3.ONE*0.371,SKY)
 
 func setup():
-	build_land(24.83,68.33,"82ac6e" if alt else "ab947c","meadow" if alt else "pier")
+	await build_land(24.83,68.33,"82ac6e" if alt else "ab947c","meadow" if alt else "pier")
+	if discarded: return
 	controls = "E 탑승    좌클릭 밸브·짐    Q 장치    G 급수    N 지도"
 	glow = game.paint(GOLDEN).duplicate()
 	glow.emission_enabled = true
@@ -159,6 +160,7 @@ func setup():
 	spray_time.resize(COUNT)
 	box(land,at(0,0,0.009),Vector3(29.17,0.015,135),"787073" if not alt else "aa936f")
 	for lot in LOTS:
+		if slice_until and await build_pause(): return
 		for k in HOT:
 			heat(lot*HOT+k)
 		overpass(lot)
@@ -200,6 +202,7 @@ func setup():
 			box(n,Vector3.RIGHT*0.924*x,Vector3(0.172,1.133,1.192),GOLD)
 		pins.append([safe_at(lot),"쉼터 "+str(lot+1),SEA])
 	for lane in 2:
+		if slice_until and await stage_model(Rig.FIRE): return
 		spawn(Rig.FIRE,park_at(0,lane))
 		hoses.append(cord(self,SKY,0.096))
 		var jet := preload("res://jobs/water_jet.gd").new()

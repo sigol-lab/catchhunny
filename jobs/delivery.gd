@@ -35,10 +35,12 @@ func upper(i: int) -> bool:
 	return (i+stage*3)%4==0 if alt else (i+stage)%5==1
 
 func setup():
-	build_land(23,55,"e0cca6" if alt else "afcb85","town")
+	await build_land(23,55,"e0cca6" if alt else "afcb85","town")
+	if discarded: return
 	controls = "F 집기·배달   G 송장   Q 포장·장치   E 높이·탑승   N 지도   R 복구"
 	box(land,at(0,0,0.007),Vector3(14,0.014,99),"959a92",0)
 	for k in [-1,1]:
+		if slice_until and await build_pause(): return
 		for z in range(-27,28,3):
 			box(land,at(k*5.34,z,0.021),Vector3(0.16,0.019,1.47),OAT,0)
 		for i in range(4):
@@ -57,6 +59,7 @@ func setup():
 			block(at(k*(5.73-width*0.5),z,0.55),Vector3(width,1.06,0.74),RED)
 			box(land,at(k*(5.73-width*0.5),z,0.56),Vector3(width*0.96,0.21,0.77),OAT)
 	for k in (2 if alt else 3):
+		if slice_until and await build_pause(): return
 		var pt := doorstep(k)
 		var tint: String = PALETTE[k]
 		pad(pt,6.34,4.77,tint)
@@ -93,11 +96,16 @@ func setup():
 	pad(at(0,DOCK),5.51,8.2,"ae906c")
 	marker(at(3.87,34.61),"택배소")
 	marker(at(-4.34,-37.6),"하역장",RED)
+	if slice_until and await stage_model(Rig.VAN): return
 	van = spawn(Rig.VAN,at(0,DOCK))
+	if slice_until and await stage_model(Rig.MINI): return
 	spawn(Rig.MINI,at(-10,29.71))
+	if slice_until and await stage_model(Rig.SKATE): return
 	spawn(Rig.SKATE,at(4.76,30.4))
+	if slice_until and await stage_model(Rig.TROLLEY): return
 	spawn(Rig.TROLLEY,at(9.36,29.3))
 	for i in BOXES:
+		if slice_until and await build_pause(): return
 		var pos := home_spot(i)
 		var sz := Vector3(0.71,0.62,0.69) if i%4 else Vector3(0.82,0.53,0.67)
 		var j := item(pos,sz,8.1+(i%4)*1.74,"c9874c","",RACK)

@@ -56,7 +56,8 @@ func porch(j: int) -> int:
 	return clear
 
 func setup():
-	build_land(22,82,"c0d4df","snow")
+	await build_land(22,82,"c0d4df","snow")
+	if discarded: return
 	controls = "F 삽질   G 얼음   Q 비우기   E 탑승   R 온수   N 지도"
 	pad(Vector3.ZERO,8.25,149,"596b7d")
 	for j in 18:
@@ -64,6 +65,7 @@ func setup():
 	for k in [-1,1]:
 		marker(at(4.37,73.36*k),"산장 입구" if k>0 else "마을 출구",RED if k>0 else SEA)
 	for j in STOPS:
+		if slice_until and await build_pause(): return
 		var origin := stand(j)
 		var side := signf(origin.x)
 		var pad_pos := pile(j)
@@ -121,6 +123,7 @@ func setup():
 	slabs = instances(game.rounded(Vector3(1.037,0.33,1.047),0.147),"f6feff",layer.size())
 	frost = instances(game.rounded(Vector3(1.09,0.53,1.107),0.193),"d4f1fc",layer.size())
 	ice = instances(game.rounded(Vector3(0.994,0.092,1.004),0.04),"68c1de",layer.size())
+	if slice_until and await stage_model(Rig.TRACTOR): return
 	driver = spawn(Rig.TRACTOR,at(0,76.88))
 	driver.attached = false
 	driver.trail.hide()
@@ -130,6 +133,7 @@ func setup():
 		orb(scoop,at((k-1.5)*0.74,0,-0.115),Vector3(1.07,1.29,1.03),"ffffff")
 	beacon = sign_at(driver,at(0,-2.63,1.34),"",IRON,0.0052)
 	for pn in 2:
+		if slice_until and await build_pause(): return
 		var spade := group()
 		shovels.append(spade)
 		box(spade,at(0,0,0.58),Vector3(0.064,1.08,0.063),PLANK)

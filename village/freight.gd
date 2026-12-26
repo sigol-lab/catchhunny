@@ -117,9 +117,14 @@ func setup_freight():
 			box(body,Vector3(s*0.118,0.355,0),Vector3(0.061,0.132,0.081),INK)
 		box(body,Vector3.UP*0.4,Vector3(0.284,0.061,0.086),INK)
 		var t := sign_at(body,Vector3.UP*0.734,"",tint,0.0059)
+		t.visibility_range_begin = 2.7
+		t.visibility_range_begin_margin = 0.15
 		t.visibility_range_end = 12.5
 		signs.append(t)
 	intake = sign_at(self,Vector3.ZERO,"",SEA,0.007)
+	# The chase camera crosses this floating label a few metres after the cab.
+	intake.visibility_range_begin = 4.4
+	intake.visibility_range_begin_margin = 0.2
 	intake.visibility_range_end = 25.0
 	intake.hide()
 

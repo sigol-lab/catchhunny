@@ -24,8 +24,11 @@ var stain_step := [-1,-1,-1,-1]
 var last_latch := 0
 var press_blocked := false
 var stacks: Node3D
+var stack_panels := []
+var roadside := false
 
 func init(g) -> void:
+	roadside = g.street_plot
 	build_yard(g)
 	for i in SPEC.size():
 		state.append(FIXED)
@@ -38,12 +41,14 @@ func init(g) -> void:
 	stacks = g.group(self)
 	for j in 6:
 		var stack: Node3D = g.group(stacks,Vector3(-7.06,0.32+j*0.54,-4.55))
-		g.box(stack,Vector3.ZERO,Vector3(2.7,0.49,3.25),FLEET[car_style(j)],0.19)
+		stack_panels.append(g.box(stack,Vector3.ZERO,Vector3(2.7,0.49,3.25),FLEET[car_style(j)],0.19))
 		for s in [-1,1]:
 			g.box(stack,Vector3(0.75*s,0,0),Vector3(0.114,0.55,3.31),IRON)
 			g.box(stack,Vector3(0.39*s,0,1.58),Vector3(0.33,0.15,0.16),CREAM)
 
 func enter(repair: bool) -> void:
+	for i in stack_panels.size():
+		stack_panels[i].material_override = game.paint(FLEET[car_style(i)])
 	restoring = repair
 	visible = true
 	ground.collision_layer = 1

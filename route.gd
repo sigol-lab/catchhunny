@@ -4,6 +4,7 @@ const Catalog = preload("res://furniture.gd")
 const Screens = preload("res://jobs/dividers.gd")
 const Hillside = preload("res://jobs/hillside.gd")
 var style := 0
+var roadside := false
 var ivy := false
 var hill: Hillside
 var screens: Screens
@@ -76,7 +77,15 @@ func surface(pos: Vector3) -> float:
 	return hill.surface(pos) if hill else 0.0
 
 func build(game, design := 0) -> void:
+	begin_build(game,design)
+	for n in 8: build_section(n)
+	finish_build()
+
+# Previews may build one room per frame. A direct start uses the exact
+# same construction order synchronously.
+func begin_build(game,design: int):
 	g = game
+	roadside = game.street_plot
 	style = design
 	ivy = design==1
 	if design==2:
@@ -153,18 +162,23 @@ func build(game, design := 0) -> void:
 				road_sign.rotation.y = PI if side<0 else 0.0
 				road_sign.double_sided = false
 				road_sign.visibility_range_end = 30
-	for destination in [false,true]:
-		for room in range(4):
-			room_build = true
-			if hill:
-				build_raised_room(room,destination)
-			else:
-				build_room(room,destination)
-			room_build = false
+
+func build_section(n: int):
+	var room := n%4
+	var destination := n>=4
+	room_build = true
+	if hill:
+		build_raised_room(room,destination)
+	else:
+		build_room(room,destination)
+	room_build = false
+	if room==3:
 		var dock_z := END_CENTER.z if destination else START_CENTER.z
 		for s in [-1,1]:
 			g.box(self,Vector3(3*s,0.034,dock_z),Vector3(0.14,0.015,8.5),FENCE,0)
 			g.box(self,Vector3(0,0.034,dock_z+4.24*s),Vector3(6,0.015,0.14),FENCE,0)
+
+func finish_build():
 	for i in 20:
 		start_map.append(room_coordinates(i,false))
 		target_map.append(room_coordinates(i,true))

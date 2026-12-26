@@ -31,10 +31,12 @@ func destination(i: int) -> Vector3:
 func setup():
 	if game.legacy_batch:
 		COUNT = 9
-	build_land(18,65,"8ab968" if not alt else "e1c08b","meadow" if not alt else "pier")
+	await build_land(18,65,"8ab968" if not alt else "e1c08b","meadow" if not alt else "pier")
+	if discarded: return
 	controls = "F 연결·유도   Q 중립   G 잠금   E 승하차   R 복구   N 지도"
 	box(land,at(0,0,0.001),Vector3(31,0.013,128),"acafa1" if alt else "cfac7c",0)
 	for side in [-1,1]:
+		if slice_until and await build_pause(): return
 		for i in range(-33,24,2):
 			box(land,at(side*5.51,i,0.012),Vector3(0.13,0.015,1.24),OAT,0)
 		for zone in range(4):
@@ -55,6 +57,7 @@ func setup():
 		marker(at(x+3.2,-30),"정비소" if alt else "인도선",SEA)
 		marker(at(x+3.2,19),"갓길" if alt else "논둑",RED)
 	for i in COUNT:
+		if slice_until and await build_pause(): return
 		var pt := spawn_pos(i)
 		var bay := destination(i)
 		var size := Vector3(1.96,1.4,3.8) if alt else Vector3(1.83,1.27,3.09)
@@ -78,6 +81,7 @@ func setup():
 		pins.append([bay,"%02d"%(j+1),SEA])
 		pins.append([pt,"%02d"%(j+1),RED])
 		tracks.append(0.0)
+	if slice_until and await stage_model(Rig.TOW): return
 	winch = spawn(Rig.TOW,at(0,17.9))
 	pair_start(at(0,18.1),2.37)
 	for side in [-1,1]:

@@ -48,17 +48,19 @@ func show_street(g):
 	town.art.belt.distant()
 	if drawing!=id:
 		close_preview()
-	if id<0 or drawing==id:
+	if id<0 or (drawing==id and not preview.streaming):
 		return
 	# Load ahead, usually while picking up tools. Avoid spending memory on
 	# a detailed job scene when both players are on the other side of town.
-	if minf(town.distance(town.here(0),town.gate()),town.distance(town.here(1),town.gate()))>221:
+	var left := minf(town.distance(town.here(0),town.gate()),town.distance(town.here(1),town.gate()))
+	if drawing==id:
+		preview.advance(g,left<54.)
 		return
+	if left>221: return
 	drawing = id
 	preview = StreetView.new()
 	g.add_child(preview)
-	preview.fill(g,id)
-	town.art.belt.fronts[id].hide()
+	preview.fill(g,id,left>75.)
 
 func clear(g):
 	close_preview()
@@ -194,8 +196,12 @@ func before(g,next: int):
 	incoming = false
 	# Only promote the exact preview on an ordinary street crossing.
 	# A reconnect or old, longer order always uses its original layout.
-	if arriving and drawing==next and is_instance_valid(preview) and preview.field_job() and not g.legacy_batch and g.job==Atlas.VILLAGE and g.site.ticket<g.site.RESUME:
-		g.prepared_field = preview.take_field()
+	if arriving and drawing==next and is_instance_valid(preview) and not g.legacy_batch and g.job==Atlas.VILLAGE and g.site.ticket<g.site.RESUME:
+		preview.advance(g,true)
+		if preview.field_job():
+			g.prepared_field = preview.take_field()
+		else:
+			preview.take_house(g)
 	close_preview()
 	if homeward:
 		remember(g,centre)

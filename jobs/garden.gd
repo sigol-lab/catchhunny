@@ -48,10 +48,12 @@ func tip(j: int,k: int) -> Vector3:
 	return Space.point(self,goods[j],at((k*2-1)*0.83,0))
 
 func setup():
-	build_land(24,68,"cbb66e" if alt else "98c975","meadow" if alt else "town")
+	await build_land(24,68,"cbb66e" if alt else "98c975","meadow" if alt else "town")
+	if discarded: return
 	controls = "F 잡기·송풍   Q 갈퀴·회전   G 자르기   E 탑승   R 복구   N 지도"
 	pad(Vector3.ZERO,12.32,108.58,"88b951" if alt else "80bd63")
 	for side in [-1,1]:
+		if slice_until and await build_pause(): return
 		box(land,at(12.67*side,0,0.009),Vector3(3.85,0.031,114),"c99466" if alt else "debc83")
 		for i in 4:
 			var x: float = 3.96*side
@@ -89,6 +91,7 @@ func setup():
 					orb(bed,p+Vector3.UP*0.23,Vector3.ONE*0.35,PALETTE[(i+n)%6])
 				game.solid(ground,pos+Vector3.UP*0.29,Vector3(3.19,0.62,3.19))
 	for j in SIDE:
+		if slice_until and await build_pause(): return
 		var tough := j%2==0
 		var size := Vector3(1.91,0.46,0.54) if tough and alt else Vector3(0.85,0.72,0.82)
 		var id := item(debris(j),size,21.1 if tough else 9.3,"",bin_label(j),RACK)
@@ -122,6 +125,7 @@ func setup():
 			var leaf := orb(clump,at(sin(t)*0.048*k,cos(t)*0.051*k,0.36-k*0.024),Vector3(0.43,0.146,0.69),["cb5c31","eca54a","fff197","9a5929"][k%4])
 			leaf.rotation = Vector3(sin(t)*0.31,t,cos(t)*0.32)
 	for k in 14:
+		if slice_until and await build_pause(): return
 		var pos := compost(k)
 		pad(pos,2.37,2.29,"528957",OAT)
 		var bag := group(pos,land)
@@ -135,10 +139,12 @@ func setup():
 	rendered.fill(255)
 	blades = instances(game.rounded(Vector3(1.011,0.306,1.012),0.128),"91a843" if alt else "54a44d",W*LENGTH)
 	sprouts = instances(game.rounded(Vector3(0.076,0.415,0.109),0.036),"bacc4f" if alt else "7dc655",W*LENGTH*8)
+	if slice_until and await stage_model(Rig.MOWER): return
 	mower = spawn(Rig.MOWER,at(-5,58.12))
 	level = sign_at(mower,at(0,1,1.65),"",INK,0.0056)
 	pair_start(at(-4.55,61.7),1.61)
 	for pn in 2:
+		if slice_until and await build_pause(): return
 		var handle := group()
 		wand.append(handle)
 		box(handle,at(0,0.23,0.04),Vector3(0.27,0.28,0.74),GOLD,0.062)

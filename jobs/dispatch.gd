@@ -39,6 +39,9 @@ func configure_work(next: int, view_only: bool) -> void:
 		site = null
 	super.configure_work(next,view_only)
 	if next in [Job.SCRAP,Job.RESTORE]:
+		if garage and garage.roadside!=street_plot:
+			garage.free()
+			garage = null
 		if not garage:
 			garage = Garage.new()
 			add_child(garage)
@@ -46,6 +49,9 @@ func configure_work(next: int, view_only: bool) -> void:
 		site = garage
 		site.enter(next==Job.RESTORE)
 	elif next==Job.REMODEL:
+		if inn and inn.roadside!=street_plot:
+			inn.free()
+			inn = null
 		if not inn:
 			inn = Inn.new()
 			add_child(inn)

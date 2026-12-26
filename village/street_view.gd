@@ -5,8 +5,11 @@ extends "res://jobs/dispatch.gd"
 var my := 0
 var online := false
 var covered := []
+var streaming := false
+var original_job := -1
+var room_number := -1
 
-func fill(g,id: int):
+func fill(g,id: int,progressive:=false):
 	rehearsal = true
 	street_plot = true
 	meshes = g.meshes
@@ -20,6 +23,7 @@ func fill(g,id: int):
 		guest_view = true
 		for k in 2:
 			players.append(CharacterBody3D.new())
+			players[k].collision_layer = 0
 			add_child(players[k])
 		sofa.freeze = true
 		sofa.collision_layer = 0
@@ -29,13 +33,78 @@ func fill(g,id: int):
 		site = FIELDS[Atlas.trade(id)].new()
 		# Use the final parent from the start. Reparenting a complete
 		# job at the gate rebuilds both broad phase and render instances.
-		g.add_child(site)
-		site.enter(self,id,true)
 		site.position = g.site.Roads.origin(id)
+		g.add_child(site)
+		if progressive: site.hide()
+		site.enter(self,id,true,progressive)
 	else:
+		position = g.site.Roads.origin(id)
 		create_game(false)
+		if progressive:
+			hide()
+			for actor in players: actor.collision_layer = 0
+			original_job = id
+			streaming = true
+			return
 		setup_work()
 		configure_work(id,true)
+	streaming = field_job() and site.assembling
+	if not streaming: reveal(g,id)
+
+func advance(g,immediate: bool):
+	if not streaming: return
+	if original_job>=0:
+		var end := Time.get_ticks_usec()+2400
+		while streaming:
+			advance_house(g)
+			if not immediate and Time.get_ticks_usec()>=end: return
+		return
+	site.advance_build(immediate)
+	streaming = site.assembling
+	if not streaming: reveal(g,job)
+
+func advance_house(g):
+	if room_number<0:
+		setup_work()
+		room_number = 0
+		return
+	if original_job in MOVES or original_job==Job.BIG_CLEAN:
+		if not route:
+			route = Route.new()
+			add_child(route)
+			route.begin_build(self,maxi(0,MOVES.find(original_job)))
+			return
+		if room_number<8:
+			route.build_section(room_number)
+			room_number += 1
+			return
+		if not estates.has(route.style):
+			route.finish_build()
+			estates[route.style] = route
+			return
+	configure_work(original_job,true)
+	streaming = false
+	reveal(g,original_job)
+	show()
+
+func take_house(g):
+	# Only static architecture crosses to the full game. Furniture,
+	# grips, the van, and saved work are set up by the real crew.
+	if route and not g.estates.has(route.style):
+		route.reparent(g,false)
+		route.g = g
+		if route.screens: route.screens.game = g
+		g.estates[route.style] = route
+	if inn and not g.inn:
+		inn.reparent(g,false)
+		inn.game = g
+		g.inn = inn
+	if garage and not g.garage:
+		garage.reparent(g,false)
+		garage.game = g
+		g.garage = garage
+
+func reveal(g,id: int):
 	for body in players:
 		body.hide()
 		body.collision_layer = 0
@@ -53,6 +122,8 @@ func fill(g,id: int):
 					n.hide()
 					if n is CollisionObject3D:
 						n.collision_layer = 0
+		site.show()
+	g.site.art.belt.fronts[id].hide()
 	position = g.site.Roads.origin(id)
 	barrier(g,self,g.site.Roads.LOTS[id][2])
 

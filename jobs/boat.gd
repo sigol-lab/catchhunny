@@ -61,14 +61,17 @@ func put_barrel(i: int,t: int) -> Vector3:
 func setup():
 	if game.legacy_batch:
 		BOATS = 6
-	build_land(58,82,"4baec1" if not alt else "50b7ac","pier")
+	await build_land(58,82,"4baec1" if not alt else "50b7ac","pier")
+	if discarded: return
 	controls = "F 양수·짐   Q 패치·회전   G 부착   E 탑승   R 견인   N 지도"
 	box(land,at(0,76.58,0.012),Vector3(116,0.056,10.9),"cc915f")
 	for z in 13:
 		box(land,at(0,71.62+z*0.82,0.061),Vector3(115.89,0.072,0.77),"cf9669" if z%3 else "dfae7a")
 	for i in BOATS:
+		if slice_until and await build_pause(): return
 		var base := port(i)
 		var tint: String = PALETTE[i]
+		if slice_until and await stage_model(Rig.BOAT): return
 		var r := spawn(Rig.BOAT,base)
 		holes.append(0)
 		gauge.append(0.94 if alt else 0.75)
@@ -134,6 +137,7 @@ func setup():
 			orb(land,centre,Vector3(0.164,0.06,2.07),"a8ebdf")
 			orb(land,centre+at(-8+5.55*sin(i*j+3),-2.25),Vector3(1.71,0.046,0.209),"96dee4")
 	for side in [-1,1]:
+		if slice_until and await build_pause(): return
 		shack(at(53*side,78.54),-side*PI/2,OAT,SEA)
 		for j in 17:
 			var pt := at((55+sin(j)*2.33)*side,52.26-j*7.65)

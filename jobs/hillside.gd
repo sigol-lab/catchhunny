@@ -11,7 +11,7 @@ const CREAM := "ffefc6"
 const ACCENT := "457c79"
 var ramps := []
 var wheels := []
-var pools := Node3D.new()
+var pools: Node3D
 var ripples := []
 
 static func rise(left: bool, destination: bool) -> float:
@@ -141,6 +141,7 @@ func mill_house(g, origin: Vector3, side: int) -> void:
 
 func village(r) -> void:
 	var g = r.g
+	pools = Node3D.new()
 	add_child(pools)
 	for side in [-1,1]:
 		var mill := Vector3(side*10.6,0,-12.65 if side<0 else -43.4)

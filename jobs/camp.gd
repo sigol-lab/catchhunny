@@ -82,10 +82,12 @@ func shade_ready(i: int) -> bool:
 func setup():
 	if game.legacy_batch:
 		SITES = 6
-	build_land(24,58,"91be74" if not alt else "b0c98a","pier" if alt else "meadow")
+	await build_land(24,58,"91be74" if not alt else "b0c98a","pier" if alt else "meadow")
+	if discarded: return
 	controls = "F 짐·줄   G 말뚝   Q 장력   E 높이·탑승   N 지도   R 줄 풀기"
 	box(land,at(0,-0.28,0.0),Vector3(9.41,0.022,115.1),"ceab77",0.01)
 	for i in SITES:
+		if slice_until and await build_pause(): return
 		var centre := camp(i)
 		pad(centre,11.7,10.7,"b6bd77" if not alt else "c4bb80")
 		pins.append([centre,"%02d"%(i+1),SEA])
@@ -158,6 +160,7 @@ func setup():
 	pad(at(0,47.73),28.71,13.86,"b88058")
 	marker(at(0,54.38),"캠핑 창고",RED)
 	for j in SITES*TOOLS:
+		if slice_until and await build_pause(): return
 		var tent := j%TOOLS==0
 		var sz := Vector3(2.39,0.79,0.82) if tent else Vector3(0.91,0.77,0.86)
 		var index := item(depot(j),sz,32.0 if tent else 10.8,"","%02d   %s"%[j/TOOLS+1,("방수포" if alt else "천막") if tent else ("의자" if alt else "장작")+str(j%TOOLS)],RACK)
@@ -178,6 +181,7 @@ func setup():
 				post(n,pt,0.176,0.87,PLANK).rotation.x = PI/2
 				post(n,pt+Vector3.BACK*0.438,0.146,0.02,OAT).rotation.x = PI/2
 	for i in SITES:
+		if slice_until and await build_pause(): return
 		var j := item(shade_stock(i),Vector3(2.29,0.63,0.73),31,"","물받이" if alt else "덮개",RACK)
 		var colour := SKY if alt else "47785f"
 		post(skin[j],Vector3.ZERO,0.34,2.23,colour).rotation.z = PI/2
@@ -204,6 +208,7 @@ func setup():
 			if alt:
 				post(root,at(hub+1.24,-0.64,0.42),0.37,0.82,SEA)
 				post(root,at(hub+1.24,-0.64,0.84),0.349,0.031,SKY)
+	if slice_until and await stage_model(Rig.CART): return
 	spawn(Rig.CART,at(17.31,47))
 	pair_start(at(0,54.61),2.02)
 	progress(0,SITES*8)

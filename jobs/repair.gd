@@ -161,9 +161,11 @@ func tile(i: int,j: int):
 func setup():
 	if game.legacy_batch:
 		BAYS = 6
-	build_land(31,80,"ccbb99" if alt else "96bbc0","town")
+	await build_land(31,80,"ccbb99" if alt else "96bbc0","town")
+	if discarded: return
 	controls = "F 받침·밸브   Q 관·압력   G 체결   E 사다리   R 복구   N 지도"
 	for i in BAYS:
+		if slice_until and await build_pause(): return
 		mains.append(1)
 		head.append(1)
 		outlets.append(0)
@@ -220,6 +222,7 @@ func setup():
 	failures.resize(BAYS*TILES)
 	failures.fill(-1)
 	for i in BAYS:
+		if slice_until and await build_pause(): return
 		for n in 3:
 			var j := damaged(i,n)
 			var tint: String = [RED,SEA,GOLD][n]

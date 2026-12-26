@@ -24,15 +24,21 @@ var exit_note := [0,0]
 var exit_until := [0,0]
 var exit_vehicle := [-1,-1]
 var recent := 0.0
+var reading_model := -1
 
-func enter(g,id: int,preparing:=false):
+func enter(g,id: int,preparing:=false,progressive:=false):
 	game = g
 	alt = (id-Atlas.FIRST)%2==1
 	code = Atlas.trade(id)
 	main_title = Atlas.TITLE[id]
 	if not preparing: clear_yard()
-	setup()
+	if preparing: set_meta(&"preparing_field",true)
+	assembling = progressive
+	if progressive: slice_until = Time.get_ticks_usec()+SLICE_US
+	await setup()
+	if discarded or (slice_until and await build_pause()): return
 	game.batch_props(land)
+	if slice_until and await build_pause(): return
 	if game.street_plot or id==Atlas.VILLAGE:
 		game.detail_ranges(self)
 	for k in 2:
@@ -46,6 +52,25 @@ func enter(g,id: int,preparing:=false):
 		r.force_update_transform()
 	if not game.guest_view:
 		refresh()
+	if preparing: remove_meta(&"preparing_field")
+	slice_until = 0
+	assembling = false
+
+# Parse a new GLB separately from generating and mounting its scene.
+# No shared scene-tree operations run on a worker thread.
+func stage_model(kind: int) -> bool:
+	const Fleet = preload("res://jobs/fleet_model.gd")
+	if kind==Rig.PICKUP or Fleet.cache.has(kind): return await build_pause()
+	if slice_until: await build_more
+	if discarded: return true
+	if not slice_until or Fleet.cache.has(kind): return false
+	var source := Fleet.read_source(kind)
+	reading_model = kind
+	if slice_until: await build_more
+	reading_model = -1
+	if discarded: return true
+	Fleet.pack_source(kind,source)
+	return await build_pause()
 
 func clear_yard():
 	game.training_area.hide()
@@ -69,7 +94,7 @@ func activate(g):
 	if not g.guest_view: refresh()
 
 func setup():
-	build_land(20,23,"d7be8b")
+	await build_land(20,23,"d7be8b")
 
 func pair_start(pos: Vector3,sep:=1.21,angle:=PI):
 	for k in 2:

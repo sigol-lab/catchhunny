@@ -44,7 +44,8 @@ func winch_level(j: int) -> float:
 	return berth(j).y+dims[j].y+0.26
 
 func setup():
-	build_land(12,99,"52b6c1" if not alt else "499ab7","pier")
+	await build_land(12,99,"52b6c1" if not alt else "499ab7","pier")
+	if discarded: return
 	controls = "G 부표    F 매듭    Q 유도 줄    E 탑승    R 회수    N 지도"
 	var span := EDGE+12.
 	var mid := (EDGE-12.)*.5
@@ -55,6 +56,7 @@ func setup():
 	add_child(water)
 	game.solid(water,at(EDGE+8.91*.5,0,1.22),Vector3(8.91,2.9,199.0))
 	for k in 248:
+		if slice_until and await build_pause(): return
 		var z := k*0.79-97.43
 		box(land,at(mid,z,0.025),Vector3(span,0.062,0.765),"ca9367" if k%3 else "dba574",0.021)
 		if k%2:
@@ -63,6 +65,7 @@ func setup():
 			for x in [-1.75,1.75]:
 				box(land,at(x,z,0.059),Vector3(0.104,0.014,0.76),OAT,0.004)
 	for j in COUNT:
+		if slice_until and await build_pause(): return
 		var origin := anchor(j)
 		var bay := berth(j)
 		var sz := Vector3(1.41,1.42,1.29) if alt else Vector3(2.32,1.01,0.51)
@@ -120,6 +123,7 @@ func setup():
 			for k in 3:
 				post(land,at(-9.81,mark(j)+k*1.1,0.67),0.51,1.31,tint)
 				post(land,at(-9.81,mark(j)+k*1.1,1.29),0.53,0.13,IRON)
+	if slice_until and await stage_model(Rig.CRANE): return
 	crane = spawn(Rig.CRANE,at(0,94.1))
 	crane.contacts.obstacle.exclude = [water.get_rid()]
 	sight = group()

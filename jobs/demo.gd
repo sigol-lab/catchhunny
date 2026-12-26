@@ -41,9 +41,11 @@ func support(stage_no: int,side: int) -> Vector3:
 func setup():
 	if game.legacy_batch:
 		SECTIONS = 7
-	build_land(20,55,"dac4a2" if alt else "cab084","town" if alt else "meadow")
+	await build_land(20,55,"dac4a2" if alt else "cab084","town" if alt else "meadow")
+	if discarded: return
 	controls = "F 운반   G 철거선·지렛대   Q 받침   E 승하차   N 지도   R 복구"
 	for stage_no in SECTIONS:
+		if slice_until and await build_pause(): return
 		var base := center(stage_no)
 		var corners := group(base,land)
 		decks.append(corners)
@@ -109,8 +111,11 @@ func setup():
 					box(door,at(0,z,1.25),Vector3(0.15,2.48,0.17),OAT)
 		panes.append(safe)
 		game.batch_props(corners)
+	if slice_until and await build_pause(): return
 	var operator_stand := center(0)
+	if slice_until and await stage_model(Rig.DIGGER): return
 	dig = spawn(Rig.DIGGER,operator_stand)
+	if slice_until and await stage_model(Rig.FORK): return
 	spawn(Rig.FORK,operator_stand+at(-10.18,3.5))
 	for j in ALL:
 		var precious := j==WALLS

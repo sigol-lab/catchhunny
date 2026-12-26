@@ -21,12 +21,15 @@ var holes := 0
 var rolled := 0
 
 func setup():
-	build_land(49,35,"a7977f","town")
+	await build_land(49,35,"a7977f","town")
+	if discarded: return
 	controls = "E 탑승    F 조작    Q 장치    G 보조    N 지도"
 	for j in 12:
+		if slice_until and await build_pause(): return
 		var x := (j%6-2.5)*15
 		var z := -18 if j<6 else 18
 		var angle := PI if j in [2,5,9,10,11] else 0.0
+		if slice_until and await stage_model(Rig.LADDER+j): return
 		var r := spawn(Rig.LADDER+j,at(x,z),angle)
 		pins.append([r.position,r.NAMES[r.kind],r.tone])
 		pad(r.position,7.28,9.418,"9b9e93")
@@ -88,6 +91,7 @@ func setup():
 	for n in range(-9,10):
 		box(land,at(5.0*n,0,0.029),Vector3(2.19,0.042,0.131),OAT)
 	for k in range(-8,9):
+		if slice_until and await build_pause(): return
 		var base := at(k*4.8,0,0.014)
 		for s in [-1,1]:
 			box(land,base+at(0,4.284*s),Vector3(4.704,0.022,0.164),OAT)

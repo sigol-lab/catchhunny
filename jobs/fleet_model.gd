@@ -16,19 +16,29 @@ var links := 40
 func part(id: String):
 	return model.find_child(id,true,false)
 
+# A source belongs to one loading job. Only publish a fully packed scene,
+# even if two errands ask for the same model on the same frame.
+static func read_source(k: int) -> Array:
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file("res://assets/vehicles/fleet/"+FILES[k]+".glb",state)!=OK:
+		return []
+	return [doc,state]
+
+static func pack_source(k: int,source: Array) -> bool:
+	if cache.has(k): return true
+	if source.is_empty(): return false
+	var scene: Node = source[0].generate_scene(source[1])
+	if not scene: return false
+	var packed := PackedScene.new()
+	var err := packed.pack(scene)
+	scene.free()
+	if err!=OK: return false
+	cache[k] = packed
+	return true
+
 func load_model(k,parent):
-	if not cache.has(k):
-		var doc := GLTFDocument.new()
-		var state := GLTFState.new()
-		if doc.append_from_file("res://assets/vehicles/fleet/"+FILES[k]+".glb",state)!=OK:
-			return false
-		var scene := doc.generate_scene(state)
-		var packed := PackedScene.new()
-		var err := packed.pack(scene)
-		scene.free()
-		if err!=OK:
-			return false
-		cache[k] = packed
+	if not cache.has(k) and not pack_source(k,read_source(k)): return false
 	model = cache[k].instantiate()
 	parent.add_child(model)
 	for m in model.find_children("*","MeshInstance3D",true,false):

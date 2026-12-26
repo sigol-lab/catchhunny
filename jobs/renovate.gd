@@ -26,7 +26,10 @@ var cracked := 0
 var last_chip := 0
 var complete := [0,0,0,0,0]
 
+var roadside := false
+
 func init(g):
+	roadside = g.street_plot
 	build(g)
 	for j in PLACES:
 		state.append(OLD)

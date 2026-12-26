@@ -115,7 +115,8 @@ func setup():
 		var stream := preload("res://jobs/water_jet.gd").new()
 		add_child(stream)
 		wash_jets.append(stream)
-	build_land(27,17,"d6c6ac" if alt else "c6aa84","town" if alt else "pier")
+	await build_land(27,17,"d6c6ac" if alt else "c6aa84","town" if alt else "pier")
+	if discarded: return
 	for id in FACADES:
 		add_facade(id)
 	controls = "E 승강대   A·D 발판 이동   W·S 로프   Q 도구   F 닦기   G 낙엽   R 수평"
@@ -124,6 +125,7 @@ func setup():
 	for i in range(-9,10):
 		box(gondola,at(i*0.643,0.572,-0.065),Vector3(0.23,0.244,0.171),INK).rotation.z = 0.5
 	for side in [-1,1]:
+		if slice_until and await build_pause(): return
 		var eye := at(side*6.07,0,0.66)
 		var end := group(eye,gondola)
 		box(end,Vector3.ZERO,Vector3(0.22,1.36,1.18),GOLD)

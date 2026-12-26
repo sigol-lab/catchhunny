@@ -88,7 +88,8 @@ func rail(j: int,gap: bool) -> Array:
 	return [node,root]
 
 func setup():
-	build_land(47,78,"9bcc7e" if not alt else "c5cb7a")
+	await build_land(47,78,"9bcc7e" if not alt else "c5cb7a")
+	if discarded: return
 	controls = "F 고삐·짐   Q 문·회전   G 종·몰기   E 탑승   N 지도   R 복구"
 	herd = 2 if alt else 3
 	closed.resize(PENS)
@@ -96,6 +97,7 @@ func setup():
 	fed.resize(PENS)
 	box(land,at(0,0,0.008),Vector3(7.82,0.031,154.0),"c99c73")
 	for k in [-1,1]:
+		if slice_until and await build_pause(): return
 		box(land,at(k*1.44,0,0.027),Vector3(0.81,0.015,154),"d5b386")
 		shack(at(k*14.51,70.7),PI,RED,IRON)
 		fence(at(k*10.6,64),at(k*16.61,64),OAT)
@@ -105,6 +107,7 @@ func setup():
 				var tree := group(at((k*(12.8+i*7.44)),z+(1 if i%2 else -1)*2.16),land)
 				game.tree(Vector3.ZERO,tree)
 	for i in FOOD:
+		if slice_until and await build_pause(): return
 		var id := item(rack(i),Vector3(0.87,0.79,0.86),21.4 if alt else 17,"","건초",RACK)
 		var root: Node3D = skin[id]
 		box(root,Vector3.ZERO,Vector3(0.87,0.8,0.85),"e8b14d",0.159)
@@ -113,6 +116,7 @@ func setup():
 			for z in [-1,1]:
 				box(root,at(0,k*0.438,z*0.173),Vector3(0.83,0.064,0.037),"ffdb75")
 	for j in PENS:
+		if slice_until and await build_pause(): return
 		var x := side(j)
 		var z := center(j)
 		var col: String = PALETTE[j]
@@ -157,6 +161,7 @@ func setup():
 		pins.append([gate(j),"%02d"%(j+1),col])
 	for pn in 2:
 		leash.append(cord(self,IRON,0.058))
+	if slice_until and await stage_model(Rig.TRACTOR): return
 	hauler = spawn(Rig.TRACTOR,at(0,67.71))
 	pair_start(at(0,74.54),1.85)
 	marker(at(0,76.61),"해뜰 목장",SEA)

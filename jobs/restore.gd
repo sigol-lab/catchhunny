@@ -52,10 +52,12 @@ func shade_part(i: int) -> String:
 func setup():
 	if game.legacy_batch:
 		COUNT = 8
-	build_land(54,49,"efc992" if not alt else "d6a97e","town")
+	await build_land(54,49,"efc992" if not alt else "d6a97e","town")
+	if discarded: return
 	controls = "F 잡기·문지르기   Q 도구   G 가림·고정   E 높이   R 마감 벗기기   N 지도"
 	pad(Vector3.ZERO,15.4,95,"c38f6a")
 	for x in [-1,1]:
+		if slice_until and await build_pause(): return
 		for k in range(5):
 			var z := -47.61+24*k
 			fence(at(x*7.45,z),at(x*49.02,z),PLANK)
@@ -72,6 +74,7 @@ func setup():
 					post(shop,at(n-2.5,0,1.53),0.281,0.78,col)
 					post(shop,at(n-2.5,0,1.91),0.298,0.091,GOLD if alt else IRON)
 	for i in COUNT:
+		if slice_until and await build_pause(): return
 		var spot := bench(i)
 		var number := "%02d"%(i+1)
 		var tint := shade_part(i)

@@ -23,6 +23,29 @@ var fade_parts := []
 var shade := "efd4a4"
 var sea_site := false
 
+# Split only distant previews. Suspend at complete construction steps,
+# never inside a physics update, a mesh operation or a transform change.
+signal build_more
+const SLICE_US := 2400
+var slice_until := 0
+var assembling := false
+var discarded := false
+
+func build_pause() -> bool:
+	if slice_until and Time.get_ticks_usec()>=slice_until:
+		await build_more
+	return discarded
+
+func advance_build(immediate: bool):
+	if not assembling: return
+	slice_until = 0 if immediate else Time.get_ticks_usec()+SLICE_US
+	build_more.emit()
+
+func _exit_tree():
+	if assembling:
+		discarded = true
+		advance_build(true)
+
 func at(x: float,z: float,y:=0.0) -> Vector3:
 	return Vector3(x,y,z)
 
@@ -185,6 +208,7 @@ func build_land(half_x: float,half_z: float,tone: String,edge: String="meadow") 
 			if not sea_site:
 				fence(start,end,"bd8556" if not cold else "859daa",false)
 			for j in ceili(distance(start,end)*0.5):
+				if slice_until and await build_pause(): return
 				var outer := at(side,0) if axis==0 else at(0,side)
 				var pos := start+(end-start).normalized()*float(j)*2.0
 				if sea_site:

@@ -115,7 +115,8 @@ func safety_gate(p: Vector3):
 	game.solid(ground,p+Vector3.UP*0.698,Vector3(0.76,1.41,0.76))
 
 func setup():
-	build_land(25.55,65.76,"c9b28a" if alt else "8fa865","pier" if alt else "meadow")
+	await build_land(25.55,65.76,"c9b28a" if alt else "8fa865","pier" if alt else "meadow")
+	if discarded: return
 	controls = "E 승하차    Q 장치    좌클릭 작동    G 보조    N 지도"
 	road.resize(TILES)
 	last_road.resize(TILES)
@@ -131,6 +132,7 @@ func setup():
 			cell(lane,i)
 		pins.append([at(lane_x(lane),0),"포장 "+str(lane+1),GOLD])
 	for j in PITS:
+		if slice_until and await build_pause(): return
 		footing(j)
 		if j%8==0:
 			var pos := anchor(j)+at(9.36,0)
@@ -142,6 +144,7 @@ func setup():
 			marker(pos+at(-2.34,0),"레미콘",SEA)
 			game.solid(ground,pos+Vector3.UP*1.735,Vector3(2.81,3.551,2.868))
 	for k in range(-5,6):
+		if slice_until and await build_pause(): return
 		for x in [-14.361,1.189]:
 			safety_gate(at(x,k*9.279))
 		if not alt:
@@ -156,9 +159,13 @@ func setup():
 	for k in 7:
 		shack(at(22.468,47.783-k*15.3),-PI/2,EDGE,PALETTE[(2*k+int(alt))%6])
 	var x := lane_x(0)
+	if slice_until and await stage_model(Rig.DOZER): return
 	dozer = spawn(Rig.DOZER,at(x,51.373))
+	if slice_until and await stage_model(Rig.ROLLER): return
 	roller = spawn(Rig.ROLLER,at(x,57.248))
+	if slice_until and await stage_model(Rig.AUGER): return
 	auger = spawn(Rig.AUGER,at(line_x(),50.088))
+	if slice_until and await stage_model(Rig.MIXER): return
 	mixer = spawn(Rig.MIXER,at(line_x(),56.475))
 	marker(at(-14.245,56),"노면",GOLD)
 	marker(at(13.269,53.638),"기초",SEA)

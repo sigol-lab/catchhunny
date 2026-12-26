@@ -127,6 +127,12 @@ func configure_work(next: int, view_only: bool) -> void:
 		var style := maxi(0,MOVES.find(next))
 		if route and route.style!=style:
 			route.enable(false)
+		# Practice uses a closed yard. A later street order needs an
+		# entrance in that same wall, even when the design is unchanged.
+		if estates.has(style) and estates[style].roadside!=street_plot:
+			if route==estates[style]: route = null
+			estates[style].free()
+			estates.erase(style)
 		if not estates.has(style):
 			route = Route.new()
 			add_child(route)

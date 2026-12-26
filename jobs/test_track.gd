@@ -1,15 +1,18 @@
 extends "res://jobs/free_drive.gd"
 ## The vehicles here share the exact same rigs with the contracts.
 func setup():
-	build_land(25,31,"d8b88c","town")
+	await build_land(25,31,"d8b88c","town")
+	if discarded: return
 	controls = "F 잡기·밀기   E 타기·들기   Q 장치   G 보조   H 교대   N 지도"
 	for k in [-1,1]:
+		if slice_until and await build_pause(): return
 		box(land,at(0,11.9*k,0.004),Vector3(43,0.013,11.4),"b5aa8d",0)
 		for j in 6:
 			var id := 6 if k>0 else 0
 			id += j
 			var pos := at((j-2.5)*6.93,k*12.83)
 			pad(pos,5.4,8.5,"c5aa81" if j%2 else "ceb38a")
+			if slice_until and await stage_model(id): return
 			var r := spawn(id,pos,0.0 if k>0 else PI)
 			pins.append([pos,r.NAMES[id],r.tone])
 			if id==Rig.TRACTOR:

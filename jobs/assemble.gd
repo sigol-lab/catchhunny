@@ -137,11 +137,13 @@ func workshop():
 func setup():
 	if game.legacy_batch:
 		SETS = 8
-	build_land(25,27,"e2c798","town")
+	await build_land(25,27,"e2c798","town")
+	if discarded: return
 	workshop()
 	controls = "F 놓기·꾹 고정   Q 회전·받침   G 체결   E 높이   R 복구   N 지도"
 	pad(Vector3.ZERO,6.02,6.78,"ba8457")
 	for k in 2:
+		if slice_until and await build_pause(): return
 		var side := k*2-1
 		marker(at(20*side,15.67),"목재실" if not alt else "가구 창고",SEA)
 		var base := group(at(side*2.43,0))
@@ -161,6 +163,7 @@ func setup():
 				for t in 5:
 					box(land,p+at(0,1.14*(t-2),0.72+0.79*j),Vector3(0.84,0.57,0.98),WOODS[(t+j)%4],0.068)
 	for i in SETS:
+		if slice_until and await build_pause(): return
 		var dest := stand(i)
 		pad(dest,4.78,4.25,SEA)
 		var display := group(dest)
@@ -170,6 +173,7 @@ func setup():
 	pins.append([at(0,-23.3),"전시대",SEA])
 	pins.append([Vector3.ZERO,"조립대",PLANK])
 	for i in PARTS:
+		if slice_until and await build_pause(): return
 		var sz := board_size(i)
 		var j := item(stock(i),sz,9.4+float(i%4), "", "",RACK)
 		model(skin[j],i,WOODS[j/2])
