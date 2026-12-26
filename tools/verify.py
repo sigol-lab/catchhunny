@@ -1,5 +1,6 @@
 """Run isolated fixed-timestep Godot playthroughs from the source tree."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import re
 import subprocess
@@ -24,6 +25,9 @@ SUITE = {
     "alternate_move": (),
     "walking_relay": (),
     "walking_relay_b": ("--alt",),
+    "result_landing": (),
+    "lost_cargo": ("--foot",),
+    "grip_retry": ("--foot",),
     "parcel_physics": (),
     "parcel_physics_b": ("--alt",),
     **{"creative_"+case: ("--creative", *flags)
@@ -97,6 +101,7 @@ SUITE = {
     "lag_hill": ("--hill", "--guest-driver", "--frames=7"),
     "site_rules": (),
     "trade_detours": (),
+    "paid_variants": ("--profile=retry",),
     "job_shuffle": (),
     "job_shuffle_b": ("--extra",),
     "brigade": (),
@@ -154,7 +159,15 @@ SUITE = {
 }
 
 
-def run(godot: Path, names):
+def run(godot: Path, names, workers=1):
+    # Every job owns a headless process, a log and an isolated save file.
+    # Keep one process by default for timing and slower machines.
+    if workers > 1:
+        unique = list(dict.fromkeys(names or SUITE))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            statuses = list(pool.map(lambda name: run(godot, [name]), unique))
+        print(f"Passed {len(statuses) - sum(statuses)}/{len(statuses)} independent checks")
+        return int(any(statuses))
     (BASE / ".tests").mkdir(exist_ok=True)
     failed = []
     for name in names or SUITE:
@@ -187,8 +200,9 @@ def run(godot: Path, names):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("godot", type=Path)
+    parser.add_argument("--workers", type=int, choices=range(1,9), default=1, help="Independent headless game processes")
     parser.add_argument("tests", nargs="*", metavar="TEST")
     opt = parser.parse_args()
     if not opt.godot.is_file() or any(name not in SUITE for name in opt.tests):
         parser.error("Supply a Godot executable and optional test names from " + ", ".join(SUITE))
-    sys.exit(run(opt.godot.resolve(), opt.tests))
+    sys.exit(run(opt.godot.resolve(), opt.tests, opt.workers))

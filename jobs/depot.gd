@@ -152,26 +152,26 @@ func recover(pn: int):
 		return
 	super.recover(pn)
 
-func drive_delivery(j: int):
+func drive_delivery(j: int,dt: float):
 	var b := goods[j]
 	if state[j]==HOOK:
 		amount[j] = 0.3
 	elif state[j]==CARGO:
 		amount[j] = 0.6
-	elif state[j]==LOOSE and b.linear_velocity.length()<1.4 and b.position.y>0:
+	elif state[j]==LOOSE:
 		var arrival := mill(ticket(stage))
 		var off := b.position-arrival
-		if b.position.y<1.96 and absf(off.x)<3.86 and absf(off.z)<4.47 and not hand.has(j):
+		if resting(j,dt,b.position.y<1.96 and absf(off.x)<3.86 and absf(off.z)<4.47):
 			var target := arrival+at(signf(arrival.x)*(5.68+1.28*(stage%3)),(j%2-0.5)*3.11,0.464)
 			target.y += 0.898*(stage/3)
 			amount[j] = 1
 			pin(j,FIXED,Transform3D(Basis(Vector3.UP,PI/2),target))
 			latch()
 
-func step(_dt: float):
+func step(dt: float):
 	if stage<PAIRS:
-		drive_delivery(2*stage)
-		drive_delivery(2*stage+1)
+		drive_delivery(2*stage,dt)
+		drive_delivery(2*stage+1,dt)
 		# Stage the next pair while the other operator is on the road.
 		if stage+1<PAIRS and amount[2*stage]>=0.5 and amount[2*stage+1]>=0.5:
 			for i in range(stage*2+2,stage*2+4):

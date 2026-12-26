@@ -115,11 +115,9 @@ func link_crew():
 	for r in rigs:
 		if not r.available:
 			continue
-		for k in 2:
-			if r.mounted(k):
-				pilot_id[k] = r.machine_id
-			if r.pusher==k:
-				pushing[k] = r.machine_id
+		if r.pilot>=0 and r.pilot<2: pilot_id[r.pilot] = r.machine_id
+		if r.rider>=0 and r.rider<2: pilot_id[r.rider] = r.machine_id
+		if r.pusher>=0 and r.pusher<2: pushing[r.pusher] = r.machine_id
 
 func reseat():
 	var previous := pilot_id
@@ -232,6 +230,35 @@ func try_push(pn: int) -> bool:
 			return true
 	return false
 
+# A single inaccessible objective may be returned to its source. Do not
+# take anything out of another pair of hands or undo a completed delivery.
+func recall_lost(pn: int) -> bool:
+	if game.finished or code in ["village","yard","machines"] or hand[pn]>=0 or game.seat[pn] or cooldown[pn]>0.: return false
+	var pos := here(pn)
+	var index := -1
+	var best := 4.6
+	for j in goods.size():
+		if state[j]!=LOOSE or hand.has(j) or owner_id[j]>=0 or not can_carry(pn,j): continue
+		var b := goods[j]
+		var gap := distance(pos,b.position)
+		if gap>=best or b.linear_velocity.length_squared()>4.: continue
+		# Do not reset accessible items when running past them. A tall stack
+		# or an item behind a solid barrier may be out of hand reach.
+		if b.position.y-pos.y>=-.46 and b.position.y-pos.y<=2.5 and clear_path(pos,b.position): continue
+		var attached := false
+		for r in rigs:
+			if r.snare==j:
+				attached = true
+				break
+		if attached: continue
+		best = gap
+		index = j
+	if index<0: return false
+	return_item(index)
+	cooldown[pn] = .36
+	latch(pn)
+	return true
+
 func recover(pn: int):
 	var i: int = hand[pn] if hand[pn]>=0 else nearest(pn)
 	if i<0:
@@ -280,6 +307,7 @@ func consume(pn: int,key: String) -> bool:
 		stop_push(pn)
 		return true
 	if key=="recover":
+		if game.sprinting[pn] and recall_lost(pn): return true
 		recover(pn)
 		return true
 	if key=="grab" and game.sprinting[pn] and hand[pn]<0 and code in ["tow","window","salvage","garden","restore","repair","recycle","lights","civil","brigade"]:
@@ -354,30 +382,23 @@ func refresh():
 
 # Use the same location/orientation checks for a push, fall, throw or
 # direct release. -1 means no player is dropping it, so don't auto-load.
-var rest_time := {}
-
 func settle_items(dt: float):
-	if code not in ["assemble","camp","ranch","garden","park","boat","restore","repair"]:
+	if not state.has(LOOSE) or code not in ["assemble","camp","ranch","garden","park","boat","restore","repair"]:
 		return
 	for j in goods.size():
-		var b := goods[j]
-		if state[j]!=LOOSE or hand.has(j) or b.position.y<0 or b.position.y>2.75 or b.linear_velocity.length()>0.48 or b.angular_velocity.length()>0.86:
-			rest_time.erase(j)
-			continue
-		rest_time[j] = rest_time.get(j,0.0)+dt
-		if rest_time[j]>=0.32:
-			rest_time.erase(j)
+		if state[j]==LOOSE and resting(j,dt,goods[j].position.y<=2.75,.32):
 			drop(-1,j)
 
 func payloads():
 	# Accumulate once per scene, including offset from the centreline.
 	for r in rigs:
-		r.dynamics.clear_payload()
-	for j in goods.size():
-		var k := owner_id[j]
-		if k>=0 and k<rigs.size() and state[j] in [CARGO,HOOK]:
-			var r := rigs[k]
-			r.dynamics.add_mass(r,goods[j].mass,goods[j].position)
+		if r.dynamics.load_kg>0.: r.dynamics.clear_payload()
+	if state.has(CARGO) or state.has(HOOK):
+		for j in goods.size():
+			var k := owner_id[j]
+			if k>=0 and k<rigs.size() and state[j] in [CARGO,HOOK]:
+				var r := rigs[k]
+				r.dynamics.add_mass(r,goods[j].mass,goods[j].position)
 	for r in rigs:
 		if r.dynamics.supported() and r.dynamics.valid(r,r.dynamics.owner_id):
 			var carrier := rigs[r.dynamics.owner_id]

@@ -552,7 +552,17 @@ func request(key: String) -> void:
 func intent(key: String) -> String:
 	if key not in ["grab","offhand","ride"]: return key
 	var unit = current(1)
-	if key!="ride" and (not unit.moving_job() or unit.on_road(1)): return key
+	if key in ["grab","ride"] and (not unit.moving_job() or unit.on_road(1)):
+		# A duplicate grab from a guest must not immediately drop a parcel.
+		# Bind only that worker's observed grips. A partner doing unrelated
+		# work in the same tick should never cancel a valid action.
+		var site_hand: int = unit.site.hand[1] if unit.site else -1
+		var street_hand: int = unit.parked_town.hand[1] if unit.parked_town else -1
+		var elevated: int = int(unit.site.high[1]) if unit.site is Field and site_hand>=0 else 0
+		if unit.parked_town and street_hand>=0: elevated = int(unit.parked_town.high[1])
+		if unit.job==Job.WASH: elevated = int(unit.foam_mode[1])
+		return "intent/%s/%d/%d/%d/%d/%d/%d/%d/%d/%d"%[key,unit.job,unit.round_id,int(unit.on_road(1)),int(unit.seat[1]),site_hand,street_hand,unit.held[1],unit.carried[1],elevated]
+	if key=="offhand" and (not unit.moving_job() or unit.on_road(1)): return key
 	return "intent/%s/%d/%d/%d/%d/%d/%d/%d"%[key,unit.job,unit.round_id,int(unit.on_road(1)),int(unit.seat[1]),unit.grabbing[1],unit.spare_grip[1],int(unit.raised[1])]
 
 func vote(i: int, choice: int) -> void:

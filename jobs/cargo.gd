@@ -13,6 +13,7 @@ const GOODS_SIZE := 6
 var rigs: Array[Rig] = []
 var vehicle_parts := {}
 var settling := {}
+var landing := {}
 var goods: Array[RigidBody3D] = []
 var dims: Array[Vector3] = []
 var start_pose: Array[Transform3D] = []
@@ -32,7 +33,6 @@ var last_latch := 0
 var last_actor := 0
 var pause_bodies := false
 var last_drop := [-1,-1]
-var free_lag := []
 var bump := [0.0,0.0]
 
 func actor(pn: int) -> CharacterBody3D:
@@ -68,7 +68,6 @@ func item(where: Vector3,sz: Vector3,kg: float,color: String,label:="",mode:=LOO
 	amount.append(0.0)
 	owner_id.append(-1)
 	slot.append(-1)
-	free_lag.append(0.0)
 	body.freeze = true
 	body.mass = kg
 	body.position = where+Vector3.UP*(sz.y*0.5+0.033)
@@ -114,6 +113,26 @@ func compact_load(j: int,fraction: float):
 	skin[j].scale.y = 0.41 if crushed else 1.0
 	skin[j].position.y = -dims[j].y*0.295 if crushed else 0.0
 
+# Begin the clock after a continuous rest. A throw slows below .5 m/s
+# near its apex for ~.10 s. Limit displacement too, including on stacks.
+func resting(j: int,dt: float,eligible:=true,duration:=.22) -> bool:
+	if state[j]!=LOOSE or not eligible or hand.has(j):
+		if not landing.is_empty(): landing.erase(j)
+		return false
+	var b := goods[j]
+	if b.position.y<0. or b.linear_velocity.length_squared()>.27 or b.angular_velocity.length_squared()>1.21:
+		landing.erase(j)
+		return false
+	var anchor: Vector4 = landing.get(j,Vector4(0,0,0,0))
+	if anchor.w<=0. or Vector3(anchor.x,anchor.y,anchor.z).distance_squared_to(b.position)>.0064:
+		anchor = Vector4(b.position.x,b.position.y,b.position.z,0.)
+	anchor.w += dt
+	if anchor.w>=duration:
+		landing.erase(j)
+		return true
+	landing[j] = anchor
+	return false
+
 func physical(j: int):
 	var b := goods[j]
 	var loose := state[j]==LOOSE
@@ -125,6 +144,7 @@ func physical(j: int):
 	lines[j].visible = state[j]==CARGO
 
 func pin(j: int,mode: int,t: Transform3D):
+	landing.erase(j)
 	settling.erase(j)
 	for pn in 2:
 		if hand[pn]==j:
@@ -149,7 +169,6 @@ func loose(j: int,vel:=Vector3.ZERO):
 	var t := goods[j].transform
 	pin(j,LOOSE,t)
 	goods[j].linear_velocity = vel
-	free_lag[j] = 0.21
 
 func store(j: int):
 	pin(j,STOWED,start_pose[j])
@@ -196,6 +215,7 @@ func nearest(pn: int) -> int:
 	return found
 
 func take(pn: int,j: int):
+	landing.erase(j)
 	var b := goods[j]
 	if state[j]==CARGO:
 		var r := rigs[owner_id[j]]
@@ -470,6 +490,7 @@ func toggle_flag(_spot: Vector3,_pn: int):
 	pass
 
 func follow_cargo():
+	if not state.has(CARGO) and not state.has(HOOK): return
 	for j in goods.size():
 		if state[j]==CARGO or state[j]==HOOK:
 			var index := owner_id[j]
@@ -488,19 +509,20 @@ func follow_cargo():
 					goods[j].position = pos
 
 func cargo_tick(dt: float):
-	for j in settling.keys():
-		settling[j][1] += dt/0.46
-		if settling[j][1]>=1 or state[j]!=CARGO:
-			settling.erase(j)
-	for i in goods.size():
-		free_lag[i] = maxf(0.0,free_lag[i]-dt)
-		if state[i]==LOOSE:
-			var b := goods[i]
-			if b.position.y< -4 or not game.bounds.grow(1.3).has_point(flat(b.position)):
-				return_item(i)
-				continue
-			if not hand.has(i) and b.linear_velocity.length()>16.0:
-				b.linear_velocity = b.linear_velocity.limit_length(16)
+	if not settling.is_empty():
+		for j in settling.keys():
+			settling[j][1] += dt/0.46
+			if settling[j][1]>=1 or state[j]!=CARGO:
+				settling.erase(j)
+	if state.has(LOOSE):
+		for i in goods.size():
+			if state[i]==LOOSE:
+				var b := goods[i]
+				if b.position.y< -4 or not game.bounds.grow(1.3).has_point(flat(b.position)):
+					return_item(i)
+					continue
+				if not hand.has(i) and b.linear_velocity.length_squared()>256.:
+					b.linear_velocity = b.linear_velocity.limit_length(16)
 	for pn in 2:
 		carry(pn,dt)
 	follow_cargo()

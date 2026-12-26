@@ -103,8 +103,12 @@ func run():
 	check(s.amount[0]>=.94,"compact")
 	stand(0,at(0,0),false)
 	s.pin(0,s.LOOSE,Transform3D(Basis.IDENTITY,s.depot(0,s.band(0))+Vector3.UP*.85))
-	await advance(15)
-	check(s.state[0]==s.FIXED,"sorted")
+	await advance(6)
+	check(s.state[0]==s.LOOSE and s.sorted==0,"no sorting in mid-air")
+	for i in 100:
+		if s.state[0]==s.FIXED: break
+		await advance(1)
+	check(s.state[0]==s.FIXED and s.sorted==1,"sorted once after landing")
 	await start_lot(44)
 	for j in [1,0]:
 		s.pin(j,s.LOOSE,Transform3D(Basis.IDENTITY,s.mill(0)+Vector3.UP*.84))

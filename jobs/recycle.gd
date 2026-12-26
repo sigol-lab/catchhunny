@@ -209,7 +209,7 @@ func step(dt: float):
 		if by_hand(pn):
 			hand_sort(pn,dt)
 	for j in BUNDLES:
-		if amount[j]>0.94 and state[j]==LOOSE and not hand.has(j) and goods[j].linear_velocity.length()<3.21:
+		if state[j]==LOOSE and resting(j,dt,amount[j]>.94):
 			receive(j)
 	recount()
 	progress(swept_total+baled+sorted,BITS+2*BUNDLES)

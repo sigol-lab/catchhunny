@@ -20,7 +20,6 @@ var floor_index := -1
 var panes := []
 var waiting := []
 var glow := []
-var held_time := PackedFloat32Array()
 
 func center(id: int) -> Vector3:
 	return at(0,42-id*14)
@@ -145,7 +144,6 @@ func setup():
 				box(mark,at(0,-0.185),Vector3(0.094,0.86,0.05),GOLD).rotation.z = 0.827*signum
 			glow.append(mark)
 			cues.append(sign_at(n,Vector3.UP*1.16,"",INK,0.005))
-		held_time.append(0.0)
 	set_stage(0)
 	pair_start(operator_stand+at(0,1.71),2.21)
 	progress(0,SECTIONS*ALL)
@@ -170,7 +168,6 @@ func set_stage(next: int):
 		var initial := Transform3D(Basis(Vector3.UP,angle),origin)
 		start_pose[i] = initial
 		pin(i,RACK if i==WALLS else RESTING,initial)
-		held_time[i] = 0.0
 
 func can_carry(_pn: int,j: int) -> bool:
 	return state[j] in [RACK,LOOSE,CARGO]
@@ -255,13 +252,8 @@ func step(dt: float):
 			if distance(contact,goods[i].position)<1.06:
 				fall(i,-goods[i].basis.z)
 	for i in ALL:
-		if state[i]==LOOSE and not hand.has(i):
-			if distance(goods[i].position,pile(stage,kind_for(stage,i)))<2.16 and goods[i].linear_velocity.length()<1.24:
-				held_time[i] += dt
-				if held_time[i]>0.4:
-					send_piece(i)
-			else:
-				held_time[i] = 0
+		if state[i]==LOOSE and resting(i,dt,distance(goods[i].position,pile(stage,kind_for(stage,i)))<2.16,.4):
+			send_piece(i)
 	if posted==ALL and stage+1<SECTIONS:
 		set_stage(stage+1)
 

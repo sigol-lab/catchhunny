@@ -396,7 +396,9 @@ func cycle_tool(dt: float,ctrl: Vector2):
 					height = clampf(height-site.game.motion[rider].y*dt*1.52,-0.21,ceiling)
 			else:
 				reach = clampf(reach-ctrl.y*dt*1.81,2.25,5.39)
-				height = move_toward(height,0.43 if lift else 2.03,dt*3.8)
+				# Clear the demolition crew's marking path between swings.
+				var stowed := 2.65 if site.code=="demo" else 2.03
+				height = move_toward(height,.43 if lift else stowed,dt*3.8)
 				tilt = move_toward(tilt,0.83 if snare>=0 else (0.58 if lift else 0.0),dt*2.45)
 		TOW:
 			if pilot>=0 and site.game.acting[pilot]:

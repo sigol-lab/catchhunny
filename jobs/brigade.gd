@@ -353,7 +353,7 @@ func step(dt: float):
 					break
 			if ready:
 				return_item(lot)
-		elif state[lot]==LOOSE and not hand.has(lot) and goods[lot].linear_velocity.length()<2.18:
+		elif state[lot]==LOOSE and resting(lot,dt,distance(goods[lot].position,safe_at(lot))<=1.796):
 			collect(lot)
 	recount()
 	progress(finished_count+active_count+supplies,COUNT+2*LOTS)
