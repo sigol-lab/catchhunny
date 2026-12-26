@@ -966,31 +966,31 @@
       "key": "toast_stall",
       "label": "토스트 노점",
       "group": "merchants",
-      "vertices": 2598,
-      "triangles": 4704,
-      "mid": 4704,
+      "vertices": 2942,
+      "triangles": 5044,
+      "mid": 4692,
       "far": 968,
       "extent": [
         3.001,
-        2.6463,
+        2.6296,
         2.1555
       ],
-      "shape": "0771394af7bf2ae84c3112f468d6102ba527184d504f64510ec9ef8ef4a1ffa8"
+      "shape": "e0b6e1b376d9ccdcd29d41528fc936121ce7fde8482ddf3145c170fa8e0821e6"
     },
     {
       "key": "petal_cart",
       "label": "장미꽃 수레",
       "group": "merchants",
-      "vertices": 5879,
-      "triangles": 7900,
-      "mid": 7900,
-      "far": 2948,
+      "vertices": 5687,
+      "triangles": 7732,
+      "mid": 7732,
+      "far": 2976,
       "extent": [
         2.549,
         2.6073,
         1.4562
       ],
-      "shape": "223aeff832b5805deda491d8b0664afe847383a3e7d14466c88869dcc828cf65"
+      "shape": "751e91511af2ef880d327096309a500e5c18e462e88d6fa328aeff0646416d61"
     },
     {
       "key": "cafe_bar",
@@ -1011,31 +1011,31 @@
       "key": "milk_ice",
       "label": "아이스크림 가게",
       "group": "merchants",
-      "vertices": 2277,
-      "triangles": 3922,
-      "mid": 3922,
+      "vertices": 2621,
+      "triangles": 4262,
+      "mid": 3910,
       "far": 1262,
       "extent": [
         2.636,
         3.628,
         2.1965
       ],
-      "shape": "6e0ad5c0e4bf5b718a3333e9d2808f68a2762b2afcd3ca85e7f7f440120faa85"
+      "shape": "76bc995920aa2b931e3f3b1e1926919af9d3e58e285bf54c51d5f401f20ef5be"
     },
     {
       "key": "arcade",
       "label": "별밤 오락실",
       "group": "merchants",
-      "vertices": 2742,
-      "triangles": 4872,
-      "mid": 4872,
+      "vertices": 3086,
+      "triangles": 5212,
+      "mid": 4860,
       "far": 1232,
       "extent": [
         2.991,
-        2.7645,
+        2.7506,
         2.1326
       ],
-      "shape": "d4ed4ea7467c161ac2de0622c64ecb5f5f0967163e8be54b4f8066425145d110"
+      "shape": "5caadcd7afa52f3461d4c7e411fd610afe92acb4b2deeafa312511b392f59bd7"
     },
     {
       "key": "bread_bin",
@@ -1581,16 +1581,16 @@
       "key": "dispatch_roof",
       "label": "곡선 천막 출동 지붕",
       "group": "workshop",
-      "vertices": 3948,
-      "triangles": 5786,
-      "mid": 5786,
+      "vertices": 4236,
+      "triangles": 6274,
+      "mid": 6274,
       "far": 1498,
       "extent": [
         12.145,
         4.5302,
-        4.9777
+        4.987
       ],
-      "shape": "f0b09ccc8ce5931c4f5dacc0a23753279cbd0c959d2a40ba06f16a17e7f8473e"
+      "shape": "ac7dfb0110103b9a0690d09c1b241d84b5859ddac00bad5f51bccf83e0efc275"
     },
     {
       "key": "dealer",
@@ -1605,7 +1605,7 @@
         3.1362,
         2.2094
       ],
-      "shape": "7939b5d15e17803d416af7d55a05b1a42f6bbb9015094461648347ce02433a5f"
+      "shape": "47288fd991e05960353c463a4e02df313cb7d0d26cbb165d2c0259b995521a08"
     },
     {
       "key": "keys",
@@ -1866,16 +1866,16 @@
       "key": "tent",
       "label": "별빛 능선 텐트",
       "group": "shore",
-      "vertices": 965,
-      "triangles": 1183,
-      "mid": 1127,
+      "vertices": 933,
+      "triangles": 1155,
+      "mid": 1099,
       "far": 443,
       "extent": [
         3.434,
         2.4218,
         3.518
       ],
-      "shape": "67d5a25a33b7d99c390121b8e3c8b089b4ed2fc78153d02bcc998113f5696baf"
+      "shape": "406f1cc38850eb529df16e13425381477e0da3e274abb673107d221248640025"
     },
     {
       "key": "woven_hammock",

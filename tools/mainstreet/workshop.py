@@ -302,29 +302,37 @@ def models():
 
     m = Model('dispatch_roof','곡선 천막 출동 지붕','workshop')
     for s in (-1,1):
-        m.cyl((s*5.2,2.243,0),.117,4.493,'78563d',WOOD,n=16)
+        m.cyl((s*5.2,2.148,0),.117,4.303,'78563d',WOOD,n=16)
         for y in (.244,2.711,4.11):
             m.cyl((s*5.2,y,0),.154,.167,BRONZE,BRASS,n=14,rim=.012,lod=1)
         m.rail((s*5.2,2.792,0),(s*4.248,4.176,0),.181,.171,OAK)
-        m.rail((s*5.2,2.971,0),(s*5.2,4.,2.251),.146,.133,TIMBER)
+        m.rail((s*5.2,2.971,0),(s*5.2,3.649,2.561),.146,.133,TIMBER)
     m.box((0,4.153,0),(11.887,.213,.32),WALNUT,.039,WOOD)
-    m.box((0,3.743,2.606),(12.145,.192,.191),TIMBER,.045,WOOD)
+    m.box((0,3.618,2.556),(12.145,.184,.205),TIMBER,.045,WOOD)
+    # Glued ribs under the fabric follow the fold at each knot.
+    def curve0(k):
+        return (4.512-.782*(k/5)**1.77,-1.874+.91*k)
+    for col in (-5.2,-2.397,0,2.397,5.2):
+        m.tube([(col,curve0(k)[0]-.068,curve0(k)[1]-.007) for k in range(6)],
+               .061,TIMBER,WOOD,n=8,lod=1)
+    for s in (-1,1):
+        # The board projects past the valance. Mount it to the front beam.
+        m.box((s*2.397,3.58,2.715),(.15,.162,.282),IRON,.014,STEEL,lod=1)
     for i in range(19):
         x=(i-9)*.631
         c=CREAM if i%2 else RUST
         # Folded canvas from the rear seam to the valance.
-        def curve0(k):
-            return (4.512-.782*(k/5)**1.77,-1.874+.91*k)
+        left,right = (i-9.5)*.631,(i-8.5)*.631
         for j in range(5):
             h,z=curve0(j)
             yy,zz=curve0(j+1)
-            m.sheet([(x-.316,h,z),(x+.316,h,z),(x+.316,yy,zz),(x-.316,yy,zz)],c,FABRIC)
+            m.sheet([(left,h,z),(left,yy,zz),(right,yy,zz),(right,h,z)],c,FABRIC)
         m.box((x,3.518,2.721),(.637,.432,.097),c,.025,FABRIC)
         m.egg((x,3.314,2.721),(.317,.117,.048),c,FABRIC,n=10,rings=5,lod=1)
-        m.tube([(x-.315,*curve0(k)) for k in range(6)],.017,'efc689',FABRIC,n=6,lod=1)
+        m.tube([(left,*curve0(k)) for k in range(6)],.017,'efc689',FABRIC,n=6,lod=1)
         if i%2==0:
-            m.cyl((x,3.741,2.332),.052,.261,WALNUT,WOOD,n=10,lod=1)
-            m.bead((x,3.546,2.332),.095,'ffdc90',LAMP,1)
+            m.cyl((x,3.704,2.332),.052,.19,WALNUT,WOOD,n=10,lod=1)
+            m.bead((x,3.538,2.332),.095,'ffdc90',LAMP,1)
     m.box((0,3.727,2.935),(5.689,1.214,.211),WALNUT,.067,WOOD)
     m.box((0,3.727,3.041),(5.456,1.013,.062),TEAL,.028)
     for s in (-1,1):
@@ -351,7 +359,7 @@ def models():
         c=HONEY if k%2==0 else IVORY
         m.box((x,2.962,0),(.338,.134,2.059),c,.022,FABRIC,rx(.107))
         m.egg((x,2.773,1.016),(.167,.161,.058),c,FABRIC,n=10,lod=1)
-    m.box((0,2.671,1.097),(2.337,.465,.106),CREAM,.038,WOOD)
+    m.box((0,2.671,1.097),(2.337,.358,.106),CREAM,.032,WOOD)
     for s in (-1,1):
         m.cyl((s*1.02,2.661,1.157),.074,.048,BRONZE,BRASS,rx(pi/2),n=8,lod=1)
     m.box((0,.436,.868),(.873,.264,.058),NAVY,.019,STEEL,lod=1)

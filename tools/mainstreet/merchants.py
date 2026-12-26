@@ -1,8 +1,9 @@
 """Market booths and tabletop models use a local worktop at y = 1.04."""
+from math import tan
 from mesh import *
 from trees import leaf
 from garden import pot, stalk
-from houses import shade
+from houses import shade, shade_plane
 
 def panels(m,w,d,h,c):
     m.box((0,h*.5-.035,0),(w-.082,h-.07,d-.084),c,.038,WOOD)
@@ -16,16 +17,25 @@ def panels(m,w,d,h,c):
 
 def counter(m,w,d,h,c):
     panels(m,w-.164,d-.18,1.04,c)
+    # Shorten the front posts and pitch the plywood backing to stay
+    # underneath the striped fabric, including at the lower front edge.
+    ridge,slope,hem = shade_plane(h-.346,d)
     for s in (-1,1):
         for sign in (-1,1):
-            m.box(((w*.5-.177)*s,h*.621,(d*.5-.239)*sign),(.083,h*.711,.086),TIMBER,.017,WOOD)
-            m.rail(((w*.5-.181)*s,h-.75,(d*.5-.239)*sign),((w*.5-.56)*s,h-.32,(d*.5-.239)*sign),.071,.091,TIMBER,lod=1)
-    m.box((0,h-.292,0),(w-.154,.123,d-.184),WALNUT,.024,WOOD)
+            x = (w*.5-.177)*s
+            z = (d*.5-.239)*sign
+            top = ridge-z*tan(slope)-.117
+            m.box((x,(top+.931)*.5,z),(.083,top-.931,.086),TIMBER,.017,WOOD)
+            m.rail((x,top-.325,z),(x-s*.341,top-.01,z),.071,.091,TIMBER,lod=1)
+    m.box((0,ridge-.094,0),(w-.154,.107,(d-.184)/cos(slope)),WALNUT,.024,WOOD,rx(slope))
     with m.at((0,0,-d/2)):
-        shade(m,w,h-.346,c,True,d)
+        shade(m,w,h-.346,c,True,d,wall_braces=False)
+    # Pendant lamps sit below the valance and touch the supporting beam.
+    m.box((0,hem-.162,d*.5-.153),(w-.213,.086,.072),OAK,.012,WOOD,lod=1)
     for j in range(8):
         x = (j-3.5)*(w-.283)/8
-        m.bead((x,h-.442,d*.5-.085),.061,'ffe7a2',LAMP,1)
+        m.cyl((x,hem-.214,d*.5-.153),.039,.065,BRONZE,BRASS,lod=2)
+        m.bead((x,hem-.274,d*.5-.153),.061,'ffe7a2',LAMP,1)
 
 def bread(m,p,angle=0):
     with m.at(p,angle):
@@ -38,8 +48,10 @@ def wagonwheel(m,p,r):
         m.ring(O,r*.894,r*.103,IRON,RUBBER,n=22)
         m.ring(O,r*.794,r*.061,OAK,WOOD,n=22,lod=1)
         m.cyl(O,r*.181,r*.48,BRONZE,BRASS,n=12)
-        for j in range(8):
-            m.rod(O,circle(j*pi/4)*r*.796,.023,OAK,WOOD,lod=1)
+        # Each opposite pair runs through the hub with no interior caps.
+        for j in range(4):
+            end = circle(j*pi/4)*r*.796
+            m.rod(-end,end,.023,OAK,WOOD,lod=1)
 
 def kiosk_models():
     m = Model('toast_stall','토스트 노점','merchants')
@@ -54,12 +66,19 @@ def kiosk_models():
     m = Model('petal_cart','장미꽃 수레','merchants')
     with m.at((0,.418,0)):
         panels(m,2.08,1.287,.623,'d98778')
+    m.rod((-1.141,.442,0),(1.141,.442,0),.052,IRON,STEEL)
+    center,slope,hem = shade_plane(2.337,1.396)
+    back = center+(.506-.009)*tan(slope)-.071
+    front = center-(.628+.009)*tan(slope)-.071
     for s in (-1,1):
         wagonwheel(m,(s*1.167,.442,0),.448)
-        m.rod((s*.906,.937,-.506),(s*.906,2.523,-.506),.055,BRONZE,BRASS)
-        m.rod((s*.882,2.32,-.493),(s*.882,2.32,.597),.057,OAK,WOOD)
+        x = s*.906
+        m.rod((x,.937,-.506),(x,back+.038,-.506),.055,BRONZE,BRASS)
+        m.rod((x,back,-.506),(x,front,.628),.052,OAK,WOOD)
+        m.rod((x,back-.473,-.506),(x,front,.576),.033,BRONZE,BRASS,lod=1)
+    m.rod((-.97,front,.628),(.97,front,.628),.041,BRONZE,BRASS,lod=1)
     with m.at((0,0,-.707)):
-        shade(m,2.414,2.337,PINK,True,1.396)
+        shade(m,2.414,2.337,PINK,True,1.396,wall_braces=False)
     for i in (-1,0,1):
         with m.at((i*.579,1.049,.0)):
             pot(m,.261,.282,IVORY)

@@ -56,6 +56,42 @@ def stream(doc, data, idx, kind, name):
     return vals, buf
 
 
+def verify_canopy(key, points, uv, indices):
+    """Check the support frame against the exported awning, including its pitch."""
+    if key not in ('toast_stall','petal_cart','milk_ice','arcade','dispatch_roof','dealer'):
+        return
+    # UV0.x is the surface enum in mainstreet/mesh.py. Cast vertically
+    # through the actual cloth triangles. Skip hems with no XZ area.
+    cloth = []
+    for j in range(0,len(indices),3):
+        if uv[2*indices[j]] != 12:
+            continue
+        a,b,c = (points[i] for i in indices[j:j+3])
+        u,v = b[0]-a[0],b[2]-a[2]
+        s,t = c[0]-a[0],c[2]-a[2]
+        det = u*t-v*s
+        if abs(det)>1e-6:
+            low,high = min(a[0],b[0],c[0]),max(a[0],b[0],c[0])
+            cloth.append((low-1e-6,high+1e-6,a,b[1]-a[1],c[1]-a[1],t/det,-s/det,-v/det,u/det))
+    tested = 0
+    for (x,y,z),surface in dict.fromkeys(zip(points,uv[::2])):
+        if surface not in (1,2,7,8) or y<1.75:
+            continue
+        if key=='milk_ice' and abs(x)<.3 and abs(z)<.3 and y>2.5:
+            continue  # the ice cream sign is mounted above the roof
+        top = -math.inf
+        for low,high,(ax,ay,az),dy,ey,ux,uz,vx,vz in cloth:
+            if x<low or x>high:
+                continue
+            u,v = (x-ax)*ux+(z-az)*uz,(x-ax)*vx+(z-az)*vz
+            if min(u,v,1-u-v)>=-1e-6:
+                top = max(top,ay+u*dy+v*ey)
+        if math.isfinite(top):
+            tested += 1
+            ensure(y<=top+.002,key,f'frame above canopy by {y-top:.3f} m at ({x:.3f}, {z:.3f})')
+    ensure(tested>0,key,'missing canopy or supports')
+
+
 def verify_mesh(doc,data,mesh,row):
     key = row['key']
     extra = mesh['extras']
@@ -80,9 +116,17 @@ def verify_mesh(doc,data,mesh,row):
     for axis in range(3):
         coords = pos[axis::3]
         ensure(abs((max(coords)-min(coords))-row['extent'][axis])<.0002,key,'extent')
+    verify_canopy(key,points,uv,ids)
     bad = []
+    faces = set()
     for j in range(0,len(ids),3):
         a,b,c = points[ids[j]],points[ids[j+1]],points[ids[j+2]]
+        # Splits along seams may use distinct indices for identical
+        # positions. Also catch reverse winding on hidden interior caps.
+        triangle = tuple(sorted((a,b,c)))
+        if triangle in faces:
+            raise ValueError(f'{key}: coincident triangle {j//3}')
+        faces.add(triangle)
         u,v,w = b[0]-a[0],b[1]-a[1],b[2]-a[2]
         x,y,z = c[0]-a[0],c[1]-a[1],c[2]-a[2]
         i0,i1,i2 = v*z-w*y,w*x-u*z,u*y-v*x

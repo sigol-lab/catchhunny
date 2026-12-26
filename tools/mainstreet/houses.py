@@ -89,18 +89,22 @@ def door(m,accent,key):
         for j in (-1,1):
             m.rod((x+.09*j,y-.131,.322),(x+.09*j,y+.157,.322),.011,IRON,STEEL,5,2)
 
-def shade(m,w,y,accent,striped=True,proj=.75):
+def shade_plane(y,proj):
     sag = min(.29,proj*.312)
-    slope = atan2(sag,proj)
-    hem = y+.084-sag*.5
+    return y+.084,atan2(sag,proj),y+.084-sag*.5
+
+def shade(m,w,y,accent,striped=True,proj=.75,wall_braces=True):
+    center,slope,hem = shade_plane(y,proj)
     slices = int(w/.29)//2*2+1
     dx = w/slices
     for i in range(slices):
         c = IVORY if i%2 and striped else accent
         x = (i-(slices-1)/2)*dx
-        m.box((x,y+.084,proj*.5),(dx+.001,.072,proj/cos(slope)+.032),c,.009,FABRIC,rx(slope))
+        m.box((x,center,proj*.5),(dx+.001,.072,proj/cos(slope)+.032),c,.009,FABRIC,rx(slope))
         m.box((x,hem-.071,proj),(dx,.174,.075),c,.023,FABRIC,lod=1)
         m.egg((x,hem-.145,proj),(dx*.5,.081,.039),c,FABRIC,n=8,rings=4,lod=1)
+    if not wall_braces:
+        return
     for sign in (-1,1):
         x = sign*(w/2-.1)
         m.rod((x,y-.331,.035),(x,hem-.018,proj*.87),.033,BRONZE,BRASS,lod=1)

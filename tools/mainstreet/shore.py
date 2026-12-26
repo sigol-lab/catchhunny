@@ -58,7 +58,9 @@ def models():
                 return (side*(1.664*f-.072*sin(pi*f)),2.399-2.283*f,z)
             m.sheet([sidepoint(a,b) for a,b in [(k,-1.591),(k,1.624),(k+1,1.624),(k+1,-1.591)]],
                     ['e99044','e48744','d47837'][k],FABRIC)
-            m.rod(sidepoint(k,-1.604),sidepoint(k,1.628),.017,'fabb63',FABRIC,lod=1)
+            # Both sides meet at the same ridge.
+            if k or side<0:
+                m.rod(sidepoint(k,-1.604),sidepoint(k,1.628),.017,'fabb63',FABRIC,lod=1)
         for z in (-1.627,1.639):
             m.tube([sidepoint(k,z) for k in range(4)],.042,'fff3c7',FABRIC,n=9)
         m.rod((1.651*side,.068,1.657),(1.651*side,.068,-1.671),.066,IRON,STEEL)
