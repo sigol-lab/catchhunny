@@ -426,7 +426,9 @@ func payloads():
 	for r in rigs:
 		if r.dynamics.supported() and r.dynamics.valid(r,r.dynamics.owner_id):
 			var carrier := rigs[r.dynamics.owner_id]
-			carrier.dynamics.add_mass(carrier,r.dynamics.mass(r),r.position)
+			var kg: float = r.dynamics.mass(r)
+			if carrier.kind==Rig.TOW and carrier.attached: kg *= Rig.Flatbed.share(carrier,r)
+			if kg>0.: carrier.dynamics.add_mass(carrier,kg,r.position)
 
 func tick_rigs(dt: float):
 	payloads()
@@ -444,7 +446,9 @@ func tick_rigs(dt: float):
 	# road bodies, never through a building or around an invisible corner.
 	if pulling:
 		for r in rigs:
-			if r.dynamics.tow_id>=0: Rig.Winch.solve(r,dt)
+			if r.dynamics.tow_id>=0:
+				Rig.Winch.solve(r,dt)
+				if r.dynamics.tow_id>=0 and Rig.Flatbed.catch_axles(r): active = true
 	# The carrier must finish steering and hydraulics before its load.
 	if active:
 		for r in rigs:
@@ -474,11 +478,12 @@ func animate(dt: float):
 	for r in rigs:
 		if r.available:
 			r.animate(dt)
-			cable = cable or r.dynamics.tow_id>=0
+			cable = cable or r.dynamics.tow_id>=0 or (r.kind==Rig.TOW and r.attached)
 	# Both ends must have consumed the current rendered pose first.
 	if cable:
 		for r in rigs:
 			if r.dynamics.tow_id>=0: r.draw_cable()
+			elif r.kind==Rig.TOW and r.attached: r.update_gear()
 	if game.guest_view: follow_cargo()
 	for k in 2:
 		poles[k].visible = flags[k].is_finite()
@@ -608,7 +613,18 @@ func unpack(f: PackedFloat32Array):
 				r.dynamics.restore_binding(r)
 		elif r.dynamics.tow_id>=0:
 			Rig.Winch.restore(r)
+	validate_trays()
 	link_crew()
 	restore_extra(f,k)
 	snap = false
 	refresh()
+
+func validate_trays():
+	for r in rigs:
+		if r.kind==Rig.TOW and r.attached:
+			var car = r.dynamics.load_body(r)
+			if not car or car.dynamics.mode!=car.dynamics.BED:
+				Rig.Flatbed.clear(r)
+			else:
+				r.update_gear()
+				r.contacts.sync_guard()

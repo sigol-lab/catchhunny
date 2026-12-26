@@ -124,11 +124,25 @@ func follow(game, dt: float) -> void:
 		tilt = maxf(tilt,0.235)
 		if game.field_job() or mount!=game.truck:
 			tilt = maxf(tilt,0.25 if game.on_road(me) else 0.32)
+			if mount!=game.truck and mount.kind==mount.TOW and mount.attached and not mount.operating:
+				# Look over the load without turning the driving axis sideways.
+				tilt = maxf(tilt,.48)
+				aim.y += 1.01
+				arm += 2.15
 			if mount!=game.truck and mount.operating:
 				arm += 2.42
 				tilt = maxf(tilt,0.91)
 				if mount.bucket:
 					aim = pose.origin.lerp(mount.bucket.global_position,0.5)+Vector3.UP*0.4
+				if mount.kind==mount.TOW and mount.site.code in ["yard","village"]:
+					# A side view keeps both axles and the break-over angle visible.
+					work_angle = 1.12
+					tilt = maxf(pitch,.38)
+					var trailer = mount.dynamics.load_body(mount) if mount.attached else mount.Winch.other(mount)
+					var rear: Vector3 = trailer.global_position if trailer else mount.bucket.global_position
+					var extent := pose.origin.distance_to(rear)
+					work_distance = maxf(0.,extent*.77-4.85)
+					aim = pose.origin.lerp(rear,.49)+Vector3.UP*1.04
 				if mount.tool:
 					var target: Vector3 = mount.tool.contact+game.global_position
 					if mount.tool.platform:

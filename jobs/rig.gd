@@ -6,6 +6,10 @@ const Space = preload("res://jobs/space.gd")
 ## roles, never peer IDs. All collisions and tool contacts run on the host.
 const SIZE := 14
 const Winch = preload("res://jobs/winch.gd")
+const Flatbed = preload("res://jobs/flatbed.gd")
+var tray_origin := Transform3D.IDENTITY
+var tray_deploy := 0.
+var tray_shell := Transform3D.IDENTITY
 const TowLine = preload("res://jobs/tow_line.gd")
 var cable: TowLine
 const Attachment = preload("res://jobs/attachment.gd")
@@ -64,7 +68,7 @@ func suspend(dt: float):
 		if sample:
 			var foot := transform*Vector3(rest.x,0,rest.z)
 			row[2] = clampf(site.game.floor_at(foot)-foot.y,-.16,.16)
-		var aim: float = row[2] if dynamics.mode==dynamics.ROAD else -.055
+		var aim: float = row[2] if dynamics.mode==dynamics.ROAD else 0. if dynamics.mode==dynamics.BED else -.055
 		if controls_cab.flat and axle==wheels[0][0]: aim -= .085
 		if reset:
 			row[3] = aim
@@ -236,6 +240,9 @@ func leave(pn: int):
 		rider = -1
 
 func recover() -> void:
+	if kind==TOW and attached:
+		Flatbed.recover(self)
+		return
 	if dynamics.tow_id>=0 or dynamics.tow_owner>=0:
 		Winch.release(self)
 		return
@@ -292,6 +299,9 @@ func steer_clear() -> bool:
 	return false
 
 func action(pn: int,key: String) -> bool:
+	if kind==TOW and attached and key in ["strap","punch","grab"]:
+		if pn==pilot: Flatbed.command(self,key)
+		return true
 	if dynamics.tow_id>=0:
 		if key=="punch":
 			Winch.release(self)
@@ -421,7 +431,7 @@ func cycle_tool(dt: float,ctrl: Vector2):
 				reach = maxf(0.12,reach-dt*1.42)
 			else:
 				reach = clampf(reach+ctrl.y*dt*2.0,0.12,11.5)
-			if dynamics.tow_id>=0: reach = maxf(reach,Winch.MIN_LEN)
+			if dynamics.tow_id>=0: reach = maxf(reach,maxf(Winch.MIN_LEN,dynamics.stop_length))
 			else: tilt = clampf(tilt+ctrl.x*dt*0.53,-0.53,0.53)
 
 func turn_rate() -> float:
@@ -447,7 +457,7 @@ func road_pose(next: Transform3D) -> Transform3D:
 	return site.game.road_pose(next,clampf(spec[1]*.342,.51,2.71))
 
 func can_boost() -> bool:
-	return not (dynamics.tow_id>=0 or dynamics.tow_owner>=0 or operating or blade_down or pinned or brake or kind in [TROLLEY,MOWER,SKATE] or (tool and tool.raised()))
+	return not ((kind==TOW and attached) or dynamics.tow_id>=0 or dynamics.tow_owner>=0 or operating or blade_down or pinned or brake or kind in [TROLLEY,MOWER,SKATE] or (tool and tool.raised()))
 
 func steer(dt: float,stick: Vector2):
 	var previous := speed
@@ -611,7 +621,8 @@ var idle_open := false
 func tick(dt: float):
 	if dynamics.mode!=dynamics.ROAD: return
 	dynamics.lockout = maxf(0.,dynamics.lockout-dt)
-	var moving := pilot>=0 or operating or absf(speed)>.01 or blade_down or busy>0 or not dynamics.kick.is_zero_approx() or (tool and tool.raised())
+	var tray := kind==TOW and attached
+	var moving := (tray and height>0.) or pilot>=0 or operating or absf(speed)>.01 or blade_down or busy>0 or not dynamics.kick.is_zero_approx() or (tool and tool.raised())
 	var last := transform
 	var geometry := Vector4(height,tilt,reach,yaw_arm)
 	var old_sway := sway
@@ -642,7 +653,12 @@ func tick(dt: float):
 	if not operating and tool and tool.raised():
 		controls = Vector2.ZERO
 	var old_height := height
-	if operating:
+	if tray:
+		tray_origin = last
+		tray_deploy = height
+		tray_shell = shell.transform
+		Flatbed.steer(self,dt)
+	elif operating:
 		if controls_cab.running():
 			cycle_tool(dt,controls)
 		steer(dt,Vector2.ZERO)
@@ -662,7 +678,7 @@ func tick(dt: float):
 	if kind==SKATE and absf(speed)>4.5 and int(absf(position.z)/6.0)!=int(absf(position.z+speed*basis.z.z*dt)/6.0):
 		bounce = 0.26
 	update_gear()
-	dynamics.blocked = moving and (operating or last!=transform) and contacts.hits_wall(self)
+	dynamics.blocked = moving and (operating or (tray and old_height!=height) or last!=transform) and contacts.hits_wall(self)
 	if dynamics.blocked:
 		height = geometry.x
 		tilt = geometry.y
@@ -714,13 +730,19 @@ func update_gear():
 				leg[0].position.x = (1.14 if operating else -0.05)*leg[1]
 				leg[0].position.y = 0.57 if operating else 0.89
 		TOW:
-			plate.rotation.x = 0.241 if operating else 0.
-			plate.position.y = 0.743 if operating else 0.86
-			tail.rotation.x = -0.085 if operating else -1.37
-			var anchor := Space.point(site,plate,Vector3(0,0.43,-1.78))
+			var ramp := height if attached else (1. if operating else 0.)
+			plate.rotation.x = .241*ramp
+			plate.position.y = lerpf(.86,.743,ramp)
+			tail.rotation.x = lerpf(-1.37,-.085,ramp)
+			var anchor := Space.point(site,plate,Vector3(0,.43,-1.78))
 			var target = Winch.other(self) if dynamics.tow_id>=0 else null
-			contacts.docked = bucket if target else null
-			if target:
+			var carried = dynamics.load_body(self) if attached else null
+			contacts.docked = bucket if target or attached else null
+			if carried:
+				tow_pos = Winch.eye(carried,basis.z.dot(carried.basis.z)<0.)
+			elif attached:
+				tow_pos = anchor
+			elif target:
 				tow_pos = Winch.eye(target,dynamics.tow_rear)
 			elif snare<0:
 				tow_pos = Space.point(site,self,p(sin(tilt)*reach,0.41 if operating else 1.0,2.05+cos(tilt)*reach if operating else -0.44))
@@ -848,9 +870,14 @@ func animate(dt: float):
 	if kind in [DIGGER,DOZER] and fleet_model and (absf(speed)>0.001 or absf(wheel_input)>0.001):
 		for i in 2:
 			fleet_model.move_belt(i,(speed+(2*i-1)*fleet_model.half_gauge*turn_rate())*dt)
+	var spin_speed := speed
+	if dynamics.mode==dynamics.BED:
+		var carrier = dynamics.support(self)
+		if carrier and carrier.kind==TOW:
+			spin_speed = -carrier.yaw_arm*signf(carrier.basis.z.dot(basis.z))
 	for w in wheels:
 		w[0].rotation.y = -wheel_input*0.45*(-1 if kind==FORK else 1) if w[3] else 0.0
-		w[1].rotate_x(-speed*dt/w[2])
+		w[1].rotate_x(-spin_speed*dt/w[2])
 	for index in glass.size():
 		glass[index].visible = (broken&(1<<index))==0
 	controls_cab.lamps(site.game,lights,blinkers,light and controls_cab.lights and pilot>=0,speed< -0.01,surge< -0.3 or brake)

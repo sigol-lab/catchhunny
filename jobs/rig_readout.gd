@@ -4,6 +4,7 @@ extends RefCounted
 const V = preload("res://jobs/vehicle_art.gd")
 const Field = preload("res://jobs/field.gd")
 const D = preload("res://jobs/chassis.gd")
+const Flatbed = preload("res://jobs/flatbed.gd")
 const Winch = preload("res://jobs/winch.gd")
 enum { NORMAL, READY, CAUTION }
 const LOW := [V.DIGGER,V.LOADER,V.LOGGER,V.DOZER,V.AUGER]
@@ -67,8 +68,24 @@ static func status(r,pn: int,bindings) -> Dictionary:
 			var stress := "장력  %d%%"%roundi(load*100)
 			if load>.82: return card("줄 끊김 주의",stress,load,CAUTION)
 			if car and Winch.resistance(car): return card(line,"견인 차량 제동 중",load,CAUTION)
+			if car and r==tug and tug.operating:
+				if not Flatbed.fits(car): return card(line,"크기·하중 제한  ·  견인 전용",load)
+				if tug.reach<2.5:
+					if not Flatbed.aligned(tug,car): return card(line,"두 차를 일렬로 맞추세요",load,CAUTION)
+					return card(line,"계속 감으면 데크에 올라요",load,READY)
 			return card(line,stress if load>.025 else "줄 느슨함",load,READY)
 	if dyn.blocked: return card("장비가 닿았어요","반대 방향으로 조작",-1.,CAUTION)
+	if r.kind==V.TOW and r.attached:
+		var car = dyn.load_body(r)
+		if not car: return {}
+		var mass: float = car.dynamics.mass(car)*.001
+		var percent := clampf(1.-r.reach/(Flatbed.END+car.spec[1]*.5),0.,1.)
+		if not r.operating:
+			return card("데크 고정 중" if r.height>0. else "차량 운반 중","%.2f / 2.25 t"%mass,1.-r.height,READY)
+		if r.height<1.: return card("경사판 펼치는 중","%.2f t"%mass,r.height)
+		var title := "자유 하역" if r.magnetic else "데크 하역" if r.yaw_arm>0. else "데크 적재"
+		if r.reach<=Flatbed.CRADLE and not r.magnetic: return card("데크 고정 가능","%.2f t"%mass,1.,READY)
+		return card(title,"%.2f t   ·   %d%%"%[mass,roundi(percent*100.)],percent)
 	if r.kind in [V.FORK,V.CRANE]: return lift(r)
 	if r.kind==V.TIPPER and (r.operating or dyn.load_id>=0):
 		var label := "뒤판 열림" if r.open else "뒤판 닫힘"

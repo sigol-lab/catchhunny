@@ -16,6 +16,12 @@ static func hydraulic(r,pn: int) -> String:
 	if r.dynamics.mode==r.dynamics.AIR: return ""
 	if r.dynamics.mode==r.dynamics.OVERTURNED or r.pinned: return "R  바로 세우기"
 	if r.dynamics.supported(): return "" if r.site.denial(pn) else "착지 후 하차    정차 시 R  비상 하차"
+	if r.kind==V.TOW and r.attached:
+		if not r.controls_cab.running(): return "정차 후 R  비상 하역    E 꾹  차량 관리"
+		if not r.operating: return "정차 후 Q  경사판 펼치기"
+		if r.magnetic: return "G  멈춤    W  다시 감기"
+		if r.reach<=.02: return "Q  데크 고정·주행    S  천천히 내리기    G  자유 하역"
+		return "W  감기    S  내리기    G  자유 하역"
 	if r.dynamics.tow_id>=0:
 		return "좌클릭 꾹  감기    S  늘리기    Q  주행    G  해제" if r.operating else "Q  윈치    G  연결 해제"
 	if r.dynamics.tow_owner>=0: return "견인 중    E 꾹  기어    R  연결 해제"

@@ -247,6 +247,7 @@ func restore_parking(parking: Dictionary):
 		if r.dynamics.pending_bind: r.dynamics.restore_binding(r)
 		if r.dynamics.tow_id>=0: Rig.Winch.restore(r)
 		Space.place_vehicle(r)
+	validate_trays()
 	follow_cargo()
 
 func redraw_area(before: Array,after: Array):

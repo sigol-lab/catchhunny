@@ -37,6 +37,7 @@ var tow_id := -1
 var tow_owner := -1
 var tow_rear := false
 var tow_turn := 0.
+var stop_length := 0.
 var strain := 0.
 var overload := 0.
 
@@ -105,6 +106,7 @@ func unlink(r):
 	if carrier and carrier.dynamics.load_id==r.machine_id:
 		carrier.dynamics.load_id = -1
 		exceptions(r,carrier,false)
+		if carrier.kind==V.TOW and carrier.attached: carrier.Flatbed.clear(carrier)
 	owner_id = -1
 	pending_bind = false
 
@@ -269,7 +271,7 @@ func prime(r):
 func restore_binding(r):
 	pending_bind = false
 	var carrier = support(r)
-	if carrier and carrier.dynamics.mode==ROAD and carrier.dynamics.load_id in [-1,r.machine_id] and ((mode==HOOK and carrier.kind==V.CRANE) or (mode==FORKS and carrier.kind==V.FORK) or (mode==BED and carrier.kind==V.TIPPER)):
+	if carrier and carrier.dynamics.mode==ROAD and carrier.dynamics.load_id in [-1,r.machine_id] and ((mode==HOOK and carrier.kind==V.CRANE) or (mode==FORKS and carrier.kind==V.FORK) or (mode==BED and (carrier.kind==V.TIPPER or (carrier.kind==V.TOW and carrier.Flatbed.restore_allowed(carrier,r))))):
 		carrier.dynamics.prime(carrier)
 		var frame := anchor(carrier,mode)
 		if frame.origin.distance_squared_to(r.position)<36:
@@ -292,6 +294,9 @@ func ride_load(r,dt: float):
 	var carrier = support(r)
 	if not carrier or carrier.dynamics.load_id!=r.machine_id or carrier.dynamics.mode!=ROAD:
 		fall(r,loose_velocity)
+		return
+	if mode==BED and carrier.kind==V.TOW:
+		carrier.Flatbed.advance(r,carrier,dt)
 		return
 	var where := anchor(carrier,mode)
 	var ground := ground_pose(r,r.position,r.rotation.y)
@@ -447,6 +452,7 @@ func spring_load(r) -> float:
 	# Deployed stabilisers take most of the static moment off the springs.
 	# Use this response in both live motion and restored crane geometry.
 	var share := .22 if r.operating and not r.stands.is_empty() else 1.
+	if r.kind==V.TOW and r.attached: share = 1.-r.height*.81
 	return share*load_kg/(KG[r.kind]*.32+load_kg)
 
 func suspension(r,dt: float):

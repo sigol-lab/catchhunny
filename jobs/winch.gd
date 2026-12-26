@@ -12,7 +12,7 @@ const REAR_BIT := 1<<17
 const TOW_MASK := (15<<TOW_SHIFT)|REAR_BIT
 
 static func available(r) -> bool:
-	return r.kind==V.TOW and r.site.code in ["yard","village"] and r.available and r.snare<0
+	return r.kind==V.TOW and r.site.code in ["yard","village"] and r.available and not r.attached and r.snare<0
 
 static func eye(car,rear: bool) -> Vector3:
 	return car.transform*Vector3(0.,.49,(1. if rear else -1.)*(.5*car.spec[1]+.15))
@@ -52,6 +52,20 @@ static func candidate(r,limit:=MAX_KG) -> Array:
 			best = gap
 	return pair
 
+# A fixed fork or boom may extend well in front of the bumper. Measure
+# the physical contact boxes once at attachment (tools are then interlocked).
+# Winding through that contact would make two stopped vehicles push each other.
+static func stop_length(car,rear: bool) -> float:
+	var opening := 0.
+	var end: Vector3 = eye(car,rear)+car.site.global_position
+	var axis: Vector3 = car.global_basis.z*(1. if rear else -1.)
+	for part in car.contacts.links:
+		if not part[0].visible or part[0]==car.contacts.docked: continue
+		var box: Transform3D = car.contacts.pose(part)
+		var projected: float = absf(box.basis.x.dot(axis))*part[2].size.x+absf(box.basis.y.dot(axis))*part[2].size.y+absf(box.basis.z.dot(axis))*part[2].size.z
+		opening = maxf(opening,(box.origin-end).dot(axis)+projected*.5)
+	return minf(MAX_LEN,MIN_LEN+opening)
+
 static func hook(r) -> bool:
 	var pair := candidate(r)
 	if pair.is_empty(): return false
@@ -59,6 +73,7 @@ static func hook(r) -> bool:
 	var d = r.dynamics
 	d.tow_id = car.machine_id
 	d.tow_rear = pair[1]
+	d.stop_length = stop_length(car,d.tow_rear)
 	d.strain = 0.
 	d.overload = 0.
 	car.dynamics.tow_owner = r.machine_id
@@ -83,6 +98,7 @@ static func release(body):
 	var d = r.dynamics
 	d.tow_id = -1
 	d.tow_rear = false
+	d.stop_length = 0.
 	d.strain = 0.
 	d.overload = 0.
 	r.tilt = 0.
@@ -106,6 +122,7 @@ static func restore(r):
 		r.update_gear()
 		return
 	car.dynamics.tow_owner = r.machine_id
+	if not r.site.game.guest_view: d.stop_length = stop_length(car,d.tow_rear)
 	r.update_gear()
 
 static func velocity(r) -> Vector3:
