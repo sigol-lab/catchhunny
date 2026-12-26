@@ -229,7 +229,7 @@ func clear_for_rental() -> String:
 		return bay_obstruction(1,true)
 	for n in range(HIRES,rigs.size()):
 		var r := rigs[n]
-		if r.pilot>=0 or r.rider>=0 or absf(r.speed)>0.09 or r.operating or r.pinned or r.snare>=0 or (r.tool and r.tool.raised()):
+		if r.pilot>=0 or r.rider>=0 or absf(r.speed)>0.09 or r.dynamics.engaged() or r.operating or r.pinned or r.snare>=0 or (r.tool and r.tool.raised()):
 			return "이전 대여 차를 세우고 장치를 접어 주세요"
 		if not r.available or drivers.has(n):
 			return "출동 중인 대여 차예요  ·  창고에서 R로 장비를 회수할 수 있어요"
@@ -407,7 +407,7 @@ func parked_at_gate(k: int) -> bool:
 	var body := road_body(r)
 	if r.kind!=required_kind(k) or not at_lot(body.position) or other_load(id) or absf(road_speed(r))>=0.24:
 		return false
-	return body==game.truck or (not body.operating and not body.pinned and body.snare<0 and not (body.tool and body.tool.raised()))
+	return body==game.truck or (not body.dynamics.engaged() and not body.operating and not body.pinned and body.snare<0 and not (body.tool and body.tool.raised()))
 
 func travelled(k: int) -> bool:
 	return issued[k] and amount[FIRST_KIT+k]>=minf(32.0,distance(depot_point(),check_in())*0.48)

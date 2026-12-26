@@ -427,7 +427,7 @@ func build(where,model: int,origin: Vector3,yaw: float):
 	collision_mask = 1|2|preload("res://village/road_body.gd").SOFT
 	add_child(under)
 	add_child(shell)
-	var high := 0.77 if kind in [SKATE,MOWER,TROLLEY] else 1.44
+	var high := 0.77 if kind in [SKATE,MOWER,TROLLEY] else .74 if kind==TIPPER else 1.44
 	if kind==PICKUP:
 		pickup = preload("res://jobs/pickup.gd").new()
 		if not pickup.build(self):
@@ -444,7 +444,7 @@ func build(where,model: int,origin: Vector3,yaw: float):
 		if kind in [MINI,VAN,TOW,CART,LADDER,TIPPER,MIXER,FIRE,REFUSE]:
 			var top: float = spec[6]+1.63
 			var depth := 1.515 if kind in [MINI,CART] else 1.785
-			site.game.solid(self,p(0,(top+1.66)*.5,spec[5]),p(spec[0]*.973,top-1.66,depth))
+			site.game.solid(self,p(0,(top+high+.22)*.5,spec[5]),p(spec[0]*.973,top-high-.22,depth))
 		if kind==CRANE:
 			industrial()
 	else:

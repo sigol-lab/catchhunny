@@ -75,6 +75,9 @@ func pause(on: bool):
 
 func resume():
 	pause(false)
+	for r in rigs:
+		if r.dynamics.pending_bind:
+			r.dynamics.restore_binding(r)
 	for k in 2:
 		if hand[k]>=0:
 			actor(k).add_collision_exception_with(goods[hand[k]])
@@ -145,10 +148,27 @@ func reseat():
 		else:
 			actor(pn).collision_layer = 0 if game.playtime.passenger(pn) or game.playtime.seated(game,pn) else 8
 
+func escape_load(pn: int,r: Rig) -> bool:
+	# A parked carrier can be abandoned or its driver can disconnect. A
+	# seated worker must still have a path to reach the controls on foot.
+	var carrier = r.dynamics.support(r)
+	if not carrier or absf(carrier.speed)>.35 or carrier.dynamics.kick.length()>.42: return false
+	var exit: Vector3 = carrier.exit_place(pn)
+	if not exit.is_finite(): return false
+	r.leave(pn)
+	actor(pn).position = exit
+	actor(pn).velocity = Vector3.ZERO
+	actor(pn).force_update_transform()
+	game.footing[pn].reset()
+	game.impulses[pn] = Vector3.ZERO
+	reseat()
+	latch(pn)
+	return true
+
 func ride(pn: int):
 	var r := vehicle(pn)
 	if r:
-		if absf(r.speed)>0.66 or not can_exit(pn,r):
+		if r.dynamics.mode!=r.dynamics.ROAD or absf(r.speed)>0.66 or not can_exit(pn,r):
 			return
 		var exit := r.exit_place(pn)
 		if not exit.is_finite():
@@ -349,13 +369,41 @@ func settle_items(dt: float):
 			rest_time.erase(j)
 			drop(-1,j)
 
+func payloads():
+	# Accumulate once per scene, including offset from the centreline.
+	for r in rigs:
+		r.dynamics.clear_payload()
+	for j in goods.size():
+		var k := owner_id[j]
+		if k>=0 and k<rigs.size() and state[j] in [CARGO,HOOK]:
+			var r := rigs[k]
+			r.dynamics.add_mass(r,goods[j].mass,goods[j].position)
+	for r in rigs:
+		if r.dynamics.supported() and r.dynamics.valid(r,r.dynamics.owner_id):
+			var carrier := rigs[r.dynamics.owner_id]
+			carrier.dynamics.add_mass(carrier,r.dynamics.mass(r),r.position)
+
+func tick_rigs(dt: float):
+	payloads()
+	var active := false
+	for r in rigs:
+		if not r.available: continue
+		if r.dynamics.mode!=r.dynamics.ROAD:
+			active = true
+			continue
+		r.tick(dt)
+		active = active or r.dynamics.load_id>=0
+	# The carrier must finish steering and hydraulics before its load.
+	if active:
+		for r in rigs:
+			if r.available and r.dynamics.mode!=r.dynamics.ROAD:
+				r.dynamics.advance(r,dt)
+	reseat()
+
 func tick(dt: float):
 	game.horn = maxf(0,game.horn-dt)
 	recent = maxf(0,recent-dt)
-	for r in rigs:
-		if r.available:
-			r.tick(dt)
-	reseat()
+	tick_rigs(dt)
 	walk_crew(dt)
 	cargo_tick(dt)
 	if not game.finished:
@@ -492,6 +540,15 @@ func unpack(f: PackedFloat32Array):
 	k = unpack_rigs(f,k)
 	unpack_goods(f,k)
 	k += GOODS_SIZE*goods.size()
+	payloads()
+	for r in rigs:
+		r.dynamics.load_id = -1
+	for r in rigs:
+		if r.dynamics.pending_bind and r.dynamics.valid(r,r.dynamics.owner_id):
+			if game.guest_view:
+				rigs[r.dynamics.owner_id].dynamics.load_id = r.machine_id
+			else:
+				r.dynamics.restore_binding(r)
 	link_crew()
 	restore_extra(f,k)
 	snap = false

@@ -13,6 +13,12 @@ const CONTROLS := {
 }
 
 static func hydraulic(r,pn: int) -> String:
+	if r.dynamics.mode==r.dynamics.OVERTURNED or r.pinned: return "전복    R  바로 세우기"
+	if r.dynamics.supported(): return "운반 중    착지 후 하차    정차 시 R  비상 하차"
+	if r.dynamics.load_id>=0:
+		if r.kind==V.CRANE: return "차량 인양    좌클릭+W·S  높이    A·D  회전    G  놓기"
+		if r.kind==V.FORK: return "차량 운반    Q  조작 전환    좌클릭  놓기"
+	if r.kind==V.FORK and r.operating: return "W·S  승강    A·D  기울기    차 밑에서 올리기    좌클릭  팔레트"
 	if r.tool and r.tool.platform and r.rider==pn and r.operating:
 		return ("W·S  신축" if r.kind==V.LADDER else "A·D  돌출")+"    좌클릭  작업    Q  접기"
 	if r.rider==pn and r.kind==V.TROLLEY:

@@ -393,7 +393,7 @@ func act(p: int, key: String) -> void:
 	if grabbing[p]>=0 and key not in ["jump"]:
 		return
 	if key=="jump" and not seat[p] and hit[p]<=0.22 and (players[p].is_on_floor() if route.hill else players[p].position.y<0.08):
-		impulses[p].y = 5.51
+		impulses[p].y = footing[p].jump(self,p,5.51)
 		pulling[1-p] = false
 		return
 	if key=="punch" and not seat[p] and punch[p]<=0 and hit[p]<=0.22:

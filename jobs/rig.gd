@@ -1,10 +1,12 @@
 extends "res://jobs/vehicle_art.gd"
+const Vehicle = preload("res://jobs/vehicle_art.gd")
 const RoadUser = preload("res://village/road_body.gd")
 const Space = preload("res://jobs/space.gd")
 ## One independent vehicle per body. Pilot, rider and trolley pusher are crew
 ## roles, never peer IDs. All collisions and tool contacts run on the host.
 const SIZE := 14
 const Attachment = preload("res://jobs/attachment.gd")
+var dynamics := preload("res://jobs/chassis.gd").new()
 var contacts := preload("res://jobs/link_contacts.gd").new()
 var tool: Attachment
 var available := true
@@ -59,7 +61,7 @@ func suspend(dt: float):
 		if sample:
 			var foot := transform*Vector3(rest.x,0,rest.z)
 			row[2] = clampf(site.game.floor_at(foot)-foot.y,-.16,.16)
-		var aim: float = row[2]
+		var aim: float = row[2] if dynamics.mode==dynamics.ROAD else -.055
 		if controls_cab.flat and axle==wheels[0][0]: aim -= .085
 		if reset:
 			row[3] = aim
@@ -185,7 +187,7 @@ func seat_frame(pn: int) -> Transform3D:
 	return space*Transform3D(Basis(Vector3.UP,PI),pos)
 
 func board(pn: int) -> bool:
-	if pinned or absf(speed)>0.63 or (tool and tool.raised()):
+	if dynamics.mode!=dynamics.ROAD or pinned or absf(speed)>0.63 or (tool and tool.raised()):
 		return false
 	if pilot<0 and kind!=TROLLEY:
 		pilot = pn
@@ -193,6 +195,7 @@ func board(pn: int) -> bool:
 		rider = pn
 	else:
 		return false
+	site.game.footing[pn].reset()
 	if pusher==pn:
 		pusher = -1
 	return true
@@ -230,6 +233,7 @@ func leave(pn: int):
 		rider = -1
 
 func recover() -> void:
+	if dynamics.supported() or dynamics.mode==dynamics.AIR: return
 	if absf(speed)>0.9 and not pinned:
 		return
 	# Do not teleport a passenger down or interrupt the compactor stroke.
@@ -237,7 +241,15 @@ func recover() -> void:
 		return
 	var tank := sway.x
 	speed = 0
-	steer_clear()
+	if dynamics.mode==dynamics.OVERTURNED:
+		var prior := transform
+		transform = dynamics.ground_pose(self,position,rotation.y)
+		if not steer_clear():
+			transform = prior
+			return
+	else:
+		steer_clear()
+	dynamics.restore_on_ground(self)
 	pendulum = Vector2.ZERO
 	sway = Vector2.ZERO
 	body_roll = 0
@@ -257,7 +269,7 @@ func recover() -> void:
 	update_gear()
 	contacts.sync_guard()
 
-func steer_clear():
+func steer_clear() -> bool:
 	# Righting a jammed body never skips a street. Test short displacements,
 	# starting with a square heading and keeping the road collision mask.
 	var angle := snappedf(rotation.y,PI/2)
@@ -270,12 +282,25 @@ func steer_clear():
 			if not test_move(site.global_transform*desired,Vector3.ZERO,null,0.002,true) and site.clear_path(position,desired.origin):
 				transform = desired
 				Space.place_vehicle(self)
-				return
+				return true
+	return false
 
 func action(pn: int,key: String) -> bool:
 	if key=="recover":
+		if dynamics.supported(): return site.escape_load(pn,self)
 		recover()
 		return true
+	if dynamics.mode!=dynamics.ROAD:
+		return true
+	if dynamics.load_id>=0:
+		if kind==CRANE and key in ["punch","grab"]:
+			if key=="punch": dynamics.release(self)
+			return true
+		if kind==FORK and key=="grab":
+			dynamics.release(self)
+			return true
+		if kind==CRANE and key=="strap":
+			return true
 	if key=="jump":
 		site.game.horn = 0.48
 		if pn==pilot:
@@ -329,6 +354,8 @@ func action(pn: int,key: String) -> bool:
 		else:
 			brake = not brake
 	elif key=="grab":
+		if kind==CRANE and operating and snare<0 and dynamics.try_hook(self):
+			return true
 		return site.tool_action(self,pn)
 	return true
 
@@ -359,12 +386,14 @@ func cycle_tool(dt: float,ctrl: Vector2):
 			yaw_arm = wrapf(yaw_arm-ctrl.x*dt*0.98,-PI,PI)
 			var lift: bool = pilot>=0 and site.game.acting[pilot]
 			if kind==CRANE:
+				# Leave room for the hook below the actual telescoping boom.
+				var ceiling := maxf(3.1,Space.point(site,hoist).y-position.y-.27)
 				if lift:
-					height = clampf(height-ctrl.y*dt*1.52,-0.21,3.68)
+					height = clampf(height-ctrl.y*dt*1.52,-0.21,ceiling)
 				else:
 					reach = clampf(reach-ctrl.y*dt*1.71,2.98,6.92)
 				if rider>=0:
-					height = clampf(height-site.game.motion[rider].y*dt*1.52,-0.21,3.68)
+					height = clampf(height-site.game.motion[rider].y*dt*1.52,-0.21,ceiling)
 			else:
 				reach = clampf(reach-ctrl.y*dt*1.81,2.25,5.39)
 				height = move_toward(height,0.43 if lift else 2.03,dt*3.8)
@@ -391,10 +420,10 @@ func turn_rate() -> float:
 	return rate
 
 func road_pose(next: Transform3D) -> Transform3D:
-	# The tow chassis is 22 cm above its wheel datum. Collision recovery
+	# The chassis is 22 cm above its wheel datum. Collision recovery
 	# can push it down by that clearance. Start at the same road datum
 	# as a restored snapshot, before applying the grade outside town.
-	if kind==TOW:
+	if kind!=BOAT:
 		next.origin.y = 0.0
 	return site.game.road_pose(next,clampf(spec[1]*.342,.51,2.71))
 
@@ -407,7 +436,14 @@ func steer(dt: float,stick: Vector2):
 	if controls_cab.locked() or not controls_cab.running():
 		stick.x = 0
 		wheel_input = 0
-	var inertia: float = site.inertia(self)
+	if speed==0. and stick==Vector2.ZERO and is_zero_approx(wheel_input) and absf(lateral)<.00001 and dynamics.kick.is_zero_approx() and basis.y.y>.999999 and pusher<0 and kind not in [TRACTOR,TROLLEY]:
+		surge = 0.
+		body_roll = move_toward(body_roll,0.,dt*.28)
+		controls_cab.advance(0.,dt)
+		return
+	var inertia: float = 1.+dynamics.load_kg/(110. if kind==TROLLEY else 490.)
+	if dynamics.load_id>=0:
+		inertia = 1.+minf(2.,dynamics.load_kg/dynamics.KG[kind]*1.45)
 	var factor: float = site.traction(self)
 	var limit: float = spec[2]*factor
 	var boost: bool = pilot>=0 and stick.y<0 and site.game.sprinting[pilot] and can_boost()
@@ -454,7 +490,18 @@ func steer(dt: float,stick: Vector2):
 	if kind==TROLLEY:
 		rate += sin(site.game.elapsed*17.0)*speed*0.045
 	var roll := rate*speed
-	body_roll = lerpf(body_roll,clampf(roll*0.022,-0.265,0.265),dt*6)
+	var shift := dynamics.weight_shift(self,roll)
+	body_roll = lerpf(body_roll,clampf(roll*.022+shift*.061,-.265,.265),dt*6)
+	if absf(shift)>.84 and absf(speed)>3.1 and not operating and not pinned:
+		# Loss of front grip under a top-heavy load. Steer more gently to
+		# recover. The fork cargo can still come free at high acceleration.
+		var unload := smoothstep(.84,1.6,absf(shift))
+		rate *= 1.-.42*unload
+		dynamics.kick = (dynamics.kick+basis.x*signf(shift)*unload*dt*8.1).limit_length(10.)
+	if kind==FORK and height>1.84 and dynamics.load_id>=0 and absf(roll)>4.27:
+		dynamics.release(self)
+		wheel_input = 0.
+		speed *= .36
 	if kind==FORK and height>1.84 and snare>=0 and absf(roll)>4.27:
 		pinned = true
 		speed = 0
@@ -471,14 +518,21 @@ func steer(dt: float,stick: Vector2):
 	if not skid and absf(speed)>14.:
 		slide -= rate*speed*smoothstep(14.,29.,absf(speed))*.085
 	lateral = lerpf(lateral,slide,dt*2.8)
-	var vector := (-basis.z*speed+basis.x*lateral)*dt
+	var vector := (-basis.z*speed+basis.x*lateral+dynamics.grip_break(self,dt))*dt
 	if not vector.is_zero_approx():
 		var bump := move_and_collide(vector)
 		var other := bump.get_collider() as RoadUser if bump else null
 		if other and other.driven_into(bump,vector/dt,global_position):
 			speed = move_toward(speed*.66,0.,.07)
 			lateral = 0.
+		elif bump and bump.get_collider() is Vehicle:
+			var closing := dynamics.collide(self,bump.get_collider(),bump.get_normal(),bump.get_position())
+			controls_cab.impact(closing)
+			if closing>5.2 and (glass.size()>=4 or pickup): broken |= 4 if speed>=0 else 8
+			bounce = minf(.29,closing*.047)
+			lateral = 0.
 		elif bump:
+			dynamics.kick = dynamics.kick.slide(bump.get_normal())*.55
 			var impact := other.closing_speed(bump,vector/dt) if other else absf(speed)
 			controls_cab.impact(impact*signf(speed))
 			if impact>5.2 and (glass.size()>=4 or (pickup and speed>0)):
@@ -509,13 +563,50 @@ func bumper():
 			continue
 		var off := to_local(g.players[k].global_position)
 		var d: float = -off.z*signf(speed)-spec[1]*0.5
-		if absf(off.x)<spec[0]*0.5+0.28 and d> -0.24 and d<0.39:
+		if off.y<1.19 and off.y> -1.42 and absf(off.x)<spec[0]*0.5+0.28 and d> -0.24 and d<0.39:
 			g.stumble(k)
 			g.impulses[k] = basis*p(4.51*(1 if off.x>0 else -1),3.4,-speed)
 			speed *= 0.51
 
+func body_response(dt: float):
+	var roll := -body_roll*(1.45 if kind==SKATE else 0.59)
+	dynamics.suspension(self,dt)
+	var rise := bounce-dynamics.compression
+	roll += dynamics.list
+	if kind==BOAT:
+		roll += tilt+sin(site.game.elapsed*2.32)*0.046
+		rise += sin(site.game.elapsed*2.61)*0.071-height*0.187
+	if pinned and dynamics.mode==dynamics.ROAD:
+		roll = 0.86
+	shell.rotation.z = lerpf(shell.rotation.z,roll,1.0-exp(-dt*7))
+	shell.position.y = rise
+	shell.rotation.x = lerpf(shell.rotation.x,clampf(surge*0.0029,-0.043,0.043)+dynamics.trim,1.0-exp(-dt*8))
+
+var idle := 0.
+var idle_pose := Transform3D.IDENTITY
+var idle_gear := Vector4.ZERO
+var idle_open := false
+
 func tick(dt: float):
-	var moving := pilot>=0 or operating or absf(speed)>.01 or blade_down or busy>0 or (tool and tool.raised())
+	if dynamics.mode!=dynamics.ROAD: return
+	dynamics.lockout = maxf(0.,dynamics.lockout-dt)
+	var moving := pilot>=0 or operating or absf(speed)>.01 or blade_down or busy>0 or not dynamics.kick.is_zero_approx() or (tool and tool.raised())
+	var last := transform
+	var geometry := Vector4(height,tilt,reach,yaw_arm)
+	var old_sway := sway
+	if not moving and pilot<0 and rider<0 and pusher<0 and snare<0 and speed==0. and not pinned and not attached and basis.y.y>.999999 and dynamics.load_kg==0. and dynamics.compression<.0001 and absf(lateral)<.00001 and is_zero_approx(wheel_input) and bounce==0. and kind not in [BOAT,TROLLEY] and sway.length_squared()+pendulum.length_squared()<.00001:
+		if last==idle_pose and geometry==idle_gear and idle_open==open:
+			idle += dt
+			if idle>.85:
+				site.vehicle_tick(self,dt)
+				return
+		else:
+			idle = 0.
+			idle_pose = last
+			idle_gear = geometry
+			idle_open = open
+	else:
+		idle = 0.
 	if moving:
 		contacts.begin()
 	if pinned:
@@ -529,6 +620,7 @@ func tick(dt: float):
 		controls = site.game.motion[pilot]
 	if not operating and tool and tool.raised():
 		controls = Vector2.ZERO
+	var old_height := height
 	if operating:
 		if controls_cab.running():
 			cycle_tool(dt,controls)
@@ -538,18 +630,34 @@ func tick(dt: float):
 	if pickup:
 		tail.rotation.x = move_toward(tail.rotation.x,PI*0.49 if open else 0.0,dt*3.4)
 		pickup.sync(self)
+	body_response(dt)
 	if kind==CRANE:
 		var old_hook := hoist.global_position
 		update_gear()
 		var delta: Vector2 = site.flat(hoist.global_position-old_hook)
-		var damping: float = 3.1 if helper>=0 else 0.81
+		var damping: float = 3.1 if helper>=0 else 1.57 if dynamics.load_id>=0 else .81
 		pendulum += (-sway*5.7-pendulum*damping)*dt
 		sway = (sway+pendulum*dt-delta).limit_length(1.47)
 	if kind==SKATE and absf(speed)>4.5 and int(absf(position.z)/6.0)!=int(absf(position.z+speed*basis.z.z*dt)/6.0):
 		bounce = 0.26
 	update_gear()
+	dynamics.blocked = moving and (operating or last!=transform) and contacts.hits_wall(self)
+	if dynamics.blocked:
+		height = geometry.x
+		tilt = geometry.y
+		reach = geometry.z
+		yaw_arm = geometry.w
+		if kind==CRANE:
+			sway = old_sway
+			pendulum = Vector2.ZERO
+		if transform!=last:
+			transform = last
+			speed = 0.
+			dynamics.kick = Vector3.ZERO
+		update_gear()
 	if tool:
 		tool.physics(dt)
+	if kind==FORK and height>old_height: dynamics.try_forks(self)
 	if moving:
 		contacts.resolve(self,dt)
 	site.vehicle_tick(self,dt)
@@ -577,7 +685,8 @@ func update_gear():
 			column.rotation.x = 0.68
 			beam.position.z = -reach/cos(column.rotation.x)+0.24
 			var here := Space.point(site,hoist)
-			bucket.position = Vector3(here.x+sway.x,height,here.z+sway.y)
+			height = minf(height,here.y-position.y-.25)
+			bucket.position = Vector3(here.x+sway.x,height+position.y,here.z+sway.y)
 			site.stretch(wire,here,bucket.position+Vector3.UP*0.22)
 			plate.visible = magnetic
 			for leg in stands:
@@ -679,17 +788,8 @@ func animate(dt: float):
 	controls_cab.lamps(site.game,lights,blinkers,light and controls_cab.lights and pilot>=0,speed< -0.01,surge< -0.3 or brake)
 	if steering:
 		steering.rotation.z = -wheel_input*0.82
-	var roll := -body_roll*(1.45 if kind==SKATE else 0.59)
+	if site.game.guest_view: body_response(dt)
 	suspend(dt)
-	var rise := bounce
-	if kind==BOAT:
-		roll += tilt+sin(site.game.elapsed*2.32)*0.046
-		rise += sin(site.game.elapsed*2.61)*0.071-height*0.187
-	if pinned:
-		roll = 0.86
-	shell.rotation.z = lerpf(shell.rotation.z,roll,1.0-exp(-dt*7))
-	shell.position.y = rise
-	shell.rotation.x = lerpf(shell.rotation.x,clampf(surge*0.0029,-0.043,0.043),1.0-exp(-dt*8))
 	if pickup:
 		if site.game.guest_view:
 			tail.rotation.x = move_toward(tail.rotation.x,PI*0.49 if open else 0.0,dt*3.4)
@@ -712,19 +812,19 @@ func pack(f: PackedFloat32Array):
 	var packed := flags+(halves*5-amount)*0.125
 	var n := controls_cab.bits()
 	f.append_array([position.x,position.z,rotation.y,speed,wheel_input,packed,crew,height,n if kind==TRACTOR else yaw_arm,reach,tilt,a.x,a.y,trailer_yaw if kind==TRACTOR else n])
+	dynamics.encode(self,f,crew)
 
 func unpack(f: PackedFloat32Array,k: int,snap: bool):
-	var pos := Vector3(f[k],0,f[k+1])
-	var next := road_pose(Transform3D(Basis(Vector3.UP,f[k+2]),pos))
+	var next := dynamics.decode(self,f,k)
 	initial = snap or position.distance_to(next.origin)>4.0
 	if initial:
 		playback.clear()
 		transform = next
 	target_pose = next
 	var last := speed
-	speed = f[k+3]
+	speed = f[k+3] if dynamics.mode==dynamics.ROAD else 0.
 	surge = (speed-last)*30
-	wheel_input = f[k+4]
+	wheel_input = f[k+4] if dynamics.mode==dynamics.ROAD else 0.
 	var flags := int(f[k+5])
 	operating = flags&1!=0
 	open = flags&2!=0
@@ -735,7 +835,7 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool):
 	blade_down = flags&64!=0
 	brake = flags&128!=0
 	broken = (flags>>8)&15
-	var crew := maxi(0,int(f[k+6]))
+	var crew := int(f[k+6]) if f[k+6]>=0 else ((-int(f[k+6])-1)&4095)
 	pilot = crew%3-1
 	rider = (crew/3)%3-1
 	pusher = (crew/9)%3-1

@@ -124,7 +124,7 @@ func begin():
 
 func strike(r,p: int,v: Vector3,normal: Vector3):
 	var g = r.site.game
-	if g.seat[p] or r.pusher==p or g.hit[p]>0 or g.playtime.protects(p): return
+	if g.footing[p].on(guard) or g.seat[p] or r.pusher==p or g.hit[p]>0 or g.playtime.protects(p): return
 	var speed := v.length()
 	if speed<.5: return
 	var flat := Vector3(v.x,0,v.z)
@@ -145,7 +145,7 @@ func resolve(r,dt: float):
 		if delta.length_squared()>2.25 or before.is_equal_approx(after): continue
 		query.shape = part[2]
 		var half: Vector3 = part[2].size*.5
-		var arc := before.basis.get_rotation_quaternion().angle_to(after.basis.get_rotation_quaternion())*half.length()
+		var arc: float = before.basis.get_rotation_quaternion().angle_to(after.basis.get_rotation_quaternion())*half.length()
 		var steps := clampi(ceili((delta.length()+arc)/.15),1,10)
 		for k in steps:
 			query.transform = after if k==steps-1 else before.interpolate_with(after,float(k+1)/steps)
@@ -154,6 +154,8 @@ func resolve(r,dt: float):
 				if not is_instance_valid(body) or touched.has(body): continue
 				var worker: int = r.site.game.players.find(body) if body is CharacterBody3D else -1
 				var center: Vector3 = body.global_position
+				if body is V:
+					center.y = clampf(query.transform.origin.y,center.y+.22,center.y+1.64)
 				if worker>=0:
 					center.y = clampf(query.transform.origin.y,center.y+.36,center.y+1.2)
 				var pt: Vector3 = (query.transform.affine_inverse()*center).clamp(-half,half)
@@ -175,8 +177,14 @@ func resolve(r,dt: float):
 					var change: Vector3 = (velocity-body.linear_velocity).limit_length(6.)
 					body.apply_impulse(change*minf(body.mass,85.)*.62,point-body.global_position)
 				elif body is CharacterBody3D and (body is V or body==r.site.game.truck):
-					# Wheeled chassis stay grounded. Move through the collision
-					# solver so a parked car cannot be shoved through a wall.
+					if body is V:
+						if body.dynamics.mode!=body.dynamics.ROAD or body==r.dynamics.load_body(r): continue
+						if r.kind==V.DIGGER and part[0]==r.bucket:
+							var leverage: float = maxf(velocity.y*2.65,velocity.length() if point.y>body.global_position.y+1.08 else 0.)
+							if body.dynamics.tip(body,velocity,point,leverage):
+								touched[body] = true
+								continue
+					# At a low contact the tool pushes along the road.
 					var shove := Vector3(velocity.x,0,velocity.z)
 					if shove.length()<.1: continue
 					var scale := 1.0
@@ -197,3 +205,42 @@ func resolve(r,dt: float):
 				else: continue
 				touched[body] = true
 	sync_guard()
+
+# Check the actual swept attachment instead of the chassis AABB. Treat each
+# shape of a combined village collider separately. A tool resting on a floor
+# may still retract or move across it. Small steps catch thin walls.
+var obstacle := PhysicsShapeQueryParameters3D.new()
+func hits_wall(r) -> bool:
+	if links.is_empty() or r.site.game.guest_view: return false
+	var space: PhysicsDirectSpaceState3D = r.get_world_3d().direct_space_state
+	obstacle.collision_mask = 1
+	for part in links:
+		if not part[0].visible: continue
+		var before: Transform3D = part[3]
+		var after := pose(part)
+		var distance := before.origin.distance_to(after.origin)
+		if distance>1.48 or before.is_equal_approx(after): continue
+		obstacle.shape = part[2]
+		var arc: float = before.basis.get_rotation_quaternion().angle_to(after.basis.get_rotation_quaternion())*part[2].size.length()*.5
+		var steps := clampi(ceili((distance+arc)/.12),1,12)
+		for k in steps:
+			obstacle.transform = after if k==steps-1 else before.interpolate_with(after,float(k+1)/steps)
+			var hits := space.intersect_shape(obstacle,12)
+			if hits.is_empty(): continue
+			obstacle.transform = before
+			var original := space.intersect_shape(obstacle,12)
+			for hit in hits:
+				var known := false
+				for entry in original:
+					if hit.rid==entry.rid and hit.shape==entry.shape:
+						known = true
+						break
+				if not known:
+					# Tools can graze the ground or dig into soil.
+					obstacle.transform = after
+					var points := space.collide_shape(obstacle,12)
+					if points.is_empty(): return true
+					for i in range(0,points.size(),2):
+						var normal := points[i].direction_to(points[i+1])
+						if normal.y<.72: return true
+	return false

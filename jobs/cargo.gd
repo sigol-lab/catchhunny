@@ -347,6 +347,7 @@ func slot_pose(r: Rig,idx: int,j: int) -> Transform3D:
 	return base.translated_local(off)
 
 func fit_slot(r: Rig,j: int) -> int:
+	if r.dynamics.engaged(): return -1
 	if r.pickup:
 		return r.pickup.fit(r,j)
 	if r.kind==Rig.TIPPER and r.height>0.144:

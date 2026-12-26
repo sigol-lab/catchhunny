@@ -26,6 +26,8 @@ var hit := [0.0,0.0]
 var punch := [0.0,0.0]
 var pulling := [false,false]
 var playtime := preload("res://jobs/playful.gd").new()
+const Footing = preload("res://jobs/footing.gd")
+var footing := [Footing.new(),Footing.new()]
 var impulses := [Vector3.ZERO,Vector3.ZERO]
 var bounds := Rect2(-8,-30,16,40)
 var speed := 0.0
@@ -105,6 +107,7 @@ func create_game(host: bool) -> void:
 		var p := CharacterBody3D.new()
 		add_child(p)
 		p.collision_layer = 8
+		p.platform_floor_layers &= ~Footing.SUPPORT
 		p.collision_mask = 15 | RoadUser.SOFT | ToolContacts.TOOL_LAYER
 		var hitbox := CollisionShape3D.new()
 		var shape := CapsuleShape3D.new()
@@ -176,6 +179,7 @@ func reset_yard() -> void:
 		seat[i] = false
 		carried[i] = 0
 		pulling[i] = false
+		footing[i].reset()
 		impulses[i] = Vector3.ZERO
 		hit[i] = 0
 		punch[i] = 0
@@ -302,8 +306,8 @@ func basic_action(i: int,key: String) -> void:
 		elif not seat[j] and hit[j]<=0.0 and not playtime.protects(j) and delta.length()<2.2 and in_reach(p.position,players[j].position):
 			pulling[i] = not pulling[i]
 			carried[j] = 0
-	elif key == "jump" and p.position.y < floor_at(p.position)+0.08:
-		impulses[i].y = 4.8
+	elif key == "jump" and (p.is_on_floor() or p.position.y < floor_at(p.position)+0.08):
+		impulses[i].y = footing[i].jump(self,i,4.8)
 		pulling[j] = false
 
 func road_origin() -> Vector3:
@@ -354,6 +358,7 @@ func walk(i: int, dt: float) -> void:
 	if seat[i]:
 		p.position = Space.point(self,truck,Vector3(-0.59 if driver==i else 0.59,1.1,seat_z()))
 		return
+	footing[i].carry(p,dt)
 	var dir := Vector3(motion[i].x,0,motion[i].y)
 	var pace := stride(i)
 	var desired := dir*pace
@@ -382,13 +387,14 @@ func walk(i: int, dt: float) -> void:
 	impulses[i].y -= 13*dt
 	var effort: Vector3 = adjust_step(i,desired)
 	# Airborne feet cannot reverse horizontal momentum instantly.
-	if p.position.y>floor_at(p.position)+0.12 and hit[i]<=0 and not pulling[j] and not carried[i]:
+	if not p.is_on_floor() and p.position.y>floor_at(p.position)+0.12 and hit[i]<=0 and not pulling[j] and not carried[i]:
 		var glide := Vector3(p.velocity.x-impulses[i].x,0,p.velocity.z-impulses[i].z)
 		effort = glide.move_toward(effort,dt*13.0)
 	p.velocity = effort + impulses[i]
 	p.collision_mask = (11 if carried[i] else 15) | 32 | RoadUser.SOFT | ToolContacts.TOOL_LAYER
 	var approach := p.velocity
 	p.move_and_slide()
+	footing[i].track(p)
 	var recoil: Vector3 = impulses[i]
 	for contact in p.get_slide_collision_count():
 		var touch := p.get_slide_collision(contact)

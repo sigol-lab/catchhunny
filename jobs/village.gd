@@ -72,10 +72,7 @@ func tick_roads(dt: float):
 	for pn in 2:
 		cooldown[pn] = maxf(0,cooldown[pn]-dt)
 		bump[pn] = maxf(0,bump[pn]-dt)
-	for r in rigs:
-		if r.available:
-			r.tick(dt)
-	reseat()
+	tick_rigs(dt)
 
 func finish_roads(dt: float):
 	# A second job has its own delivery pads, but only the primary street
@@ -446,7 +443,7 @@ func obstruction(bay: int) -> String:
 	var r := rigs[index]
 	if r.pilot>=0 or r.rider>=0 or r.pusher>=0:
 		return "차를 세우고 둘 다 내려야 해요"
-	if r.operating or r.snare>=0 or r.pinned or absf(r.speed)>0.1 or (r.tool and r.tool.raised()) or r.controls_cab.raised:
+	if r.dynamics.engaged() or r.operating or r.snare>=0 or r.pinned or absf(r.speed)>0.1 or (r.tool and r.tool.raised()) or r.controls_cab.raised:
 		return "장치를 접고 정차해 주세요"
 	if not r.available or owner_id.has(index) or drivers.has(index):
 		return "실린 짐을 먼저 내려 주세요"

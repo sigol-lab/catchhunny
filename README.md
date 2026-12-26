@@ -2,9 +2,9 @@
 
 > 시골에서 둘이 심부름센터를 열었습니다. 첫 의뢰는 소파 하나. 작은 현관에 걸린 이걸 어떻게 돌려서 빼낼까요?
 
-**1.0 RC5 공개 후보판 · Windows x64 · 온라인 2인과 싱글 테스트**
+**1.0 RC6 로컬 후보판 · Windows x64 · 온라인 2인과 싱글 테스트**
 
-[최신 실행판 다운로드](https://github.com/sigol-lab/catchhunny/releases/latest) · [싱글 테스트 모드](PLAY.md#싱글-테스트-모드)
+[차를 싣고 놀기](PLAY.md#차를-싣고-놀기) · [최근 공개 실행판](https://github.com/sigol-lab/catchhunny/releases/latest) · [싱글 테스트 모드](PLAY.md#싱글-테스트-모드)
 
 혼자라면 Solo.exe로 끝나는 실행 파일로 로그인 없이 연습하세요. F2로 캐릭터를 바꾸고 F3로 따라오기, F4로 공동 운반을 켜고 끌 수 있습니다. F5로 장소를 바꾸면 연습이 초기화됩니다. 온라인 마을은 그대로 유지됩니다.
 

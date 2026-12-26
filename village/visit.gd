@@ -412,7 +412,7 @@ func resumed_cars(g):
 		if not fleet[k]:
 			continue
 		var work = fleet[k][0]
-		var loaded: bool = g.packed_count()>0 if work==g.truck else work.snare>=0 or work.operating or work.pinned or work.blade_down or g.site.owner_id.has(work.machine_id) or (work.tool and work.tool.raised())
+		var loaded: bool = g.packed_count()>0 if work==g.truck else work.dynamics.engaged() or work.snare>=0 or work.operating or work.pinned or work.blade_down or g.site.owner_id.has(work.machine_id) or (work.tool and work.tool.raised())
 		# A working machine left inside a property may be supporting
 		# freight or a platform. Never move it to a new arrival bay.
 		var placed: bool = work!=g.truck and not off_property(g,work.position)

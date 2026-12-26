@@ -245,8 +245,8 @@ func open_room(is_host: bool, text: String) -> void:
 			street_test = true
 			break
 	legacy_test = "--smoke" in args and not street_test
-	if "--scenario=machines" in args and "--smoke" in args:
-		start = Job.MACHINES
+	if ("--scenario=machines" in args or "--scenario=lift" in args) and "--smoke" in args:
+		start = Job.TEST_YARD if "--scenario=lift" in args else Job.MACHINES
 		practice = false
 	if street_test:
 		practice = false
