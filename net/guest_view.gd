@@ -8,11 +8,17 @@ var tracks := [Track.new(),Track.new(),Track.new(),Track.new()]
 var sequence := 0
 var ack_seen := 0
 var history := []
+var pending_walk := Vector2.ZERO
 var offset := Vector3.ZERO
 var wheel_pose := Transform3D.IDENTITY
 var driving := false
 var cargo := {}
 var touch := KinematicCollision3D.new()
+
+func new_session() -> void:
+	sequence = 0
+	ack_seen = 0
+	restart()
 
 func restart() -> void:
 	for track in tracks:
@@ -22,8 +28,14 @@ func restart() -> void:
 
 func reset() -> void:
 	history.clear()
+	pending_walk = Vector2.ZERO
 	offset = Vector3.ZERO
 	driving = false
+
+func remove_oldest() -> void:
+	var step: Array = history.pop_front()
+	pending_walk -= step[1]*step[2]*step[3]
+	if history.is_empty(): pending_walk = Vector2.ZERO
 
 func confirm(ack: int) -> void:
 	if ack > sequence:
@@ -31,7 +43,7 @@ func confirm(ack: int) -> void:
 	if ack<ack_seen: return
 	ack_seen = ack
 	while not history.is_empty() and history[0][0]<=ack:
-		history.pop_front()
+		remove_oldest()
 
 func motion_frame(g, dt: float) -> PackedByteArray:
 	sequence += 1
@@ -51,16 +63,15 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 	if g.target.is_empty() or g.playtime.passenger(1) or (g.field_job() and g.site.fixed_view(1)) or (g.seat[1] and not steer) or g.hit[1]>0.1 or g.pulling.has(true) or (g.job==g.Job.HOME and g.home.seated[1]>=0):
 		reset()
 		return packet
-	history.append([sequence,stick,dt,0.0 if driving else g.stride(1),g.sprinting[1]])
+	var stride: float = 0. if driving else g.stride(1)
+	history.append([sequence,stick,dt,stride,g.sprinting[1]])
+	pending_walk += stick*dt*stride
 	if history.size()>(MAX_STEPS if g.moving_job() else 16):
-		history.pop_front()
+		remove_oldest()
 	if driving:
 		wheel_pose = preview_drive(g)
 		return packet
-	var accumulated := Vector2.ZERO
-	for entry in history:
-		accumulated += entry[1]*entry[2]*entry[3]
-	var delta := Vector3(accumulated.x,0,accumulated.y)
+	var delta := Vector3(pending_walk.x,0,pending_walk.y)
 	offset = preview_walk(g,delta.limit_length(MAX_LEAD if g.moving_job() else 1.05))
 	return packet
 
@@ -74,7 +85,7 @@ func preview_walk(g, delta: Vector3) -> Vector3:
 	var pose := base
 	# Sweeping the capsule also stops prediction at glass, rolling partitions
 	# and the truck. Keep the tangential component while rounding a corner.
-	player.collision_mask = (11 if g.carried[1] else 15) | (0 if g.carrying_heavy(1) else 32) | g.RoadUser.SOFT
+	player.collision_mask = (11 if g.carried[1] else 15) | (0 if g.carrying_heavy(1) else 32) | g.RoadUser.SOFT | g.ToolContacts.TOOL_LAYER
 	for n in 2:
 		if not player.test_move(g.global_transform*pose,delta,touch,0.002):
 			pose.origin += delta

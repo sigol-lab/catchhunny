@@ -373,7 +373,7 @@ func flush(g):
 		var bits := frame.decode_u32(0)
 		var n := frame.decode_float(4+47*4)
 		var job := frame.decode_float(4+46*4)
-		if not is_finite(n) or n<serial or n>999999 or not is_finite(job) or job!=int(job) or (int(job)!=VILLAGE and not Roads.LOTS.has(int(job))):
+		if bits>=16384 or not is_finite(n) or n!=int(n) or n<serial or n>999999 or not is_finite(job) or job!=int(job) or (int(job)!=VILLAGE and not Roads.LOTS.has(int(job))):
 			return
 		var b = ensure(g)
 		if not b or n<b.round_id:
@@ -382,7 +382,7 @@ func flush(g):
 		b.motion[1] = g.motion[1]
 		b.acting[1] = g.acting[1]
 		b.sprinting[1] = g.sprinting[1]
-		b.receive_state(frame.slice(4))
+		if not b.receive_state(frame.slice(4)): return
 		if b.target.is_empty() or b.job!=int(job) or b.round_id!=int(n):
 			return
 		var old: int = pins[g.my]

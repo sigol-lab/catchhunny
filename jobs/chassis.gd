@@ -234,7 +234,7 @@ func prime(r):
 	# The world-space load already includes suspension displacement. Rebuild
 	# the carrier before measuring its socket or each resume will sink it.
 	if load_kg<=0.: return
-	var ratio: float = load_kg/(KG[r.kind]*.32+load_kg)
+	var ratio := spring_load(r)
 	var center := moment/maxf(load_kg,1.)
 	compression = ratio*.21
 	list = clampf(-center.x*ratio*.18,-.19,.19)
@@ -423,9 +423,15 @@ func add_mass(r,weight: float,position: Vector3):
 	load_kg += weight
 	moment += (r.transform.affine_inverse()*position)*weight
 
+func spring_load(r) -> float:
+	# Deployed stabilisers take most of the static moment off the springs.
+	# Use this response in both live motion and restored crane geometry.
+	var share := .22 if r.operating and not r.stands.is_empty() else 1.
+	return share*load_kg/(KG[r.kind]*.32+load_kg)
+
 func suspension(r,dt: float):
 	if load_kg==0. and absf(compression)+absf(list)+absf(trim)<.00001: return
-	var ratio: float = load_kg/(KG[r.kind]*.32+load_kg)
+	var ratio := spring_load(r)
 	var center := moment/maxf(load_kg,1.)
 	var response := 1.-exp(-minf(dt,.1)*10.)
 	compression = lerpf(compression,ratio*.21,response)

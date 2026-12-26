@@ -3,7 +3,9 @@ extends "res://jobs/field.gd"
 ## A load must actually clear the pier and come to rest above its own bunk.
 const COUNT := 22
 const STEP := 8.42
-const EDGE := 3.39
+# Keep a continuous walking lane outside the deployed stabilisers.
+const EDGE := 4.05
+const LANE := 3.33
 var crane: Rig
 var rings := []
 var marker_flags := []
@@ -22,13 +24,13 @@ func mark(j: int) -> float:
 	return (COUNT*0.5-0.5-j)*STEP
 
 func anchor(j: int) -> Vector3:
-	return at(4.51+(j*7%6)*0.292,mark(j)+sin(j*2.22)*1.7)
+	return at(EDGE+.87+(j*7%6)*0.26,mark(j)+sin(j*2.22)*1.7)
 
 func berth(j: int) -> Vector3:
 	return at(-4.05-((j*5+1)%7)*0.329,mark(j)+sin(j*1.93+0.71)*1.43,0.553)
 
 func peg(j: int,k: int) -> Vector3:
-	return at(2.74,mark(j)+(k*2-1)*2.27)
+	return at(LANE,mark(j)+(k*2-1)*2.27)
 
 func cargo_name(j: int) -> String:
 	if alt:
@@ -44,11 +46,17 @@ func winch_level(j: int) -> float:
 func setup():
 	build_land(12,99,"52b6c1" if not alt else "499ab7","pier")
 	controls = "G 부표    F 매듭    Q 유도 줄    E 탑승    R 회수    N 지도"
-	box(land,at(-4.32,0,0.012),Vector3(15.39,0.06,197.58),"b98865")
-	game.solid(ground,at(7.84,0,1.22),Vector3(8.91,2.9,199.0))
+	var span := EDGE+12.
+	var mid := (EDGE-12.)*.5
+	box(land,at(mid,0,0.012),Vector3(span,0.06,197.58),"b98865")
+	# Keep workers and chassis out of the water. The hoist must cross
+	# this navigation boundary, including while its hook is submerged.
+	var water := StaticBody3D.new()
+	add_child(water)
+	game.solid(water,at(EDGE+8.91*.5,0,1.22),Vector3(8.91,2.9,199.0))
 	for k in 248:
 		var z := k*0.79-97.43
-		box(land,at(-4.31,z,0.025),Vector3(15.42,0.062,0.765),"ca9367" if k%3 else "dba574",0.021)
+		box(land,at(mid,z,0.025),Vector3(span,0.062,0.765),"ca9367" if k%3 else "dba574",0.021)
 		if k%2:
 			box(land,at(8+2.1*sin(k),z,0.019),Vector3(1.17,0.021,0.093),"b2efe7",0.008)
 		if k%4:
@@ -113,6 +121,7 @@ func setup():
 				post(land,at(-9.81,mark(j)+k*1.1,0.67),0.51,1.31,tint)
 				post(land,at(-9.81,mark(j)+k*1.1,1.29),0.53,0.13,IRON)
 	crane = spawn(Rig.CRANE,at(0,94.1))
+	crane.contacts.obstacle.exclude = [water.get_rid()]
 	sight = group()
 	for k in range(12):
 		var a := TAU*k/12

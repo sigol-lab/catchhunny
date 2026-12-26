@@ -20,6 +20,7 @@ var last_move := 0
 var last_frame := 0
 var last_action := 0
 var last_direction := Vector2.ZERO
+var last_buttons := 0
 var last_input_ack := 0
 var view := preload("res://net/guest_view.gd").new()
 var last_sent := 0
@@ -296,12 +297,20 @@ func start_play():
 	last_move = last_frame
 	last_sent = 0
 	last_input_ack = 0
+	last_action = 0
+	allowance = 8.
 	input_delay = 0.
 	cab_claim = 0.
 	grip_wait = 0.
-	view.ack_seen = 0
-	view.restart()
-	target.clear()
+	last_direction = Vector2.ZERO
+	last_buttons = 0
+	for unit in [self,roster.second]:
+		if unit:
+			unit.view.new_session()
+			unit.target.clear()
+			unit.input_delay = 0.
+			unit.footing[0].reset()
+			unit.footing[1].reset()
 	syncing = false
 	guest_rows = []
 	expected_count = -1
@@ -370,7 +379,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				var buttons := body.decode_float(8)
 				if dir.is_finite() and dir.length_squared()<=1.1 and buttons in [0.0,1.0,2.0,3.0]:
 					var serial := body.decode_u32(12)
-					if last_input_ack and ((serial-last_input_ack)&0xffffffff)>=0x80000000: return
+					if last_input_ack and (serial==last_input_ack or ((serial-last_input_ack)&0xffffffff)>=0x80000000): return
 					last_input_ack = serial
 					if body.size()==20:
 						sample_delay(last_input_ack,body.decode_u32(16))
@@ -389,8 +398,14 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 					decide(1,body.get_string_from_ascii())
 		"F":
 			if my == 1 and online and body.size()>=224:
-				receive_state(body.slice(4))
-				view.confirm(body.decode_u32(0))
+				var ack := body.decode_u32(0)
+				# A resumed room starts with an empty target. Within a room,
+				# delayed frames must never reverse a job or an input receipt.
+				if not target.is_empty():
+					if body.decode_float(4+47*4)<round_id: return
+					if view.ack_seen and ((ack-view.ack_seen)&0xffffffff)>=0x80000000: return
+				if not receive_state(body.slice(4)): return
+				view.confirm(ack)
 				sample_delay(view.sequence,view.ack_seen)
 				if roster.second:
 					roster.second.input_delay = input_delay
@@ -447,7 +462,9 @@ func send_history(start: int,entries: Array):
 func next_history(now: int,first:=false):
 	if not first and (unsent<=0 or now<next_page_ms or not online or my!=0):
 		return
-	if link.output.size()>link.MAX_SIZE and not first:
+	# Only publish continuous, committed history. A new provisional row
+	# would otherwise shift the offset and leak an unconfirmed balance.
+	if not first and (link.output.size()>link.MAX_SIZE or sent_count!=book.data.rows.size() or (cloud and cloud.pending_money())):
 		return
 	var offset: int = book.data.rows.size()-unsent
 	var entries: Array = book.data.rows.slice(offset,offset+128)
@@ -467,6 +484,7 @@ func receive_book(payload: PackedByteArray) -> void:
 		return
 	var recent: bool = d.start==-1
 	var first: bool = d.start==0
+	if first and expected_count>=0 and d.count<expected_count: return
 	if recent:
 		if d.rows.size() not in [1,2] or expected_count<0 or d.count!=expected_count+d.rows.size():
 			return
@@ -480,6 +498,11 @@ func receive_book(payload: PackedByteArray) -> void:
 			return
 		if not r[1] is float or r[1] not in [0.0,1.0] or not r[3] is float or not r[4] is float:
 			return
+		if not is_finite(r[3]) or not is_finite(r[4]) or r[3]!=int(r[3]) or r[4]!=int(r[4]) or r[4]<0: return
+	if d.rows.is_empty() and (not first or d.count!=0): return
+	if not first and not recent and d.cash!=book.data.cash: return
+	if (first or recent) and not d.rows.is_empty() and d.rows.front()[4]!=d.cash: return
+	if recent and d.rows.back()[4]-d.rows.back()[3]!=book.data.cash: return
 	for i in d.owned.size():
 		if not d.owned[i] is float or d.owned[i]<0 or d.owned[i]>=Wallet.ITEMS.size() or d.owned[i]!=int(d.owned[i]):
 			return
@@ -550,8 +573,18 @@ func request(key: String) -> void:
 # Bind toggles to what the guest actually saw. Retried pickup and boarding
 # requests must never release cargo or eject an already seated player.
 func intent(key: String) -> String:
-	if key not in ["grab","offhand","ride"]: return key
+	if key not in ["grab","offhand","ride","strap","pull","punch"]: return key
 	var unit = current(1)
+	# Duplicate Q on high latency must not switch the forklift back into
+	# drive. Bind the request to this machine and the mode actually seen.
+	if unit.seat[1] and key!="offhand":
+		var rig = unit.street_vehicle(1)
+		if not rig and unit.site is Field: rig = unit.site.vehicle(1)
+		if rig:
+			var bits := int(rig.operating)+2*int(rig.open)+4*int(rig.attached)+8*int(rig.blade_down)+16*int(rig.magnetic)+32*int(rig.brake)
+			if key=="ride": bits = 0
+			return "intent/%s/%d/%d/%d/%d/%d/%d/%d"%[key,unit.job,unit.round_id,int(unit.on_road(1)),rig.machine_id,rig.kind,rig.pilot,bits]
+	if key in ["strap","pull","punch"]: return key
 	if key in ["grab","ride"] and (not unit.moving_job() or unit.on_road(1)):
 		# A duplicate grab from a guest must not immediately drop a parcel.
 		# Bind only that worker's observed grips. A partner doing unrelated
@@ -654,7 +687,7 @@ func drive_speed(previous: float, control: Vector2, dt: float, inertia: float, f
 func decide(i: int,key: String) -> void:
 	if key.begins_with("intent/"):
 		var action := key.get_slice("/",1)
-		if i!=1 or action not in ["ride","grab","offhand"] or key!=intent(action): return
+		if i!=1 or action not in ["ride","grab","offhand","strap","pull","punch"] or key!=intent(action): return
 		key = action
 		# Explicitly observed grips may be released immediately.
 		if action=="grab": current(i).grip_wait = 0.
@@ -751,21 +784,39 @@ func encode_state() -> PackedByteArray:
 		fields.append_array([home.seated[0],home.seated[1],home.seat_side[0],home.seat_side[1]])
 	return fields.to_byte_array()
 
-func receive_state(payload: PackedByteArray) -> void:
+func receive_state(payload: PackedByteArray) -> bool:
 	if payload.size()<55*4 or payload.size()%4 != 0:
-		return
+		return false
 	var sweep := payload.size()==240+SWEEP_SIZE and payload.decode_float(46*4)==Job.BIG_CLEAN
 	var f := payload.slice(0,240).to_float32_array() if sweep else payload.to_float32_array()
 	for value in f:
 		if not is_finite(value) or absf(value)>1000000:
-			return
+			return false
 	var new_job := int(f[46])
 	var expected := [55,59+spots.size(),57+8*items.size(),63+8*Catalog.DATA.size(),62+spots.size(),60 if sweep else -1,59,55+Garage.WIRE_SIZE,55+Garage.WIRE_SIZE,55+Inn.WIRE_SIZE,63+8*Catalog.DATA.size()+Route.Screens.COUNT,63+8*Catalog.DATA.size()]
 	if new_job<0 or new_job>=Wallet.JOBS.size():
-		return
+		return false
 	var size_needed: int = 55+Field.WIRE_SIZE if new_job>=Atlas.FIRST else expected[new_job]
 	if f.size()!=size_needed:
-		return
+		return false
+	# Preflight before changing the room, task or a single actor. In
+	# particular, never accept half of a damaged resume or acknowledge it.
+	if f[46]!=new_job or int(f[47])!=f[47] or f[47]<0.: return false
+	if f[32] not in [-1.,0.,1.] or f[54]<0.: return false
+	for k in [30,31,33,34,50,51]:
+		if f[k]!=0. and f[k]!=1.: return false
+	var poses := []
+	for k in range(0,28,7):
+		var q := Quaternion(f[k+3],f[k+4],f[k+5],f[k+6])
+		if not is_equal_approx(q.length_squared(),1.0):
+			return false
+		poses.append(Transform3D(Basis(q.normalized()),Vector3(f[k],f[k+1],f[k+2])))
+	if new_job==Job.CLEAN or new_job in MOVES:
+		var offset := 57 if new_job==Job.CLEAN else 63
+		var count := items.size() if new_job==Job.CLEAN else Catalog.DATA.size()
+		for j in count:
+			var i := offset+j*8+4
+			if not is_equal_approx(Quaternion(f[i],f[i+1],f[i+2],f[i+3]).length_squared(),1.): return false
 	if new_job!=job or int(f[47])!=round_id or (my==1 and bool(int(f[44])&Visit.STREET_BIT)!=street_plot):
 		round_id = int(f[47])
 		legacy_batch = not bool(int(f[44])&SHORT_BATCH)
@@ -840,12 +891,6 @@ func receive_state(payload: PackedByteArray) -> void:
 		for i in 2:
 			home.seated[i] = clampi(int(f[55+i]),-1,home.Layout.CAPACITY)
 			home.seat_side[i] = clampi(int(f[57+i]),-1,1)
-	var poses := []
-	for k in range(0,28,7):
-		var q := Quaternion(f[k+3],f[k+4],f[k+5],f[k+6])
-		if not is_equal_approx(q.length_squared(),1.0):
-			return
-		poses.append(Transform3D(Basis(q.normalized()),Vector3(f[k],f[k+1],f[k+2])))
 	if target.is_empty():
 		view.restart()
 		var nodes := [players[0],players[1],truck,sofa]
@@ -870,6 +915,7 @@ func receive_state(payload: PackedByteArray) -> void:
 	cab_damage = (int(f[45])>>1)&15
 	view.capture_truck(self)
 	last_frame = Time.get_ticks_msec()
+	return true
 
 # Input acknowledgement belongs to the room, never to a saved shift.
 func live_frame() -> PackedByteArray:
@@ -924,7 +970,9 @@ func simulate(dt: float) -> void:
 		view.sequence = active.view.sequence
 		if roster.second:
 			roster.opposite(active).view.reset()
-		if motion[1]!=Vector2.ZERO or motion[1]!=last_direction or now-last_sent>=33:
+		var buttons := int(acting[1])+2*int(sprinting[1])
+		if motion[1]!=Vector2.ZERO or motion[1]!=last_direction or buttons!=last_buttons or now-last_sent>=33:
+			last_buttons = buttons
 			last_direction = motion[1]
 			last_sent = now
 			link.send("M",packet)

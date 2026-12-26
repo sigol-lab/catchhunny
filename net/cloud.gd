@@ -28,6 +28,7 @@ var phase := ""
 var round_no := 0
 var deadline := 0
 var revision := 0
+var writer_generation := 0
 var confirmed := 0
 var queue: Array[Dictionary] = []
 var sending := false
@@ -256,22 +257,43 @@ func enqueue(value: Dictionary,event: Dictionary={},last:=false) -> bool:
 func pending_money() -> bool:
 	return town!="" and game.book.data.rows.size()>confirmed
 
+func units(v) -> bool:
+	return (v is int or v is float) and is_finite(v) and v==int(v)
+
 func acknowledge(d: Dictionary,event: Dictionary) -> bool:
+	# Validate the entire receipt before advancing the write revision or
+	# replacing a provisional row. Amounts can be JSON numbers or local ints.
 	var op: String = event.get("kind","save")
-	if op=="ping":
-		return int(d.get("revision",-1))==revision
-	if int(d.get("revision",-1))!=revision+1 or not d.has_all(["rows","count","cash"]):
-		return false
+	if not units(d.get("revision")): return false
+	if op=="ping": return int(d.revision)==revision
+	if int(d.revision)!=revision+1 or not d.get("rows") is Array or not units(d.get("count")) or not units(d.get("cash")) or d.cash<0: return false
 	var actual: Array = d.rows
-	if confirmed+actual.size()!=int(d.count):
-		return false
-	revision += 1
-	if not actual:
-		return op in ["save","begin","rescue"]
+	if confirmed+actual.size()!=int(d.count) or actual.size()>2: return false
 	var ledger: Array = game.book.data.rows
 	var index := ledger.size()-confirmed-1
-	if index<0 or int(ledger[index][3])!=int(actual[-1][3]) or int(ledger[index][1])!=int(actual[-1][1]):
-		return false
+	if index< -1: return false
+	if actual.is_empty():
+		if op not in ["save","begin","rescue"]: return false
+		var settled: int = ledger[index+1][4] if confirmed else (ledger[index][4]-ledger[index][3] if index>=0 else game.book.data.cash)
+		if settled!=int(d.cash): return false
+		revision += 1
+		return true
+	if index<0 or op in ["save","begin","rescue"]: return false
+	for row in actual:
+		if not row is Array or row.size()!=5 or not row[0] is String or not row[2] is String: return false
+		if not units(row[1]) or int(row[1]) not in [0,1] or not units(row[3]) or not units(row[4]) or row[4]<0: return false
+	if int(ledger[index][3])!=int(actual[-1][3]) or int(ledger[index][1])!=int(actual[-1][1]): return false
+	if int(actual[0][4])!=int(d.cash) or int(actual[-1][4])!=int(ledger[index][4]): return false
+	if actual.size()==2:
+		if op!="fair" or actual[0][1]!=actual[1][1] or actual[1][3]>=0 or actual[0][3]!=-2*actual[1][3] or actual[0][4]!=actual[1][4]+actual[0][3]: return false
+	if event.get("by",0)!=int(actual[-1][1]): return false
+	if op=="fair":
+		if not event.has_all(["by","id","choice","stake","room"]) or event.stake!=-actual[-1][3]: return false
+		if not d.get("roll") is Array or not game.fair.valid_draw(event.id,event.choice,d.roll): return false
+		var dice: Array = d.roll.map(func(v): return int(v))
+		var won: bool = game.fair.won(event.id,event.choice,dice)
+		if won!=(actual.size()==2) or not d.get("won") is bool or d.won!=won: return false
+	revision += 1
 	var provisional: bool = ledger[index]!=actual[-1]
 	ledger[index] = actual[-1]
 	if actual.size()==2:
@@ -307,6 +329,8 @@ func finish():
 	progress.hide()
 
 func clear_pair():
+	writer_generation += 1
+	sending = false
 	queue.clear()
 	town = ""
 	lease = ""
@@ -341,10 +365,13 @@ func fail(reason: String):
 	game.show_menu(reason)
 
 func send_head():
+	if sending or queue.is_empty() or not town: return
+	var generation := writer_generation
 	sending = true
 	var entry: Dictionary = queue.front()
 	var d := await query("commit",{"p_token":token,"p_town":town,"p_lease":lease,"p_revision":revision,
 		"p_request":entry.id,"p_state":entry.state,"p_event":entry.event,"p_close":entry.last})
+	if writer_generation!=generation: return
 	sending = false
 	if d.get("error","")=="network":
 		failures += 1

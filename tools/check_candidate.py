@@ -9,7 +9,7 @@ from verify import BASE, SUITE, run
 CASES = """
 roadmap rig_motion rig_dynamics rebuild controls click case_unload tow_exit parallel_all
 motion_playback host_motion latency lag_ivy lag_hill fleet machines rural_drive road_trip
-cloud_queue wallet rounds two_jobs shifts job_shuffle job_shuffle_b independent long_save unusual_routes
+cloud_queue receipt_order history_order frame_order lag_lift wallet rounds two_jobs shifts job_shuffle job_shuffle_b independent long_save unusual_routes
 """.split()
 PAIRS = (("parallel", "--rejoin"), ("unload",), ("machines",), ("lift",), ("contacts",), ("drive", "--deliver"))
 

@@ -106,6 +106,13 @@ func command(g,pn: int,key: String):
 func valid(v: Variant,low: int,high: int) -> bool:
 	return (v is float or v is int) and is_finite(v) and v>=low and v<=high and v==int(v)
 
+func valid_draw(m: int,choice: int,roll: Array) -> bool:
+	if m<0 or m>2 or choice<0 or choice>(1 if m else 3): return false
+	if (m==1 and roll.size()!=1) or (m==2 and roll.size()!=2) or (m==0 and (roll.size()<6 or roll.size()>12)): return false
+	for v in roll:
+		if not valid(v,int(m==2),[2,11,6][m]): return false
+	return true
+
 func receive(d: Dictionary):
 	if not valid(d.get("by"),0,1):
 		return
@@ -116,14 +123,9 @@ func receive(d: Dictionary):
 		return
 	if not d.has_all(["mode","choice","stake","roll","room"]) or not valid(d.mode,0,2) or not valid(d.stake,1,100) or int(d.stake) not in STAKES or not d.roll is Array or not valid(d.choice,0,3) or not valid(d.room,0,1000000):
 		return
-	var m := int(d.mode)
-	if (m and d.choice>1) or (m==1 and d.roll.size()!=1) or (m==2 and d.roll.size()!=2) or (m==0 and (d.roll.size()<6 or d.roll.size()>12)):
-		return
+	if not valid_draw(int(d.mode),int(d.choice),d.roll): return
 	for j in d.roll.size():
-		var v = d.roll[j]
-		if not (v is int or v is float) or not is_finite(v) or v<int(m==2) or v>[2,11,6][m] or v!=int(v):
-			return
-		d.roll[j] = int(v)
+		d.roll[j] = int(d.roll[j])
 	for key in ["by","mode","choice","stake"]:
 		d[key] = int(d[key])
 	result.emit(d)

@@ -61,9 +61,9 @@ func start():
 	var money := g.book.data.duplicate(true)
 	money.cash -= 10
 	money.rows.push_front(["",1,"참가",-10,money.cash])
-	g.book.save(money,{"kind":"fair","by":1,"stake":10})
+	g.book.save(money,{"kind":"fair","by":1,"stake":10,"id":2,"choice":1,"room":0})
 	g.book.record(0,0)
-	cloud.reply = {"revision":4,"count":4,"cash":2545,"rows":[["",1,"당첨",20,2545],["",1,"참가",-10,2525]]}
+	cloud.reply = {"revision":4,"count":4,"roll":[3,2],"won":true,"cash":2545,"rows":[["",1,"당첨",20,2545],["",1,"참가",-10,2525]]}
 	await cloud.send_head()
 	check(g.book.data.cash==2425 and g.book.data.rows[0][4]==2425 and g.book.data.rows[1][3]==20,"reconcile result under a later purchase")
 	cloud.reply = {"revision":5,"count":5,"cash":2425,"rows":[["",0,"도장",-120,2425]]}
