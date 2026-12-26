@@ -201,6 +201,7 @@ SUITE = {
     "polish": (),
     "polish_b": ("--alt",),
     "fleet_film": (),
+    "life_film": ("--inspect-art",),
     "island_film": (),
     "night_drive": (),
     "boat": (),

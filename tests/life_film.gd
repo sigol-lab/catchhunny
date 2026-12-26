@@ -202,7 +202,12 @@ func lens(action: String,t: float):
 		"fish":
 			view(Vector3(-10.26+.52*t,1.153,-7.854),Vector3(.485-.731*t,.28,1.966))
 		"room":
-			view(Vector3(-7.38,1.24,-5.962),Vector3(1.03-1.56*t,2.81-1.28*t,5.36))
+			# The actors are still outside during this interior cut. The
+			# spectator looks into the room from above the porch.
+			var target := Vector3(-7.38,1.24,-5.962)
+			g.home.space.sightline(target)
+			check(not g.home.space.attic.visible,"cutaway for room")
+			view(target,Vector3(1.03-1.56*t,2.81-1.28*t,5.36))
 		"sofa":
 			view(Vector3(-7.5,1.286,-5.86),Vector3(-.548+1.32*t,.781-.286*t,3.887-.54*t))
 		"garden":
