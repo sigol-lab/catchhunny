@@ -125,23 +125,23 @@ func light(g):
 	var orbit := t/DAY if t<=DAY else 1.0-(t-DAY)/NIGHT
 	sun.rotation_degrees = Vector3(-35.0-sin(orbit*PI)*23.0,-52.0+orbit*105.0,0)
 	sun.light_color = Color("fffaf0").lerp(Color("ffad75"),glow).lerp(Color("cad8ff"),dark)
-	sun.light_energy = lerpf((.284 if town else .30)-0.052*glow,0.134,dark)
-	env.ambient_light_color = Color("e1edfe" if town else "fffbff").lerp(Color("ffdbc7"),glow).lerp(Color("9db8f8"),dark)
-	env.ambient_light_energy = lerpf(0.444 if town else 0.46,0.236 if town else 0.28,dark)
-	sky.sky_curve = .246 if town else .38
-	sky.sky_top_color = Color("358fc4" if town else "579ece").lerp(Color("686eac"),glow).lerp(Color("172142"),dark)
-	sky.sky_horizon_color = Color("d6eced" if town else "ffefce").lerp(Color("ff9a62"),glow).lerp(Color("545781"),dark)
+	sun.light_energy = lerpf((.284 if town else .269)-0.052*glow,0.134,dark)
+	env.ambient_light_color = Color("e1edfe" if town else "e9f1ff").lerp(Color("ffdbc7"),glow).lerp(Color("9db8f8"),dark)
+	env.ambient_light_energy = lerpf(0.444 if town else 0.427,0.236 if town else 0.28,dark)
+	sky.sky_curve = .246 if town else .252
+	sky.sky_top_color = Color("358fc4" if town else "3998c8").lerp(Color("686eac"),glow).lerp(Color("172142"),dark)
+	sky.sky_horizon_color = Color("d6eced").lerp(Color("ff9a62"),glow).lerp(Color("545781"),dark)
 	if DisplayServer.get_name()!="headless":
 		if not sky.sky_cover:
 			sky.sky_cover = preload("res://village/night_sky.gd").texture()
 		sky.sky_cover_modulate = Color(1.0,1.0,1.0,dark)
 	sky.ground_horizon_color = sky.sky_horizon_color
 	sky.ground_bottom_color = Color("9ec5bf").lerp(Color("363e61"),dark)
-	env.fog_light_color = Color("b6d9dd" if town else "ffefdf").lerp(Color("f7b494"),glow).lerp(Color("495780"),dark)
+	env.fog_light_color = Color("b6d9dd" if town else "cde3ea").lerp(Color("f7b494"),glow).lerp(Color("495780"),dark)
 	env.fog_density = (0.00160 if town else 0.003)+0.00092*dark
 	atmosphere(g,env,sun,sky)
 	var clouds: ShaderMaterial = preload("res://village/lookouts.gd").weather_layer
-	if town and clouds:
+	if clouds:
 		clouds.set_shader_parameter("darkness",dark)
 		clouds.set_shader_parameter("sunset",glow)
 		clouds.set_shader_parameter("storm",intensity() if weather() in [RAIN,SNOW] else 0.)
@@ -190,6 +190,7 @@ func atmosphere(g,env: Environment,sun: DirectionalLight3D,sky: ProceduralSkyMat
 	var frost := power if kind==SNOW else 0.
 	preload("res://village/paving.gd").weather(moisture)
 	preload("res://village/surfaces.gd").weather(moisture,frost)
+	preload("res://village/field_art.gd").climate(moisture,frost)
 	preload("res://village/collection.gd").weather(maxf(darkness(),.6 if outside and g.village.layout.night else 0.),moisture,frost)
 	env.fog_density += (.014 if kind==MIST else .003)*power
 	sun.light_energy *= 1.-power*.38

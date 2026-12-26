@@ -145,7 +145,7 @@ func pond(r,mill: Vector3,side: int) -> void:
 		pools = Node3D.new()
 		add_child(pools)
 	r.barrier(mill+Vector3.UP*0.25,Vector3(9.9,0.6,4.2),"88a668",false)
-	g.box(self,mill+Vector3.UP*0.05,Vector3(10.16,0.24,4.89),"58bcb9",0.115)
+	g.field_art.pave(g.box(self,mill+Vector3.UP*0.05,Vector3(10.16,0.24,4.89),"58bcb9",0.115),g.field_art.LAGOON,"4aaeae")
 	for k in range(-3,4):
 		var near := mill+Vector3(-side*(4.94+sin(k*2.38)*0.06),0.24,k*0.655)
 		g.ball(self,near,Vector3(0.69,0.59,0.83),"b7b394" if k%3 else "a39e8c")

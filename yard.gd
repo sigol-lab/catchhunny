@@ -267,6 +267,7 @@ func _ready() -> void:
 	dashboard.setup(self)
 	binds.setup(self)
 	round_started.connect(show_work)
+	preload("res://village/paint_start.gd").prepare(self)
 	if solo:
 		solo.setup(self)
 		return

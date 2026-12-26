@@ -1,0 +1,102 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+// Work sites move relative to the floating origin. Material coordinates
+// belong to the mesh so the wear, grout and rows travel with each set.
+uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec4 base : source_color;
+uniform int soil;
+uniform float wet;
+uniform float snow;
+varying vec3 point;
+varying float stripe;
+
+void vertex() {
+	point = VERTEX;
+	stripe = COLOR.r;
+	if (soil==9) {
+		float id = float(INSTANCE_ID);
+		point.xz += vec2(mod(id,12.),-floor(id/12.));
+	}
+	if (soil==8) {
+		float phase = 3.87*float(INSTANCE_ID);
+		VERTEX.y += .095*sin(phase)*UV.y;
+		VERTEX.xz += vec2(.084*cos(phase*.73),.047*sin(phase*.617))*UV.y;
+		stripe *= .93+.183*sin(phase);
+		float wind = TIME*1.94+MODEL_MATRIX[3].x*.78+MODEL_MATRIX[3].z*.47;
+		VERTEX.xz += vec2(sin(wind),.66*cos(wind*1.3))*UV.y*UV.y*.048;
+	}
+}
+float weathered(vec2 p) { return texture(grain,p).r-.5; }
+
+void fragment() {
+	vec2 p = point.xz;
+	float mottled = weathered(p*.068);
+	float grit = weathered(p*.813);
+	float speckle = weathered(p*2.411);
+	float weather = wet;
+	vec3 tint = base.rgb;
+	float gloss = .91;
+	if (soil==0 || soil==1) {
+		// Broken joint brick, or a large board-cast concrete slab.
+		vec2 size = soil==0 ? vec2(.469,.245) : vec2(2.09,2.18);
+		vec2 uv = p/size;
+		if (soil==0) { uv.x += mod(floor(uv.y),2.)*.5; }
+		vec2 dist = min(fract(uv),1.-fract(uv))*size;
+		float fade = 1.-smoothstep(.016,.143,max(fwidth(p.x),fwidth(p.y)));
+		float seam = min(dist.x,dist.y)+.004*speckle;
+		float grout = (1.-smoothstep(.002,.009,seam))*fade;
+		float bevel = smoothstep(.004,.011,seam)*(1.-smoothstep(.012,.022,seam))*fade;
+		float variance = fract(52.982*fract(dot(floor(uv),vec2(.06711056,.00583715))))-.5;
+		tint *= 1.+variance*fade*(soil==0?.129:.066)-grout*.287+bevel*.083;
+		tint *= 1.+grit*.155+mottled*.197+speckle*.063;
+		gloss = .81;
+	} else if (soil==2) {
+		float worn = weathered(p*vec2(.116,.024))-.19*grit;
+		float track = 1.-smoothstep(.031,.44,abs(abs(p.x)-1.08));
+		tint *= 1.+grit*.222+mottled*.161+speckle*.17+worn*.09-track*.061;
+		gloss = .75-track*.07;
+	} else if (soil==3) {
+		float seed = weathered(p*.209+grit*.007);
+		tint *= vec3(1.04,.975,.91)+vec3(.44,.28,.19)*seed;
+		tint *= 1.+grit*.21+speckle*.162+mottled*.233;
+	} else if (soil==4) {
+		float sand = weathered(p*vec2(.083,.071)+mottled*.019);
+		tint *= 1.+.182*grit+speckle*.18+mottled*.164+.315*sand;
+	} else if (soil==5) {
+		float t = TIME*.046;
+		float v = weathered(p*vec2(.117,.239)+vec2(t,-t*.64));
+		float crest = weathered(p*vec2(.197,.47)+vec2(-t*.81,.136*t)+v*.063);
+		float glint = smoothstep(.224,.414,crest+v*.54);
+		tint *= 1.+mottled*.299+v*.167+crest*.133;
+		tint = mix(tint,vec3(.755,.941,.914),.528*glint);
+		EMISSION = tint*(.041+.128*glint);
+		gloss = .214;
+		METALLIC = .13;
+		weather = 0.;
+	} else if (soil==6 || soil==7) {
+		float ice = weathered(p*vec2(.186,.65));
+		tint *= 1.+ice*.121+mottled*.067+grit*.119+speckle*.079;
+		tint *= .824+.176*stripe;
+		gloss = soil==6?.904:.237;
+	} else if (soil==8 || soil==9) {
+		tint *= .671+.381*stripe+.146*point.y;
+		tint *= 1.+speckle*.094+grit*.179+mottled*.322;
+		if (soil==9) { tint *= 1.+.273*weathered(p*.271); }
+		EMISSION = tint*.064;
+	} else if (soil==11) {
+		float bend = weathered(p*vec2(.04,.091));
+		float knot = sin(p.y*59.+11.*bend+1.62*sin(p.x*.52));
+		float line = weathered(vec2(p.x*.074,p.y*.956+bend*.037));
+		tint *= 1.+line*.349+.163*mottled+.098*speckle+.026*knot;
+		gloss = .716;
+	} else {
+		// Ridge colors encode distance and sun-facing grass.
+		tint *= COLOR.rgb*(1.+mottled*.108+grit*.058);
+	}
+	if (soil<=4 || soil==10) {
+		tint = mix(tint,vec3(.817,.904,.933)*(1.+grit*.089),snow*(soil==2?.345:.67));
+	}
+	ALBEDO = tint*(1.-weather*.109);
+	ROUGHNESS = max(.11,gloss-max(.0,.267+.12*mottled)*weather);
+}

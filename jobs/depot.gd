@@ -56,7 +56,7 @@ func setup():
 	await build_land(38,51,"aba081")
 	if discarded: return
 	controls = "E 승하차    Q 장치    좌클릭 작업    R 근처 짐 회수    N 지도"
-	box(land,at(0,-2.5,0.006),Vector3(20.3,0.016,93.63),"757977",0)
+	game.field_art.pave(box(land,at(0,-2.5,0.006),Vector3(20.3,0.016,93.63),"757977",0),game.field_art.TAR,"757977")
 	for i in range(-11,10):
 		box(land,at(0,4*i,0.021),Vector3(0.211,0.019,2.64),OAT)
 		for side in [-1,1]:

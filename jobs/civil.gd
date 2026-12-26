@@ -123,7 +123,7 @@ func setup():
 	last_road.fill(255)
 	depths.resize(PITS)
 	fill.resize(PITS)
-	box(land,at(lane_x(1),0,0.007),Vector3(13.21,0.014,130.81),"898078")
+	game.field_art.pave(box(land,at(lane_x(1),0,0.007),Vector3(13.21,0.014,130.81),"898078"),game.field_art.TAR,"777371")
 	box(land,at(line_x(),0,0.007),Vector3(9.71,0.015,119.42),"bb9569")
 	for k in range(-14,15):
 		box(land,at(line_x(),k*3.827,0.027),Vector3(0.161,0.026,1.392),OAT)

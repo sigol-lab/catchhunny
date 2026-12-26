@@ -58,7 +58,7 @@ func setup():
 	for k in 248:
 		if slice_until and await build_pause(): return
 		var z := k*0.79-97.43
-		box(land,at(mid,z,0.025),Vector3(span,0.062,0.765),"ca9367" if k%3 else "dba574",0.021)
+		game.field_art.pave(box(land,at(mid,z,0.025),Vector3(span,0.062,0.765),"ca9367" if k%3 else "dba574",0.021),game.field_art.BOARDS,"bb855f" if k%3 else "cd996c")
 		if k%2:
 			box(land,at(8+2.1*sin(k),z,0.019),Vector3(1.17,0.021,0.093),"b2efe7",0.008)
 		if k%4:

@@ -147,6 +147,8 @@ SUITE = {
     "road_return": (),
     "road_clearance": ("--inspect-art",),
     "mainstreet": ("--solo","--inspect-art"),
+    "field_review": ("--inspect-art",),
+    "household": ("--inspect-art",),
     "coast_drive": (),
     "highlands": (),
     "rural_drive": (),

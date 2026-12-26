@@ -113,6 +113,9 @@ def editable(obj, parent, slot, material):
     attr.data.foreach_set('color',col.ravel())
     variants = me.attributes.new(name='surface',type='INT',domain='POINT')
     variants.data.foreach_set('value',np.array([int(k[0]) for k in obj.uv],dtype=np.int32))
+    if obj.group=="moving":
+        tint = me.attributes.new(name="paint_mask",type="INT",domain="POINT")
+        tint.data.foreach_set("value",np.array([2 if v<-.104 else int(v<-.08) for _,v in obj.uv],dtype=np.int32))
     tiers = me.attributes.new(name='tier',type='INT',domain='FACE')
     tiers.data.foreach_set('value',np.repeat(np.arange(3,dtype=np.int32),[len(t) for t in obj.faces]))
     ob = bpy.data.objects.new(obj.key,me)
@@ -130,6 +133,8 @@ def main():
     opts.add_argument('--ao',type=int,default=12)
     opts.add_argument('--out',type=Path,default=ROOT/'assets'/'village')
     args = opts.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
+    if args.only==["moving"] and args.out.resolve()==(ROOT/"assets"/"village").resolve():
+        args.out = ROOT/"assets"/"moving"
     args.out.mkdir(parents=True,exist_ok=True)
     if args.blend:
         if not bpy.app.background:
@@ -160,10 +165,11 @@ def main():
             shapes.add(row['shape'])
             rows.append(row)
             if args.blend:
-                editable(model,parent,(gap*(k%8),y-gap*(k//8),0),mat)
+                base = row["extent"][1]*.5 if cat=="moving" else 0
+                editable(model,parent,(gap*(k%8),y-gap*(k//8),base),mat)
         lib.finish(args.out/(cat+'.glb'))
         y -= gap*ceil(len(lib.entries)/8)+8.
-    if not args.only:
+    if not args.only or args.only==["moving"]:
         manifest = {'format':1,'count':len(rows),'models':rows}
         (args.out/'catalog.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n',
                                              encoding='utf8',newline='\n')
@@ -173,8 +179,8 @@ def main():
                 view = area.spaces.active
                 view.shading.color_type = 'VERTEX'
                 view.shading.light = 'STUDIO'
-                view.region_3d.view_distance = 38.
-                view.region_3d.view_location = (25,-8,1.6)
+                view.region_3d.view_distance = 31. if args.only==["moving"] else 38.
+                view.region_3d.view_location = (17,-5,.7) if args.only==["moving"] else (25,-8,1.6)
                 view.clip_end = 2000.
         args.blend.parent.mkdir(parents=True,exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=str(args.blend.resolve()),compress=True)

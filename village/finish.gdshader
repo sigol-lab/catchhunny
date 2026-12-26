@@ -5,6 +5,8 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 // local flexibility live in UV. One opaque pass for all parts of a model.
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform bool coach = false;
+// 1 = all customisable surfaces, 2 = sofa seat covers only.
+uniform int fabric = 0;
 uniform vec4 accent : source_color = vec4(0.);
 uniform float night : hint_range(0, 1) = 0.;
 uniform float wet : hint_range(0, 1) = 0.;
@@ -30,7 +32,12 @@ void fragment() {
 	float small = texture(grain,p*1.3).r-.5;
 	float broad = texture(grain,p*.142).r-.5;
 	vec3 col = dye;
-	if (coach && type==15) {
+	if (fabric>0) {
+		if (UV.y < (fabric==2 ? -.104 : -.08)) {
+			float value = dot(col,vec3(.229,.654,.117));
+			col = accent.rgb*(.528+.758*value);
+		}
+	} else if (coach && type==15) {
 		col = accent.rgb*(.718+.338*min(1.,dot(col,vec3(.282,.567,.151))*1.5));
 	} else if (!coach && accent.a>.0 && type!=3 && type!=7 && type!=8 && type!=10 && type!=13) {
 		float light = dot(col,vec3(.285,.574,.141));
@@ -85,6 +92,12 @@ void fragment() {
 		}
 		rough = .837;
 		EMISSION = col*.053;
+	} else if (type == 12) {
+		vec2 yarn = p*439.;
+		float thread = 1.-smoothstep(.8,2.8,max(fwidth(yarn.x),fwidth(yarn.y)));
+		float weave = texture(grain,p*6.35).r-.5;
+		col *= 1.+weave*.174+small*.103+broad*.084+thread*.031*sin(yarn.x)*sin(yarn.y);
+		rough = .92;
 	} else if (type == 14) {
 		float t = TIME*.193;
 		float foam = texture(grain,local.xz*.581+vec2(t,-t*.71)+local.y*.06).r;
@@ -97,7 +110,7 @@ void fragment() {
 		rough = .3;
 	} else {
 		col *= 1.+small*.054+broad*.045;
-		rough = type==10 ? .874 : (type==12 ? .914 : .47);
+		rough = type==10 ? .874 : .47;
 	}
 	if (snow>.003 && (type==4 || type==6 || type==9 || type==1 || type==11)) {
 		float slope = smoothstep(.386,.896,local_normal.y+broad*.263+small*.118);

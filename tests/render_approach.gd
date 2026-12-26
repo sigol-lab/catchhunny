@@ -28,13 +28,22 @@ func start():
 		return
 	for arg in OS.get_cmdline_user_args():
 		if arg.is_valid_int(): address = arg.to_int()
+	if "--cold-control" in OS.get_cmdline_user_args(): preload("res://village/paint_start.gd").loaded = true
 	set_meta("practice_job",41)
 	set_meta("practice_layout",Layout.FREE)
 	var t := Time.get_ticks_msec()
 	root.add_child(g)
+	if not "--cold-control" in OS.get_cmdline_user_args():
+		var warm: Node3D = g.cam.get_node_or_null("InitialSurfaces")
+		check(warm!=null,"shader pass")
+		if warm:
+			for instance in warm.get_children():
+				if instance is GeometryInstance3D:
+					check(warm.position.z+instance.position.z>.5 and instance.cast_shadow==0,"outside camera")
 	await RenderingServer.frame_post_draw
 	load_ms = Time.get_ticks_msec()-t
 	await ticks(12)
+	check(not g.cam.has_node("InitialSurfaces"),"warmup released")
 	check(g.solo and g.book.memory_only and not g.link.active and not g.cloud,"isolated")
 	g.solo.follow = false
 	var s = g.site
@@ -68,6 +77,26 @@ func start():
 	RenderingServer.frame_post_draw.disconnect(post)
 	stats()
 	print("approach site ",address," travelled ",car.position.distance_to(origin)," duration_frames ",warm_frame-cold_frame)
+	if address==45 and g.visit.preview:
+		var set_lights = g.visit.preview.site
+		for l in set_lights.lights:
+			check(not l.visible and l.light_energy==0.,"preview light")
+		# Stand the isolated preview worker at the first pole and compare
+		# the first repair with an immediate switch-off beyond its radius.
+		var bulb: OmniLight3D = set_lights.lights[0]
+		set_lights.actor(0).position = bulb.position
+		set_lights.fixes[0] = 1.
+		var before := Time.get_ticks_usec()
+		set_lights.refresh()
+		check(bulb.visible and bulb.light_energy>.0,"lit lantern")
+		await RenderingServer.frame_post_draw
+		print("light_first_us ",Time.get_ticks_usec()-before)
+		set_lights.actor(0).position += Vector3.RIGHT*20.
+		set_lights.refresh()
+		check(not bulb.visible,"distant lantern")
+		set_lights.fixes[0] = 0.
+		set_lights.refresh()
+
 	check(car.position.distance_to(origin)>48. and first_seen and warm_frame>=0,"route and field")
 	if not errors: print("PASS rendered road approach in solo, job ",address)
 	g.close_game()

@@ -52,7 +52,7 @@ func setup():
 	await build_land(29,65,"c69c73","town")
 	if discarded: return
 	controls = "좌클릭 들기·놓기    G 던지기    E 승하차    Q 장치    N 지도"
-	box(land,at(0,0,0.002),Vector3(18.576,0.012,129.82),"777e7d",0)
+	game.field_art.pave(box(land,at(0,0,0.002),Vector3(18.576,0.012,129.82),"777e7d",0),game.field_art.TAR,"777e7d")
 	for i in range(-31,32):
 		box(land,at(0,i*2,0.012),Vector3(0.148,0.014,1.063),OAT,0)
 	for x in [-8.9,8.9]:

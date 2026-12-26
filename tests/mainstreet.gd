@@ -68,7 +68,10 @@ func catalog():
 		if row.group not in ["commons","avenue","fair"]:
 			check(visible_types.has(key),"missing from regular village "+key)
 		surfaces += mesh.get_surface_count()
-	check(Collection.cache.size()==expected.size(),"no orphan models")
+	var in_town := 0
+	for key in Collection.cache:
+		if Collection.source[key]!="moving": in_town += 1
+	check(in_town==expected.size(),"no orphan village models")
 	check(groups.size()==12,"all asset groups")
 	print("Model groups ",groups)
 	print("World and palette ",found.size(),"/",expected.size()," regular world ",visible_types.size()," types max batch ",biggest)

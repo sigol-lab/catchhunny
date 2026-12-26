@@ -44,7 +44,7 @@ var dock_time := 0.0
 var rest_time := 0.0
 var saved_pose := Transform3D.IDENTITY
 var truck_parts := []
-var sofa_parts := []
+var sofa_cover: MeshInstance3D
 var save_error := false
 var lean := [Vector2.ZERO,Vector2.ZERO]
 var lean_rate := [Vector2.ZERO,Vector2.ZERO]
@@ -103,10 +103,7 @@ func create_crew(host: bool,draw_players:=true) -> void:
 	sofa.angular_damp = 4.5
 	sofa.continuous_cd = true
 	solid(sofa,Vector3.ZERO,Vector3(2.38,1.06,1.08))
-	couch_model(sofa)
-	for part in sofa.get_children():
-		if part is MeshInstance3D and part.material_override in [paint("fa7953"),paint("ff9462")]:
-			sofa_parts.append(part)
+	sofa_cover = preload("res://furniture.gd").model(self,sofa,0)
 	for s in SIDES:
 		solid(truck,Vector3(1.37*s,1.08,1.05),Vector3(0.1,0.3,3))
 		var strap := group(sofa,Vector3(s*0.49,0,0))
@@ -143,8 +140,8 @@ func decorate() -> void:
 		starter_model.repaint(paint("f78c61" if 0 in book.data.owned else TEAL))
 	for m in truck_parts:
 		m.material_override = paint("f78c61" if 0 in book.data.owned else TEAL)
-	for m in sofa_parts:
-		m.material_override = paint("58cbae" if 1 in book.data.owned else ("ff9462" if m.position.y < 0 else "fa7953"))
+	if sofa_cover:
+		sofa_cover.material_override = field_art.dyed("%58cbae") if 1 in book.data.owned else null
 	for h in hats:
 		h.visible = 2 in book.data.owned
 

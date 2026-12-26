@@ -40,30 +40,10 @@ static func decorate(g,root: Node3D,k: int,dye: int) -> void:
 		return
 	if k<20:
 		var body: Node3D = g.group(root,Vector3.UP*size.y/2)
-		Catalog.model(g,body,k)
 		if k==0 and not dye and 1 in g.book.data.owned:
 			skin = "58cbae"
 			dye = 4
-		if dye:
-			var choices := [Catalog.DATA[k][3]]
-			if k==0:
-				choices = ["fa7953","ff9462","ed6946","d55539"]
-			elif k==1:
-				choices.append("cf9468")
-			elif k==16:
-				choices.append("eb9d8a")
-			elif k==11:
-				choices.append("b1dbc7")
-			elif k==15:
-				choices.append("be8264")
-			elif k==17:
-				choices.append("8dcac1")
-			elif k==8:
-				choices.append("77788b")
-			for part in body.find_children("*","MeshInstance3D",true,false):
-				for tint in choices:
-					if part.material_override==g.paint(tint):
-						part.material_override = g.paint(skin)
+		Catalog.model(g,body,k,skin if dye else "")
 		return
 	if not dye:
 		skin = [PLANK,PLANK,PLANK,PLANK,BRICK,"cd985e","c08061","77979b",SEA,STEEL,BRICK,BRICK,

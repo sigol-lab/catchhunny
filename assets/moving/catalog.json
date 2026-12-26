@@ -1,0 +1,351 @@
+{
+  "format": 1,
+  "count": 23,
+  "models": [
+    {
+      "key": "carry_sofa",
+      "label": "살구빛 이인 소파",
+      "group": "moving",
+      "vertices": 4330,
+      "triangles": 8016,
+      "mid": 5128,
+      "far": 4940,
+      "extent": [
+        2.38,
+        1.06,
+        1.08
+      ],
+      "shape": "f3c8719aece4ed21aec9cb0aa928bb52eeefd5766eb9daf36d794c3d17f786d4"
+    },
+    {
+      "key": "carry_console",
+      "label": "살창 TV 장식장",
+      "group": "moving",
+      "vertices": 1744,
+      "triangles": 2488,
+      "mid": 944,
+      "far": 364,
+      "extent": [
+        2.14,
+        0.77,
+        0.85
+      ],
+      "shape": "56ff3104932cb0ad4d90ab18622f6f2c6c0e69456f41022e64d918a91bb18dab"
+    },
+    {
+      "key": "carry_chair",
+      "label": "겨자색 안락의자",
+      "group": "moving",
+      "vertices": 2558,
+      "triangles": 4544,
+      "mid": 3016,
+      "far": 2828,
+      "extent": [
+        1.07,
+        1.14,
+        0.99
+      ],
+      "shape": "2067d00f12bd6907fad8fd184eac2507d7e0325fb32a9f6b0a9e61e279e9d42d"
+    },
+    {
+      "key": "carry_lamp",
+      "label": "주름 갓 장스탠드",
+      "group": "moving",
+      "vertices": 1120,
+      "triangles": 1748,
+      "mid": 1748,
+      "far": 544,
+      "extent": [
+        0.67,
+        1.82,
+        0.67
+      ],
+      "shape": "a7e36b5eb44eecffbf04bd3f0ca4f8089bd2e2b7df4967af2be8fa1db2ce0df9"
+    },
+    {
+      "key": "carry_tea",
+      "label": "호두나무 원형 탁자",
+      "group": "moving",
+      "vertices": 1940,
+      "triangles": 3592,
+      "mid": 2824,
+      "far": 904,
+      "extent": [
+        1.06,
+        0.72,
+        1.06
+      ],
+      "shape": "5e0fa7692934249953411e7b851e69d5ea4da4eeab16b08c8b1ac6e578354f9d"
+    },
+    {
+      "key": "carry_desk",
+      "label": "문구 서랍 책상",
+      "group": "moving",
+      "vertices": 1200,
+      "triangles": 1288,
+      "mid": 920,
+      "far": 364,
+      "extent": [
+        2.23,
+        1.03,
+        0.98
+      ],
+      "shape": "9250b143ba36496d664391a02bfcacd7023e1137f4ec90abac26bca0bc3c3143"
+    },
+    {
+      "key": "carry_books",
+      "label": "동화책 책장",
+      "group": "moving",
+      "vertices": 3952,
+      "triangles": 7204,
+      "mid": 2452,
+      "far": 352,
+      "extent": [
+        1.82,
+        1.96,
+        0.79
+      ],
+      "shape": "9b2180c8e259b892142587969c8d7394a7f97e74987c9cb2d42814b75ff3584c"
+    },
+    {
+      "key": "carry_rollers",
+      "label": "바퀴 서랍장",
+      "group": "moving",
+      "vertices": 1272,
+      "triangles": 1636,
+      "mid": 1372,
+      "far": 828,
+      "extent": [
+        0.86,
+        0.96,
+        0.83
+      ],
+      "shape": "3ada894cb4a016977fdc61298e52733c35c0b35dd23caaee486bbb4635b048bf"
+    },
+    {
+      "key": "carry_monitor",
+      "label": "월넛 스피커",
+      "group": "moving",
+      "vertices": 1724,
+      "triangles": 2596,
+      "mid": 2268,
+      "far": 1560,
+      "extent": [
+        0.59,
+        1.16,
+        0.57
+      ],
+      "shape": "2cee4b4e7b135bc1c8ff00e3bbf97b239efe64f4eb5ebf01337059dd97271fce"
+    },
+    {
+      "key": "carry_type",
+      "label": "민트 타자기",
+      "group": "moving",
+      "vertices": 3584,
+      "triangles": 4152,
+      "mid": 2760,
+      "far": 260,
+      "extent": [
+        0.77,
+        0.46,
+        0.67
+      ],
+      "shape": "11f8e3b998802b7a61572ed46b84498c9d8f7405f66b193cf859dbd5c638040b"
+    },
+    {
+      "key": "carry_dining",
+      "label": "줄무늬 식탁",
+      "group": "moving",
+      "vertices": 1632,
+      "triangles": 1920,
+      "mid": 948,
+      "far": 232,
+      "extent": [
+        2.22,
+        1.01,
+        1.19
+      ],
+      "shape": "8108c7f8e088c484a293865af09d647f7ef77a557c09ad83eddf681d38a08e6d"
+    },
+    {
+      "key": "carry_fridge",
+      "label": "둥근 냉장고",
+      "group": "moving",
+      "vertices": 1285,
+      "triangles": 1729,
+      "mid": 940,
+      "far": 176,
+      "extent": [
+        1.16,
+        2.07,
+        1.07
+      ],
+      "shape": "c7b0ea5463d4e7ba438ddcde222c6eca2f3f967dcb4545ccc4cb83bae81a2364"
+    },
+    {
+      "key": "carry_stove",
+      "label": "오븐 가스레인지",
+      "group": "moving",
+      "vertices": 3016,
+      "triangles": 4076,
+      "mid": 3696,
+      "far": 1508,
+      "extent": [
+        0.97,
+        1.05,
+        0.84
+      ],
+      "shape": "f17f5826a8f887af9b74b97c5be93db037df1d9a1e2edb6987186f1001dd0f9f"
+    },
+    {
+      "key": "carry_washer",
+      "label": "드럼 세탁기",
+      "group": "moving",
+      "vertices": 1982,
+      "triangles": 2952,
+      "mid": 2648,
+      "far": 1444,
+      "extent": [
+        1.11,
+        1.13,
+        1.05
+      ],
+      "shape": "8764f0297a829245b0cad281efd1168b7b0b364da901a33cbdfbc4060fe29235"
+    },
+    {
+      "key": "carry_stool",
+      "label": "단추 쿠션 스툴",
+      "group": "moving",
+      "vertices": 1176,
+      "triangles": 1564,
+      "mid": 1420,
+      "far": 664,
+      "extent": [
+        0.7,
+        0.82,
+        0.7
+      ],
+      "shape": "fc76773577d47498e1fc50f98ae4d695e7e76437d2623137672212641ec72907"
+    },
+    {
+      "key": "carry_closet",
+      "label": "아치 옷장",
+      "group": "moving",
+      "vertices": 1902,
+      "triangles": 2800,
+      "mid": 1576,
+      "far": 364,
+      "extent": [
+        1.91,
+        2.09,
+        0.92
+      ],
+      "shape": "a12544a7a5fc6fbef663ff12db26c5ad1c64808050b90363c51d086d9386454b"
+    },
+    {
+      "key": "carry_bed",
+      "label": "누비이불 침대",
+      "group": "moving",
+      "vertices": 3080,
+      "triangles": 5532,
+      "mid": 4092,
+      "far": 2388,
+      "extent": [
+        2.34,
+        0.92,
+        1.17
+      ],
+      "shape": "31664990eb2a7714313c31f94ce3914cbb18b8df83745e684a99c340618a5fd3"
+    },
+    {
+      "key": "carry_nightstand",
+      "label": "라탄 협탁",
+      "group": "moving",
+      "vertices": 1344,
+      "triangles": 1792,
+      "mid": 1032,
+      "far": 320,
+      "extent": [
+        0.95,
+        0.82,
+        0.72
+      ],
+      "shape": "781f2b68116829b97fb5ed522f84c14635691ab7769a1b1ca06ef3ae56804c76"
+    },
+    {
+      "key": "carry_pot",
+      "label": "고무나무 화분",
+      "group": "moving",
+      "vertices": 2647,
+      "triangles": 2864,
+      "mid": 1376,
+      "far": 1040,
+      "extent": [
+        0.71,
+        1.28,
+        0.71
+      ],
+      "shape": "b991bde38939d967bb5d08ba81626e907b3f85b6df7ec3f47f352ef260c8435f"
+    },
+    {
+      "key": "carry_case",
+      "label": "소풍 여행 가방",
+      "group": "moving",
+      "vertices": 1388,
+      "triangles": 2204,
+      "mid": 1552,
+      "far": 480,
+      "extent": [
+        0.89,
+        1.1,
+        0.56
+      ],
+      "shape": "c40d38aa9d3f83a52d1e62b7d13a140f14116b17b2013186867947c360752b6a"
+    },
+    {
+      "key": "carry_post",
+      "label": "우편 소포",
+      "group": "moving",
+      "vertices": 654,
+      "triangles": 1190,
+      "mid": 486,
+      "far": 176,
+      "extent": [
+        0.966,
+        0.965,
+        0.96
+      ],
+      "shape": "efef9cfc9053c3a2b1f02547e3ef5839289c10a73675dde3df307cf679307786"
+    },
+    {
+      "key": "carry_glass",
+      "label": "유리 주의 상자",
+      "group": "moving",
+      "vertices": 370,
+      "triangles": 664,
+      "mid": 532,
+      "far": 176,
+      "extent": [
+        0.97,
+        0.965,
+        0.966
+      ],
+      "shape": "6406655cdc6249e726054f731d0f2716724aad4fd6036ed07b2346d3893e1687"
+    },
+    {
+      "key": "carry_chest",
+      "label": "띠철 나무 궤짝",
+      "group": "moving",
+      "vertices": 1616,
+      "triangles": 2440,
+      "mid": 2152,
+      "far": 572,
+      "extent": [
+        0.966,
+        0.965,
+        0.97
+      ],
+      "shape": "3a71d5a2cb3507d7fe727d69bbdf8161d7bfa7610b928290bf9814d2cd09c78e"
+    }
+  ]
+}

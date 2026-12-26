@@ -98,6 +98,9 @@ func span(lane: int,k: int):
 	point.omni_range = 9.52
 	point.light_color = Color("ffd2a2")
 	point.light_energy = 0.0
+	# Street previews and guests defer the first refresh. An unlit bulb
+	# should never schedule a point-light pass on the road and buildings.
+	point.hide()
 	lights.append(point)
 	arch.append(orb(self,base+at(-2.863,3.433,1.218),Vector3.ONE*0.417,RED))
 	post(land,base+at(-2.863,3.433,0.547),0.084,1.093,PLANK)
@@ -159,7 +162,7 @@ func setup():
 	for lane in 2:
 		if slice_until and await build_pause(): return
 		var p := curb(lane,0 if lane==0 else SPANS-1)
-		box(land,at(p.x,0,0.002),Vector3(9.221,0.016,121.32),"645e67",0)
+		game.field_art.pave(box(land,at(p.x,0,0.002),Vector3(9.221,0.016,121.32),"645e67",0),game.field_art.TAR,"615f67")
 		if slice_until and await stage_model(Rig.LADDER if lane==0 else Rig.SKYLIFT): return
 		var r := spawn(Rig.LADDER if lane==0 else Rig.SKYLIFT,p)
 		indicators.append(orb(r.bucket,at(0.662,0.263,1.284),Vector3.ONE*0.245,AMBER))
@@ -176,9 +179,8 @@ func setup():
 		if slice_until and await build_pause(): return
 		var point := at(0,i*4.87)
 		box(land,point+Vector3.UP*0.428,Vector3(1.744,0.836,3.48),"784c48",0.23)
-		for k in range(-1,2):
-			orb(land,point+at(0,k*1.12,0.916),Vector3(1.502,0.934,1.674),"45966a")
-			orb(land,point+at(0.34,k*1.12,1.371),Vector3.ONE*0.432,OAT)
+		for k in [-1,1]:
+			game.field_art.stamp(land,"garden","hydrangea" if i%3 else "azalea",Scenery.pose(point+at(0,.848*k,.8),PI*.5),79.)
 		game.solid(ground,point+Vector3.UP*0.58,Vector3(1.721,1.16,3.38))
 	fixes.resize(COUNT)
 	pair_start(at(-7.86,51.15),1.082)

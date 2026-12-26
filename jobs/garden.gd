@@ -73,10 +73,7 @@ func setup():
 			var pos := at(side*20.69,i*11-55)
 			if alt:
 				var tree := group(pos,land)
-				game.tree(Vector3.ZERO,tree)
-				for n in 9:
-					var t := n*2.57
-					orb(tree,at(sin(t)*1.31,cos(t)*1.32,3.34+cos(n)),Vector3.ONE*0.41,RED if n%3 else GOLD)
+				game.tree(Vector3.ZERO,tree,"apple")
 				for n in 14:
 					var t := n*0.81
 					orb(land,pos+at(sin(t)*1.92,cos(t)*1.92,0.04),Vector3(0.25,0.08,0.53),RED if n%3 else GOLD).rotation.y = t
@@ -84,11 +81,7 @@ func setup():
 				var bed := group(pos,land)
 				post(bed,Vector3.UP*0.21,1.83,0.42,PLANK)
 				post(bed,Vector3.UP*0.37,1.71,0.22,"71544a")
-				for n in 19:
-					var t := n*3.71
-					var p := at(sin(t)*(0.4+n*0.071),cos(t)*(0.4+n*0.071),0.62)
-					orb(bed,p,Vector3(0.53,0.42,0.51),"539d5f")
-					orb(bed,p+Vector3.UP*0.23,Vector3.ONE*0.35,PALETTE[(i+n)%6])
+				if game.field_art.enabled: game.field_art.wreath(bed,i)
 				game.solid(ground,pos+Vector3.UP*0.29,Vector3(3.19,0.62,3.19))
 	for j in SIDE:
 		if slice_until and await build_pause(): return
@@ -137,8 +130,8 @@ func setup():
 	cells.resize(W*LENGTH)
 	rendered.resize(W*LENGTH)
 	rendered.fill(255)
-	blades = instances(game.rounded(Vector3(1.011,0.306,1.012),0.128),"91a843" if alt else "54a44d",W*LENGTH)
-	sprouts = instances(game.rounded(Vector3(0.076,0.415,0.109),0.036),"bacc4f" if alt else "7dc655",W*LENGTH*8)
+	blades = instances(Scenery.patch(Vector3(1.011,0.306,1.012),Scenery.TURF,"86974a" if alt else "5e9349"),W*LENGTH)
+	sprouts = instances(Scenery.patch(Vector3(0.076,0.415,0.109),Scenery.BLADE,"bdc563" if alt else "84c252"),W*LENGTH*8)
 	if slice_until and await stage_model(Rig.MOWER): return
 	mower = spawn(Rig.MOWER,at(-5,58.12))
 	level = sign_at(mower,at(0,1,1.65),"",INK,0.0056)

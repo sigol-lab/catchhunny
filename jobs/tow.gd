@@ -34,7 +34,7 @@ func setup():
 	await build_land(18,65,"8ab968" if not alt else "e1c08b","meadow" if not alt else "pier")
 	if discarded: return
 	controls = "F 연결·유도   Q 중립   G 잠금   E 승하차   R 복구   N 지도"
-	box(land,at(0,0,0.001),Vector3(31,0.013,128),"acafa1" if alt else "cfac7c",0)
+	game.field_art.pave(box(land,at(0,0,0.001),Vector3(31,0.013,128),"acafa1" if alt else "cfac7c",0),game.field_art.DIRT,"b2936e")
 	for side in [-1,1]:
 		if slice_until and await build_pause(): return
 		for i in range(-33,24,2):

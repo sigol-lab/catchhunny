@@ -293,6 +293,9 @@ func sail(p: Vector3,width: float,height: float,color: String):
 static var weather_layer: ShaderMaterial
 
 func clouds():
+	add_clouds(site.land)
+
+static func add_clouds(parent: Node3D):
 	if DisplayServer.get_name()=="headless": return
 	if not weather_layer:
 		weather_layer = ShaderMaterial.new()
@@ -307,4 +310,4 @@ func clouds():
 	sky.custom_aabb = AABB(Vector3.ONE*-4600.,Vector3.ONE*9200.)
 	sky.ignore_occlusion_culling = true
 	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	site.land.add_child(sky)
+	parent.add_child(sky)

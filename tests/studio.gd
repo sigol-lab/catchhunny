@@ -58,8 +58,8 @@ func start():
 	illuminant("fff1dc",.323,-48.,-34.,true)
 	illuminant("cedfff",.073,-23.,74.,false)
 	illuminant("ffdaab",.183,-38.,145.,false)
-	var book = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
 	var selected := OS.get_cmdline_user_args()
+	var book = JSON.parse_string(FileAccess.get_file_as_string("res://assets/moving/catalog.json" if "moving" in selected else INDEX))
 	var amount := 0
 	for record in book.models:
 		if selected.size() and record.group not in selected and record.key not in selected: continue
@@ -79,7 +79,7 @@ func start():
 		amount += 1
 		if amount%25==0: print("Rendered ",amount," through ",id)
 	if selected.is_empty() and amount!=book.count: failed += 1
-	if not failed: print("PASS village portraits ",amount)
+	if not failed: print("PASS model portraits ",amount)
 	quit(mini(failed,1))
 
 func stage(group: String,id: String):

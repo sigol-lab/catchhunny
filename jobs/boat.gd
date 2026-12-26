@@ -66,7 +66,7 @@ func setup():
 	controls = "F 양수·짐   Q 패치·회전   G 부착   E 탑승   R 견인   N 지도"
 	box(land,at(0,76.58,0.012),Vector3(116,0.056,10.9),"cc915f")
 	for z in 13:
-		box(land,at(0,71.62+z*0.82,0.061),Vector3(115.89,0.072,0.77),"cf9669" if z%3 else "dfae7a")
+		game.field_art.pave(box(land,at(0,71.62+z*0.82,0.061),Vector3(115.89,0.072,0.77),"cf9669" if z%3 else "dfae7a"),game.field_art.BOARDS,"bc8260" if z%3 else "d09a67")
 	for i in BOATS:
 		if slice_until and await build_pause(): return
 		var base := port(i)

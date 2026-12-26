@@ -219,17 +219,6 @@ func doll(body: Node3D, index: int) -> Dictionary:
 	box(root,Vector3(0,0.64,0.38),Vector3(0.24,0.085,0.022),MILK,0.01)
 	return {"root":root,"head":head,"hands":hands,"sleeves":sleeves,"boots":boots,"eyes":eyes,"ears":ears,"smile":smile,"cheeks":cheeks}
 
-func couch_model(n: Node3D) -> void:
-	box(n,Vector3(0,-0.22,0),Vector3(2.34,0.34,1.05),"ac4838",0.12)
-	box(n,Vector3(0,0.2,-0.37),Vector3(2.28,0.8,0.39),"d55539",0.18)
-	for s in [-1,1]:
-		box(n,Vector3(0.456*s,-0.025,0.12),Vector3(0.91,0.26,0.8),"ff9462",0.12)
-		box(n,Vector3(0.456*s,0.31,-0.235),Vector3(0.9,0.61,0.33),"fa7953",0.15).rotation.x = -0.13
-		box(n,Vector3(1.045*s,0.07,0.04),Vector3(0.32,0.61,1.08),"ed6946",0.145)
-		box(n,Vector3(0.68*s,0.32,0.09),Vector3(0.41,0.42,0.24),MILK if s < 0 else "ffc448",0.1).rotation.z = -0.25*s
-		for z in [-0.36,0.36]:
-			box(n,Vector3(s*0.94,-0.44,z),Vector3(0.16,0.2,0.16),WOOD)
-
 var panes := []
 var helm: Node3D
 var stop_lights := []

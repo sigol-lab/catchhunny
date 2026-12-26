@@ -136,21 +136,17 @@ func build_edge(s: int):
 			g.tree(Vector3(x,0,-27.5+s*50),self)
 
 func build_road():
-	for i in (0 if g.street_plot else 24):
-		var v := Vector3(cos(i*TAU/24),0,sin(i*TAU/24))
-		g.ball(self,Vector3(-2,-5,-28)+Vector3(v.x*57,0,v.z*88),Vector3(49,31+9*sin(i*4.0),58),"80a18e" if i%2 else "9cb58b")
-		for k in 3:
-			g.ball(self,Vector3(k*3,17+i%7,-28)+Vector3(v.x*48,0,v.z*76),Vector3(7,4+3*(k%2),4.8),"fff8ed")
-	g.box(self,Vector3(0,0.002,-27),Vector3(12,0.017,94),ROAD,0)
+	if not g.street_plot and g.field_art.enabled: g.field_art.skyline(self,16.,47.5,false,false,Vector3(0,0,-27.5))
+	g.field_art.pave(g.box(self,Vector3(0,0.002,-27),Vector3(12,0.017,94),ROAD,0),g.field_art.TAR,"737a76")
 	for i in range(-71,18,3):
 		g.box(self,Vector3(0,0.017,i),Vector3(0.12,0.015,1.65),FENCE,0)
 	for z in [5,-60]:
-		g.box(self,Vector3(0,0.016,z),Vector3(31.97,0.016,29),"d2aa83",0)
+		g.field_art.pave(g.box(self,Vector3(0,0.016,z),Vector3(31.97,0.016,29),"d2aa83",0),g.field_art.BRICK,"c49b78")
 	for z in [-21,-32,-41]:
 		var s := -1 if z==-32 else 1
-		barrier(Vector3(10.25*s,0.6,z),Vector3(11.5,1.2,1.2),"518346")
+		barrier(Vector3(10.25*s,0.6,z),Vector3(11.5,1.2,1.2),"518346",false)
 		for k in 7:
-			g.ball(self,Vector3((5.18+1.73*k)*s,1.18,z),Vector3(2.03,1.21,1.32),"6fac47")
+			g.field_art.stamp(self,"garden","privet",g.field_art.pose(Vector3((5.18+1.73*k)*s,0.,z),0.,Vector3(.936,1.233,1.022)),114.)
 		for k in range(-4,5):
 			g.box(self,Vector3(k,0.026,z),Vector3(0.95,0.02,0.73),"ffca5b" if k%2 else "fff2cf",0)
 		for k in 3:
@@ -165,7 +161,7 @@ func build_road():
 				continue
 			g.tree(Vector3(s*(11.7+k%2),0,z),self)
 			for j in 3:
-				g.ball(self,Vector3(s*(10+j),0.29,z+2.6),Vector3(1.19,1.22,1.46),"80ab4d")
+				g.field_art.stamp(self,"garden","azalea" if j%2 else "hydrangea",g.field_art.pose(Vector3(s*(10+j),0.,z+2.6),j),81.)
 		for z in [-9,-47]:
 			g.box(self,Vector3(5.5*s,2.57,z),Vector3(0.18,5.14,0.18),g.WOOD)
 			g.box(self,Vector3(4.81*s,4.76,z),Vector3(1.79,0.84,0.21),g.TEAL)

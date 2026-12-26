@@ -33,9 +33,9 @@ func setup(g) -> void:
 	name = "Home"
 	add_child(base)
 	g.solid(base,Vector3(0,-0.53,0),Vector3(55,1.06,50))
-	g.box(self,Vector3(0,-0.068,0),Vector3(146,0.125,130),"8abb73",0)
-	g.box(self,Vector3(7.97,0.015,4.18),Vector3(6.0,0.021,22),"c99f74",0)
-	g.box(self,Vector3(0,0.019,11.81),Vector3(112,0.029,4.4),"c29b76",0)
+	g.field_art.pave(g.box(self,Vector3(0,-0.068,0),Vector3(146,0.125,130),"8abb73",0),g.field_art.MEADOW,"77a762")
+	g.field_art.pave(g.box(self,Vector3(7.97,0.015,4.18),Vector3(6.0,0.021,22),"c99f74",0),g.field_art.BRICK,"c39a72")
+	g.field_art.pave(g.box(self,Vector3(0,0.019,11.81),Vector3(112,0.029,4.4),"c29b76",0),g.field_art.DIRT,"af8b68")
 	g.box(self,Vector3(-3.51,0.038,-5.46),Vector3(16.28,0.02,6.51),"996644",0)
 	for x in 16:
 		for j in 4:
@@ -44,21 +44,16 @@ func setup(g) -> void:
 			var color: String = ["d99961","e6aa75","e8b67d","e1ad74"][(x+3*j)%4]
 			if x>7:
 				color = ["ae7e52","ad7850","af8055","b98758"][(x+j)%4]
-			g.box(self,Vector3(px,0.046,z),Vector3(0.986,0.019,1.582),color,0.007)
+			g.field_art.pave(g.box(self,Vector3(px,0.046,z),Vector3(0.986,0.019,1.582),color,0.007),g.field_art.BOARDS,color)
 	g.box(self,Vector3(8.07,0.034,-4.49),Vector3(6.76,0.044,8.76),"8d9796",0)
 	for i in 4:
 		for j in 5:
-			g.box(self,Vector3(5.535+1.688*i,0.054,-7.98+1.74*j),Vector3(1.669,0.018,1.727),"adb7b2",0)
+			g.field_art.pave(g.box(self,Vector3(5.535+1.688*i,0.054,-7.98+1.74*j),Vector3(1.669,0.018,1.727),"adb7b2",0),g.field_art.SLAB,"98a59f")
 	for i in 8:
 		g.box(self,Vector3(-7.25+0.99*i,0.055,-1.82),Vector3(0.97,0.023,0.63),WOOD)
 	for i in 17:
 		g.box(self,Vector3(7.98,0.034,-1.0+i*0.63),Vector3(5.46,0.012,0.041),"c29268",0)
-	for k in 21:
-		var angle := k*TAU/21
-		var d := Vector3(cos(angle),0,sin(angle))
-		g.ball(self,d*51-Vector3.UP*6,Vector3(39,25+9*sin(angle*5),42),"7ca085" if k%2 else "93b085")
-		for i in 3:
-			g.ball(self,d*51+Vector3(i*3,13+k%4,0),Vector3(6.28,3.12+(i%2)*3.2,4.11),"fff3da")
+	if g.field_art.enabled: g.field_art.skyline(self,27.5,25.,false,false)
 	# Timber carport. The solid beams and roof lift out of view indoors.
 	rafters = g.group(self)
 	for x in [4.83,11.28]:
@@ -122,7 +117,7 @@ func build_edge(next: int) -> void:
 	area = yard.grow_individual(MARGINS.x,MARGINS.y,MARGINS.z,MARGINS.w)
 	var mid := area.get_center()
 	var center := yard.get_center()
-	game.box(foundation,Vector3(center.x,0.009,center.y),Vector3(yard.size.x,0.016,yard.size.y),"9aba63",0)
+	game.field_art.pave(game.box(foundation,Vector3(center.x,0.009,center.y),Vector3(yard.size.x,0.016,yard.size.y),"9aba63",0),game.field_art.MEADOW,"8db463")
 	for s in [-1,1]:
 		var x: float = mid.x+s*area.size.x/2
 		var z: float = mid.y+s*area.size.y/2
@@ -135,7 +130,7 @@ func build_edge(next: int) -> void:
 			game.box(fence,Vector3(x,0.51,at),Vector3(0.17,1.03,0.17),MILK)
 			if k%4==1:
 				game.tree(Vector3(x+(1.9+(k%3)*0.69)*s,0,at),fence)
-				game.ball(fence,Vector3(x-0.55*s,0.36,at+0.6),Vector3(1.52,1.42,1.64),LEAF)
+				game.field_art.stamp(fence,"garden","hydrangea" if k%8 else "azalea",game.field_art.pose(Vector3(x-0.55*s,0.01,at+0.6),PI*.5),97.)
 		for k in range(0,int(area.size.x)+1,2):
 			var at := area.position.x+k
 			game.box(fence,Vector3(at,0.52,z),Vector3(0.179,1.06,0.179),MILK)

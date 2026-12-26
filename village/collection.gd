@@ -30,7 +30,10 @@ static func weather(light: float,rain: float,frost: float):
 static func dyed(color: String) -> ShaderMaterial:
 	if not dyes.has(color):
 		var mat: ShaderMaterial = material().duplicate()
-		mat.set_shader_parameter("accent",Color(color.trim_prefix("@")))
+		# @ is coachwork, # is a furniture finish, % is an earned seat cover.
+		var pigment := color.substr(1) if color.left(1) in ["@","#","%"] else color
+		mat.set_shader_parameter("accent",Color(pigment))
+		mat.set_shader_parameter("fabric",2 if color.begins_with("%") else 1 if color.begins_with("#") else 0)
 		mat.set_shader_parameter("coach",color.begins_with("@"))
 		dyes[color] = mat
 	return dyes[color]
@@ -59,7 +62,8 @@ static func view(doc: Dictionary,bytes: PackedByteArray,id: int) -> PackedByteAr
 static func read_group(category: String) -> bool:
 	if seen.has(category): return seen[category]
 	seen[category] = false
-	var f := FileAccess.open(ROOT+category+".glb",FileAccess.READ)
+	var root := "res://assets/moving/" if category=="moving" else ROOT
+	var f := FileAccess.open(root+category+".glb",FileAccess.READ)
 	if not f or f.get_32()!=0x46546c67 or f.get_32()!=2 or f.get_32()!=f.get_length():
 		return false
 	var length := f.get_32()

@@ -158,7 +158,7 @@ func setup():
 	glow.emission = Color("ff9636")
 	glow.emission_energy_multiplier = 1.253
 	spray_time.resize(COUNT)
-	box(land,at(0,0,0.009),Vector3(29.17,0.015,135),"787073" if not alt else "aa936f")
+	game.field_art.pave(box(land,at(0,0,0.009),Vector3(29.17,0.015,135),"787073" if not alt else "aa936f"),game.field_art.TAR if not alt else Scenery.DIRT,"70676b" if not alt else "aa936f")
 	for lot in LOTS:
 		if slice_until and await build_pause(): return
 		for k in HOT:
@@ -173,9 +173,7 @@ func setup():
 			var hut := at(side*19.136,dock(lot)-2.623)
 			if alt:
 				var tent := group(hut,land)
-				for end in [-1,1]:
-					box(tent,at(end*1.148,0,1.392),Vector3(0.168,4.127,5.66),PALETTE[(lot+lane)%6],0.08).rotation.z = 0.622*end
-				post(tent,Vector3.UP*3.105,0.109,6.266,PLANK).rotation.x = PI/2
+				game.field_art.stamp(tent,"shore","tent",Scenery.pose(Vector3.ZERO,0.,Vector3(1.201,1.23,1.518)),137.)
 				game.solid(ground,hut+Vector3.UP*1.113,Vector3(4.125,2.23,5.35))
 				game.tree(hut+at(2.168,4.662),land)
 			else:

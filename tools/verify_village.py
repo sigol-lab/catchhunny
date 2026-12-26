@@ -91,17 +91,16 @@ def verify_mesh(doc,data,mesh,row):
     ensure(not bad,key,f'{len(bad)} zero-area faces, first {bad[:8]}')
 
 
-def verify(root):
-    path = root/'assets'/'village'
+def verify_pack(path,groups,minimum):
     manifest = json.loads((path/'catalog.json').read_text(encoding='utf8'))
     rows = manifest['models']
     by_key = {r['key']:r for r in rows}
-    ensure(len(by_key)==manifest['count']==len(rows)>=100,path,'model count')
+    ensure(len(by_key)==manifest['count']==len(rows)>=minimum,path,'model count')
     ensure(len({r['shape'] for r in rows})==len(rows),path,'reused geometry')
     ensure(len({r['label'] for r in rows})==len(rows),path,'duplicate label')
     used = set()
     failures = []
-    for group in GROUPS:
+    for group in groups:
         src = path/(group+'.glb')
         doc, data = unpack(src)
         for i,mesh in enumerate(doc['meshes']):
@@ -118,7 +117,16 @@ def verify(root):
     if failures:
         raise ValueError('\n'.join(failures))
     faces = [sum(r[tier] for r in rows) for tier in ('triangles','mid','far')]
-    print(f'PASS {len(used)} distinct village assets, triangles full/mid/far {faces}')
+    print(f'PASS {len(used)} distinct {path.name} assets, triangles full/mid/far {faces}')
+    return rows
+
+
+def verify(root):
+    path = root/'assets'
+    rows = verify_pack(path/'village',GROUPS,201)
+    rows.extend(verify_pack(path/'moving',('moving',),23))
+    for key in ('key','shape','label'):
+        ensure(len({r[key] for r in rows})==len(rows),path,'duplicate '+key)
 
 
 if __name__=='__main__':

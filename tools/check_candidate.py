@@ -31,7 +31,7 @@ def check_package(folder):
     scripts.extend(BASE / name for name in ("tests/pilot.gd", "tests/drive_steps.gd", "PLAY.md",
                                              "ROADBOOK.md", "village/highlands.dat", "assets/vehicles/pickup.glb"))
     scripts.extend((BASE / "sounds").glob("*.wav"))
-    scripts.append(BASE / "assets/village/catalog.json")
+    scripts.extend(BASE / p for p in ("assets/village/catalog.json", "assets/moving/moving.glb", "assets/moving/catalog.json"))
     scripts.extend(BASE / f"assets/village/{name}.glb" for name in GROUPS)
     scripts.extend(BASE / f"assets/vehicles/fleet/{name}.glb" for name in EXPECTED if name!="pickup")
     expected = {p.relative_to(BASE) for p in scripts if p.suffix==".glb"}

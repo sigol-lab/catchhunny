@@ -6,7 +6,7 @@ func setup():
 	controls = "F 잡기·밀기   E 타기·들기   Q 장치   G 보조   H 교대   N 지도"
 	for k in [-1,1]:
 		if slice_until and await build_pause(): return
-		box(land,at(0,11.9*k,0.004),Vector3(43,0.013,11.4),"b5aa8d",0)
+		game.field_art.pave(box(land,at(0,11.9*k,0.004),Vector3(43,0.013,11.4),"b5aa8d",0),game.field_art.SLAB,"ada28a")
 		for j in 6:
 			var id := 6 if k>0 else 0
 			id += j

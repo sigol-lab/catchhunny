@@ -180,9 +180,9 @@ func build_courtyard(g):
 	ink.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	add_child(ground)
 	g.solid(ground,Vector3(0,-0.5,0),Vector3(32,1,32)).set_meta(&"base_floor",true)
-	g.box(self,Vector3(0,-0.54,0),Vector3(32,1.08,32) if g.street_plot else Vector3(165,1.08,165),"83b869",0)
-	g.box(self,Vector3(0,0,0),Vector3(31.98,0.016,31.98),"dab083",0)
-	g.box(self,Vector3(0,0.013,0),Vector3(7.71,0.017,31.98),"bb9277",0)
+	g.field_art.pave(g.box(self,Vector3(0,-0.54,0),Vector3(32,1.08,32) if g.street_plot else Vector3(165,1.08,165),"83b869",0),g.field_art.MEADOW,"749e5e")
+	g.field_art.pave(g.box(self,Vector3(0,0,0),Vector3(31.98,0.016,31.98),"dab083",0),g.field_art.BRICK,"c29971")
+	g.field_art.pave(g.box(self,Vector3(0,0.013,0),Vector3(7.71,0.017,31.98),"bb9277",0),g.field_art.DIRT,"aa8368")
 	for s in [-1,1]:
 		for v in [Vector3(1,0,0),Vector3(0,0,1)]:
 			if s>0 and v.z>0 and g.street_plot:
@@ -200,8 +200,7 @@ func build_courtyard(g):
 				var direction := Vector3(v.z,0,v.x)
 				g.box(self,p+direction*j+Vector3.UP*0.64,Vector3(0.44,1.31,0.44),OAK)
 				g.tree(p*1.22+direction*j,self)
-				if j%2==0 and not g.street_plot:
-					g.ball(self,p*2.3+direction*j*2.1,Vector3(0.1,0.1,0.1)+Vector3(37,17+5*cos(j),33),"8db287")
+	if not g.street_plot and g.field_art.enabled: g.field_art.skyline(self,16.,16.,false,false)
 
 func build_supplies(g):
 	var bin: Node3D = g.group(self,SKIP)

@@ -86,14 +86,15 @@ func block(p: Vector3,s: Vector3,color: String,rad := 0.065):
 
 func build_yard(g):
 	game = g
+	if not g.street_plot and g.field_art.enabled: g.field_art.skyline(self,16.,20.,false,false,Vector3(0,0,-5))
 	badge.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
 	add_child(ground)
 	block(Vector3(0,-0.56,-5),Vector3(32,1.12,40) if g.street_plot else Vector3(146,1.12,156),"90be68").set_meta(&"base_floor",true)
-	g.box(self,Vector3(0,0,-5),Vector3(32,0.02,40),"c99870",0)
+	g.field_art.pave(g.box(self,Vector3(0,0,-5),Vector3(32,0.02,40),"c99870",0),g.field_art.SLAB,"c09270")
 	for k in range(-3,4):
 		for l in range(-5,4):
-			g.box(self,Vector3(k*4.55,0.013,l*4.4-0.6),Vector3(4.525,0.016,4.368),"ccab8a" if (k+l)%2==0 else "d4b391",0)
-	g.box(self,Vector3(0,0.029,-10.7),Vector3(8.16,0.016,28.61),"967569",0)
+			g.field_art.pave(g.box(self,Vector3(k*4.55,0.013,l*4.4-0.6),Vector3(4.525,0.016,4.368),"ccab8a" if (k+l)%2==0 else "d4b391",0),g.field_art.SLAB,"bc9e7f")
+	g.field_art.pave(g.box(self,Vector3(0,0.029,-10.7),Vector3(8.16,0.016,28.61),"967569",0),g.field_art.TAR,"746766")
 	for z in range(-23,-3,3):
 		g.box(self,Vector3(0,0.048,z),Vector3(0.2,0.025,1.45),CREAM,0)
 	for s in [-1,1]:
@@ -128,8 +129,6 @@ func build_yard(g):
 					g.box(bale,Vector3(x,0,0),Vector3(0.1,0.78,2.86),CREAM)
 			g.solid(ground,store.position+Vector3.UP*1.12,Vector3(2.42,2.24,2.81))
 			g.batch_props(store)
-		for n in (0 if g.street_plot else 8):
-			g.ball(self,Vector3(s*39,-4,n*13-51),Vector3(42,28.5+sin(n)*4,35),"79a884")
 		for z in [-19.4,13.94]:
 			g.box(self,Vector3(s*8.24,3.4,z),Vector3(0.21,6.82,0.21),IRON)
 			g.box(self,Vector3(s*7.45,6.78,z),Vector3(1.97,0.2,0.34),IRON)

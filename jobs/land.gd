@@ -22,6 +22,8 @@ var pins := []
 var fade_parts := []
 var shade := "efd4a4"
 var sea_site := false
+const Scenery = preload("res://village/field_art.gd")
+var winter_site := false
 
 # Split only distant previews. Suspend at complete construction steps,
 # never inside a physics update, a mesh operation or a transform change.
@@ -143,28 +145,10 @@ func fence(a: Vector3,b: Vector3,color:=PLANK,solid:=true) -> Node3D:
 	game.batch_props(n)
 	return n
 
-func shack(pos: Vector3,angle: float,tone: String,roof: String,win:=true) -> Node3D:
+func shack(pos: Vector3,angle: float,_tone: String,roof: String,win:=true) -> Node3D:
 	var n := group(pos,land)
 	n.rotation.y = angle
-	box(n,at(0,0,1.71),Vector3(6.1,3.48,4.8),tone,0.18)
-	for s in [-1,1]:
-		for t in [-1,1]:
-			box(n,at(2.94*s,2.32*t,1.7),Vector3(0.25,3.4,0.26),PLANK,0.08)
-		for tile in 15:
-			box(n,at(s*1.63,0.38*(tile-7),4.05),Vector3(3.78,0.32,0.44),roof,0.135).rotation.z = -s*0.43
-		if win:
-			box(n,at(1.97*s,2.44,1.84),Vector3(1.48,1.43,0.23),OAT,0.12)
-			for k in 4:
-				box(n,at(1.97*s+(k%2-0.5)*0.626,2.57,1.84+(k/2-0.5)*0.61),Vector3(0.56,0.53,0.05),"56869b")
-			box(n,at(1.97*s,2.53,1.01),Vector3(1.58,0.33,0.58),PLANK,0.07)
-			for k in 5:
-				orb(n,at(s*1.97+(k-2)*0.28,2.58,1.22),Vector3(0.37,0.33,0.4),"62a56c")
-				orb(n,at(s*1.97+(k-2)*0.28,2.64,1.4),Vector3.ONE*0.17,GOLD if k%2 else RED)
-	box(n,at(0,0,4.9),Vector3(0.4,0.42,5.82),roof,0.16)
-	box(n,at(0,2.47,1.19),Vector3(1.58,2.38,0.26),OAT,0.11)
-	box(n,at(0,2.58,1.14),Vector3(1.34,2.26,0.15),SEA,0.09)
-	orb(n,at(0.45,2.7,1.14),Vector3.ONE*0.18,GOLD)
-	game.batch_props(n)
+	game.field_art.home(n,roof,win,sea_site,winter_site)
 	return n
 
 func build_land(half_x: float,half_z: float,tone: String,edge: String="meadow") -> void:
@@ -178,15 +162,18 @@ func build_land(half_x: float,half_z: float,tone: String,edge: String="meadow") 
 	game.solid(ground,Vector3.DOWN*0.51,Vector3(2*half_x+1,1.02,2*half_z+1)).set_meta(&"base_floor",true)
 	sea_site = edge=="pier"
 	var cold := edge=="snow"
+	winter_site = cold
 	var yard := edge=="town"
 	var grass := "dceef6" if cold else "60bdc4" if sea_site else "95bf71"
 	if not game.street_plot:
-		box(land,Vector3.DOWN*0.28,Vector3(260,0.28,260),grass,0)
-	box(land,Vector3.DOWN*0.094,Vector3(half_x*2+0.28,0.18,half_z*2+0.28),tone,0)
+		game.field_art.surface(box(land,Vector3.DOWN*0.28,Vector3(260,0.28,260),grass,0),grass,edge)
+	game.field_art.surface(box(land,Vector3.DOWN*0.094,Vector3(half_x*2+0.28,0.18,half_z*2+0.28),tone,0),tone,edge)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 843+game.job
 	if not game.street_plot:
-		distant_hills(half_x,half_z,cold,rng)
+		# Keep the former 36 hill draws out of the tree sequence.
+		for _k in 36: rng.randf_range(18.,30.)
+		if game.field_art.enabled: game.field_art.skyline(land,half_x,half_z,cold,sea_site)
 	for side in [-1,1]:
 		game.solid(ground,at(side*(half_x+0.23),0,2),Vector3(0.46,4.4,2*half_z+1))
 		var entrance: bool = game.street_plot and side>0
@@ -214,39 +201,18 @@ func build_land(half_x: float,half_z: float,tone: String,edge: String="meadow") 
 				if sea_site:
 					box(land,pos-outer*0.13+Vector3.DOWN*0.01,Vector3(0.37,0.047,0.37),"d7f4e5",0.018)
 					var rock := pos+outer*rng.randf_range(3,9)
-					orb(land,rock,Vector3(1.5,1.16,1.64),"838992")
+					if game.field_art.enabled: game.field_art.rock(land,rock)
 					continue
 				if j%3==0 and (not yard or j%6):
 					var tree := group(pos+outer*rng.randf_range(1.9,4.1),land)
-					game.tree(Vector3.ZERO,tree)
+					game.tree(Vector3.ZERO,tree,"winter" if cold else "")
 					tree.scale *= rng.randf_range(0.68,1.24)
-					if cold:
-						orb(tree,Vector3.UP*4.1,Vector3(2.4,1.7,2.29),"effaff")
 				if j%3==1:
 					for f in 4:
 						var p := pos+outer*rng.randf_range(0.28,1.16)+at(rng.randf_range(-0.62,0.62),rng.randf_range(-0.61,0.61))
-						orb(land,p,Vector3(0.91,0.95,0.89),"f7ffff" if cold else "659956")
-						orb(land,p+Vector3.UP*0.44,Vector3.ONE*0.19,OAT if f%2 else GOLD)
+						if game.field_art.enabled: game.field_art.bush(land,p,f,cold)
 				if yard and j%6==2:
 					shack(pos+outer*4.1,atan2(-outer.x,-outer.z),["ffd595","ffbb90","ffe1b1"][(j/6)%3],SEA if j%4 else RED)
-
-func distant_hills(w: float,d: float,cold: bool,rng: RandomNumberGenerator):
-	for i in 36:
-		var turn := TAU*i/36
-		# Expand the rectangle before intersecting. A radial offset puts hills
-		# inside long, narrow fields if their sightline grazes the long edge.
-		var toward := at((w+27)*cos(turn),(d+27)*sin(turn)).normalized()
-		var dx := maxf(0.001,absf(toward.x))
-		var dz := maxf(0.001,absf(toward.z))
-		var pt := toward*minf((w+27)/dx,(d+27)/dz)
-		var sz := Vector3(32,rng.randf_range(18.0,30.0),32)
-		orb(land,pt-Vector3.UP*3.54,sz,["8aae90","7ab0a3","7ba294"][i%3] if not cold else "abcbd6")
-		if i%4==0:
-			for j in range(-2,3):
-				orb(land,pt+Vector3.UP*15+at(-sin(turn),cos(turn))*j*1.72,Vector3(5.2,4.7-1.09*abs(j),4.9),"fff6e3")
-		if not sea_site:
-			var k := i%4
-			orb(land,toward*minf((w+14.8)/dx,(d+14.8)/dz),Vector3(13.9,8+k*0.75,14),("75ac66" if k%2 else "8cb968") if not cold else "e0f0f5")
 
 func sightline(cam,dt: float) -> void:
 	var eye: Vector3 = cam.position
@@ -262,7 +228,7 @@ func sightline(cam,dt: float) -> void:
 		n.material_override = translucent if translucent.albedo_color.a<0.99 else row[2]
 
 # Large changing fields use a shared mesh. Only altered slots are updated.
-func instances(mesh: Mesh,tint: String,count: int) -> MultiMesh:
+func instances(mesh: Mesh,count: int) -> MultiMesh:
 	var batch := MultiMeshInstance3D.new()
 	add_child(batch)
 	var data := MultiMesh.new()
@@ -270,7 +236,6 @@ func instances(mesh: Mesh,tint: String,count: int) -> MultiMesh:
 	data.mesh = mesh
 	data.instance_count = count
 	batch.multimesh = data
-	batch.material_override = game.paint(tint)
 	return data
 
 func write_pairs(f: PackedFloat32Array,data: PackedByteArray):

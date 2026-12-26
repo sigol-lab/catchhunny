@@ -38,7 +38,7 @@ func setup():
 	await build_land(23,55,"e0cca6" if alt else "afcb85","town")
 	if discarded: return
 	controls = "F 집기·배달   G 송장   Q 포장·장치   E 높이·탑승   N 지도   R 복구"
-	box(land,at(0,0,0.007),Vector3(14,0.014,99),"959a92",0)
+	game.field_art.pave(box(land,at(0,0,0.007),Vector3(14,0.014,99),"959a92",0),game.field_art.TAR,"727b7c")
 	for k in [-1,1]:
 		if slice_until and await build_pause(): return
 		for z in range(-27,28,3):
@@ -129,17 +129,9 @@ func setup():
 func stall(pos: Vector3,side: int,idx: int):
 	var n := group(pos,land)
 	n.rotation.y = -side*PI/2
-	var color: String = PALETTE[idx]
-	block(pos+Vector3.UP*0.51,Vector3(2.61,1.02,4.58),PLANK)
-	for s in [-1,1]:
-		post(n,at(s*2.27,-0.8,1.66),0.16,3.31,PLANK)
-	for i in 9:
-		box(n,at((i-4)*0.59,0.34,3.11),Vector3(0.592,0.184,3.47),color if i%2 else OAT).rotation.x = 0.2
-	for k in 28:
-		var fruit := at((k%7-3)*0.557,(k/7-1.5)*0.55,1.31)
-		orb(n,fruit,Vector3(0.49,0.48,0.51),GOLD if k%3==0 else RED)
-		orb(n,fruit+at(0.06,0,0.22),Vector3(0.226,0.085,0.154),SEA)
-	game.batch_props(n)
+	game.solid(ground,pos+Vector3.UP*0.51,Vector3(2.61,1.02,4.58))
+	game.field_art.counters(n,idx)
+
 
 func custom(pn: int,key: String) -> bool:
 	var i: int = hand[pn] if hand[pn]>=0 else nearest(pn)

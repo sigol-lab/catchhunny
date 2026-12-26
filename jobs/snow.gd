@@ -95,8 +95,7 @@ func setup():
 			sign_at(station,at(side*1.2,2.37,2.31),"BUS",SEA,0.0078)
 			for k in [-1,1]:
 				var fir := group(origin+at(side*5.64,k*2.2),land)
-				game.tree(Vector3.ZERO,fir)
-				orb(fir,Vector3.UP*4.01,Vector3(3.54,2.1,3.31),"f6ffff")
+				game.tree(Vector3.ZERO,fir,"winter")
 		else:
 			shack(origin+at(side*4.16,0),-side*PI/2,"fbdca5",col)
 			block(origin+at(side*4.25,0,1.31),Vector3(4.84,2.61,4.83),PLANK)
@@ -120,9 +119,9 @@ func setup():
 		var glazed := strip%12 in ([4,5,6] if alt else [5,6]) if i<ROAD else (i*3+strip)%7<(3 if alt else 2)
 		layer.append(3 if glazed else 1)
 		rendered.append(255)
-	slabs = instances(game.rounded(Vector3(1.037,0.33,1.047),0.147),"f6feff",layer.size())
-	frost = instances(game.rounded(Vector3(1.09,0.53,1.107),0.193),"d4f1fc",layer.size())
-	ice = instances(game.rounded(Vector3(0.994,0.092,1.004),0.04),"68c1de",layer.size())
+	slabs = instances(Scenery.patch(Vector3(1.037,0.33,1.047),Scenery.DRIFT,"bfd7df"),layer.size())
+	frost = instances(Scenery.patch(Vector3(1.09,0.53,1.107),Scenery.DRIFT,"a5cde2"),layer.size())
+	ice = instances(Scenery.patch(Vector3(0.994,0.092,1.004),Scenery.ICE,"68c1de"),layer.size())
 	if slice_until and await stage_model(Rig.TRACTOR): return
 	driver = spawn(Rig.TRACTOR,at(0,76.88))
 	driver.attached = false
