@@ -1001,6 +1001,7 @@ func receive_state(payload: PackedByteArray) -> bool:
 		# The next transition can then use the same parked world as 1P.
 		if new_job==Job.HOME and job==Job.MOVE and my==1 and started and not hub and not legacy_test and target.is_empty():
 			configure_work(Job.VILLAGE,true)
+			preload("res://village/paint_start.gd").prepare_return(self)
 		round_id = int(f[47])
 		legacy_batch = not bool(int(f[44])&SHORT_BATCH)
 		second_fleet = bool(int(f[44])&(1<<18))

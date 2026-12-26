@@ -62,6 +62,10 @@ func start():
 	g.sound.stop_all()
 	g.started = false
 	g.online = false
+	# At hundreds of frames per second, two fixed steps do not give the
+	# dummy audio mixer enough real time to release the looping WAVs.
+	# All timings above are final. Match the normal close_game grace period.
+	OS.delay_msec(160)
 	g.queue_free()
 	await process_frame
 	await process_frame

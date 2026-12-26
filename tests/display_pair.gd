@@ -7,6 +7,22 @@ class Observer:
 	var initial := 0
 	var ready_frame := 0
 	var delays := PackedInt64Array()
+	var check_return := "--scenario=return" in OS.get_cmdline_user_args() and "--returning" in OS.get_cmdline_user_args()
+	var street_seen := false
+	var street_released := false
+
+	func inspect_return():
+		var shelf := cam.get_node_or_null("ReturningStreet")
+		if shelf:
+			if street_seen or shelf.get_child_count()!=6:
+				print("FAIL unexpected street material pass")
+			for part in shelf.get_children():
+				if not part is GeometryInstance3D or part.cast_shadow!=0 or part.position.z+shelf.position.z<3. or not part.material_override:
+					print("FAIL visible street warmup")
+			street_seen = true
+		elif street_seen and not street_released:
+			street_released = true
+			print("Rendered pair released 6 street samples after initial draw")
 
 	func connected_crew() -> void:
 		# A room and its first snapshot can arrive in the same poll.
@@ -23,6 +39,7 @@ class Observer:
 			sound.stop_all()
 
 	func drawn():
+		if check_return and not street_released and cam.is_inside_tree(): inspect_return()
 		if not online:
 			previous = 0
 			return
@@ -38,6 +55,7 @@ class Observer:
 		previous = now
 
 	func _exit_tree():
+		if check_return and not street_released: print("FAIL street material warmup was not released")
 		RenderingServer.frame_post_draw.disconnect(drawn)
 		if delays.size()>=30:
 			delays.sort()
