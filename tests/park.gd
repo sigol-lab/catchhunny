@@ -21,6 +21,9 @@ func crank(k: int):
 
 func run():
 	await begin(32)
+	if from_town:
+		# The straight line to the crank cuts through a stack of new seats.
+		await walk(at(-1.19,18.5),at(1.19,18.5))
 	for k in s.COUNT:
 		await walk(s.CONTROL,at(2.38,4.63))
 		if k>0:

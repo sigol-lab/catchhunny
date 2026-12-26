@@ -1,5 +1,7 @@
 extends SceneTree
 # Full three-car contract with only 2D control vectors and action events.
+const Journey = preload("res://tests/town_walk.gd")
+var from_town := "--from-town" in OS.get_cmdline_user_args()
 const Game = preload("res://net/session.gd")
 var g := Game.new()
 var frames := 0
@@ -21,7 +23,12 @@ func start():
 	g.create_game(true)
 	g.setup_work()
 	g.book.path = "res://.tests/wash_%d.json"%OS.get_process_id()
-	g.configure_work(4,false)
+	if from_town:
+		if not await Journey.approach(g,4):
+			quit(1)
+			return
+	else:
+		g.configure_work(4,false)
 	physics_frame.connect(run)
 
 func v2(v: Vector3) -> Vector2:
@@ -133,7 +140,7 @@ func run():
 		4:
 			drive(-21)
 			if g.fleet_index!=car:
-				print("PASS van ",car+1," at ",int(g.elapsed)," s")
+				print("Washed van ",car+1," at ",int(g.elapsed)," s")
 				car += 1
 				phase = 0
 	g.tick(1.0/60)

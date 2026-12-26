@@ -1,4 +1,4 @@
-"""Run full contracts from site spawn, with no dispatched vehicles or kits."""
+"""Run full contracts from site spawn or a resident's doorstep, with no dispatched vehicles or kits."""
 import argparse
 import re
 import subprocess
@@ -19,21 +19,24 @@ SCRIPTS = {
 }
 
 
-def run(engine, job, detour):
+def run(engine, job, detour, from_town=False):
     flags = {8: ["--restore"], 10: ["--ivy"], 11: ["--hill"]}.get(job, [])
     if (12 <= job < 40 or job >= 46) and job % 2:
         flags.append("--alt")
     if detour:
         flags.append("--detour")
     prefix = "detour" if detour else "foot"
+    if from_town:
+        flags.append("--from-town")
+        prefix = "town_" + prefix
     log = ROOT / ".tests" / f"{prefix}_{job}.log"
     cmd = [
         engine, "--headless", "--path", str(ROOT), "--log-file", str(log),
-        "--fixed-fps", "60", "--quit-after", "305000", "--script",
+        "--fixed-fps", "60", "--quit-after", "350000" if from_town else "305000", "--script",
         f"res://tests/{SCRIPTS[job]}.gd", "--", "--foot", *flags,
     ]
     try:
-        result = subprocess.run(cmd, capture_output=True, timeout=500, cwd=ROOT)
+        result = subprocess.run(cmd, capture_output=True, timeout=950 if from_town else 500, cwd=ROOT)
     except subprocess.TimeoutExpired:
         print(job, "TIMEOUT", flush=True)
         return False
@@ -41,6 +44,9 @@ def run(engine, job, detour):
     lines = re.findall(r"^PASS .+$", out, re.M)
     ok = (result.returncode == 0 and bool(lines)
           and not re.search(r"^FAIL|ERROR:|WARNING:", out, re.M))
+    if from_town:
+        walked = re.findall(r"^WALKED (\d+) ", out, re.M)
+        ok = ok and walked == (["1", "2"] if job == 1 else [str(job)])
     detail = lines[-1] if ok else out[-1200:] or result.stderr[-600:].decode(errors="replace")
     print("1+2" if job == 1 else job, "OK" if ok else "BAD", detail, flush=True)
     return ok
@@ -52,6 +58,8 @@ def main():
     parser.add_argument("jobs", nargs="*", type=int, help="Optional contract IDs")
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--detour", action="store_true", help="Alternate tow, mill and fire routes")
+    parser.add_argument("--from-town", action="store_true",
+                        help="Accept each offer at its NPC and walk both characters to the gate first")
     args = parser.parse_args()
     if args.workers < 1 or not args.engine.is_file():
         parser.error("Supply a Godot console executable and a positive worker count.")
@@ -63,7 +71,7 @@ def main():
         parser.error("Unknown or unpaid contract ID")
     (ROOT / ".tests").mkdir(exist_ok=True)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        results = list(pool.map(lambda job: run(args.engine.resolve(), job, args.detour), jobs))
+        results = list(pool.map(lambda job: run(args.engine.resolve(), job, args.detour, args.from_town), jobs))
     passed = sum(2 if i == 1 else 1 for i, ok in zip(jobs, results) if ok)
     print(f"Passed {passed}/{len(jobs) + int(1 in jobs)} contracts")
     return int(not all(results))

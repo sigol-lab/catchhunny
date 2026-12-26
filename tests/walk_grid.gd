@@ -53,12 +53,19 @@ func block(body: CollisionObject3D, padding: float) -> void:
 		var ext := v+Vector3(padding,0,padding)
 		var low := Vector2i((Vector2(pos.x-ext.x,pos.z-ext.z)/STEP).ceil())
 		var high := Vector2i((Vector2(pos.x+ext.x,pos.z+ext.z)/STEP).floor())
-		grid.fill_solid_region(Rect2i(low,high-low+Vector2i.ONE).intersection(grid.region),true)
+		var blocked := Rect2i(low,high-low+Vector2i.ONE).intersection(grid.region)
+		if blocked.has_area(): grid.fill_solid_region(blocked,true)
 
 func init(g, margin := 0.39):
 	max_floor = 1.56 if g.moving_job() and g.route.hill else 0.0
-	var start := Vector2i((g.bounds.position/STEP).ceil())
-	grid.region = Rect2i(start,Vector2i(g.bounds.size/STEP)+Vector2i.ONE)
+	# A live street-backed contract still has the entire island as g.bounds.
+	# Only allocate A* cells for this worksite.
+	var bounds: Rect2 = g.bounds
+	if g.street_plot:
+		var spec: Array = preload("res://village/addresses.gd").LOTS[g.job]
+		bounds = Rect2(-spec[0],-spec[1],2*spec[0],spec[1]+spec[2])
+	var start := Vector2i((bounds.position/STEP).ceil())
+	grid.region = Rect2i(start,Vector2i(bounds.size/STEP)+Vector2i.ONE)
 	grid.cell_size = Vector2.ONE*STEP
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE

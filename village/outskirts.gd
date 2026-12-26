@@ -573,6 +573,9 @@ func choose_depot():
 	locate_depot(point)
 
 func locate_depot(point: Vector2):
+	if depot_at!=point:
+		field.path.walk.reset()
+		field.path.last_start = Vector2.INF
 	depot_at = point
 	if reserve_row:
 		reserve_row[0] = depot_at

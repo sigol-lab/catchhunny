@@ -11,8 +11,21 @@ func run():
 		side.create_game(false)
 		side.setup_work()
 	g.book.path = "res://.tests/sofa_foot_%d.json"%Time.get_ticks_usec()
-	g.configure_work(0,false)
-	g.visit.prepare_fleet(g)
+	if from_town:
+		if not await Journey.approach(g,0):
+			quit(1)
+			return
+		for i in 240:
+			await physics_frame
+			for p in 2:
+				var gap: Vector3 = at(1.95*(2*p-1),3)-g.players[p].position
+				g.motion[p] = (Vector2(gap.x,gap.z)*3.).limit_length()
+			g.tick(DT)
+			if g.motion[0].length()+g.motion[1].length()<.08: break
+		g.motion = [Vector2.ZERO,Vector2.ZERO]
+	else:
+		g.configure_work(0,false)
+		g.visit.prepare_fleet(g)
 	for n in 40:
 		await physics_frame
 		g.tick(DT)

@@ -1,6 +1,8 @@
 extends SceneTree
 ## Finish the two short practice jobs with player input, then read the shared
 ## ledger from disk. The third short trip starts in town in road_return.gd.
+const Journey = preload("res://tests/town_walk.gd")
+var from_town := "--from-town" in OS.get_cmdline_user_args()
 const Game = preload("res://net/session.gd")
 const DT := 1.0/60
 var g := Game.new()
@@ -20,7 +22,12 @@ func start():
 	g.create_game(true)
 	g.setup_work()
 	g.book.path = "res://.tests/errands_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
-	g.configure_work(g.Job.WASH,false)
+	if from_town:
+		if not await Journey.approach(g,g.Job.WASH):
+			quit(1)
+			return
+	else:
+		g.configure_work(g.Job.WASH,false)
 	if foot:
 		g.sprinting = [true,true]
 	else:
@@ -106,7 +113,16 @@ func step():
 			return
 		wash_time = g.elapsed
 		g.sprinting = [false,false]
-		g.configure_work(g.Job.CLEAN,false)
+		if from_town:
+			physics_frame.disconnect(step)
+			g.acting = [false,false]
+			g.motion = [Vector2.ZERO,Vector2.ZERO]
+			if not await Journey.approach(g,g.Job.CLEAN):
+				fail("walk to cleanup")
+				return
+			physics_frame.connect(step)
+		else:
+			g.configure_work(g.Job.CLEAN,false)
 		frame = 0
 		return
 	if g.work_done!=12 or saved.data.rows.size()!=2 or saved.data.cash!=775:

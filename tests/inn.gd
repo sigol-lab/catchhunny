@@ -1,5 +1,7 @@
 extends SceneTree
 # Two independent workers, mirroring their inputs across the courtyard.
+const Journey = preload("res://tests/town_walk.gd")
+var from_town := "--from-town" in OS.get_cmdline_user_args()
 const Game = preload("res://net/session.gd")
 var visual := "--visual" in OS.get_cmdline_user_args()
 var g: Game = preload("res://yard.gd").new() if visual else Game.new()
@@ -229,7 +231,12 @@ func start():
 			game.setup_work()
 	g.book.path = "res://.tests/inn_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
 	g.started = true
-	g.configure_work(9,false)
+	if from_town:
+		if not await Journey.approach(g,9):
+			quit(1)
+			return
+	else:
+		g.configure_work(9,false)
 	q = g.inn
 	physics_frame.connect(simulate)
 	await wait_frames(30)

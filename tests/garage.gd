@@ -1,5 +1,7 @@
 extends SceneTree
 # Complete a shift using walk, grab, punch, mode, ride and continuous work inputs.
+const Journey = preload("res://tests/town_walk.gd")
+var from_town := "--from-town" in OS.get_cmdline_user_args()
 const Game = preload("res://net/session.gd")
 const Grid = preload("res://tests/walk_grid.gd")
 var visual := "--visual" in OS.get_cmdline_user_args()
@@ -311,7 +313,12 @@ func start():
 			game.setup_work()
 	g.started = true
 	g.book.path = "res://.tests/garage_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
-	g.configure_work(8 if repair else 7,false)
+	if from_town:
+		if not await Journey.approach(g,8 if repair else 7):
+			quit(1)
+			return
+	else:
+		g.configure_work(8 if repair else 7,false)
 	q = g.garage
 	physics_frame.connect(moment)
 	await stop(39)

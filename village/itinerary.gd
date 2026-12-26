@@ -4,9 +4,16 @@ extends RefCounted
 const R = preload("res://village/addresses.gd")
 const Fuel = preload("res://village/fuel.gd")
 const D = preload("res://village/directory.gd")
+var walk := preload("res://village/footpath.gd").new()
+var on_foot := false
 var streets := AStar2D.new()
 var nodes := {}
 var links := []
+# The island roads and their insertion order are fixed. This lookup table
+# contains numbers only. Both map instances can share it across lot changes.
+const ROAD_TILE := 192.
+const LOOK := 200.
+static var road_tiles := {}
 var route := PackedVector2Array()
 var last_start := Vector2.INF
 var destination := Vector2.INF
@@ -46,14 +53,37 @@ func _init():
 				join(from,nodes[p])
 			from = nodes[p]
 
+	if road_tiles.is_empty():
+		for part in links:
+			var a: Vector2 = part[2]
+			var b: Vector2 = part[3]
+			var area := Rect2(a,b-a).abs().grow(LOOK+.01)
+			var lo := Vector2i((area.position/ROAD_TILE).floor())
+			var hi := Vector2i((area.end/ROAD_TILE).floor())
+			for x in range(lo.x,hi.x+1):
+				for z in range(lo.y,hi.y+1):
+					var tile := Vector2i(x,z)
+					if not road_tiles.has(tile): road_tiles[tile] = []
+					road_tiles[tile].append(part)
+
 func join(a: int,b: int):
 	streets.connect_points(a,b)
 	links.append([a,b,streets.get_point_position(a),streets.get_point_position(b)])
 
+func nearby_links(p: Vector2) -> Array:
+	return road_tiles.get(Vector2i((p/ROAD_TILE).floor()),[])
+
 func anchor(p: Vector2) -> Array:
+	var chosen := nearest(p,nearby_links(p))
+	if not chosen.is_empty() and p.distance_squared_to(chosen[2])<=LOOK*LOOK:
+		return chosen
+	# Keep exact projection and bridge rules in remote areas between roads.
+	return nearest(p,links)
+
+static func nearest(p: Vector2,segments: Array) -> Array:
 	var best := INF
 	var chosen := []
-	for part in links:
+	for part in segments:
 		var q := Geometry2D.get_closest_point_to_segment(p,part[2],part[3])
 		# A player one step from a bank must still use a bridge.
 		if absf(p.y)<590 and ((q.x>70 and p.x<54) or (q.x<54 and p.x>70)):
@@ -105,6 +135,7 @@ func update(s,pn: int):
 	var target: Vector2
 	var front := Vector2.INF
 	var station := []
+	var lot_entry := false
 	if manual:
 		target = s.flat(s.goal)
 		caption = R.Coast.stop_name(target)
@@ -113,6 +144,7 @@ func update(s,pn: int):
 		for id in R.LOTS:
 			if target.is_equal_approx(R.gate(id)+Vector2.DOWN*R.BAY):
 				front = R.road(id)
+				lot_entry = true
 				caption = "%02d번지"%(id+1)
 				break
 		for pump in Fuel.list(s.game):
@@ -153,28 +185,38 @@ func update(s,pn: int):
 						target = s.map_point(body.position)
 						front = Vector2.INF
 						caption = r.NAMES[r.kind]
-	elif not s.game.seat[pn] and p.distance_to(s.map_point(s.check_in()))<26:
+	elif not s.game.seat[pn] and p.distance_to(s.map_point(s.check_in()))<26 and (p.y>=R.gate(s.job_id()).y+2.5 or absf(p.x-R.gate(s.job_id()).x)<7.):
 		# After parking each player has their own last stretch on foot.
 		target = s.map_point(s.check_in())
 		caption = "현장 입구"
 	else:
 		target = R.gate(s.job_id())+Vector2.DOWN*R.BAY
 		front = R.road(s.job_id())
+		lot_entry = true
 		caption = "현장 입구"
-	if destination!=target or p.distance_to(last_start)>1.8 or route.is_empty():
+	var walking: bool = not s.game.seat[pn]
+	if destination!=target or walking!=on_foot or p.distance_to(last_start)>1.8 or route.is_empty():
+		on_foot = walking
 		destination = target
 		last_start = p
 		if not station.is_empty():
 			route = Fuel.drive_path(self,p,station,target)
-		elif not s.game.seat[pn] and p.distance_to(target)<52 and (maxf(p.x,target.x)<54 or minf(p.x,target.x)>70):
+		elif walking and p.distance_to(target)<52 and (not lot_entry or p.y>=target.y-7.) and (maxf(p.x,target.x)<54 or minf(p.x,target.x)>70):
 			route = PackedVector2Array([p,target])
 		else:
 			route = trace(p,target,front)
+		if walking: route = walk.approach(s,route)
+	# Consume a corner once. With a short threshold the unmodified route
+	# would immediately point backwards between two position refreshes.
+	if walking:
+		while route.size()>2 and p.distance_to(route[1])<=.42:
+			route.remove_at(1)
+			route[0] = p
 	remaining = 0
 	step = target
 	var seen := false
 	for i in range(1,route.size()):
-		if not seen and p.distance_to(route[i])>5.6:
+		if not seen and p.distance_to(route[i])>(.42 if walking else 5.6):
 			step = route[i]
 			seen = true
 		remaining += (p if i==1 else route[i-1]).distance_to(route[i])

@@ -20,11 +20,23 @@ func new_session() -> void:
 	ack_seen = 0
 	restart()
 
-func restart() -> void:
+func restart(continued:=false) -> void:
 	for track in tracks:
 		track.clear()
 	cargo.clear()
-	reset()
+	if not continued: reset()
+
+# A walk through a physical gate changes the coordinate origin even for
+# the partner still outdoors. Keep their last displayed point in map space
+# and check it against the newly active scenery before replaying more input.
+func bridge_walk(g,last_point: Vector3):
+	var delta: Vector3 = last_point-g.target[1].origin
+	delta.y = 0.
+	offset = preview_walk(g,delta)
+	g.players[1].position = g.target[1].origin+offset
+
+func longer_approach(g) -> bool:
+	return not g.seat[1] and (g.job==g.Job.MOVE or g.job==g.Job.VILLAGE or (g.street_plot and g.on_road(1)))
 
 func reset() -> void:
 	history.clear()
@@ -66,13 +78,17 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 	var stride: float = 0. if driving else g.stride(1)
 	history.append([sequence,stick,dt,stride,g.sprinting[1]])
 	pending_walk += stick*dt*stride
-	if history.size()>(MAX_STEPS if g.moving_job() else 16):
+	# On the street and the small sofa lot, an entire unacknowledged
+	# approach can still be in transit. Replaying only the last 16 ticks
+	# makes the displayed worker walk past a handle at high round trips.
+	var long_walk: bool = g.moving_job() or longer_approach(g)
+	while history.size()>(MAX_STEPS if long_walk else 16):
 		remove_oldest()
 	if driving:
 		wheel_pose = preview_drive(g)
 		return packet
 	var delta := Vector3(pending_walk.x,0,pending_walk.y)
-	offset = preview_walk(g,delta.limit_length(MAX_LEAD if g.moving_job() else 1.05))
+	offset = preview_walk(g,delta.limit_length(MAX_LEAD if long_walk else 1.05))
 	return packet
 
 func preview_walk(g, delta: Vector3) -> Vector3:
@@ -153,7 +169,10 @@ func render(g, dt: float) -> void:
 			pose.origin += offset
 		elif i==2 and driving:
 			pose = wheel_pose
-		tracks[i].advance(nodes[i],pose,dt,(i==1 and not g.seat[1]) or (i==2 and driving))
+		# A burst of missing snapshots must not become a one-frame sprint
+		# when the host resumes sending. Only smooth the guest's own walk.
+		var smooth: bool = i==1 and not g.moving_job() and longer_approach(g) and g.hit[1]<=0. and not g.pulling.has(true)
+		tracks[i].advance(nodes[i],pose,dt,(i==1 and not g.seat[1]) or (i==2 and driving),13. if smooth else 0.)
 	if g.moving_job():
 		for i in 2:
 			if g.in_cab(i):

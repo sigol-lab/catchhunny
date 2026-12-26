@@ -1,4 +1,6 @@
 extends SceneTree
+const Journey = preload("res://tests/town_walk.gd")
+var from_town := "--from-town" in OS.get_cmdline_user_args()
 const Game = preload("res://net/session.gd")
 var g := Game.new()
 var nav := preload("res://tests/walk_grid.gd").new()
@@ -23,7 +25,12 @@ func start():
 	g.create_game(true)
 	g.setup_work()
 	g.book.path = "res://.tests/cleanup_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
-	g.configure_work(5,false)
+	if from_town:
+		if not await Journey.approach(g,5):
+			quit(1)
+			return
+	else:
+		g.configure_work(5,false)
 	nav.init(g)
 	for panel in g.route.panels:
 		nav.block(panel,0.43)

@@ -192,7 +192,7 @@ func _draw():
 		last_map = s.get_instance_id()
 		cached_at = center
 		nearby.clear()
-		for link in s.path.links:
+		for link in s.path.nearby_links(center):
 			if Geometry2D.get_closest_point_to_segment(center,link[2],link[3]).distance_squared_to(center)<40000.:
 				nearby.append(link)
 	if absf(center.x-62)<180.:

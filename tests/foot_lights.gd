@@ -2,8 +2,13 @@ extends "res://tests/field_replay.gd"
 
 func run():
 	await begin(45)
-	await one(1,at(-2.6,51.14))
-	await one(1,at(2.6,51.14))
+	if from_town:
+		# Pass either side of the first streetlight support.
+		await walk(at(-3.8,56.31),at(2.6,56.31))
+		await walk(at(-3.8,51.14),at(2.6,51.14))
+	else:
+		await one(1,at(-2.6,51.14))
+		await one(1,at(2.6,51.14))
 	for i in s.SPANS:
 		for k in s.EACH:
 			var a: Vector3 = s.lanterns[i*s.EACH+k].position

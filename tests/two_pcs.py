@@ -57,7 +57,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 time.sleep(.2)
             if rejoin and len(procs) != 3:
                 raise RuntimeError("The guest never returned")
-            if deliver or scenario == "split":
+            if deliver or scenario in ("split", "walk"):
                 [save_file] = Path(temp).glob("test_*.json")
                 saved = json.loads(save_file.read_text(encoding="utf-8"))
                 if ("outbound" in saved or "visit" in saved or saved["cash"] not in (378, 414, 450) or len(saved["rows"]) != 1
@@ -138,8 +138,8 @@ if __name__ == "__main__":
     p.add_argument("--render", action="store_true")
     p.add_argument("--rejoin", action="store_true", help="restart a village or active work-site guest on the same invitation")
     a = p.parse_args()
-    if a.rejoin and a.scenario not in ("village", "drive", "split", "parallel"):
-        p.error("--rejoin needs --scenario village, drive, split or parallel")
+    if a.rejoin and a.scenario not in ("village", "drive", "split", "parallel", "walk"):
+        p.error("--rejoin needs --scenario village, drive, split, parallel or walk")
     if a.deliver and a.scenario not in ("drive", "split"):
         p.error("--deliver needs --scenario drive")
     run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver)

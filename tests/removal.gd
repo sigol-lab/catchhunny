@@ -1,5 +1,7 @@
 extends SceneTree
 # Full-length control replay. Act and walk/steer are the only game inputs.
+const Journey = preload("res://tests/town_walk.gd")
+var from_town := "--from-town" in OS.get_cmdline_user_args()
 const Game = preload("res://net/session.gd")
 const Pilot = preload("res://tests/pilot.gd")
 const Grid = preload("res://tests/walk_grid.gd")
@@ -27,7 +29,12 @@ func start():
 	g.book.path = "res://.tests/delivery_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
 	ivy = "--ivy" in OS.get_cmdline_user_args()
 	hill = "--hill" in OS.get_cmdline_user_args()
-	g.configure_work(g.Job.HILL_MOVE if hill else g.Job.IVY_MOVE if ivy else g.Job.BIG_MOVE,false)
+	if from_town:
+		if not await Journey.approach(g,g.Job.HILL_MOVE if hill else g.Job.IVY_MOVE if ivy else g.Job.BIG_MOVE):
+			quit(1)
+			return
+	else:
+		g.configure_work(g.Job.HILL_MOVE if hill else g.Job.IVY_MOVE if ivy else g.Job.BIG_MOVE,false)
 	for arg in OS.get_cmdline_user_args():
 		if arg=="--overnight":
 			overnight = true
@@ -48,7 +55,7 @@ func start():
 	physics_frame.connect(run)
 	await rest(30)
 	if foot:
-		g.visit.prepare_fleet(g)
+		if not from_town: g.visit.prepare_fleet(g)
 		for i in [0,1,5,6,10,15,11,16,13]:
 			if i==10: await shift_stool()
 			if i==11:

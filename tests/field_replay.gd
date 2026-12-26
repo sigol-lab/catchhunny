@@ -1,6 +1,7 @@
 extends SceneTree
 ## A playthrough uses the same actions as the window. Scripts may inspect
 ## the host to choose a direction, never to mark a component complete.
+const Journey = preload("res://tests/town_walk.gd")
 const Game = preload("res://net/session.gd")
 const Rig = preload("res://jobs/rig.gd")
 const DT := 1.0/60
@@ -15,6 +16,7 @@ var travel := [0.0,0.0]
 var sample := Vector3.ZERO
 var creative := "--creative" in OS.get_cmdline_user_args()
 var foot := "--foot" in OS.get_cmdline_user_args()
+var from_town := "--from-town" in OS.get_cmdline_user_args()
 var variant := "--alt" in OS.get_cmdline_user_args()
 var detour := "--detour" in OS.get_cmdline_user_args()
 var checkpointed := false
@@ -55,10 +57,15 @@ func begin(id: int):
 	g.started = true
 	g.book.path = "res://.tests/field_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
 	primary = id+int(variant)
-	choose(primary)
+	if from_town:
+		if not await Journey.approach(g,primary):
+			quit(1)
+			return
+	else:
+		choose(primary)
 	check(g.job==primary,"board vote")
 	s = g.site
-	without_fleet()
+	if not from_town: without_fleet()
 	await advance(5)
 	sync()
 
@@ -86,6 +93,16 @@ func choose(id: int):
 		g.decide(pn,"vote%d"%id)
 
 func save_resume():
+	if from_town:
+		# Keep the continuous walk intact. The regular replay leaves home
+		# and resumes, here we read the saved snapshot without changing lots.
+		check(g.shifts.save_current(g),"store at site")
+		var disk := g.Wallet.new()
+		disk.path = g.book.path
+		disk.load_book()
+		check(disk.data.get("shifts",{}).has(str(g.job)) and disk.data.rows.is_empty(),"in-progress save at site")
+		sync()
+		return
 	# Return home, reread the file with a fresh wallet and cast both resume votes.
 	var current := g.work_done
 	var time := g.elapsed

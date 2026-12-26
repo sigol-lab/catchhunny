@@ -252,6 +252,8 @@ func restore_parking(parking: Dictionary):
 
 func redraw_area(before: Array,after: Array):
 	avenue.rebuild(before,after)
+	path.walk.reset()
+	path.last_start = Vector2.INF
 	# Only the host chooses the lot. Guests receive the exact location
 	# with the vehicles, independently of the layout packet ordering.
 	if game.my==0 and not game.roster.busy(game) and not before and not after:

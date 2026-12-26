@@ -245,7 +245,7 @@ func open_room(is_host: bool, text: String) -> void:
 	var practice := "--smoke" in args and not "--scenario=move20" in args
 	var start := Job.VILLAGE
 	var street_test := false
-	for name_id in ["unload","contacts","rural","crest","bed","village","pool","drive","split","parallel"]:
+	for name_id in ["unload","contacts","rural","crest","bed","village","pool","drive","walk","split","parallel"]:
 		if ("--scenario="+name_id) in args:
 			street_test = true
 			break
@@ -881,12 +881,27 @@ func receive_state(payload: PackedByteArray) -> bool:
 		for j in count:
 			var i := offset+j*8+4
 			if not is_equal_approx(Quaternion(f[i],f[i+1],f[i+2],f[i+3]).length_squared(),1.): return false
-	if new_job!=job or int(f[47])!=round_id or (my==1 and bool(int(f[44])&Visit.STREET_BIT)!=street_plot):
+	var continued_at := Vector3.INF
+	var incoming_street := bool(int(f[44])&Visit.STREET_BIT)
+	if new_job!=job or int(f[47])!=round_id or (my==1 and incoming_street!=street_plot):
+		var entry: bool = job==Job.VILLAGE and incoming_street
+		var exit: bool = street_plot and new_job==Job.VILLAGE
+		# Only carry the local view through a continuous, walking handoff.
+		# New connections, changing seats, real teleports and hits must snap.
+		var old_street = street()
+		if my==1 and old_street and (entry or exit) and not target.is_empty() and not seat[1] and not bool(f[31]) and hit[1]<=0. and f[39]<=0. and not view.driving:
+			continued_at = players[1].position+old_street.datum
 		round_id = int(f[47])
 		legacy_batch = not bool(int(f[44])&SHORT_BATCH)
 		second_fleet = bool(int(f[44])&(1<<18))
-		visit.incoming = bool(int(f[44])&Visit.STREET_BIT)
+		visit.incoming = incoming_street
 		configure_work(new_job,true)
+		if continued_at.is_finite():
+			var delta: Vector3 = continued_at-visit.centre-poses[1].origin
+			if old_street!=street() or absf(delta.y)>.24 or delta.length()>view.MAX_LEAD+.3:
+				continued_at = Vector3.INF
+			else:
+				continued_at -= visit.centre
 		target.clear()
 	votes = [int(f[48]),int(f[49])]
 	acting[0] = bool(f[50])
@@ -972,7 +987,7 @@ func receive_state(payload: PackedByteArray) -> bool:
 			home.seated[i] = clampi(int(f[55+i]),-1,home.Layout.CAPACITY)
 			home.seat_side[i] = clampi(int(f[57+i]),-1,1)
 	if target.is_empty():
-		view.restart()
+		view.restart(continued_at.is_finite())
 		var nodes := [players[0],players[1],truck,sofa]
 		for i in 4:
 			nodes[i].transform = poses[i]
@@ -993,6 +1008,7 @@ func receive_state(payload: PackedByteArray) -> bool:
 	controls_cab.unpack((int(f[45])>>5)|(((int(f[44])>>11)&31)<<14),(int(f[44])>>1)&1023)
 	parked = bool(int(f[45])&1)
 	cab_damage = (int(f[45])>>1)&15
+	if continued_at.is_finite(): view.bridge_walk(self,continued_at)
 	view.capture_truck(self)
 	last_frame = Time.get_ticks_msec()
 	return true
