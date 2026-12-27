@@ -69,9 +69,14 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 cmd += ["--headless"]
                 if complete:
                     cmd += ["--script", "res://tests/full_move.gd"]
-                if rtt or wardrobe:
+                if scenario.startswith("chapter"):
+                    cmd += ["--script", str(ROOT / "tests" / "road_pair.gd")]
+                elif rtt or wardrobe:
                     cmd += ["--script", str(ROOT / "tests" / "delay_pair.gd")]
             cmd += ["--", "--smoke", "--" + role, "--scenario=" + scenario]
+            if scenario.startswith("chapter"):
+                # The same ordinary street startup as the home-return check.
+                cmd += ["--scenario=return"]
             if inspect_art:
                 cmd.append("--inspect-art")
             if wardrobe:
@@ -108,6 +113,10 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             progress = [0, 0, 0]
             show_at = time.monotonic()
             while any(p.poll() is None for p in procs):
+                if scenario.startswith("chapter"):
+                    for check_log in logs:
+                        if check_log.exists() and "ERROR:" in check_log.read_text(encoding="utf-8", errors="replace"):
+                            raise RuntimeError("Engine reported an error in " + check_log.name)
                 if complete and time.monotonic() >= show_at:
                     show_at = time.monotonic() + 9
                     for i, log in enumerate(logs):
@@ -213,6 +222,17 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     prizes = [r[3] for r in rows if r[2] == title + " 당첨"]
                     if debits != [-10] or prizes not in ([], [20]):
                         raise RuntimeError("Wrong stake or double payout")
+            if scenario.startswith("chapter"):
+                [save_file] = Path(temp).glob("test_*.json")
+                saved = json.loads(save_file.read_text(encoding="utf-8"))
+                amounts = [row[3] for row in saved["rows"]]
+                if (saved["life"]["aids"][4] != 1 or amounts.count(130) < 1
+                        or saved["cash"] != sum(amounts)):
+                    raise RuntimeError("Shared receipt diverged")
+                for logfile in (logs[0], logs[-1]):
+                    if "PASS 2PC " + scenario not in logfile.read_text(encoding="utf-8"):
+                        raise RuntimeError("Missing road test result")
+                print("PASS shared balance, signed receipts", len(amounts))
             if scenario == "return":
                 [save_file] = Path(temp).glob("test_*.json")
                 saved = json.loads(save_file.read_text(encoding="utf-8"))
@@ -254,7 +274,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             for path in logs:
                 if path.exists():
                     data = path.read_text(encoding="utf-8", errors="replace").splitlines()
-                    lines = [s for s in data if s.startswith(("Wardrobe both looks received","Rendered pair","Delayed pair","Walk clock","Split clock","Retry bridge approach","WARNING:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
+                    lines = [s for s in data if s.startswith(("Wardrobe both looks received","Rendered pair","Delayed pair","Walk clock","Split clock","Retry bridge approach","WARNING:","SCRIPT ERROR:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
                     if scenario in ("drive", "split") and any(child.returncode for child in procs):
                         phases = [s for s in data if s.startswith(("split  side ", "delivery "))]
                         if phases:
@@ -292,7 +312,9 @@ if __name__ == "__main__":
     if a.complete and (a.scenario not in ("move20", "ivy", "hill") or a.rtt or a.deliver
                        or a.render or a.caps):
         p.error("--complete needs a headless move20, ivy or hill without render, delay or delivery options")
-    if a.rejoin and not a.complete and a.scenario not in ("village", "drive", "split", "parallel", "walk", "gate", "return"):
+    if a.scenario.startswith("chapter") and (not a.rejoin or a.complete or not a.rtt or a.wardrobe):
+        p.error("chapter checks expect --rejoin and --rtt")
+    if a.rejoin and not a.complete and not a.scenario.startswith("chapter") and a.scenario not in ("village", "drive", "split", "parallel", "walk", "gate", "return"):
         p.error("--rejoin needs --scenario village, drive, split, parallel, walk, gate or return")
     if a.deliver and a.scenario not in ("drive", "split", "walk"):
         p.error("--deliver needs --scenario drive, walk or split")

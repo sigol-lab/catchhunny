@@ -240,6 +240,7 @@ func open_pair(mark: int,ticket: String):
 		confirmed = int(d.count)
 		heartbeat = Time.get_ticks_msec()+29000
 		begun.clear()
+		game.life.edition = int(d.get("edition",12))
 		game.book.cloud = self
 		game.book.calendar = game.calendar
 		game.calendar.restore(wallet.village_seconds)

@@ -44,6 +44,7 @@ func valid_book(value: Variant) -> bool:
 func restore(value: Variant) -> bool:
 	if not valid_book(value):
 		return false
+	if value.has("life") and not preload("res://village/life.gd").valid(value.life): return false
 	if value.has("garage"):
 		value.garage = Fleet.clean(value.garage)
 		if value.garage.is_empty():

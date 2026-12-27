@@ -267,6 +267,7 @@ func _ready() -> void:
 	gestures.setup(self)
 	dashboard.setup(self)
 	wardrobe.setup(self)
+	life.setup(self)
 	binds.setup(self)
 	round_started.connect(show_work)
 	preload("res://village/paint_start.gd").prepare(self)
@@ -388,9 +389,10 @@ func toggle_map(village_map:=false):
 		mouse_hand = false
 
 func talk_here() -> bool:
-	return in_village(my) and (motor_desk.open() or dialogue.talk() or arcade.open())
+	return (in_village(my) and (motor_desk.open() or dialogue.talk() or arcade.open())) or life.intercept("grab")
 
 func show_work() -> void:
+	if life.journal and life.journal.visible: life.journal.close()
 	if binds.visible():
 		binds.close()
 	key_hand = false
@@ -646,6 +648,7 @@ func enter() -> void:
 	refresh_book()
 
 func show_menu(reason: String) -> void:
+	life.end()
 	wardrobe.dismiss()
 	awaiting_scene = false
 	key_hand = false
@@ -771,7 +774,7 @@ func buy(id: int) -> void:
 	request("buy"+str(id))
 
 func hand_available() -> bool:
-	return hud and hud.visible and not (solo and solo.chooser and solo.chooser.visible) and not (wardrobe.visible() or binds.visible() or planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or (arcade.menu.visible or motor_desk.menu.visible) or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (minimap.enlarged and minimap.town_map()))
+	return hud and hud.visible and not life.journal.visible and not (solo and solo.chooser and solo.chooser.visible) and not (wardrobe.visible() or binds.visible() or planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or (arcade.menu.visible or motor_desk.menu.visible) or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (minimap.enlarged and minimap.town_map()))
 
 func _unhandled_input(e: InputEvent) -> void:
 	# Only the 3D view receives a press. Releases are handled globally, even
@@ -790,6 +793,15 @@ func _unhandled_input(e: InputEvent) -> void:
 	request("grab")
 
 func _input(e: InputEvent) -> void:
+	if life.journal.visible:
+		if e is InputEventKey:
+			life.journal.key(e)
+			get_viewport().set_input_as_handled()
+		return
+	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_MIDDLE and hand_available() and not minimap.enlarged:
+		life.point_at(e.position,e.shift_pressed)
+		get_viewport().set_input_as_handled()
+		return
 	if wardrobe.visible():
 		if e is InputEventKey:
 			wardrobe.key(e)
@@ -921,6 +933,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		toggle_book()
 		return
 	if ledger.visible:
+		return
+	if code==KEY_N and cmd.is_empty():
+		life.journal.open()
 		return
 	match cmd:
 		"wardrobe": wardrobe.open()
@@ -1121,7 +1136,7 @@ func fit_toolbar(label: Label,available: int,base: int):
 func field_ui(dt: float) -> void:
 	var unit: Room = current(my)
 	panel_hold = maxf(0,panel_hold-dt)
-	var menus := wardrobe.visible() or binds.visible() or ledger.visible or board.visible or album.screen.visible or minimap.enlarged or planner.active or town_editor.active
+	var menus := life.journal.visible or wardrobe.visible() or binds.visible() or ledger.visible or board.visible or album.screen.visible or minimap.enlarged or planner.active or town_editor.active
 	menus = menus or gestures.menu.visible or dashboard.menu.visible or motor_desk.menu.visible or arcade.menu.visible
 	var interrupted := calendar.failed or save_error or shifts.problem or (my==0 and not book.writable) or (my==1 and Time.get_ticks_msec()-last_frame>950)
 	var open := panel_hold>0 or votes!=[-1,-1] or Time.get_ticks_msec()<leave_until
@@ -1151,6 +1166,7 @@ func strip(line: Label,ypos: int):
 	line.position = Vector2(roundf(624-line.size.x*0.5),ypos)
 
 func _process(dt: float) -> void:
+	life.hud(dt)
 	if wardrobe.visible(): wardrobe.step(dt)
 	if my == 1 and not solo:
 		view.render(self,dt)

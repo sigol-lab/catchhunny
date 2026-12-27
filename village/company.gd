@@ -40,8 +40,8 @@ func update(rows: Array):
 	level = 0
 	while level+1<LEVELS.size() and count>=LEVELS[level+1]: level += 1
 
-func trust(ids: Array) -> String:
-	var total := 0
+func trust(ids: Array,assists:=0) -> String:
+	var total: int = assists
 	for id in ids: total += int(history.get(id,0))
 	return ["첫 만남","안면이 있는 사이","단골","오랜 이웃"][int(total>0)+int(total>=3)+int(total>=7)]
 

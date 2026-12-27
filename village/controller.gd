@@ -75,6 +75,7 @@ func receive(g,d: Dictionary):
 			return
 		layout = incoming
 		publish([],[])
+		if g.life.bound: g.life.stories.check_layout()
 		return
 	if not d.has_all(["rev","night","last","row"]) or not d.row is Array or not d.night is bool:
 		return

@@ -126,7 +126,11 @@ func setup():
 			box(n,Vector3.ZERO,sz,SEA,0.11)
 			box(n,at(0,0.24),Vector3(1.04,0.77,0.072),OAT)
 			orb(n,at(0,0.29),Vector3(0.43,0.42,0.06),GOLD)
-			sign_at(n,Vector3.UP*0.71,"보존",SEA)
+			if alt:
+				box(n,at(0,.318),Vector3(.95,.38,.043),"ad4f37",.018)
+				var wood := sign_at(n,at(0,.356),"콩이네",PLANK,.0044)
+				wood.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+			sign_at(n,Vector3.UP*0.71,"간판 보존" if alt else "보존",SEA)
 		else:
 			var versions := []
 			for k in 2:

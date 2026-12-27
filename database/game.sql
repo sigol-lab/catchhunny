@@ -263,7 +263,7 @@ begin
   insert into hunny.wallets(town) values(t.id) on conflict(town) do nothing;
   select * into w from hunny.wallets where town=t.id;
   if p_existing<>'' then return jsonb_build_object('town',t.id,'resumed',true); end if;
-  return jsonb_build_object('town',t.id,'revision',t.revision,'state',t.state,
+  return jsonb_build_object('town',t.id,'edition',13,'revision',t.revision,'state',t.state,
     'cash',w.coins,'count',w.entries,'rows',hunny.history(t.id,a,w.entries+1));
 end $$;
 
@@ -343,6 +343,32 @@ begin
   return true;
 end $$;
 
+-- No town document can re-open an awarded window or backdate its tally.
+-- 'help' is an ordinary ledger transaction, not a client-supplied amount.
+create or replace function hunny.town_life(before0 jsonb, after0 jsonb, op text, k int)
+returns boolean language plpgsql set search_path='' as $$
+declare z jsonb:='[0,0,0,0,0,0,0,0,0,0]'; expected jsonb; last0 int;
+begin
+  if after0 is null then return before0 is null and op<>'help'; end if;
+  if jsonb_typeof(after0)<>'object' or octet_length(after0::text)>85000
+    or coalesce(after0->'rev','0')::text !~ '^[0-9]{1,10}$'
+    or coalesce((after0->'rev')::int,0)<coalesce((before0->'rev')::int,0)
+    or coalesce(after0->'seen','0')::text !~ '^[0-7]$'
+    or coalesce((after0->'seen')::int,0)&coalesce((before0->'seen')::int,0)<>coalesce((before0->'seen')::int,0)
+    then return false; end if;
+  expected:=coalesce(before0->'aids',z);
+  last0:=coalesce((before0->'last')::int,-1);
+  if op='help' then
+    if k is null or k not between 0 and 9 or (after0->'last') is null
+      or (after0->'last')::text !~ '^[0-9]{1,8}$' or (after0->'last')::int<=last0
+      or (after0->'last')::int%10<>k then return false; end if;
+    expected:=jsonb_set(expected,array[k::text],to_jsonb((expected->k)::int+1),false);
+  elsif coalesce(after0->'last','-1')<>to_jsonb(last0) then return false;
+  end if;
+  return coalesce(after0->'aids',z)=expected;
+exception when data_exception then return false;
+end $$;
+
 -- Repositioning and repainting are free. Permanent inventory can only grow
 -- by the item in the same transaction (plus the starter facilities).
 create or replace function hunny.inventory(old0 jsonb, next0 jsonb, op text, k int)
@@ -351,11 +377,12 @@ declare oldkeys int; newkeys int; wings int; section0 text; a jsonb; b jsonb;
   n int; m int; item0 int; free0 int; expected jsonb;
 begin
   if next0 is null or jsonb_typeof(next0)<>'object' or octet_length(next0::text)>1800000
-    or next0-array['owned','plot','village','garage','vehicle_colors','village_seconds','tanks','outbound','visit','shifts','side','crew']::text[]<>'{}'
+    or next0-array['owned','plot','village','garage','vehicle_colors','village_seconds','tanks','outbound','visit','shifts','side','crew','life']::text[]<>'{}'
     or not (next0 ?& array['owned','plot','village','garage','village_seconds','tanks'])
     or jsonb_typeof(next0->'tanks')<>'object' or jsonb_typeof(next0->'village_seconds')<>'number'
     or jsonb_typeof(next0->'garage')<>'array' or jsonb_array_length(next0->'garage')<>3
     or jsonb_typeof(next0->'owned')<>'array' then return false; end if;
+  if not hunny.town_life(old0->'life',next0->'life',op,k) then return false; end if;
   expected:=old0->'owned';
   if op='item' then
     if expected @> jsonb_build_array(k) then return false; end if;
@@ -475,8 +502,8 @@ begin
     update hunny.towns set expires=now()+interval '110 seconds' where id=t.id;
     return jsonb_build_object('revision',t.revision);
   end if;
-  if op not in ('save','begin','job','fair','item','piece','wing','town','vehicle','fuel','rescue') then return '{"error":"invalid"}'; end if;
-  if op<>'save' then
+  if op not in ('save','begin','job','fair','item','piece','wing','town','vehicle','fuel','rescue','help') then return '{"error":"invalid"}'; end if;
+  if op not in ('save','help') then
     select * into rate from hunny.prices where category=(case when op='begin' then 'job' when op='rescue' then 'fuel' else op end) and code=k;
     if not found then return '{"error":"price"}'; end if;
   end if;
@@ -505,6 +532,16 @@ begin
     perform hunny.charge(t.id,r,who,rate.title||' 참가',-amount);
     extra0:=hunny.fair(k,(p_event->'choice')::int);
     if (extra0->>'won')::boolean then perform hunny.charge(t.id,r,who,rate.title||' 당첨',amount*2); end if;
+  elsif op='help' then
+    -- A held object can extend a window by at most 110 seconds.
+    sec:=(p_state#>'{life,last}')::int;
+    if (p_event->'slot') is distinct from to_jsonb(sec)
+      or (p_state->'village_seconds')::numeric-31-sec::bigint*320 not between 0 and 431
+      or (p_state->'village_seconds')::numeric<coalesce((t.state->'village_seconds')::numeric,0)
+      then return '{"error":"window"}'; end if;
+    memo:=(array['비바람에 쓰러진 나무','진창에 빠진 여행객','길에 쏟아진 택배','산책줄을 놓친 강아지',
+      '멈춘 마을버스','떠내려가는 나룻배','살구 언덕 정전','와르르 수박 수레','장터의 거센 바람','순환로 접촉 사고'])[k+1];
+    perform hunny.charge(t.id,r,who,'이웃 돕기 · '||memo,90+10*k);
   elsif op='fuel' then
     amount:=(p_event->'units')::int;
     if amount is null or amount not between 1 and 100 then return '{"error":"fuel"}'; end if;

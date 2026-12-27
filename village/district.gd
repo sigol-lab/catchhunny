@@ -10,6 +10,7 @@ var scene
 var game
 var blocks := {}
 var bloom := {}
+var clearings := {}
 var spinning := {}
 var light_points := {}
 var lamps := []
@@ -65,6 +66,28 @@ func rebuild(before: Array,after: Array):
 
 # Ground and parking can both cover wildflowers. Re-evaluate from the final
 # layout, including the adjoining cell when a long rotated piece crosses a seam.
+func clear_patch(id: String,at: Vector2,half: Vector2):
+	if clearings.get(id)==[at,half]: return
+	var dirty := {}
+	var zones := [[at,half]]
+	if clearings.has(id): zones.append(clearings[id])
+	for a in zones:
+		var lo := art.cell(Vector3(a[0].x-a[1].x-1.,0,a[0].y-a[1].y-1.))
+		var hi := art.cell(Vector3(a[0].x+a[1].x+1.,0,a[0].y+a[1].y+1.))
+		for x in range(lo.x,hi.x+1):
+			for z in range(lo.y,hi.y+1):
+				var tile := Vector2i(x,z)
+				if art.wildflowers.has(tile): dirty[tile] = true
+	clearings[id] = [at,half]
+	grow(dirty)
+
+func cleared(p: Vector2) -> bool:
+	for name0 in clearings:
+		var a: Array = clearings[name0]
+		var d: Vector2 = (p-a[0]).abs()-a[1]
+		if d.x<.68 and d.y<.68: return true
+	return false
+
 func replant(before: Array,after: Array):
 	var dirty := {}
 	if not before and not after:
@@ -82,6 +105,9 @@ func replant(before: Array,after: Array):
 				var tile := Vector2i(x,z)
 				if art.wildflowers.has(tile):
 					dirty[tile] = true
+	grow(dirty)
+
+func grow(dirty: Dictionary):
 	for tile in dirty:
 		if bloom.has(tile):
 			bloom[tile].free()
@@ -89,6 +115,7 @@ func replant(before: Array,after: Array):
 		add_child(batch)
 		bloom[tile] = batch
 		for patch in art.wildflowers[tile]:
+			if cleared(patch[0]): continue
 			if patch.size()==3:
 				if not game.village.index.covered(patch[0],0.948):
 					if not art.planted(batch,patch[0],patch[2]):

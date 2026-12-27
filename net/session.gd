@@ -9,6 +9,7 @@ signal book_changed
 var link := RoomLink.new()
 var cloud
 var solo
+var life := preload("res://village/life.gd").new()
 var outfits := preload("res://net/outfits.gd").new()
 var my := 0
 var calendar := preload("res://village/calendar.gd").new()
@@ -271,7 +272,12 @@ func open_room(is_host: bool, text: String) -> void:
 	if "--scenario=ivy" in args or "--scenario=hill" in args:
 		start = Job.IVY_MOVE if "--scenario=ivy" in args else Job.HILL_MOVE
 		practice = false
-	configure_work(start if is_host and not practice else Job.MOVE,true)
+	# Build the guest street behind the invitation screen, before frames
+	# begin to queue. A cloud host waits for the actual village layout and
+	# constructs it only once, immediately after opening the town.
+	var prepare_street: bool = start==Job.VILLAGE and not practice and not (is_host and cloud)
+	configure_work(start if prepare_street or (is_host and not practice and not cloud) else Job.MOVE,true)
+	if not is_host and prepare_street: preload("res://village/paint_start.gd").prepare_return(self)
 	if is_host and not cloud and job==Job.VILLAGE:
 		shifts.restore_outbound(self)
 	sofa.freeze = true
@@ -280,6 +286,7 @@ func open_room(is_host: bool, text: String) -> void:
 	link.start(is_host,text)
 
 func leave_room(reason := "") -> void:
+	life.end()
 	braking_exit.clear()
 	if not cloud or (cloud.town and book.writable):
 		shifts.save_current(self)
@@ -358,6 +365,7 @@ func start_play():
 		visit.transmit(self)
 		roster.transmit(self)
 	outfits.start(self)
+	life.start()
 	joined.emit()
 
 func on_packet(kind: String, body: PackedByteArray) -> void:
@@ -378,6 +386,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				cloud.receive(body)
 		"-":
 			braking_exit.clear()
+			if my==0: life.disconnect_peer()
 			if cloud:
 				cloud.peer_down()
 				if not online and my==0:
@@ -549,7 +558,10 @@ func receive_book(payload: PackedByteArray) -> void:
 	else:
 		guest_rows.append_array(d.rows)
 	if first or recent:
+		# The partner receives town features on W, independently of receipt pages.
+		var town_state = book.data.get("life")
 		book.data = {"cash":int(d.cash),"owned":d.owned,"rows":guest_rows}
+		if town_state is Dictionary: book.data.life = town_state
 		decorate()
 		if roster.second:
 			roster.second.decorate()
@@ -561,6 +573,9 @@ func receive_book(payload: PackedByteArray) -> void:
 func receive_world(body: PackedByteArray) -> void:
 	if body.size()<=110000:
 		var d = JSON.parse_string(body.get_string_from_utf8())
+		if d is Dictionary and d.get("type")=="life":
+			life.receive(d)
+			return
 		if d is Dictionary and d.get("type")=="exit":
 			if my!=1 or not online: return
 			var room = current(1)
@@ -825,6 +840,9 @@ func guest_jump(key: String):
 		last_move = Time.get_ticks_msec()
 
 func decide(i: int,key: String) -> void:
+	if key.begins_with("life/"):
+		life.command(i,key)
+		return
 	if i==1 and not braking_exit.is_empty():
 		if key==braking_exit.tag: return
 		braking_exit.clear()
@@ -1144,6 +1162,7 @@ func live_frame() -> PackedByteArray:
 	return packet
 
 func simulate(dt: float) -> void:
+	life.tick(dt)
 	if not outfits.pending.is_empty(): outfits.flush(self)
 	if solo:
 		var active := my

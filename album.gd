@@ -76,7 +76,7 @@ func setup(g) -> void:
 	panel_buttons.scale = Vector2.ONE*0.84
 	button_capture = g.btn(panel_buttons,"촬영  F12",9,6,128,manual)
 	button_album = g.btn(panel_buttons,"추억 앨범  P",146,6,146,toggle)
-	notice = g.label_at(g.ui,"",255,671,16,"ffffff")
+	notice = g.label_at(g.ui,"",255,618,16,"ffffff")
 	notice.add_theme_color_override("font_outline_color",INK)
 	notice.add_theme_constant_override("outline_size",7)
 	panel_buttons.hide()

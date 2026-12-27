@@ -164,6 +164,14 @@ func workpiece(i: int):
 		var spot := rig.position+angle*(0.77 if not alt else 0.67)+Vector3.UP*(-0.017 if not alt else 0.19)
 		var stain := orb(rig,spot,Vector3(0.27,0.193,0.219),"6f4739" if k%2 else "7b614a")
 		bruises.append(stain)
+	if i==0 and not alt:
+		# The family nameplate is clamped to the first repair frame. The
+		# existing stain, mask, joint and varnish rules all apply here too.
+		var plank := box(rig,at(0,-.351,.51),Vector3(1.49,.493,.15),"996341",.071)
+		paint.append(plank)
+		paint.append(box(rig,at(0,-.257,.51),Vector3(1.361,.389,.084),"ad4f37",.036))
+		var text := sign_at(rig,at(0,-.202,.51),"콩이네",PLANK,.006)
+		text.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	var badge := group(ray(mask_edge(i))*0.8,rig)
 	badge.rotation.y = TAU*mask_edge(i)/EDGES
 	box(badge,Vector3.UP*0.077,Vector3(0.288,0.21,0.053),GOLD)

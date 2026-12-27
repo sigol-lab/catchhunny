@@ -167,6 +167,7 @@ SUITE = {
     "solo_gate_play": (),
     "controls": (),
     "wardrobe": ("--tour",),
+    "neighbours": ("--tour",),
     "outfits": ("--tour",),
     "dashboard": (),
     "fuel": (),

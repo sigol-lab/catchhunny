@@ -1,0 +1,147 @@
+extends SceneTree
+## Real invitation, application-level latency/jitter, loss on transient reports,
+## and an actual second guest process. Setup places the crew at an incident.
+## All subsequent actions go through the same requests as normal input.
+class Pair:
+	extends "res://tests/delay_pair.gd".Observer
+	var round_stage := 0
+	var check_name := "chapter13"
+	var restarted := false
+	var marker := 0.
+	var probe := 0.
+	var step_id := 0
+	var extension
+	const POINT := Vector2(100,-44)
+	const CONFIRM := Vector2(102,-46)
+	const HOME := Vector2(106,-44)
+	const Chapter = preload("res://village/chapter.gd")
+
+	func start_play():
+		if online: return
+		restarted = connections>0 or "--returning" in args
+		connections += 1
+		test_phase = 0
+		if my==0 and not restarted: calendar.restore(1320.)
+		super.start_play()
+		if restarted:
+			round_stage = 10
+			marker = 0.
+
+	func fail(which: String):
+		print("FAIL ",check_name," ",which," side=",my," phase=",round_stage," step=",step_id," job=",job," s=",life.serial," accepted=",life.accepted," kind=",life.help.kind," bits=",life.help.bits," moving=",life.help.moving," pin=",life.cursor," cash=",book.data.cash," active=",online," pos=",players[1].position)
+		get_tree().quit(1)
+
+	func ok(what: String):
+		test_phase = 12
+		print("PASS 2PC ",check_name," ",what," role=",my," cash=",book.data.cash," sent_W_bytes=",life.packed_at)
+		get_tree().quit()
+
+	func set_actor(p: int,pos: Vector2):
+		var u = current(p)
+		u.players[p].position = Chapter.point(pos,.09)-u.road_origin()
+		u.players[p].velocity = Vector3.ZERO
+		u.players[p].reset_physics_interpolation()
+		u.motion[p] = Vector2.ZERO
+
+	func mark(pos: Vector2):
+		life.ask("pin/point/%d/%d"%[roundi(pos.x*4.),roundi(pos.y*4.)])
+
+	func smoke(dt: float):
+		test_age += dt
+		if test_age>95.: fail("timeout")
+		if round_stage==32 and my==0 and not online:
+			ok("reconnected")
+			return
+		if not online or not hud.visible or not life.bound or not life.stage_id: return
+		if job!=Job.VILLAGE and round_stage<20: return
+		marker += dt
+		var h = life.help
+		if round_stage==0:
+			if h.kind!=4 or marker<.55: return
+			if my==0:
+				set_actor(0,h.positions[0]+Vector2(0,.73))
+				set_actor(1,h.positions[2]+Vector2(0,.73))
+				mark(POINT)
+				round_stage = 1
+			elif life.cursor[0]==POINT and h.closest(1)==2:
+				mark(CONFIRM)
+				round_stage = 1
+		elif round_stage==1:
+			if my==0:
+				if life.cursor[1]!=CONFIRM: return
+				if not life.intercept("grab"): fail("host fuse")
+				round_stage = 2
+			elif h.bits==1 and h.closest(1)==2:
+				# The repeated click sees the same old puzzle on a delayed client.
+				if not life.intercept("grab") or not life.intercept("grab"): fail("guest fuse")
+				round_stage = 2
+		elif round_stage==2:
+			if not h.done() or book.data.cash!=130 or life.state().get("last",-1)!=4: return
+			if book.data.rows.size()!=1 or int(book.data.rows.front()[1])!=1: fail("actor or payment")
+			if my==1:
+				mark(HOME)
+				round_stage = 3
+			elif life.cursor[1]==HOME:
+				calendar.restore(1636.)
+				set_actor(1,Vector2(49.5,53.))
+				round_stage = 3
+		elif round_stage==3:
+			if h.kind!=5: return
+			if my==1:
+				if h.closest(1)!=0: return
+				if not life.intercept("grab"): fail("boat")
+				round_stage = 4
+			elif h.moving[1]==0: round_stage = 4
+		elif round_stage==4:
+			if my==1 and h.moving[1]==0:
+				ok("exit holding the boat")
+		elif round_stage==10:
+			if h.kind!=5 or book.data.cash!=130 or life.state().get("last",-1)!=4 or marker<.47: return
+			if h.moving[1]!=-1 or book.data.rows.size()!=1: fail("restart retained grip or double paid")
+			if my==0:
+				mark(Vector2(-2,4))
+				round_stage = 11
+			elif life.cursor[0]==Vector2(-2,4):
+				if not life.intercept("grab"): fail("retake")
+				round_stage = 11
+		elif round_stage==11:
+			if h.moving[1]==0:
+				if my==1:
+					if not life.intercept("grab"): fail("let go")
+				round_stage = 12
+		elif round_stage==12:
+			if h.moving[1]!=-1: return
+			round_stage = 20
+			marker = 0.
+		elif round_stage==20:
+			if extension:
+				if not extension.step(self,dt): return
+			round_stage = 30
+			marker = 0.
+		elif round_stage==30:
+			# Confirm that both sides reached their terminal assertion before exit.
+			if marker<.7: return
+			life.ask("pin/route/84/116")
+			round_stage = 31
+		elif round_stage==31:
+			if life.cursor[1-my]!=Vector2(21,29) or life.cursor[my]!=Vector2(21,29): return
+			marker = 0.
+			test_phase = 12
+			round_stage = 32
+		elif round_stage==32 and marker>(1.7 if my==0 else .22):
+			ok("reconnected")
+
+func _initialize():
+	var args := OS.get_cmdline_user_args()
+	if not "--smoke" in args or not "--rejoin" in args or not OS.get_environment("CH_TEST_INVITE").is_absolute_path() or DisplayServer.get_name()!="headless":
+		printerr("Use tests/two_pcs.py with --rtt and --rejoin")
+		quit(1)
+		return
+	var g := Pair.new()
+	for arg in args:
+		if arg.begins_with("--rtt="): g.lag_ms = int(arg.get_slice("=",1))/2
+		if arg.begins_with("--jitter="): g.jitter_ms = int(arg.get_slice("=",1))
+		if arg.begins_with("--loss="): g.loss_percent = int(arg.get_slice("=",1))
+		if arg.begins_with("--scenario=chapter"): g.check_name = arg.get_slice("=",1)
+	g.lag_rng.seed = 7101 if "--host" in args else 8231
+	root.add_child.call_deferred(g)

@@ -169,12 +169,15 @@ func paint():
 	var has_save: bool = g.shifts.cards.has(job) and not active
 	var who: String = "둘이 함께" if home else "%s  ·  %s"%[D.FOLK[friend][0],D.FOLK[friend][1]]
 	if friend>=0 and Roads.LOTS.has(job):
-		who += "   ·   "+g.book.standings().trust(list)
-	nameplate.text = ("동행 신청이 왔어요     " if from_partner else "")+who
+		who += "   ·   "+g.book.standings().trust(list,g.life.help.times(friend))
+	var comment: String = g.life.stories.remark(g.my,job,friend) if not from_partner and not home else ""
+	nameplate.text = ("동행 신청이 왔어요     " if from_partner else "")+who+("    •    "+comment if comment else "")
+	nameplate.clip_text = true
+	nameplate.size.x = 818
 	nameplate.add_theme_color_override("font_color",Color("23655f" if home else D.HUES[D.FOLK[friend][3]]).darkened(0.21))
 	title.text = Atlas.TITLE[job]
 	fee.text = "+ %s 코인"%Atlas.REWARD[job] if Atlas.REWARD[job] else "함께 떠나기"
-	line.text = D.STORIES[job]
+	line.text = g.life.stories.story_line(job,D.STORIES[job])
 	next.visible = not (from_partner or waiting or replay_confirm or pending>0) and list.size()>1
 	if next.visible:
 		next.text = "다른 이야기   %d / %d"%[list.find(job)+1,list.size()]
@@ -261,7 +264,7 @@ func update():
 		if sender<0 and id!=Atlas.VILLAGE:
 			return
 		if not from_partner or job!=id or branch!=secondary or not panel.visible:
-			if g.ledger.visible or g.album.screen.visible or g.wardrobe.visible():
+			if g.ledger.visible or g.album.screen.visible or g.wardrobe.visible() or g.life.journal.visible:
 				return
 			start(sender,id,true,branch)
 		if pending>0 and now>pending:
