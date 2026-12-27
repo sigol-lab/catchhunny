@@ -103,6 +103,7 @@ func ensure(g):
 	b.meshes = g.meshes
 	b.mats = g.mats
 	b.book = g.book
+	b.outfits = g.outfits
 	b.shifts = g.shifts
 	b.village = g.village
 	b.position = -g.street().datum

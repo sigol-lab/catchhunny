@@ -261,7 +261,7 @@ func update():
 		if sender<0 and id!=Atlas.VILLAGE:
 			return
 		if not from_partner or job!=id or branch!=secondary or not panel.visible:
-			if g.ledger.visible or g.album.screen.visible:
+			if g.ledger.visible or g.album.screen.visible or g.wardrobe.visible():
 				return
 			start(sender,id,true,branch)
 		if pending>0 and now>pending:

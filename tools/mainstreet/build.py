@@ -113,7 +113,7 @@ def editable(obj, parent, slot, material):
     attr.data.foreach_set('color',col.ravel())
     variants = me.attributes.new(name='surface',type='INT',domain='POINT')
     variants.data.foreach_set('value',np.array([int(k[0]) for k in obj.uv],dtype=np.int32))
-    if obj.group in ("moving","homestead"):
+    if obj.group in ("moving","homestead","outfits"):
         tint = me.attributes.new(name="paint_mask",type="INT",domain="POINT")
         tint.data.foreach_set("value",np.array([2 if v<-.104 else int(v<-.08) for _,v in obj.uv],dtype=np.int32))
     tiers = me.attributes.new(name='tier',type='INT',domain='FACE')
@@ -133,7 +133,7 @@ def main():
     opts.add_argument('--ao',type=int,default=12)
     opts.add_argument('--out',type=Path,default=ROOT/'assets'/'village')
     args = opts.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
-    standalone = args.only in (["moving"],["homestead"])
+    standalone = args.only in (["moving"],["homestead"],["outfits"])
     if standalone and args.out.resolve()==(ROOT/"assets"/"village").resolve():
         args.out = ROOT/"assets"/args.only[0]
     args.out.mkdir(parents=True,exist_ok=True)
@@ -157,12 +157,14 @@ def main():
             bpy.context.scene.collection.children.link(parent)
         gap = 12 if cat in ('houses','trees','public','lanes','shore','commons','avenue','fair') else 5.
         if cat=='homestead': gap = 10.
+        if cat=='outfits': gap = 1.65
         for k,model in enumerate(__import__(cat).models()):
             assert model.group==cat and model.key not in names,model.key
             names.add(model.key)
             model.bake(args.ao)
             lib.insert(model)
             row = lib.entries[-1]
+            if cat=='outfits': row['ink'] = model.ink
             assert row['shape'] not in shapes,model.key
             shapes.add(row['shape'])
             rows.append(row)
@@ -182,6 +184,10 @@ def main():
                 view = area.spaces.active
                 view.shading.color_type = 'VERTEX'
                 view.shading.light = 'STUDIO'
+                if args.only==["outfits"]:
+                    view.region_3d.view_distance = 10.
+                    view.region_3d.view_location = (5.8,-4.,.25)
+                    continue
                 if args.only==["homestead"]:
                     view.region_3d.view_distance = 58.
                     view.region_3d.view_location = (35,-16,1.6)

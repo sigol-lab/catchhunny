@@ -32,7 +32,7 @@ func setup(game):
 	hide()
 
 func update():
-	visible = g.hud.visible and g.roster.busy(g) and not g.minimap.enlarged and not g.ledger.visible and not g.board.visible and not g.album.screen.visible and not g.dashboard.menu.visible and not g.arcade.menu.visible and not g.gestures.menu.visible and not g.motor_desk.menu.visible
+	visible = g.hud.visible and not g.wardrobe.visible() and g.roster.busy(g) and not g.minimap.enlarged and not g.ledger.visible and not g.board.visible and not g.album.screen.visible and not g.dashboard.menu.visible and not g.arcade.menu.visible and not g.gestures.menu.visible and not g.motor_desk.menu.visible
 	if visible:
 		position.y = 66 if g.compact else 82
 		var unit = selected()

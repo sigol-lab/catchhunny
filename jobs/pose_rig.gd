@@ -15,6 +15,13 @@ var lengths := {}
 var root: Node3D
 var index := 0
 var torso: BoneAttachment3D
+var ankles := []
+var sleeves := []
+var cuffs := []
+var thighs := []
+var shins := []
+var toe_caps := []
+var heels := []
 var spikes := []
 var hearts := []
 var squirt := preload("res://jobs/water_jet.gd").new()
@@ -59,9 +66,9 @@ func anchor(n: int) -> BoneAttachment3D:
 	attachments[n] = joint
 	return joint
 
-func link(g,n: int,width: float,tint: String):
+func link(g,n: int,width: float,tint: String,parts: Array):
 	var joint := anchor(n)
-	g.ball(joint,Vector3.ZERO,Vector3.ONE*width,tint)
+	parts.append(g.ball(joint,Vector3.ZERO,Vector3.ONE*width,tint))
 	var body: Node3D = g.group(joint)
 	var strip := CylinderMesh.new()
 	strip.top_radius = width*0.5
@@ -69,7 +76,7 @@ func link(g,n: int,width: float,tint: String):
 	strip.height = 1.0
 	strip.radial_segments = 20
 	strip.rings = 1
-	g.piece(body,strip,Vector3.DOWN*0.502,tint)
+	parts.append(g.piece(body,strip,Vector3.DOWN*0.502,tint))
 	lengths[n] = body
 
 func bind(g,d: Dictionary,i: int):
@@ -108,21 +115,24 @@ func bind(g,d: Dictionary,i: int):
 		var ankle := bone("Ankle"+mark,shin,Vector3(0.201*s,0.172,0.036))
 		var toe := bone("Toe"+mark,ankle,Vector3(0.201*s,0.067,0.16))
 		bone("Ear"+mark,5,Vector3(0.321*s,1.554,0))
-		link(g,upper,0.239,coat)
-		link(g,lower,0.231,coat)
-		link(g,thigh,0.259,coat)
-		link(g,shin,0.238,trim)
+		# The last node of a stretching arm is the mitten.
+		sleeves.append_array(d.sleeves[k].get_children().slice(0,-1))
+		link(g,upper,0.239,coat,sleeves)
+		link(g,lower,0.231,coat,sleeves)
+		link(g,thigh,0.259,coat,thighs)
+		link(g,shin,0.238,trim,shins)
 		var mitten := anchor(palm)
 		g.ball(mitten,Vector3.ZERO,Vector3(0.268,0.281,0.27),GLOVE)
 		g.ball(mitten,Vector3(-s*0.091,0.022,0.078),Vector3(0.12,0.131,0.117),GLOVE)
-		g.ball(anchor(wrist),Vector3(0,0.088,-0.012),Vector3(0.283,0.096,0.262),trim)
+		cuffs.append(g.ball(anchor(wrist),Vector3(0,0.088,-0.012),Vector3(0.283,0.096,0.262),trim))
 		# The two original shoulder handles are retained as seat and tool targets.
 		for part in d.hands[k].get_children():
 			part.hide()
+		ankles.append(anchor(ankle))
 		d.boots[k].rotation = Vector3.ZERO
 		var rubber := String(g.SOLES[i])
-		g.ball(anchor(toe),Z*0.05,Vector3(0.306,0.132,0.235),rubber)
-		g.ball(d.boots[k],Vector3(0,-0.105,-0.042),Vector3(0.327,0.138,0.35),String(g.SOLES[i]))
+		toe_caps.append(g.ball(anchor(toe),Z*0.05,Vector3(0.306,0.132,0.235),rubber))
+		heels.append(g.ball(d.boots[k],Vector3(0,-0.105,-0.042),Vector3(0.327,0.138,0.35),String(g.SOLES[i])))
 	details(g,d)
 	for n in 5:
 		var star: Node3D = g.group(root)

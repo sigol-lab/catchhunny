@@ -69,7 +69,7 @@ def icon(art):
 
 
 def build(archive, verify, solo=False):
-    match = re.fullmatch(r"Catch-hunny-(\d+\.\d+(?:\.\d+)?(?:-RC\d+)?)-Windows\.zip", archive.name)
+    match = re.fullmatch(r"Catch-hunny-(\d+\.\d+(?:\.\d+)?(?:-RC\d+|-Wardrobe)?)-Windows\.zip", archive.name)
     if not match:
         raise ValueError(archive.name)
     ver = match[1]
@@ -77,7 +77,7 @@ def build(archive, verify, solo=False):
     compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     with tempfile.TemporaryDirectory(prefix="ch-exe-") as tmp:
         d = Path(tmp)
-        base, _, rc = ver.partition("-RC")
+        base, _, rc = ver.removesuffix("-Wardrobe").partition("-RC")
         version = (base.split(".") + ["0", "0"])[:4]
         if rc:
             version[3] = rc

@@ -61,7 +61,9 @@ func start():
 		fail("incorrect guest save error")
 		return
 	print("PASS cloud pair ",g.my)
-	if "--props" in args:
+	if "--wardrobe" in args:
+		await wardrobe()
+	elif "--props" in args:
 		await props()
 	elif "--living" in args:
 		await living()
@@ -616,3 +618,59 @@ func props():
 	g.request("jump")
 	await wait_until(func():return g.home.seated==[-1,-1],"stand")
 	print("PASS both players on new bench")
+
+# Explicit opt-in on disposable accounts. Cross the room roles, sign out
+# completely between launches, and verify the same private appearance.
+func wardrobe():
+	const O = preload("res://home/outfit.gd")
+	var legacy := "--legacy-closet" in args
+	await wait_until(func():return g.hand_available() and g.album.remote.ready and not g.outfits.saving,"outfit index")
+	var outfits := [O.SETS[1].duplicate(),O.SETS[7].duplicate()]
+	outfits[0][5] = 9
+	outfits[0][10] = 8
+	outfits[1][6] = 6
+	outfits[1][10] = 2
+	if swap: outfits.reverse()
+	var w = g.wardrobe
+	if legacy or not swap:
+		if g.outfits.mine!=O.PLAIN or g.outfits.version!=(g.outfits.SESSION if legacy else 0):
+			fail("unexpected initial outfit")
+			return
+		w.open()
+		if not w.visible():
+			fail("outfit panel")
+			return
+		var blue := host!=swap
+		w.choose(1 if blue else 7)
+		w.choose_tab(O.COAT if blue else O.BOOT)
+		w.choose_color(false,9 if blue else 6)
+		w.choose_color(true,8 if blue else 2)
+		if g.dolls[g.my].look!=O.PLAIN or w.draft!=outfits[g.my]:
+			fail("preview isolation")
+			return
+		await w.apply()
+		if w.visible() or g.outfits.version!=(g.outfits.SESSION if legacy else 1):
+			fail("outfit was not confirmed "+w.status.text)
+			return
+	await wait_until(func():return g.outfits.worn==outfits,"two personal outfits")
+	for p in 2:
+		if g.dolls[p].look!=outfits[p] or not g.dolls[p].pieces[O.BOOT][0].visible:
+			fail("equipped mesh")
+			return
+	var fresh: Dictionary = await g.album.remote.query({"p_action":"index"})
+	if legacy:
+		if fresh.has("outfit"):
+			fail("legacy session wrote outfit")
+			return
+	else:
+		if O.read(fresh.get("outfit"))!=outfits[g.my] or int(fresh.outfit_revision)!=1:
+			fail("outfit after switching hosts")
+			return
+		var stale: Dictionary = await g.album.remote.query({"p_action":"outfit","p_version":0,"p_info":O.PLAIN})
+		if stale.get("error")!="conflict" or O.read(stale.get("outfit"))!=outfits[g.my]:
+			fail("stale request")
+			return
+	if g.book.data.cash!=0 or not g.book.data.rows.is_empty():
+		fail("outfit affected wallet")
+		return
+	print("PASS personal wardrobe and peer meshes swap=",swap," legacy=",legacy)

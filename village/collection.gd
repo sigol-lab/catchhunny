@@ -62,7 +62,7 @@ static func view(doc: Dictionary,bytes: PackedByteArray,id: int) -> PackedByteAr
 static func read_group(category: String) -> bool:
 	if seen.has(category): return seen[category]
 	seen[category] = false
-	var root := ("res://assets/"+category+"/") if category in ["moving","homestead"] else ROOT
+	var root := ("res://assets/"+category+"/") if category in ["moving","homestead","outfits"] else ROOT
 	var f := FileAccess.open(root+category+".glb",FileAccess.READ)
 	if not f or f.get_32()!=0x46546c67 or f.get_32()!=2 or f.get_32()!=f.get_length():
 		return false
@@ -97,7 +97,7 @@ static func read_group(category: String) -> bool:
 		if middle>0 and middle<faces.size(): lods[.029*scale] = faces.slice(faces.size()-middle)
 		if far>0 and far<middle: lods[.086*scale] = faces.slice(faces.size()-far)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],lods)
-		mesh.surface_set_material(0,material())
+		if category!="outfits": mesh.surface_set_material(0,material())
 		mesh.resource_name = obj.name
 		pending[obj.name] = mesh
 		source[obj.name] = category

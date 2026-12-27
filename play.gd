@@ -128,10 +128,7 @@ func create_crew(host: bool,draw_players:=true) -> void:
 		if not draw_players: continue
 		var doll := doll(p,players.size()-1)
 		dolls.append(doll)
-		var hat := group(doll.head,Vector3(0,0.445,0))
-		ball(hat,Vector3.ZERO,Vector3(0.94,0.31,0.88),RED)
-		ball(hat,Vector3(0,0.17,0),Vector3(0.14,0.13,0.14),RED)
-		hats.append(hat)
+		hats.append(doll.cap)
 	reset_yard()
 	decorate()
 
@@ -142,8 +139,9 @@ func decorate() -> void:
 		m.material_override = paint("f78c61" if 0 in book.data.owned else TEAL)
 	if sofa_cover:
 		sofa_cover.material_override = field_art.dyed("%58cbae") if 1 in book.data.owned else null
-	for h in hats:
-		h.visible = 2 in book.data.owned
+	for i in hats.size():
+		var look: Array = dolls[i].look
+		hats[i].visible = 2 in book.data.owned and (look.is_empty() or look[2]==0)
 
 func reset_yard() -> void:
 	controls_cab.reset()

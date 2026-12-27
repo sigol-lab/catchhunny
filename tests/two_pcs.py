@@ -35,7 +35,7 @@ def private_room():
                 time.sleep(.2)
 
 
-def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False, inspect_art=False):
+def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False, inspect_art=False, wardrobe=False):
     # The walk is a complete sofa delivery too. Its normal 23 s
     # per-phase watchdog stays active. Allow the same startup, restart
     # and crossing budget as the truck delivery before killing the room.
@@ -69,11 +69,13 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 cmd += ["--headless"]
                 if complete:
                     cmd += ["--script", "res://tests/full_move.gd"]
-                if rtt:
+                if rtt or wardrobe:
                     cmd += ["--script", str(ROOT / "tests" / "delay_pair.gd")]
             cmd += ["--", "--smoke", "--" + role, "--scenario=" + scenario]
             if inspect_art:
                 cmd.append("--inspect-art")
+            if wardrobe:
+                cmd.append("--wardrobe")
             if rtt:
                 cmd += [f"--rtt={rtt}", f"--jitter={jitter}", f"--loss={loss}"]
             if complete:
@@ -233,6 +235,10 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     raise RuntimeError("Host save does not match the guest's confirmed purchase")
             for log in logs:
                 data = log.read_text(encoding="utf-8", errors="replace")
+                if wardrobe and ("Wardrobe both looks received" not in data
+                                 or "WARNING:" in data
+                                 or (rejoin and log != logs[1] and "resumed=true" not in data)):
+                    raise RuntimeError("Missing outfit acknowledgement in " + log.name)
                 if rtt and ("Delayed pair role=" not in data or "WARNING:" in data):
                     raise RuntimeError("Incomplete delayed room or engine warning in " + str(log))
                 if caps and ("Rendered pair role=" not in data or "WARNING:" in data):
@@ -248,7 +254,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             for path in logs:
                 if path.exists():
                     data = path.read_text(encoding="utf-8", errors="replace").splitlines()
-                    lines = [s for s in data if s.startswith(("Rendered pair","Delayed pair","Walk clock","Split clock","Retry bridge approach","WARNING:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
+                    lines = [s for s in data if s.startswith(("Wardrobe both looks received","Rendered pair","Delayed pair","Walk clock","Split clock","Retry bridge approach","WARNING:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
                     if scenario in ("drive", "split") and any(child.returncode for child in procs):
                         phases = [s for s in data if s.startswith(("split  side ", "delivery "))]
                         if phases:
@@ -276,7 +282,10 @@ if __name__ == "__main__":
     p.add_argument("--jitter", type=int, default=0, help="vary each one-way wait by up to this many ms")
     p.add_argument("--loss", type=int, default=0, help="discard this percent of transient reports, never reliable actions")
     p.add_argument("--inspect-art", action="store_true", help="Load full village packs in headless mode")
+    p.add_argument("--wardrobe", action="store_true", help="wear two distinct looks before playing and on reconnect")
     a = p.parse_args()
+    if a.wardrobe and (a.caps or a.render or a.complete):
+        p.error("--wardrobe requires a headless pair and a normal-length scenario")
     if (a.rtt or a.jitter or a.loss) and (a.render or a.caps or not 2 <= a.rtt <= 1000
             or a.rtt % 2 or not 0 <= a.jitter <= a.rtt // 2 or not 0 <= a.loss <= 20):
         p.error("delayed headless pair needs even --rtt 2..1000, --jitter 0..rtt/2 and --loss 0..20")
@@ -289,4 +298,4 @@ if __name__ == "__main__":
         p.error("--deliver needs --scenario drive, walk or split")
     if a.caps and any(x < 10 or x > 480 for x in a.caps):
         p.error("frame caps must be between 10 and 480")
-    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete, a.inspect_art)
+    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete, a.inspect_art, a.wardrobe)

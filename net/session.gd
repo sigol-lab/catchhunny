@@ -9,6 +9,7 @@ signal book_changed
 var link := RoomLink.new()
 var cloud
 var solo
+var outfits := preload("res://net/outfits.gd").new()
 var my := 0
 var calendar := preload("res://village/calendar.gd").new()
 var started := false
@@ -79,6 +80,7 @@ func doll(body: Node3D,idx: int) -> Dictionary:
 	var d := super.doll(body,idx)
 	d.rig = preload("res://jobs/pose_rig.gd").new()
 	d.rig.bind(self,d,idx)
+	outfits.Outfit.fit(self,d,idx,outfits.worn[idx])
 	return d
 
 func configure_work(next: int, view_only: bool) -> void:
@@ -286,6 +288,7 @@ func leave_room(reason := "") -> void:
 		cloud.finish()
 	calendar.restore(0.0)
 	link.close()
+	outfits.stop(self)
 	view.restart()
 	online = false
 	started = false
@@ -354,6 +357,7 @@ func start_play():
 		village.transmit()
 		visit.transmit(self)
 		roster.transmit(self)
+	outfits.start(self)
 	joined.emit()
 
 func on_packet(kind: String, body: PackedByteArray) -> void:
@@ -368,7 +372,9 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			else:
 				start_play()
 		"U":
-			if cloud:
+			if online:
+				outfits.receive(self,body)
+			elif cloud:
 				cloud.receive(body)
 		"-":
 			braking_exit.clear()
@@ -1138,6 +1144,7 @@ func live_frame() -> PackedByteArray:
 	return packet
 
 func simulate(dt: float) -> void:
+	if not outfits.pending.is_empty(): outfits.flush(self)
 	if solo:
 		var active := my
 		my = 0

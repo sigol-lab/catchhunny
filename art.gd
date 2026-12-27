@@ -180,10 +180,15 @@ func doll(body: Node3D, index: int) -> Dictionary:
 	var color := String(COATS[index])
 	var trim := String(TRIMS[index])
 	var face := "ffdab0"
-	ball(root,Vector3(0,0.64,0),Vector3(0.85,0.87,0.72),color)
-	box(root,Vector3(0,0.62,0.32),Vector3(0.36,0.27,0.1),trim,0.05)
+	# Hold the original parts so reverting a look restores the same rig.
+	var suit := ball(root,Vector3(0,0.64,0),Vector3(0.85,0.87,0.72),color)
+	var pocket := box(root,Vector3(0,0.62,0.32),Vector3(0.36,0.27,0.1),trim,0.05)
+	var shirt := [suit,pocket]
+	var bag := []
+	var flap := []
 	var head := group(root,Vector3(0,1.23,0))
-	ball(head,Vector3.ZERO,Vector3(1.06,0.95,0.93),color)
+	var hood := [ball(head,Vector3.ZERO,Vector3(1.06,0.95,0.93),color)]
+	var pads := []
 	ball(head,Vector3(0,-0.06,0.21),Vector3(0.91,0.75,0.65),face)
 	var hands := []
 	var sleeves := []
@@ -199,8 +204,8 @@ func doll(body: Node3D, index: int) -> Dictionary:
 		cheeks.append(ball(head,Vector3(0.28*s,-0.065,0.46),Vector3(0.134,0.068,0.046),"ff8c75"))
 		var ear := group(head,Vector3(0.32*s,0.32,0))
 		ears.append(ear)
-		ball(ear,Vector3(0,0.05,0),Vector3(0.24,0.25 if index == 0 else 0.48,0.23),color)
-		ball(ear,Vector3(0,0.08,0.075),Vector3(0.13,0.13 if index == 0 else 0.29,0.12),trim)
+		hood.append(ball(ear,Vector3(0,0.05,0),Vector3(0.24,0.25 if index == 0 else 0.48,0.23),color))
+		pads.append(ball(ear,Vector3(0,0.08,0.075),Vector3(0.13,0.13 if index == 0 else 0.29,0.12),trim))
 		var hand := group(root,Vector3(0.4*s,0.78,0))
 		ball(hand,Vector3(0,-0.149,0),Vector3(0.24,0.405,0.26),color)
 		ball(hand,Vector3(0,-0.31,0),Vector3(0.255,0.26,0.27),MILK)
@@ -211,13 +216,19 @@ func doll(body: Node3D, index: int) -> Dictionary:
 	for s in [-1,1]:
 		smile.append(ball(head, Vector3(0.025*s,-0.122,0.533),Vector3(0.07,0.014,0.014),DARK))
 		smile.back().rotation.z = 0.33*s
-		ball(root,Vector3(s*0.25,0.78,0.255),Vector3.ONE*0.083,MILK)
-		box(root,Vector3(s*0.152,0.6,-0.284),Vector3(0.078,0.39,0.15),trim)
-	box(root,Vector3(0,0.59,-0.308),Vector3(0.48,0.38,0.16),trim,0.074)
-	box(root,Vector3(0,0.66,-0.39),Vector3(0.409,0.17,0.075),MILK,0.035)
-	ball(root,Vector3(0,0.6,-0.438),Vector3.ONE*0.08,"e6a12d")
-	box(root,Vector3(0,0.64,0.38),Vector3(0.24,0.085,0.022),MILK,0.01)
-	return {"root":root,"head":head,"hands":hands,"sleeves":sleeves,"boots":boots,"eyes":eyes,"ears":ears,"smile":smile,"cheeks":cheeks}
+		shirt.append(ball(root,Vector3(s*0.25,0.78,0.255),Vector3.ONE*0.083,MILK))
+		bag.append(box(root,Vector3(s*0.152,0.6,-0.284),Vector3(0.078,0.39,0.15),trim))
+	bag.append(box(root,Vector3(0,0.59,-0.308),Vector3(0.48,0.38,0.16),trim,0.074))
+	flap.append(box(root,Vector3(0,0.66,-0.39),Vector3(0.409,0.17,0.075),MILK,0.035))
+	flap.append(ball(root,Vector3(0,0.6,-0.438),Vector3.ONE*0.08,"e6a12d"))
+	shirt.append(box(root,Vector3(0,0.64,0.38),Vector3(0.24,0.085,0.022),MILK,0.01))
+	var cap := group(head,Vector3(0,0.445,0))
+	ball(cap,Vector3.ZERO,Vector3(0.94,0.31,0.88),RED)
+	ball(cap,Vector3(0,0.17,0),Vector3(0.14,0.13,0.14),RED)
+	cap.hide()
+	return {"root":root,"head":head,"hands":hands,"sleeves":sleeves,"boots":boots,"eyes":eyes,
+		"ears":ears,"smile":smile,"cheeks":cheeks,"cap":cap,"hood":hood,"pads":pads,
+		"suit":suit,"pocket":pocket,"shirt":shirt,"bag":bag,"flap":flap,"pieces":{},"look":[]}
 
 var panes := []
 var helm: Node3D

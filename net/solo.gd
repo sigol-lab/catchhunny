@@ -22,6 +22,7 @@ func setup(g):
 	g.online = true # Enables shared-room gameplay, without opening a link.
 	g.quality = "싱글 · 임시"
 	if Layout.setup(g): follow = false
+	g.outfits.practice(g)
 	g.decorate()
 	g.enter()
 	g.refresh_book()
@@ -127,7 +128,7 @@ func update(g,leader: int):
 		detour.clear()
 		trail.clear()
 		coupled = false
-	if chooser.visible or g.current(p)!=u or u.seat[p] or u.hit[p]>0 or u.pulling.has(true) or u.with_pet(p) or u.playtime.passenger(p) or u.playtime.seated(u,p):
+	if chooser.visible or g.wardrobe.visible() or g.current(p)!=u or u.seat[p] or u.hit[p]>0 or u.pulling.has(true) or u.with_pet(p) or u.playtime.passenger(p) or u.playtime.seated(u,p):
 		trail.clear()
 		detour.clear()
 		return

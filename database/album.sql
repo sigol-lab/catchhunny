@@ -18,6 +18,11 @@ create table if not exists hunny.preferences (
 );
 -- Existing players retain their keys until they explicitly change them.
 alter table hunny.preferences add column if not exists controls jsonb not null default '{}';
+-- One independently versioned outfit per player. This migration leaves
+-- earlier controls, pictures, shared towns and wallet entries untouched.
+alter table hunny.preferences add column if not exists outfit jsonb not null
+  default '[0,0,0,0,0,0,0,0,0,0,0]'::jsonb;
+alter table hunny.preferences add column if not exists outfit_revision integer not null default 0;
 alter table hunny.memories enable row level security;
 alter table hunny.preferences enable row level security;
 revoke all on hunny.memories,hunny.preferences from public,anon,authenticated;
@@ -36,7 +41,26 @@ begin
     select coalesce(jsonb_agg(picture order by captured desc),'[]'),coalesce(sum(octet_length(source_image)),0)
       into photo_list,total from hunny.memories where owner_id=who;
     return jsonb_build_object('ids',photo_list,'theme',pref.theme,'automatic',pref.automatic,
-      'picture',pref.display_picture,'used',total,'controls',pref.controls);
+      'picture',pref.display_picture,'used',total,'controls',pref.controls,
+      'outfit',pref.outfit,'outfit_revision',pref.outfit_revision);
+  end if;
+  if p_action='outfit' then
+    -- Five catalog positions, their five dye IDs and the hood colour.
+    -- No seat number, owner ID, price, file name or user-supplied labels.
+    if p_version is null or p_version<0 or jsonb_typeof(p_info) is distinct from 'array'
+        or octet_length(p_info::text)>64 then return '{"error":"invalid"}'; end if;
+    if jsonb_array_length(p_info)<>11 or exists(
+      select 1 from jsonb_array_elements(p_info) with ordinality v(val,slot)
+      where jsonb_typeof(v.val)<>'number' or v.val::text !~ '^(0|[1-9]|1[0-2])$'
+        or v.val>to_jsonb(case when slot in (1,3) then 11 when slot<=5 then 7 else 12 end)
+    ) then return '{"error":"invalid"}'; end if;
+    update hunny.preferences set outfit=p_info,outfit_revision=outfit_revision+1
+      where owner_id=who and outfit_revision=p_version returning * into pref;
+    if not found then
+      select * into pref from hunny.preferences where owner_id=who;
+      return jsonb_build_object('error','conflict','outfit',pref.outfit,'outfit_revision',pref.outfit_revision);
+    end if;
+    return jsonb_build_object('ok',true,'outfit',pref.outfit,'outfit_revision',pref.outfit_revision);
   end if;
   if p_action='controls' then
     -- Only sparse overrides. Never accept labels, paths or input scripts.
@@ -46,7 +70,7 @@ begin
     if exists(select 1 from jsonb_each(p_info) v
       where v.key not in ('forward','backward','left','right','sprint','jump','view','center',
         'use','ride','strap','punch','pull','pet','liftpet','pose','map','town','route',
-        'build','book','recover','photo','album','sound')
+        'build','book','recover','photo','album','sound','wardrobe')
         or jsonb_typeof(v.value)<>'number' or v.value::text !~ '^[1-9][0-9]{0,6}$')
       or (select count(*)<>count(distinct value) from jsonb_each(p_info)) then
       return '{"error":"invalid"}';

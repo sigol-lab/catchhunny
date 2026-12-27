@@ -19,10 +19,20 @@ func run():
 	var orphans := -1
 	var peak := 0
 	var ids := {}
+	const Outfit = preload("res://home/outfit.gd")
 	for k in trials:
 		var old = current_scene
 		check(old and old.solo and old.online and not old.cloud and not old.link.active,"original solo")
 		if failures: break
+		if k==0:
+			tap(KEY_O)
+			old.wardrobe.choose(6)
+			tap(KEY_ENTER)
+			tap(KEY_F2)
+			tap(KEY_O)
+			old.wardrobe.choose(7)
+			tap(KEY_ENTER)
+			tap(KEY_F2)
 		var job = old.Job
 		var dest := [41,job.MOVE,job.BIG_MOVE,job.TEST_YARD,job.MACHINES,44,
 			job.TEST_YARD,job.TEST_YARD,41,job.TEST_YARD,41,41,job.TEST_YARD,41]
@@ -49,6 +59,7 @@ func run():
 		if failures: break
 		check(g.my==0 and not g.seat.has(true) and not g.solo.chooser.visible and g.solo.assist and g.solo.follow==(index<6),"new crew "+str(k))
 		check(not g.cloud and not g.link.active and not g.book.cloud and not g.album.remote and not g.album.enabled,"no external state")
+		check(g.dolls[0].look==Outfit.SETS[6] and g.dolls[1].look==Outfit.SETS[7],"keep practice outfits "+str(k))
 		check(g.book.memory_only and g.book.data.cash==100000 and g.book.data.rows.is_empty(),"new purse "+str(k))
 		if (k+1)%14==0:
 			var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))

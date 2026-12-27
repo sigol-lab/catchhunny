@@ -1,0 +1,662 @@
+{
+  "format": 1,
+  "count": 41,
+  "models": [
+    {
+      "key": "wear_coat_01",
+      "label": "꿀벌 니트",
+      "group": "outfits",
+      "vertices": 2036,
+      "triangles": 3564,
+      "mid": 3052,
+      "far": 1596,
+      "extent": [
+        0.9121,
+        0.825,
+        0.8246
+      ],
+      "shape": "de09e0ae09d8aae39d08fdaba3a5efc5bc7eac5f3cc5bcad4140ab867cc3e3ce",
+      "ink": "f4ab32"
+    },
+    {
+      "key": "wear_coat_02",
+      "label": "데님 멜빵",
+      "group": "outfits",
+      "vertices": 2934,
+      "triangles": 4620,
+      "mid": 3096,
+      "far": 2056,
+      "extent": [
+        0.9,
+        0.825,
+        0.8356
+      ],
+      "shape": "fa6e152b163e2a1d6159d36b188f49d69f6f8a49de9c1259e439b821256018b3",
+      "ink": "3a7fb1"
+    },
+    {
+      "key": "wear_coat_03",
+      "label": "우비",
+      "group": "outfits",
+      "vertices": 2580,
+      "triangles": 4416,
+      "mid": 2848,
+      "far": 1548,
+      "extent": [
+        0.9,
+        0.825,
+        0.7985
+      ],
+      "shape": "5130d0f4beb580a74762d1b5fced213e7666ff1de28a1b876f59819a0b189770",
+      "ink": "ed6446"
+    },
+    {
+      "key": "wear_coat_04",
+      "label": "세일러복",
+      "group": "outfits",
+      "vertices": 1918,
+      "triangles": 3412,
+      "mid": 2900,
+      "far": 1440,
+      "extent": [
+        0.9,
+        0.825,
+        0.8721
+      ],
+      "shape": "82ff8674939a217eff44b9837c0dd5a80d788df333b1e5139d924a1a07760acd",
+      "ink": "317eb0"
+    },
+    {
+      "key": "wear_coat_05",
+      "label": "빵집 앞치마",
+      "group": "outfits",
+      "vertices": 4054,
+      "triangles": 7052,
+      "mid": 4864,
+      "far": 2056,
+      "extent": [
+        0.9,
+        0.825,
+        0.883
+      ],
+      "shape": "6930851385db058d73a181ebf38751807468ca8834c43cc7ae6355f2a3615146",
+      "ink": "ac704e"
+    },
+    {
+      "key": "wear_coat_06",
+      "label": "별 후드티",
+      "group": "outfits",
+      "vertices": 1756,
+      "triangles": 3110,
+      "mid": 3110,
+      "far": 2040,
+      "extent": [
+        0.9,
+        0.84,
+        0.8613
+      ],
+      "shape": "f5cf85f095db49c0204fbd6844048696f22e76fa3731fda6956502bc34368b9a",
+      "ink": "a28adb"
+    },
+    {
+      "key": "wear_coat_07",
+      "label": "야구 점퍼",
+      "group": "outfits",
+      "vertices": 2488,
+      "triangles": 3908,
+      "mid": 3748,
+      "far": 1340,
+      "extent": [
+        0.9,
+        0.825,
+        0.8087
+      ],
+      "shape": "d71a07e617c0d651f0af6e2f7301d9d83477b07dc839ea8b9b3eca7930af4ea3",
+      "ink": "db504e"
+    },
+    {
+      "key": "wear_coat_08",
+      "label": "꽃 원피스",
+      "group": "outfits",
+      "vertices": 6330,
+      "triangles": 12044,
+      "mid": 11532,
+      "far": 2156,
+      "extent": [
+        0.9613,
+        0.785,
+        0.8748
+      ],
+      "shape": "a54702b2b3ad4670e137bb831b7f479ad1da0e5355ae1faf8f6f265821835601",
+      "ink": "eb83a1"
+    },
+    {
+      "key": "wear_coat_09",
+      "label": "탐험 조끼",
+      "group": "outfits",
+      "vertices": 3026,
+      "triangles": 4900,
+      "mid": 2380,
+      "far": 1116,
+      "extent": [
+        0.9,
+        0.825,
+        0.8072
+      ],
+      "shape": "c63f896c9612d15e706de2698ff679120b533c8fa3c873930b23b47ad5aaea20",
+      "ink": "4e996e"
+    },
+    {
+      "key": "wear_coat_10",
+      "label": "반사 작업복",
+      "group": "outfits",
+      "vertices": 1706,
+      "triangles": 2824,
+      "mid": 2208,
+      "far": 1772,
+      "extent": [
+        0.9265,
+        0.825,
+        0.8056
+      ],
+      "shape": "59ccaf61af8f8656394a2fcaa001243781ae5a45f5de858ab05eb01fca91c16a",
+      "ink": "f1823e"
+    },
+    {
+      "key": "wear_coat_11",
+      "label": "겨울 패딩",
+      "group": "outfits",
+      "vertices": 2272,
+      "triangles": 3660,
+      "mid": 3400,
+      "far": 2664,
+      "extent": [
+        0.9596,
+        0.776,
+        0.8779
+      ],
+      "shape": "220b3aad91221de85210a64ee254577bac9f1250c45571d837f4bbdd59342450",
+      "ink": "50a5aa"
+    },
+    {
+      "key": "wear_boot_01",
+      "label": "캔버스화",
+      "group": "outfits",
+      "vertices": 2426,
+      "triangles": 3972,
+      "mid": 3476,
+      "far": 1888,
+      "extent": [
+        0.3696,
+        0.3358,
+        0.5504
+      ],
+      "shape": "2e62680b2112d7e273bcff6abb2e0dff4475763086bc94f25607cc916cb35919",
+      "ink": "d55245"
+    },
+    {
+      "key": "wear_boot_02",
+      "label": "등산화",
+      "group": "outfits",
+      "vertices": 2400,
+      "triangles": 3836,
+      "mid": 3328,
+      "far": 2188,
+      "extent": [
+        0.3696,
+        0.3414,
+        0.5496
+      ],
+      "shape": "e5f6c7d2f20f0585f14750847b3636a553a70c65fcf44cd32f5afa1a6c62dfbd",
+      "ink": "b97142"
+    },
+    {
+      "key": "wear_boot_03",
+      "label": "고무장화",
+      "group": "outfits",
+      "vertices": 2122,
+      "triangles": 3924,
+      "mid": 3704,
+      "far": 2144,
+      "extent": [
+        0.3696,
+        0.435,
+        0.5496
+      ],
+      "shape": "91f3f2898409c0eac08d09077ba38660b8421611a94a180c4a8bca2589b389c4",
+      "ink": "edb439"
+    },
+    {
+      "key": "wear_boot_04",
+      "label": "메리제인",
+      "group": "outfits",
+      "vertices": 2386,
+      "triangles": 4560,
+      "mid": 3828,
+      "far": 2052,
+      "extent": [
+        0.3696,
+        0.366,
+        0.5496
+      ],
+      "shape": "5da689a9c2c23a446e9a03a3f9f0f26725c3cb72d54553b068a480cd770498a7",
+      "ink": "a44248"
+    },
+    {
+      "key": "wear_boot_05",
+      "label": "곰 슬리퍼",
+      "group": "outfits",
+      "vertices": 2004,
+      "triangles": 3820,
+      "mid": 3600,
+      "far": 2832,
+      "extent": [
+        0.3706,
+        0.3707,
+        0.567
+      ],
+      "shape": "2aeb7b9430709e312659aaf7748ee6ab3d58c82bc98d4e4ade1b2497eb52c05b",
+      "ink": "de975c"
+    },
+    {
+      "key": "wear_boot_06",
+      "label": "러닝화",
+      "group": "outfits",
+      "vertices": 1954,
+      "triangles": 3232,
+      "mid": 2796,
+      "far": 1888,
+      "extent": [
+        0.3696,
+        0.3358,
+        0.5496
+      ],
+      "shape": "e18c0464b764c955c7317582cf317191b8039acefeed5634498ab128da04151d",
+      "ink": "4797c5"
+    },
+    {
+      "key": "wear_boot_07",
+      "label": "태슬 로퍼",
+      "group": "outfits",
+      "vertices": 1468,
+      "triangles": 2728,
+      "mid": 2508,
+      "far": 1536,
+      "extent": [
+        0.36,
+        0.333,
+        0.5382
+      ],
+      "shape": "1e2c55753fa3b976edb8e0375349d315ea0b66be5786d01d2ae067117ef5984b",
+      "ink": "733e33"
+    },
+    {
+      "key": "wear_hat_02",
+      "label": "방울 비니",
+      "group": "outfits",
+      "vertices": 3232,
+      "triangles": 5932,
+      "mid": 5932,
+      "far": 1548,
+      "extent": [
+        1.0259,
+        0.5809,
+        0.9759
+      ],
+      "shape": "a3c9af7a519e704f79c31f1c647f16f7bcdf7b0baffe61598fb6e864d5ee6280",
+      "ink": "d64d48"
+    },
+    {
+      "key": "wear_hat_03",
+      "label": "야구 모자",
+      "group": "outfits",
+      "vertices": 1986,
+      "triangles": 3774,
+      "mid": 3774,
+      "far": 2624,
+      "extent": [
+        1.0132,
+        0.755,
+        1.1777
+      ],
+      "shape": "71cb9f8c2ae10b1279f1c8a8e34e599702f2d96b6fb76972f5c6b8db1ad2c862",
+      "ink": "388972"
+    },
+    {
+      "key": "wear_hat_04",
+      "label": "꽃 밀짚모자",
+      "group": "outfits",
+      "vertices": 3057,
+      "triangles": 5666,
+      "mid": 3074,
+      "far": 1016,
+      "extent": [
+        1.4657,
+        0.382,
+        1.3957
+      ],
+      "shape": "96d694134b7008bb27c6e24a06249bea900d8c4ce38913ddc36da1ba2e6d9c5e",
+      "ink": "e7b462"
+    },
+    {
+      "key": "wear_hat_05",
+      "label": "벙거지",
+      "group": "outfits",
+      "vertices": 1728,
+      "triangles": 3080,
+      "mid": 2216,
+      "far": 1016,
+      "extent": [
+        1.2057,
+        0.453,
+        1.1357
+      ],
+      "shape": "84d42aa4e0a0d7499ca080621bad91162e01b38c4bce82ad53589f1a44618b86",
+      "ink": "f38351"
+    },
+    {
+      "key": "wear_hat_06",
+      "label": "귤 모자",
+      "group": "outfits",
+      "vertices": 1546,
+      "triangles": 2856,
+      "mid": 2088,
+      "far": 2056,
+      "extent": [
+        0.986,
+        0.595,
+        0.9209
+      ],
+      "shape": "9503733718fa7d2d81f07fed92ffc9699d194df33d763f9c85ec2af5c71da71c",
+      "ink": "f39a32"
+    },
+    {
+      "key": "wear_hat_07",
+      "label": "제빵사 모자",
+      "group": "outfits",
+      "vertices": 3600,
+      "triangles": 6972,
+      "mid": 6972,
+      "far": 5260,
+      "extent": [
+        1.116,
+        0.547,
+        1.0497
+      ],
+      "shape": "31a7846a11c8688ccbcd9979fd89aca4b72d0c3714855856cf8e72ebae4baaa7",
+      "ink": "fff3dc"
+    },
+    {
+      "key": "wear_hat_08",
+      "label": "왕리본",
+      "group": "outfits",
+      "vertices": 1322,
+      "triangles": 2592,
+      "mid": 2080,
+      "far": 1824,
+      "extent": [
+        1.0458,
+        0.5982,
+        0.2162
+      ],
+      "shape": "9687180579c4a63fa04bf0e074ee42c4bc0154f5e340fb2ae2d11b0f616d0410",
+      "ink": "e35f79"
+    },
+    {
+      "key": "wear_hat_09",
+      "label": "안전모",
+      "group": "outfits",
+      "vertices": 2046,
+      "triangles": 4012,
+      "mid": 3924,
+      "far": 3448,
+      "extent": [
+        1.0382,
+        0.7887,
+        1.1729
+      ],
+      "shape": "7c587341c4290c117e0a36e0f75cdc4d798cb6b2d7c868d6fa220740cbdeb69e",
+      "ink": "ffb739"
+    },
+    {
+      "key": "wear_hat_10",
+      "label": "선장 모자",
+      "group": "outfits",
+      "vertices": 2652,
+      "triangles": 5072,
+      "mid": 5072,
+      "far": 3644,
+      "extent": [
+        1.112,
+        0.7555,
+        1.214
+      ],
+      "shape": "e72e0474fd101c0798d820829bf5d073b454ea91436846c96ddba6f3012be8a4",
+      "ink": "fff8db"
+    },
+    {
+      "key": "wear_hat_11",
+      "label": "꿀벌 더듬이",
+      "group": "outfits",
+      "vertices": 837,
+      "triangles": 1600,
+      "mid": 1600,
+      "far": 1088,
+      "extent": [
+        1.0478,
+        0.7823,
+        0.1742
+      ],
+      "shape": "dc2ceadedfea16181f3678af8123e40a6baaf2173a2a877dbe5b68ad61301553",
+      "ink": "fcc851"
+    },
+    {
+      "key": "wear_frame_01",
+      "label": "동글 안경",
+      "group": "outfits",
+      "vertices": 940,
+      "triangles": 1824,
+      "mid": 1824,
+      "far": 1312,
+      "extent": [
+        1.092,
+        0.289,
+        0.7431
+      ],
+      "shape": "5e89df402c217e3cd303b9c256ea0a2df8024f73fd618a18ac575c71066d88a7",
+      "ink": "563c3c"
+    },
+    {
+      "key": "wear_frame_02",
+      "label": "선글라스",
+      "group": "outfits",
+      "vertices": 1620,
+      "triangles": 2812,
+      "mid": 2812,
+      "far": 1248,
+      "extent": [
+        1.092,
+        0.276,
+        0.7503
+      ],
+      "shape": "00b2c743a0c9b904f0f28054515a46ba7570d33bd3418e6aaa98ef7ba1a5fb13",
+      "ink": "342a3f"
+    },
+    {
+      "key": "wear_frame_03",
+      "label": "하트 안경",
+      "group": "outfits",
+      "vertices": 1004,
+      "triangles": 1952,
+      "mid": 1952,
+      "far": 1440,
+      "extent": [
+        1.092,
+        0.298,
+        0.7511
+      ],
+      "shape": "0022bd84736edf78a82389e63c8da2aa4608f88b80e48d884c464b5547504893",
+      "ink": "f35870"
+    },
+    {
+      "key": "wear_frame_04",
+      "label": "작업 고글",
+      "group": "outfits",
+      "vertices": 1520,
+      "triangles": 2976,
+      "mid": 2976,
+      "far": 1184,
+      "extent": [
+        1.1319,
+        0.292,
+        0.7671
+      ],
+      "shape": "75d4de822ac6fca936a896614800c6df4b064b846397c35ec5d3e9d16d08e223",
+      "ink": "fa9539"
+    },
+    {
+      "key": "wear_frame_05",
+      "label": "네모 안경",
+      "group": "outfits",
+      "vertices": 876,
+      "triangles": 1696,
+      "mid": 1696,
+      "far": 1184,
+      "extent": [
+        1.092,
+        0.219,
+        0.7449
+      ],
+      "shape": "ead0b5df873c887e5377fbe665a2d99b5d0e69bb8473ba9da82b82545a05389c",
+      "ink": "203a51"
+    },
+    {
+      "key": "wear_frame_06",
+      "label": "별 안경",
+      "group": "outfits",
+      "vertices": 524,
+      "triangles": 992,
+      "mid": 992,
+      "far": 480,
+      "extent": [
+        1.092,
+        0.3437,
+        0.7542
+      ],
+      "shape": "7d54395c0c4b5472cdec467301e4c70cb494e5ff3f162c9a44dc17ac13b4c026",
+      "ink": "fabb43"
+    },
+    {
+      "key": "wear_frame_07",
+      "label": "비행 안경",
+      "group": "outfits",
+      "vertices": 1708,
+      "triangles": 2948,
+      "mid": 2948,
+      "far": 1384,
+      "extent": [
+        1.1319,
+        0.316,
+        0.7652
+      ],
+      "shape": "2945558cc66bcaf05b42a160d358f4c167512e304c1ce3b0be35ff11458cb696",
+      "ink": "a05734"
+    },
+    {
+      "key": "wear_bag_02",
+      "label": "꿀단지",
+      "group": "outfits",
+      "vertices": 1786,
+      "triangles": 3132,
+      "mid": 3132,
+      "far": 1640,
+      "extent": [
+        0.756,
+        0.5833,
+        0.6994
+      ],
+      "shape": "aed0ed93adac90a9be8198a4ccd598ba829e73966e458a47b2d0d2531ffce7be",
+      "ink": "f4a431"
+    },
+    {
+      "key": "wear_bag_03",
+      "label": "등산 배낭",
+      "group": "outfits",
+      "vertices": 1544,
+      "triangles": 2212,
+      "mid": 1224,
+      "far": 616,
+      "extent": [
+        0.6339,
+        0.6043,
+        0.6532
+      ],
+      "shape": "92889e0339e56dc59f4625ae1149c54c6b482a27e935591943a14d55dc828fc8",
+      "ink": "539d7d"
+    },
+    {
+      "key": "wear_bag_04",
+      "label": "딸기 가방",
+      "group": "outfits",
+      "vertices": 2070,
+      "triangles": 3832,
+      "mid": 2232,
+      "far": 2232,
+      "extent": [
+        0.6339,
+        0.6173,
+        0.7406
+      ],
+      "shape": "ee06d8000bbf630d17e7e23629f4d37250e6898338f5b826a4d35704c579a2c4",
+      "ink": "ed565f"
+    },
+    {
+      "key": "wear_bag_05",
+      "label": "곰 인형",
+      "group": "outfits",
+      "vertices": 3372,
+      "triangles": 6612,
+      "mid": 6100,
+      "far": 2964,
+      "extent": [
+        0.6339,
+        0.6603,
+        0.7262
+      ],
+      "shape": "66b2875c6148c71c2df0820b8321c61bd3141ebd0fae25a914b68433afcf8485",
+      "ink": "c17a4c"
+    },
+    {
+      "key": "wear_bag_06",
+      "label": "필름 카메라",
+      "group": "outfits",
+      "vertices": 986,
+      "triangles": 1452,
+      "mid": 1452,
+      "far": 1152,
+      "extent": [
+        0.6339,
+        0.5412,
+        0.6573
+      ],
+      "shape": "04668af54e0ceb4ce331f6133b6d43b5cf606cd38ac26961cfc4cd2620cd7a2a",
+      "ink": "497f8a"
+    },
+    {
+      "key": "wear_bag_07",
+      "label": "우체부 가방",
+      "group": "outfits",
+      "vertices": 468,
+      "triangles": 684,
+      "mid": 644,
+      "far": 296,
+      "extent": [
+        0.6339,
+        0.5418,
+        0.6302
+      ],
+      "shape": "47d43ecae508ecd1d7ebd8a47d612bd906a12b9d00fbd81b50c7d4f8caeec9e3",
+      "ink": "b65e39"
+    }
+  ]
+}

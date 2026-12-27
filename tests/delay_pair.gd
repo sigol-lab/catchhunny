@@ -6,6 +6,60 @@ class Observer:
 	extends "res://yard.gd"
 	const REPORTS := ["M","F","B","T","S","Y","Z"]
 	var queues := {}
+	const Outfits = preload("res://home/outfit.gd")
+	var dressing := "--wardrobe" in OS.get_cmdline_user_args()
+	var dressed := false
+	var resumed := "--returning" in OS.get_cmdline_user_args()
+	var connections := 0
+	var ready_check := false
+	var last_expected := []
+
+	func start_play():
+		if dressing:
+			resumed = connections>0 or "--returning" in args
+			connections += 1
+			dressed = false
+			ready_check = false
+			# Only the new process is seeded. The host must remember through
+			# disconnect, and both seats must republish the correct outfit.
+			if connections==1: outfits.mine = Outfits.SETS[my+(2 if resumed else 0)].duplicate()
+		super.start_play()
+
+	func test_clothes() -> bool:
+		var offset := 2 if resumed else 0
+		var expected := [Outfits.SETS[offset+2],Outfits.SETS[offset+3]]
+		if not dressed and (not hud.visible or not hand_available()): return false
+		if not dressed and outfits.worn[1-my]==Outfits.SETS[offset+(0 if my else 3)]:
+			var funds: int = book.data.cash
+			var entries: int = book.data.rows.size()
+			wardrobe.open()
+			if not wardrobe.visible(): return false
+			wardrobe.choose(offset+2+my)
+			if dolls[my].look!=Outfits.SETS[offset+my]: print("FAIL dressing affected the world before confirmation")
+			wardrobe.apply()
+			dressed = true
+			if funds!=book.data.cash or entries!=book.data.rows.size() or wardrobe.visible() or outfits.mine!=expected[my]:
+				print("FAIL equipment charged or not applied ",my)
+				get_tree().quit(1)
+		if not dressed or outfits.worn!=expected: return false
+		if not ready_check:
+			print("Wardrobe both looks received ",my," resumed=",resumed)
+			ready_check = true
+			last_expected = expected
+		return true
+
+	func smoke(dt: float) -> void:
+		if dressing and online:
+			if not ready_check and not test_clothes(): return
+			for unit in [self,roster.second]:
+				if not unit: continue
+				for p in 2:
+					if unit.dolls[p].look!=last_expected[p] or not unit.dolls[p].pieces[1][0].visible:
+						print("FAIL lost outfit at side quest ",job,"/",p)
+						get_tree().quit(1)
+						return
+		super.smoke(dt)
+
 	var lag_rng := RandomNumberGenerator.new()
 	var lag_ms := 0
 	var jitter_ms := 0
@@ -42,7 +96,7 @@ class Observer:
 	func on_packet(kind: String, body: PackedByteArray) -> void:
 		if kind in ["+","-"]: queues.clear()
 		var report := kind in REPORTS
-		if not report and kind not in ["A","L","W"]:
+		if not report and kind not in ["A","L","W"] and not (kind=="U" and online):
 			super.on_packet(kind,body)
 			return
 		if report:
@@ -94,7 +148,7 @@ func _initialize():
 		if arg.begins_with("--rtt="): g.lag_ms = int(arg.get_slice("=",1))/2
 		if arg.begins_with("--jitter="): g.jitter_ms = int(arg.get_slice("=",1))
 		if arg.begins_with("--loss="): g.loss_percent = int(arg.get_slice("=",1))
-	if g.lag_ms<1 or g.lag_ms>500 or g.jitter_ms<0 or g.jitter_ms>g.lag_ms or g.loss_percent<0 or g.loss_percent>20:
+	if g.lag_ms<(0 if g.dressing else 1) or g.lag_ms>500 or g.jitter_ms<0 or g.jitter_ms>g.lag_ms or g.loss_percent<0 or g.loss_percent>20:
 		printerr("Bad delay profile")
 		g.free()
 		quit(1)

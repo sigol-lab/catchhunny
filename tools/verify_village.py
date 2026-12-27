@@ -4,6 +4,7 @@ import array
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 import struct
 import sys
@@ -170,6 +171,10 @@ def verify(root):
     rows = verify_pack(path/'village',GROUPS,201)
     rows.extend(verify_pack(path/'moving',('moving',),23))
     rows.extend(verify_pack(path/'homestead',('homestead',),26))
+    wear = verify_pack(path/'outfits',('outfits',),41)
+    for piece in wear:
+        ensure(re.fullmatch(r'[0-9a-f]{6}',piece.get('ink','')),piece['key'],'missing default dye')
+    rows.extend(wear)
     for key in ('key','shape','label'):
         ensure(len({r[key] for r in rows})==len(rows),path,'duplicate '+key)
 

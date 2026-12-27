@@ -53,6 +53,9 @@ func start():
 		if render and OS.get_cmdline_user_args().size() and not str(id) in OS.get_cmdline_user_args():
 			continue
 		reset()
+		for game in [g,peer]:
+			for p in 2:
+				game.outfits.show(game,p,game.outfits.Outfit.SETS[(id+5*p)%12])
 		g.decide(0,"pose/%d"%id)
 		check(pose.kind[0]==id,"trigger "+str(id))
 		if id in Play.PAIR:
@@ -74,6 +77,10 @@ func start():
 		for d in g.dolls:
 			var rig = d.rig
 			check(rig.skeleton.get_bone_count()==28,"bone count")
+			for k in 2:
+				check(d.pieces[1][k].get_parent()==rig.ankles[k],"boot attachment")
+				check(d.boots[k].transform.is_equal_approx(rig.local[14+11*k]),"shoe follows physical ankle")
+			check(d.pieces[0][0].get_parent()==rig.torso,"shirt on spine")
 			for k in 28:
 				check(rig.skeleton.get_bone_global_pose(k).is_finite(),"finite")
 		if id==14:

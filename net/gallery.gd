@@ -36,6 +36,8 @@ func query(params: Dictionary) -> Dictionary:
 func reset():
 	epoch += 1
 	g.binds.reset()
+	g.wardrobe.dismiss()
+	g.outfits.reset(g)
 	ready = false
 	display_id = ""
 	used = 0
@@ -80,6 +82,7 @@ func refresh() -> bool:
 	var response := await query({"p_action":"index"})
 	if response.has("error"):
 		return false
+	g.outfits.load_index(g,response)
 	if not g.binds.loaded:
 		g.binds.restore(response.get("controls",{}))
 	a.file_list = PackedStringArray(response.ids)

@@ -22,6 +22,7 @@ var panel_hold := 0.0
 var mouse_hand := false
 var key_hand := false
 var binds := preload("res://controls.gd").new()
+var wardrobe := preload("res://home/wardrobe.gd").new()
 var compact := false
 var ledger: Panel
 var board: Panel
@@ -197,11 +198,11 @@ func _ready() -> void:
 		line.add_theme_stylebox_override("normal",bg)
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.hide()
-	drawer = panel(420,657,493,58)
+	drawer = panel(400,657,539,58)
 	drawer.scale = Vector2.ONE*0.84
 	drawer.hide()
 	cash = label_at(drawer,"",17,17,17,"17635b")
-	book_button = btn(drawer,"가계부  I",173,7,126,toggle_book)
+	book_button = btn(drawer,"가계부  I",164,7,112,toggle_book)
 	book_button.size.y = 44
 	book_button.add_theme_font_size_override("font_size",15)
 	for i in 2:
@@ -242,7 +243,7 @@ func _ready() -> void:
 	label_at(ledger,"공동 상점    ·    구매 즉시 두 사람에게 적용",28,420,19)
 	for i in 3:
 		btn(ledger,Wallet.ITEMS[i]+"  "+str(Wallet.COST[i]),28+237*i,471,228,buy.bind(i))
-	home_button = btn(drawer,"집 꾸미기  B",312,7,167,open_design)
+	home_button = btn(drawer,"집 꾸미기  B",385,7,141,open_design)
 	home_button.size.y = 44
 	home_button.add_theme_font_size_override("font_size",15)
 	home_button.hide()
@@ -265,6 +266,7 @@ func _ready() -> void:
 	arcade.setup(self)
 	gestures.setup(self)
 	dashboard.setup(self)
+	wardrobe.setup(self)
 	binds.setup(self)
 	round_started.connect(show_work)
 	preload("res://village/paint_start.gd").prepare(self)
@@ -507,7 +509,9 @@ func build_menu() -> void:
 	info.size.x = 440
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
-	label_at(menu,str(ProjectSettings.get_setting("application/config/version")),246,521,15,"946849")
+	var build_tag := label_at(menu,str(ProjectSettings.get_setting("application/config/version")),32,557,14,"946849")
+	build_tag.size.x = 434
+	build_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	manual = panel(50,130,498,446)
 	manual.hide()
 	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)
@@ -592,6 +596,7 @@ func copy_code() -> void:
 	copy_button.text = "복사했어요!  상대에게 보내 주세요"
 
 func show_again() -> void:
+	wardrobe.dismiss()
 	motor_desk.close()
 	arcade.reset()
 	gestures.close()
@@ -641,6 +646,7 @@ func enter() -> void:
 	refresh_book()
 
 func show_menu(reason: String) -> void:
+	wardrobe.dismiss()
 	awaiting_scene = false
 	key_hand = false
 	if binds.visible():
@@ -765,7 +771,7 @@ func buy(id: int) -> void:
 	request("buy"+str(id))
 
 func hand_available() -> bool:
-	return hud and hud.visible and not (solo and solo.chooser and solo.chooser.visible) and not (binds.visible() or planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or (arcade.menu.visible or motor_desk.menu.visible) or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (minimap.enlarged and minimap.town_map()))
+	return hud and hud.visible and not (solo and solo.chooser and solo.chooser.visible) and not (wardrobe.visible() or binds.visible() or planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or (arcade.menu.visible or motor_desk.menu.visible) or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (minimap.enlarged and minimap.town_map()))
 
 func _unhandled_input(e: InputEvent) -> void:
 	# Only the 3D view receives a press. Releases are handled globally, even
@@ -784,6 +790,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	request("grab")
 
 func _input(e: InputEvent) -> void:
+	if wardrobe.visible():
+		if e is InputEventKey:
+			wardrobe.key(e)
+			get_viewport().set_input_as_handled()
+		return
 	if binds.visible():
 		if e is InputEventKey:
 			binds.key(e)
@@ -840,6 +851,9 @@ func _notification(what: int) -> void:
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e is InputEventKey:
+		return
+	if wardrobe.visible():
+		wardrobe.key(e)
 		return
 	if binds.visible():
 		binds.key(e)
@@ -909,6 +923,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if ledger.visible:
 		return
 	match cmd:
+		"wardrobe": wardrobe.open()
 		"pose": gestures.open()
 		"build": open_design()
 		"route":
@@ -1106,7 +1121,7 @@ func fit_toolbar(label: Label,available: int,base: int):
 func field_ui(dt: float) -> void:
 	var unit: Room = current(my)
 	panel_hold = maxf(0,panel_hold-dt)
-	var menus := binds.visible() or ledger.visible or board.visible or album.screen.visible or minimap.enlarged or planner.active or town_editor.active
+	var menus := wardrobe.visible() or binds.visible() or ledger.visible or board.visible or album.screen.visible or minimap.enlarged or planner.active or town_editor.active
 	menus = menus or gestures.menu.visible or dashboard.menu.visible or motor_desk.menu.visible or arcade.menu.visible
 	var interrupted := calendar.failed or save_error or shifts.problem or (my==0 and not book.writable) or (my==1 and Time.get_ticks_msec()-last_frame>950)
 	var open := panel_hold>0 or votes!=[-1,-1] or Time.get_ticks_msec()<leave_until
@@ -1136,6 +1151,7 @@ func strip(line: Label,ypos: int):
 	line.position = Vector2(roundf(624-line.size.x*0.5),ypos)
 
 func _process(dt: float) -> void:
+	if wardrobe.visible(): wardrobe.step(dt)
 	if my == 1 and not solo:
 		view.render(self,dt)
 	animate(dt)
@@ -1177,7 +1193,7 @@ func _process(dt: float) -> void:
 	elif (unit.moving_job() or unit.job==Job.BIG_CLEAN) and unit.route:
 		unit.route.sightline(cam)
 	for i in 2:
-		tags[i].visible = not unit.seat[i] and not unit.playtime.passenger(i) and unit.players[i].position.distance_squared_to(unit.players[my].position)<1600 and i!=my and not minimap.enlarged and not ledger.visible and not board.visible and not album.screen.visible and not motor_desk.menu.visible and not gestures.menu.visible and not arcade.menu.visible and not dashboard.menu.visible and not cam.is_position_behind(unit.players[i].global_position) and (i==my or online)
+		tags[i].visible = not wardrobe.visible() and not unit.seat[i] and not unit.playtime.passenger(i) and unit.players[i].position.distance_squared_to(unit.players[my].position)<1600 and i!=my and not minimap.enlarged and not ledger.visible and not board.visible and not album.screen.visible and not motor_desk.menu.visible and not gestures.menu.visible and not arcade.menu.visible and not dashboard.menu.visible and not cam.is_position_behind(unit.players[i].global_position) and (i==my or online)
 		tags[i].text = CREW[i]+("  나" if i==my else "")
 		if not tags[i].visible:
 			continue
