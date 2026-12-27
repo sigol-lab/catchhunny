@@ -86,7 +86,7 @@ func cards(ui):
 func choose(kind: int):
 	var p: int = game.my
 	if game.life.journal: game.life.journal.close()
-	if kind<0 or kind>=LABEL.size(): return
+	if kind<0 or kind>=LABEL.size() or game.life.outings.active(p): return
 	if not picked[p].is_empty(): game.life.ask(code+"/cancel")
 	last_key[p] = G.scope(game,p)
 	mode[p] = kind
@@ -100,7 +100,7 @@ func collect_mine():
 	choose(0)
 
 func armed(p: int) -> bool:
-	return mode[p]!=0 and not game.current(p).seat[p] and G.scope(game,p)>=0
+	return mode[p]!=0 and not game.life.outings.active(p) and not game.current(p).seat[p] and G.scope(game,p)>=0
 
 func select_target(p: int,k: int,key: int) -> int:
 	var actor: CharacterBody3D = game.current(p).players[p]

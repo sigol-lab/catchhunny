@@ -389,6 +389,7 @@ func toggle_map(village_map:=false):
 		mouse_hand = false
 
 func talk_here() -> bool:
+	if life.outings.active(my): return life.intercept("grab")
 	if life.rigging.armed(my): return life.intercept("grab")
 	return (in_village(my) and (motor_desk.open() or dialogue.talk() or arcade.open())) or life.intercept("grab")
 
@@ -794,13 +795,19 @@ func _unhandled_input(e: InputEvent) -> void:
 	request("grab")
 
 func _input(e: InputEvent) -> void:
+	if life.annex.editor.open:
+		life.annex.editor.input(e)
+		return
 	if life.journal.visible:
 		if e is InputEventKey:
 			life.journal.key(e)
 			get_viewport().set_input_as_handled()
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_MIDDLE and hand_available() and not minimap.enlarged:
-		life.point_at(e.position,e.shift_pressed)
+		if cam.elevated and not e.shift_pressed:
+			cam.control(e)
+		else:
+			life.point_at(e.position,e.shift_pressed)
 		get_viewport().set_input_as_handled()
 		return
 	if wardrobe.visible():
@@ -949,6 +956,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		_:
 			if minimap.enlarged and minimap.town_map():
 				return
+			if life.outings.active(my) and (code==KEY_ESCAPE or cmd in ["jump","ride"]):
+				life.intercept("escape")
+				return
 			if code==KEY_ESCAPE and life.rigging.mode[my]:
 				life.rigging.choose(0)
 				return
@@ -985,9 +995,9 @@ func _physics_process(dt: float) -> void:
 	dashboard.advance(dt)
 	if test:
 		smoke(dt)
-	if not hud.visible and not planner.active and not town_editor.active:
+	if not hud.visible and not planner.active and not town_editor.active and not life.annex.editor.open:
 		return
-	if town_editor.active or planner.active:
+	if town_editor.active or planner.active or life.annex.editor.open:
 		cam.release_cursor()
 		key_hand = false
 		sprinting[my] = false
@@ -1002,7 +1012,7 @@ func _physics_process(dt: float) -> void:
 		sprinting[my] = ready and binds.held("sprint")
 		var stick := binds.stick() if ready else Vector2.ZERO
 		var unit: Room = current(my)
-		var fixed: bool = unit.seat[my] or (unit.field_job() and unit.site.fixed_view(my))
+		var fixed: bool = life.outings.directed(my) or unit.seat[my] or (unit.field_job() and unit.site.fixed_view(my))
 		motion[my] = cam.movement(stick,fixed)
 		cam.walk_mouse(ready and not fixed and not stick.is_zero_approx() and not Input.is_key_pressed(KEY_ALT) and not minimap.enlarged and get_window().has_focus())
 	if online:
@@ -1187,7 +1197,8 @@ func _process(dt: float) -> void:
 	sound.hear(unit)
 	planner.update(dt)
 	town_editor.update(dt)
-	if (town_editor.active or planner.active) and votes[1-my]>=0:
+	if (town_editor.active or planner.active or life.annex.editor.open) and votes[1-my]>=0:
+		life.annex.editor.close()
 		town_editor.close()
 		planner.close()
 	if job==Job.HOME:

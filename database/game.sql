@@ -263,7 +263,7 @@ begin
   insert into hunny.wallets(town) values(t.id) on conflict(town) do nothing;
   select * into w from hunny.wallets where town=t.id;
   if p_existing<>'' then return jsonb_build_object('town',t.id,'resumed',true); end if;
-  return jsonb_build_object('town',t.id,'edition',14,'revision',t.revision,'state',t.state,
+  return jsonb_build_object('town',t.id,'edition',15,'revision',t.revision,'state',t.state,
     'cash',w.coins,'count',w.entries,'rows',hunny.history(t.id,a,w.entries+1));
 end $$;
 
@@ -345,6 +345,55 @@ end $$;
 
 -- No town document can re-open an awarded window or backdate its tally.
 -- 'help' is an ordinary ledger transaction, not a client-supplied amount.
+-- The field guide only accumulates discoveries. Building rows share an
+-- edge even if the wall is reached through its neighbouring grid square.
+create or replace function hunny.leisure(prev jsonb, doc jsonb)
+returns boolean language plpgsql immutable set search_path='' as $$
+declare col text; new0 int; old0 int; b jsonb; a jsonb; k int; x int; z int;
+  rot int; grade int; tag int; piece int; seen_keys int[]:='{}';
+begin
+  foreach col in array array['fish','dishes','datebook'] loop
+    old0:=coalesce((prev->col)::int,0);
+    new0:=coalesce((doc->col)::int,0);
+    if new0 not between 0 and (case col when 'fish' then 4095 when 'dishes' then 63 else 1048575 end)
+        or new0 & old0 <> old0 or coalesce(doc->col,'0')::text !~ '^[0-9]+$' then return false; end if;
+  end loop;
+  if doc?'camp' then
+    if jsonb_typeof(doc->'camp')<>'array' or jsonb_array_length(doc->'camp')<>2 then return false; end if;
+    for a in select value from jsonb_array_elements(doc->'camp') loop
+      if a='[]' then continue; end if;
+      if jsonb_typeof(a)<>'array' or jsonb_array_length(a)<>2
+         or a::text !~ '^\[-?[0-9]+, -?[0-9]+\]$'
+         or abs((a->0)::int)>=2900 or abs((a->1)::int)>=2400 then return false; end if;
+    end loop;
+  end if;
+  if not doc?'house' then return not coalesce(prev?'house',false); end if;
+  b:=doc->'house';
+  if b=prev->'house' then return true; end if;
+  if jsonb_typeof(b)<>'object' or not b?&array['r','v'] or b-array['r','v']::text[]<>'{}'
+    or jsonb_typeof(b->'r')<>'array' or jsonb_array_length(b->'r')>384
+    or (b->'v')::text !~ '^[0-9]{1,7}$'
+    or (b->'v')::int<=coalesce((prev#>'{house,v}')::int,0) then return false; end if;
+  for a in select value from jsonb_array_elements(b->'r') loop
+    if a::text !~ '^\[-?[0-1], [0-7], [0-7], ([0-9]|1[0-6]), [0-3], [0-7]\]$' then return false; end if;
+    grade:=(a->0)::int; x:=(a->1)::int; z:=(a->2)::int;
+    k:=(a->3)::int; rot:=(a->4)::int;
+    if k=7 and (grade=1 or (rot=0 and z<2) or (rot=2 and z>5) or
+               (rot=1 and x<2) or (rot=3 and x>5)) then return false; end if;
+    if k=8 and grade<>0 then return false; end if;
+    tag:=case when k in (0,1,2,8) then 0 when k=14 then 15 when k between 3 and 6 then 5+rot%2 else 10 end;
+    if k between 3 and 6 then
+      if rot=3 then x:=x+1; end if;
+      if rot=2 then z:=z+1; end if;
+    end if;
+    piece:=(((grade+1)*10+z)*10+x)*20+tag;
+    if piece=any(seen_keys) then return false; end if;
+    seen_keys:=array_append(seen_keys,piece);
+  end loop;
+  return true;
+exception when data_exception then return false;
+end $$;
+
 create or replace function hunny.town_life(before0 jsonb, after0 jsonb, op text, k int)
 returns boolean language plpgsql set search_path='' as $$
 declare z jsonb:='[0,0,0,0,0,0,0,0,0,0]'; expected jsonb; last0 int;
@@ -356,6 +405,7 @@ begin
     or coalesce(after0->'seen','0')::text !~ '^[0-7]$'
     or coalesce((after0->'seen')::int,0)&coalesce((before0->'seen')::int,0)<>coalesce((before0->'seen')::int,0)
     then return false; end if;
+  if not hunny.leisure(before0,after0) then return false; end if;
   expected:=coalesce(before0->'aids',z);
   last0:=coalesce((before0->'last')::int,-1);
   if op='help' then

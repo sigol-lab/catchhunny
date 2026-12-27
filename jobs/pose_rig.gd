@@ -26,6 +26,7 @@ var spikes := []
 var hearts := []
 var squirt := preload("res://jobs/water_jet.gd").new()
 var watergun: Node3D
+var mementos := preload("res://jobs/pair_art.gd").new()
 var callsign := ""
 var coat := ""
 var trim := ""
@@ -180,9 +181,9 @@ func expression(g,d: Dictionary,n: int,u: float,a: float,dt: float):
 	var p := index
 	var lifted: bool = not g.seat[p] and (g.carrying_heavy(p) or g.pulling[p])
 	var startled: bool = g.hit[p]>0.135 or g.pulling[1-p]
-	var happy := n in [A.HEART,A.WAVE,A.HUG,A.CHEER,A.DANCE,A.FIVE,A.PAT,A.BACK,A.CRADLE,A.TOGETHER,A.SPIN]
+	var happy := n in [A.HEART,A.WAVE,A.HUG,A.CHEER,A.DANCE,A.FIVE,A.PAT,A.BACK,A.CRADLE,A.TOGETHER,A.SPIN,A.SHOULDERS,A.FEED,A.PRESENT,A.STYLE,A.SECRET,A.SWAY,A.TOAST]
 	joyful = lerpf(joyful,a if happy else 0.0,1.0-exp(-dt*14.0))
-	var blink := joyful>0.56 and n in [A.HEART,A.HUG,A.CHEER,A.PAT,A.CRADLE,A.FIVE]
+	var blink := (joyful>0.56 and n in [A.HEART,A.HUG,A.CHEER,A.PAT,A.CRADLE,A.FIVE,A.FEED,A.SECRET,A.PRESENT]) or (a>.72 and n in [A.LAP,A.BLANKET])
 	var laugh := joyful>0.48 and n not in [A.HUG,A.PAT,A.CRADLE]
 	var dt_spring := minf(0.033,dt)
 	for k in 2:
@@ -309,6 +310,41 @@ func pose_body(g,d: Dictionary,n: int,t: float,a: float,primary: bool):
 				lean.x = -1.18
 				glance.x = 0.419
 				glance.y = -0.83
+		A.LAP:
+			if primary:
+				shift.y = -.233
+				lean.x = .188
+				glance.x = .31
+			else:
+				# Lie back with the head toward the seated partner.
+				root.rotation.y += PI*a
+				lean.x = -1.482
+				shift.y = .384
+				shift.z = -.047
+				glance.z = .195
+		A.SHOULDERS,A.BLANKET:
+			var side := 1. if primary else -1.
+			if n==A.BLANKET: shift.y = -.218
+			lean.z = side*.109+.041*sin(freq*6.)
+			glance.z = side*.195-.03*cos(freq*5.)
+			glance.y = -side*.17
+		A.FEED,A.PRESENT,A.STYLE,A.TOAST:
+			lean.x = .099*sin(t*PI) if primary else .047
+			glance.x = -.15 if n in [A.FEED,A.TOAST] and pulse>.68 else .196
+			glance.z = .079*sin(freq*3.) if primary else -.168*sin(freq*1.4)
+		A.SECRET:
+			lean.x = -.126 if primary else -.223*pulse
+			glance.y = .17 if primary else -.1
+			shift.y = maxf(0.,sin((t-.294)*PI*4.))*pulse*.156 if not primary else 0.
+		A.SWAY:
+			lean.z = .188*sin(freq*4.)
+			lean.x = -.08
+			glance.y = .218
+			shift.y = .061*absf(cos(freq*5.))
+		A.SNOW:
+			lean.y = -.52*cos(t*PI*2.2)
+			glance.y = -lean.y*.53
+			lean.x = .21*sin(t*PI*2.7)
 		A.SPIN:
 			root.rotation.y += freq*2
 			lean.x = 0.111
@@ -383,6 +419,31 @@ func pose_hand(g,p: int,k: int,n: int,phase: float,primary: bool,idle: Vector3) 
 			if primary:
 				return Vector3(s*0.486,0.829,0.939)
 			return root.to_local(other.to_global(Vector3(s*0.293,0.925,0.339)))
+		A.LAP:
+			if primary: return Vector3(.211*s,.483+.052*sin(5*t),.695)
+			return Vector3(.264*s,.622,.189)
+		A.SHOULDERS:
+			if k==(0 if primary else 1):
+				return root.to_local(other.to_global(Vector3(s*.041,.897,.098)))
+			return Vector3(.578*s,.462,.218)
+		A.FEED:
+			if primary and k: return Vector3(.158,1.04+.113*sin(phase*PI),.66+.225*sin(phase*PI))
+			return Vector3(.27*s,.72,.32)
+		A.PRESENT,A.SECRET:
+			var reach := smoothstep(.16,.45,phase) if n==A.SECRET else sin(phase*PI)
+			return Vector3(.211*s,.669+.251*reach,.41+.311*reach)
+		A.TOAST:
+			return Vector3(s*.17,.84+.127*cos(t*2.),.41+.226*sin(phase*PI))
+		A.SNOW:
+			if k: return Vector3(.36,1.36-.694*phase,.69*sin(t*1.75))
+			return Vector3(-.46,.672,.241)
+		A.SWAY:
+			return root.to_local(mid+player.basis.x*(.468*s)+Y*(1.+.132*sin(t*4.)*s))
+		A.BLANKET:
+			return Vector3(.323*s,.879,.369)
+		A.STYLE:
+			if primary: return root.to_local(other.to_global(Vector3(.264*s,1.211+.356*sin(t*2.),.374)))
+			return Vector3(.518*s,.569,.224)
 		A.SPIN:
 			return Vector3(s*0.928,0.743,0.039)
 	return idle
@@ -396,7 +457,7 @@ func feet(g,d: Dictionary,k: int,phase: float,n: int,a: float,primary: bool,sitt
 	var t := phase*TAU
 	var turn := 0.0
 	var p := index
-	if sitting or n==A.SIT or (n in Play.HELD and not primary):
+	if sitting or n in [A.SIT,A.BLANKET] or (n==A.LAP and primary) or (n in Play.HELD and not primary):
 		target = Vector3(side*0.236,0.399,0.434)
 		if n==A.BACK:
 			target = Vector3(side*0.469,0.201,0.768)
@@ -407,7 +468,7 @@ func feet(g,d: Dictionary,k: int,phase: float,n: int,a: float,primary: bool,sitt
 		var kick := smoothstep(0,0.411,phase)*(1-smoothstep(0.551,1,phase))
 		target += Vector3(0.042,0.826,0.92)*kick
 		turn = -0.935*kick
-	elif n in [A.DANCE,A.TOGETHER]:
+	elif n in [A.DANCE,A.TOGETHER,A.SWAY]:
 		target.x = side*0.31
 		target.y += maxf(0,cos(t*6)*side)*0.218
 		target.z = 0.238*side*cos(t*6)
@@ -421,7 +482,7 @@ func feet(g,d: Dictionary,k: int,phase: float,n: int,a: float,primary: bool,sitt
 		if g.air[p]:
 			target.y += 0.111+side*0.037
 			target.z += side*0.182
-		elif n not in [A.FLOP,A.SPIN]:
+		elif n not in [A.FLOP,A.SPIN,A.LAP]:
 			# Counter-rotate the planted toe through a lean or landing.
 			var local_height: float = (root.to_global(target)-g.players[p].position).y
 			target.y += clampf(0.169-local_height,-0.12,0.32)*(1.0-maxf(0,sin(cycle)*side)*stride)
@@ -455,7 +516,7 @@ func effects(g,n: int,t: float,a: float):
 			star.rotation = Vector3(0,g.clock_time*1.4,g.clock_time*3.472)
 	for j in 3:
 		var heart: Node3D = hearts[j]
-		heart.visible = n in [A.HEART,A.HUG,A.PAT,A.CRADLE] and a>0.1
+		heart.visible = n in [A.HEART,A.HUG,A.PAT,A.CRADLE,A.FEED,A.PRESENT,A.SECRET,A.SHOULDERS] and a>0.1
 		if heart.visible:
 			var h := fposmod(t*1.137+j*0.334,1)
 			heart.position = Vector3((j-1)*0.389+0.083*sin(t*13),1.893+h*0.791,0.111)
@@ -465,6 +526,7 @@ func effects(g,n: int,t: float,a: float):
 			else:
 				heart.rotation.y = 0.312*sin(t*17)
 			heart.scale = Vector3.ONE*maxf(0.013,sin(h*PI)*1.33*a)
+	mementos.update(g,root,index,n,t,a,local)
 	watergun.visible = n==A.SQUIRT
 	watergun.position = Vector3(0.222,0.918,0.794)
 	if watergun.visible:
@@ -519,6 +581,7 @@ func animate(g,d: Dictionary,dt: float):
 	var p := index
 	var social = g.playtime
 	var n: int = social.kind[p]
+	var day = (g.hub.life if g.hub else g.life).outings if social.on_date(g,p) else null
 	var t: float = social.time[p]
 	if g.my==1 and g.online and n and g.last_frame>0:
 		t += clampf((Time.get_ticks_msec()-g.last_frame)*0.001,0.0,0.073)
@@ -576,6 +639,7 @@ func animate(g,d: Dictionary,dt: float):
 				wrist = Vector3(0.316*s,0.57,0.387)
 			if n:
 				wrist = wrist.lerp(pose_hand(g,p,k,n,u,primary,wrist),a)
+			if day: wrist = day.arm(p,s,wrist)
 			if motion[k]!=Vector3.ZERO and last_kind==n:
 				wrist = motion[k].lerp(wrist,1-exp(-maxf(dt,0.003)*27.3))
 			motion[k] = wrist

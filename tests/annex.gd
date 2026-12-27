@@ -1,0 +1,120 @@
+extends "res://tests/road.gd"
+const B = preload("res://home/blueprint.gd")
+var a
+var e
+
+func march(v: Vector2,frames0: int):
+	for j in frames0:
+		await physics_frame
+		g.motion[g.my] = v
+		g.simulate(DT)
+		if j%8==0: g._process(DT)
+	g.motion[g.my] = Vector2.ZERO
+	await frames(3)
+	print("step ",g.players[g.my].position)
+
+func move_to(pos: Vector3):
+	g.players[g.my].position = pos
+	g.players[g.my].velocity = Vector3.ZERO
+	g.impulses[g.my] = Vector3.ZERO
+	g.players[g.my].reset_physics_interpolation()
+	await frames(5)
+
+func start():
+	await town(6)
+	a = g.life.annex
+	e = a.editor
+	check(g.home.space.visible and a.model.live and a.model.nodes.size()==64,"west pad")
+	var total: int = g.book.data.cash
+	var prior: Dictionary = g.home.layout.duplicate(true)
+	var immutable: Array = B.starter()
+	check(B.clean({"v":1,"r":immutable}),"sample schema")
+	for r in immutable: check(B.check(immutable,r,false,[]).is_empty(),"sample agreement "+str(r))
+	await move_to(Vector3(-12.91,.13,4.72))
+	await march(Vector2.LEFT,63)
+	check(g.players[0].position.x< -14.9 and g.players[0].position.y> -.09,"yard opens to annex")
+	g.life.ask("annex/out")
+	await frames(4)
+	key(KEY_N)
+	g.life.journal.select(5)
+	key(KEY_2)
+	await frames(8)
+	check(a.rev()==1 and a.rows().size()==immutable.size(),"sample placed "+str(a.rev()))
+	key(KEY_1)
+	await frames(2)
+	check(e.open and not g.hud.visible,"planner physical")
+	if not e.open:
+		end("planner")
+		return
+	await shot("draft15")
+	var spot: Vector2 = g.cam.unproject_position(B.pos(0,6))
+	e.select(B.PLANT)
+	click(spot)
+	await frames(4)
+	check(a.rev()==2 and a.rows().back()[B.KIND]==B.PLANT,"actual click "+str(spot))
+	key(KEY_R)
+	check(e.turn==1,"rotate")
+	key(KEY_TAB)
+	await frames(3)
+	check(e.floor_k==1,"floor tab")
+	var at: Vector2 = g.cam.unproject_position(B.pos(6,4,1))
+	e.select(B.TILES)
+	e.dye(4)
+	click(at)
+	await frames(3)
+	check(a.rev()==3 and a.rows().back()[B.TONE]==4,"upstairs tile "+str(at))
+	await shot("terrace15")
+	key(KEY_ESCAPE)
+	await frames(3)
+	check(not e.open and g.hud.visible,"leave planner")
+	var rev: int = a.rev()
+	switch(1)
+	g.life.ask("annex/put/%d/1/6/4/0/0/1"%(rev-1))
+	check(a.rev()==rev,"same slot stale")
+	g.life.ask("annex/put/%d/1/7/4/0/0/1"%(rev-1))
+	check(a.rev()==rev+1,"other tile accepted")
+	switch(0)
+	a.undo()
+	check(a.rev()==rev+1,"undo never erases peer")
+	switch(1)
+	a.undo()
+	await frames(2)
+	check(a.rev()==rev+2 and a.rows().size()==immutable.size()+2,"own undo")
+	switch(0)
+	await move_to(Vector3(-27,.129,.998))
+	await march(Vector2.UP,104)
+	check(g.players[0].position.y>2.97,"walk upstairs")
+	await shot("attic15",Vector3(-22,2.4,0),Vector3(-15,12.,12.))
+	await march(Vector2.DOWN,88)
+	check(g.players[0].position.y<.46,"walk down")
+	await move_to(Vector3(-25,.11,5))
+	await march(Vector2.RIGHT,108)
+	check(g.players[0].position.y< -2.97,"cellar descent")
+	await shot("library15",Vector3(-23,-1.79,-2),Vector3(-18,1.48,3.79))
+	await march(Vector2.LEFT,148)
+	check(g.players[0].position.y> -.36,"cellar exit")
+	await move_to(Vector3(-19,.13,5))
+	await frames(31)
+	check(g.players[0].position.y< -.22 and a.wading[0],"wade")
+	await march(Vector2.RIGHT,51)
+	check(g.players[0].position.y> -.16,"walk pool rim")
+	var at_ground: Vector2i = B.at(g.players[0].position)
+	var before: int = a.rev()
+	g.life.ask("annex/put/%d/0/%d/%d/9/0/0"%[before,at_ground.x,at_ground.y])
+	check(a.rev()==before,"actor protected")
+	for key0 in ["put/9000/0/0/1/6/0/1","put/1/0/0/1/56/0/1","erase/400/0/3/4/3/9/1","put/0/-1/-14/3/3/0/6","put/1/5/5/3/4/0/0"]:
+		g.life.ask("annex/"+key0)
+	check(a.rev()==before,"bad edit")
+	check(g.book.data.cash==total and g.home.layout==prior,"plot and wallet untouched")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(g.book.data))
+	var restored := preload("res://wallet.gd").new()
+	check(restored.restore(saved) and restored.data.life.house.v==before,"save spans three levels")
+	var visible = a.model.parent
+	g.configure_work(g.Job.VILLAGE,false)
+	await frames(9)
+	check(not a.model.live and is_instance_valid(visible),"lot culls")
+	for b in a.model.bodies: check(not b.collision_layer,"no phantom colliders")
+	g.configure_work(6,false)
+	await frames(5)
+	check(a.model.live and a.rev()==before and a.model.parent==visible,"same geometry restored")
+	end("yard entrance, 3 walkable levels, stairs, free pool exit, concurrent edit, undo, protected players, save and return")

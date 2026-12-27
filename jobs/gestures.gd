@@ -8,13 +8,13 @@ var buttons := []
 
 func setup(game):
 	g = game
-	menu = g.panel(182,163,916,393)
+	menu = g.panel(182,102,916,515)
 	menu.hide()
 	g.label_at(menu,"우리 둘의 동작",24,18,24)
 	toggle = g.btn(menu,"장난 켜짐",491,16,135,g.request.bind("gentle"))
 	g.btn(menu,"동작 멈추기",639,16,138,choose.bind(0))
 	g.btn(menu,"닫기  X",790,16,101,close)
-	for i in 20:
+	for i in Play.LABELS.size()-1:
 		var n := i+1
 		var btn: Button = g.btn(menu,Play.LABELS[n],25+i%5*175,81+i/5*59,164,choose.bind(n))
 		if n in Play.PAIR:
@@ -23,7 +23,7 @@ func setup(game):
 			btn.get_theme_stylebox("normal").bg_color = Color("96542e")
 		btn.add_theme_font_size_override("font_size",16)
 		buttons.append(btn)
-	note = g.label_at(menu,"",26,332,16,"754631")
+	note = g.label_at(menu,"",26,454,16,"754631")
 
 func open():
 	if g.current(g.my).seat[g.my]:
@@ -50,10 +50,11 @@ func update():
 	var me: int = g.my
 	var other: int = 1-me
 	toggle.text = "장난 끄기" if not s.gentle[me] else "장난 켜기"
-	var p: Vector3 = g.players[me].position
-	var q: Vector3 = g.players[other].position
-	var free: bool = s.free_hands(g,me)
-	var duo: bool = p.distance_to(q)<2.33 and absf(p.y-q.y)<0.64 and g.current(other)==g.current(me) and s.free_hands(g.current(me),other) and g.in_reach(p,q)
+	var u = g.current(me)
+	var p: Vector3 = u.players[me].position
+	var q: Vector3 = u.players[other].position
+	var free: bool = s.free_hands(u,me)
+	var duo: bool = p.distance_to(q)<2.33 and absf(p.y-q.y)<0.64 and g.current(other)==g.current(me) and s.free_hands(g.current(me),other) and u.in_reach(p,q)
 	note.text = "분홍은 둘이 가까이서 하는 동작이에요. 업히거나 안긴 사람은 Space로 내려와요."
 	if not free:
 		note.text = "자리에서 일어나고 두 손을 비워 주세요."

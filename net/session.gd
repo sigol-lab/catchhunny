@@ -65,6 +65,7 @@ func pet_town():
 	return hub.street() if hub else street()
 
 func stride(p: int) -> float:
+	if job==Job.HOME and life.annex.wading[p]: return walk_speed(p)*.64
 	if sprinting[p] and (acting[p] or with_pet(p) or playtime.passenger(p)):
 		return walk_speed(p)
 	return super.stride(p)
@@ -197,7 +198,7 @@ func pay_work(i: int) -> void:
 			root.shifts.save_current(root)
 
 func walk(i: int,dt: float) -> void:
-	if not roster.controls(self,i):
+	if not roster.controls(self,i) or (hub.life if hub else life).outings.active(i):
 		return
 	if parked_town:
 		if parked_town.vehicle(i):
@@ -862,6 +863,9 @@ func decide(i: int,key: String) -> void:
 	if key.begins_with("life/"):
 		life.command(i,key)
 		return
+	if life.outings.active(i): return
+	if life.outings.active(1-i) and (key in ["punch","pull"] or key.get_slice("/",1) in ["pull","punch"]):
+		if current(i)==current(1-i) and current(i).players[i].position.distance_to(current(i).players[1-i].position)<3.: return
 	if i==1 and not braking_exit.is_empty():
 		if key==braking_exit.tag: return
 		braking_exit.clear()

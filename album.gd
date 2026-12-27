@@ -564,7 +564,7 @@ func react(g) -> void:
 	was_finished = unit.finished
 	previous_hit = g.hit.duplicate()
 
-func capture(title: String) -> void:
+func capture(title: String,strip: Image=null) -> void:
 	if busy or DisplayServer.get_name()=="headless":
 		return
 	busy = true
@@ -582,14 +582,16 @@ func capture(title: String) -> void:
 	var unix_time := Time.get_unix_time_from_system()
 	var zone := Time.get_time_zone_from_system()
 	var account: int = remote.epoch if remote else -1
-	await get_tree().process_frame
-	if remote and account!=remote.epoch: return
-	var restore_ui: bool = g.ui.visible
-	g.ui.hide()
-	await RenderingServer.frame_post_draw
-	g.ui.visible = restore_ui
-	if remote and account!=remote.epoch: return
-	var picture := get_viewport().get_texture().get_image()
+	var picture := strip
+	if not picture:
+		await get_tree().process_frame
+		if remote and account!=remote.epoch: return
+		var restore_ui: bool = g.ui.visible
+		g.ui.hide()
+		await RenderingServer.frame_post_draw
+		g.ui.visible = restore_ui
+		if remote and account!=remote.epoch: return
+		picture = get_viewport().get_texture().get_image()
 	if not picture or picture.is_empty() or (not remote and DirAccess.make_dir_recursive_absolute(path)!=OK):
 		busy = false
 		announce("저장 공간과 권한을 확인해 주세요")

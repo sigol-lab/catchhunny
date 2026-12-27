@@ -38,8 +38,10 @@ func setup(g) -> void:
 	game = g
 	name = "Home"
 	add_child(base)
-	g.solid(base,Vector3(0,-0.53,0),Vector3(55,1.06,50))
-	g.field_art.pave(g.box(self,Vector3(0,-0.068,0),Vector3(146,0.125,130),"8abb73",0),g.field_art.MEADOW,"77a762")
+	g.solid(base,Vector3(6.75,-.53,0),Vector3(41.5,1.06,50))
+	# Leave a physical 16 x 16 m opening to the west for the new cellar.
+	for part in [[29.5,0.,87.,130.],[-51.5,0.,43.,130.],[-22.,-36.5,16.,57.],[-22.,36.5,16.,57.]]:
+		g.field_art.pave(g.box(self,Vector3(part[0],-.068,part[1]),Vector3(part[2],.125,part[3]),"8abb73",0),g.field_art.MEADOW,"77a762")
 	g.field_art.pave(g.box(self,Vector3(7.97,0.015,4.18),Vector3(6.0,0.021,22),"c99f74",0),g.field_art.BRICK,"c39a72")
 	g.field_art.pave(g.box(self,Vector3(0,0.019,11.81),Vector3(112,0.029,4.4),"c29b76",0),g.field_art.DIRT,"af8b68")
 	g.box(self,Vector3(-3.51,0.038,-5.46),Vector3(16.28,0.02,6.51),"996644",0)
@@ -147,12 +149,19 @@ func build_edge(next: int) -> void:
 	for s in [-1,1]:
 		var x: float = mid.x+s*area.size.x/2
 		var z: float = mid.y+s*area.size.y/2
-		game.solid(fence,Vector3(x+s*0.24,0.98,mid.y),Vector3(0.48,2,area.size.y))
+		if s<0:
+			for edge in [[area.position.y,1.0],[7.,area.end.y]]:
+				var m: float = (edge[0]+edge[1])*.5
+				game.solid(fence,Vector3(x-.24,1.5,m),Vector3(.48,4.,edge[1]-edge[0]))
+				game.box(fence,Vector3(x,.69,m),Vector3(.15,.13,edge[1]-edge[0]),MILK)
+		else:
+			game.solid(fence,Vector3(x+s*.24,.98,mid.y),Vector3(.48,2,area.size.y))
+			game.box(fence,Vector3(x,.69,mid.y),Vector3(.15,.13,area.size.y),MILK)
 		game.solid(fence,Vector3(mid.x,0.98,z+s*0.25),Vector3(area.size.x,2,0.5))
-		game.box(fence,Vector3(x,0.69,mid.y),Vector3(0.15,0.13,area.size.y),MILK)
 		game.box(fence,Vector3(mid.x,0.72,z),Vector3(area.size.x,0.15,0.14),MILK)
 		for k in range(1,int(area.size.y),2):
 			var at := area.position.y+k
+			if s<0 and at> -8. and at<8.: continue
 			game.box(fence,Vector3(x,0.51,at),Vector3(0.17,1.03,0.17),MILK)
 			if k%4==1:
 				game.tree(Vector3(x+(1.9+(k%3)*0.69)*s,0,at),fence)
@@ -177,6 +186,7 @@ func build_edge(next: int) -> void:
 			game.box(foundation,Vector3(i,0.052,-4.9),Vector3(0.13,0.01,8.9),MILK,0)
 	game.batch_props(fence)
 	game.batch_props(foundation)
+	area = area.grow_side(SIDE_LEFT,16.)
 	fence.collision_layer = 1 if visible else 0
 
 func make_sign(parent: Node3D,where: Vector3,text: String,size: float) -> void:
@@ -211,6 +221,7 @@ func obstacles() -> Array:
 
 func enable(on: bool):
 	visible = on
+	if game.get("life")!=null: game.life.annex.model.enable(on)
 	decorating = false
 	base.collision_layer = 1 if on else 0
 	if fence:

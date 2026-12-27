@@ -10,6 +10,9 @@ var journal: Notebook
 var stories := preload("res://village/stories.gd").new()
 var help := preload("res://village/helping.gd").new()
 var rigging := preload("res://village/rigging.gd").new()
+var outings := preload("res://village/outings.gd").new()
+var together := preload("res://village/together.gd").new()
+var annex := preload("res://home/annex.gd").new()
 var modules := []
 var registry := {}
 var focus := -1
@@ -17,7 +20,7 @@ var serial := 0
 var accepted := -1
 var request_id := 0
 var last_request := [-1,-1]
-var edition := 14
+var edition := 15
 var bound := false
 var stage_id := 0
 var notice_line: Label
@@ -37,6 +40,9 @@ func setup(game):
 	register(stories,"letters","이웃의 이야기")
 	register(help,"help","길 위의 소식")
 	register(rigging,"tools","물리 공구함")
+	register(outings,"dates","둘이 놀러 가기")
+	register(together,"together","작은 선물")
+	register(annex,"annex","별채 설계도")
 	notice_line = banner(65,"263a3bf5","fff6cc")
 	action_cue = banner(540,"173635dc","fff9e0")
 	journal = Notebook.new()
@@ -110,7 +116,7 @@ func end():
 		action_cue.hide()
 	notice_time = 0.
 	bound = false
-	edition = 14
+	edition = 15
 	serial = 0
 	accepted = -1
 	request_id = 0
@@ -244,6 +250,8 @@ static func valid(v: Variant) -> bool:
 	if not v is Dictionary: return false
 	if not Chapter.number(v.get("rev",0),0,2147483647): return false
 	if not Chapter.number(v.get("seen",0),0,7) or not Chapter.number(v.get("last",-1),-1,2147483647): return false
+	if not preload("res://village/datebook.gd").clean(v): return false
+	if v.has("house") and not preload("res://home/blueprint.gd").clean(v.house): return false
 	if v.has("aids") and not Chapter.ints(v.aids,10,0,99999999): return false
 	return true
 
@@ -267,6 +275,7 @@ func command(p: int,key: String):
 		elif a[3]=="route" and a.size()==6 and a[4].is_valid_int() and a[5].is_valid_int():
 			ping(p,Vector2(int(a[4]),int(a[5]))*.25)
 		return
+	if outings.active(p) and a[2] not in ["dates","together"]: return
 	if registry.has(a[2]): registry[a[2]].act(p,a.slice(3))
 
 func intercept(key: String) -> bool:

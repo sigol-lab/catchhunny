@@ -144,5 +144,11 @@ func start():
 	g.online = false
 	peer.online = false
 	if not failed:
-		print("PASS 28-bone rig, 20 actions, matching hands, carried partner, remote poses, gentle play and release")
+		print("PASS 28-bone rig, ",Play.LABELS.size()-1," actions, matching hands, carried partner, remote poses, gentle play and release")
+	g.sound.stop_all()
+	peer.sound.stop_all()
+	g.queue_free()
+	view.queue_free()
+	await process_frame
+	await process_frame
 	quit(mini(1,failed))

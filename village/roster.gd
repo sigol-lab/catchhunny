@@ -170,7 +170,7 @@ func show_crew(g):
 		ghost.players[p].hide()
 		ghost.players[p].collision_layer = 0
 		use.players[p].show()
-		use.players[p].collision_layer = 0 if use.seat[p] or use.playtime.passenger(p) or use.street().seated[p]>=0 else 8
+		use.players[p].collision_layer = 0 if use.seat[p] or use.playtime.passenger(p) or use.playtime.on_date(use,p) or use.street().seated[p]>=0 else 8
 
 func locked(g,p: int) -> bool:
 	var s = g.street()

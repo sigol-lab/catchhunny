@@ -238,7 +238,14 @@ func follow(game, dt: float) -> void:
 	if rider:
 		angle += work_orbit
 		arm += work_zoom
-	if elevated:
+	if game.get("life")!=null and game.playtime.on_date(game,me):
+		var amusement = (game.hub.life if game.hub else game.life).outings
+		var adjusted: Vector3 = amusement.camera(me,angle,tilt,arm)
+		if is_instance_valid(amusement.area): aim = amusement.aim(me,aim)
+		angle = adjusted.x
+		tilt = adjusted.y
+		arm = adjusted.z
+	elif elevated:
 		angle = 0.0
 		tilt = 0.98
 		arm = maxf(arm,11.8)

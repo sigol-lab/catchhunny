@@ -2,13 +2,15 @@ extends RefCounted
 const Space = preload("res://jobs/space.gd")
 ## The host advances gestures and impulses. A packed timer lets the other
 ## player join an action partway through without adding a second motion stream.
-enum Act { NONE, WAVE, BOW, HEART, CHEER, DANCE, POINT, SIT, FLOP, TUMBLE, PUSH, KICK, SQUIRT, HUG, FIVE, PAT, TOGETHER, LINK, BACK, CRADLE, SPIN }
-const LABELS := ["그만","손 흔들기","배꼽 인사","손하트","만세","춤추기","가리키기","앉기","벌러덩","앞구르기","밀치기","발차기","물총","안아주기","하이파이브","쓰담쓰담","커플 댄스","손잡고 걷기","업어주기","공주님 안기","빙그르르"]
-const TIMES := [0.0,2.1,1.82,2.45,1.65,4.86,2.4,8.0,3.0,0.82,0.75,0.923,1.54,3.25,1.61,2.67,5.32,8.0,8.0,8.0,1.28]
-const PAIR := [Act.HUG,Act.FIVE,Act.PAT,Act.TOGETHER,Act.LINK,Act.BACK,Act.CRADLE]
+enum Act { NONE, WAVE, BOW, HEART, CHEER, DANCE, POINT, SIT, FLOP, TUMBLE, PUSH, KICK, SQUIRT, HUG, FIVE, PAT, TOGETHER, LINK, BACK, CRADLE, SPIN, LAP, SHOULDERS, FEED, SNOW, PRESENT, STYLE, SECRET, SWAY, BLANKET, TOAST }
+const LABELS := ["그만","손 흔들기","배꼽 인사","손하트","만세","춤추기","가리키기","앉기","벌러덩","앞구르기","밀치기","발차기","물총","안아주기","하이파이브","쓰담쓰담","커플 댄스","손잡고 걷기","업어주기","공주님 안기","빙그르르",
+	"무릎 베개","어깨동무","한 입 줄게","눈싸움","선물 건네기","옷매무새","깜짝 꽃다발","왈츠","같이 담요 덮기","건배"]
+const TIMES := [0.0,2.1,1.82,2.45,1.65,4.86,2.4,8.0,3.0,0.82,0.75,0.923,1.54,3.25,1.61,2.67,5.32,8.0,8.0,8.0,1.28,8.,8.,3.8,1.37,3.31,3.19,4.1,7.41,8.,3.04]
+const PAIR := [Act.HUG,Act.FIVE,Act.PAT,Act.TOGETHER,Act.LINK,Act.BACK,Act.CRADLE,
+	Act.LAP,Act.SHOULDERS,Act.FEED,Act.PRESENT,Act.STYLE,Act.SECRET,Act.SWAY,Act.BLANKET,Act.TOAST]
 const HELD := [Act.BACK,Act.CRADLE]
-const LOOP := [Act.BACK,Act.CRADLE,Act.LINK,Act.SIT]
-const ROUGH := [Act.PUSH,Act.KICK,Act.SQUIRT]
+const LOOP := [Act.BACK,Act.CRADLE,Act.LINK,Act.SIT,Act.LAP,Act.SHOULDERS,Act.BLANKET]
+const ROUGH := [Act.PUSH,Act.KICK,Act.SQUIRT,Act.SNOW]
 var kind := [0,0]
 var time := [0.0,0.0]
 var first := [false,false]
@@ -38,9 +40,15 @@ func unpack(p: int,value: int):
 	gentle[p] = bool(value&(1<<17))
 
 func seated(g,p: int) -> bool:
+	if on_date(g,p): return (g.hub.life if g.hub else g.life).outings.seated(p)
 	return (g.job==g.Job.HOME and g.home.seated[p]>=0) or (g.street() and g.street().seated[p]>=0)
 
+func on_date(g,p: int) -> bool:
+	if g.get("life")==null: return false
+	return (g.hub.life if g.hub else g.life).outings.active(p)
+
 func free_hands(g,p: int) -> bool:
+	if on_date(g,p): return false
 	if g.get("roster")!=null and not g.roster.controls(g,p):
 		return false
 	if g.hit[p]>0.16 or g.seat[p] or g.carried[p] or g.pulling.has(true) or g.held[p]>=0 or g.acting[p] or seated(g,p):
@@ -126,6 +134,10 @@ func do_action(g,p: int,n: int) -> bool:
 			b.collision_layer = 0
 			b.velocity = Vector3.ZERO
 			g.impulses[j] = Vector3.ZERO
+		elif n in [Act.SHOULDERS,Act.BLANKET]:
+			var toward := delta.rotated(Vector3.UP,PI*.5)
+			a.rotation.y = atan2(toward.x,toward.z)
+			b.rotation.y = a.rotation.y
 		elif n!=Act.LINK:
 			a.rotation.y = atan2(delta.x,delta.z)
 			b.rotation.y = a.rotation.y+PI
@@ -175,7 +187,7 @@ func before(g,dt: float):
 		var a: CharacterBody3D = g.players[p]
 		var b: CharacterBody3D = g.players[j]
 		time[p] += dt
-		if g.hit[p]>0.135 or g.seat[p] or (n in [Act.SIT,Act.FLOP] and g.motion[p].length()>0.32):
+		if g.hit[p]>0.135 or g.seat[p] or (n in [Act.SIT,Act.FLOP,Act.LAP,Act.BLANKET] and g.motion[p].length()>0.32):
 			finish(g,p)
 			continue
 		if time[p]>=TIMES[n]:
@@ -191,7 +203,7 @@ func before(g,dt: float):
 			continue
 		if n in ROUGH and time[p]>0.248 and not authored[p]:
 			authored[p] = true
-			var reach := 5.7 if n==Act.SQUIRT else 2.19
+			var reach := 6.15 if n==Act.SNOW else 5.7 if n==Act.SQUIRT else 2.19
 			if protects(j) or not free_hands(g,j) or d.length()>reach or not g.in_reach(a.position,b.position) or a.basis.z.dot(d.normalized())<0.29:
 				continue
 			finish(g,j)
@@ -211,9 +223,18 @@ func steer(g,p: int,velocity: Vector3) -> Vector3:
 		var gap: Vector3 = g.players[1-p].position-g.players[p].position
 		gap.y = 0
 		var distance := gap.length()
+		if n==Act.SHOULDERS:
+			var guide: CharacterBody3D = g.players[p if first[p] else 1-p]
+			var want := guide.basis.x*(-1.031 if first[p] else 1.031)
+			var input: Vector2 = (g.motion[0]+g.motion[1]).limit_length()
+			return Vector3(input.x,0.,input.y)*2.85+(gap-want).limit_length(1.14)*3.18
+		if n==Act.BLANKET:
+			return gap.normalized()*clampf((distance-1.066)*3.1,-.94,2.18)
+		if n==Act.SWAY:
+			return gap.normalized()*clampf((distance-1.24)*3.2,-1.13,2.36)+gap.normalized().rotated(Vector3.UP,PI*.5)*.774
 		if n==Act.LINK:
 			return velocity*0.839+gap.normalized()*clampf((distance-1.134)*5.18,-0.44,4.35)
-		var reach := 0.958 if n==Act.HUG else 1.254 if n==Act.PAT else 1.54
+		var reach := 0.958 if n==Act.HUG else 1.254 if n in [Act.PAT,Act.FEED,Act.STYLE,Act.TOAST] else 1.792 if n==Act.LAP else 1.54
 		return gap.normalized()*clampf((distance-reach)*2.91,-1.77,2.177)
 	return velocity
 
@@ -234,6 +255,12 @@ func after(g):
 			a.position = goal
 			a.rotation.y = b.rotation.y+(0.0 if n==Act.BACK else PI*0.5)
 			a.velocity = Vector3.ZERO
+		elif n in [Act.SHOULDERS,Act.BLANKET]:
+			if not first[p]:
+				a.rotation.y = b.rotation.y
+			elif n==Act.SHOULDERS and (g.motion[0]+g.motion[1]).length_squared()>.05:
+				var forward: Vector2 = g.motion[0]+g.motion[1]
+				a.rotation.y = lerp_angle(a.rotation.y,atan2(forward.x,forward.y),.13)
 		elif n not in HELD and n!=Act.LINK:
 			var d := b.position-a.position
 			a.rotation.y = atan2(d.x,d.z)

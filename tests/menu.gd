@@ -29,7 +29,7 @@ func start():
 	g.toggle_map()
 	g.players[0].position = g.site.residents[0].position+Vector3.BACK*2
 	check(g.talk_here() and g.dialogue.job==3,"moving resident")
-	for id in [10,11,0,3,10]:
+	for id in [10,11,0,51,3,10]:
 		g.dialogue.cycle()
 		check(g.dialogue.job==id,"alternate story")
 	g.dialogue.accept()

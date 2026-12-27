@@ -60,6 +60,22 @@ def exercise(server, stage):
         assert g["count"] == k+1 and g["rows"][0][1:4] == [k%2, "이웃 돕기 · "+names[k], 90+10*k]
         submit(g, ev, fail="inventory")
     assert g["cash"] == 1350
+    assert g["edition"] >= 15
+    floors = [[-1, 4, 6, 7, 1, 6], [0, 1, 3, 7, 0, 2], [1, 3, 2, 0, 1, 1]]
+    world = dict(s["life"], rev=15, fish=65, dishes=4, datebook=8256,
+                 camp=[[], [-447, 1960]], house={"v": 1, "r": floors})
+    s.update(life=world)
+    submit(g, {}, duplicate=True)
+    for wrong in ({"fish": 1}, {"dishes": -1}, {"dishes": 64}, {"datebook": 1.19},
+                  {"camp": [[], [2988, -43]]}, {"camp": [None, [1, 2]]},
+                  {"house": {}}, {"house": {"v": 1, "r": []}},
+                  {"house": {"v": 2, "r": floors+[floors[0]]}},
+                  {"house": {"v": 2, "r": [[1, 1, 3, 7, 0, 1]]}},
+                  {"house": {"v": 2, "r": [[0, 2, 1, 3, 2, 0], [0, 2, 2, 4, 0, 3]]}}):
+        submit(g, {}, state=dict(s, life=dict(world, **wrong)), fail="inventory")
+    world.update(rev=16, house={"v": 2, "r": floors+[[0, 6, 3, 8, 0, 2]]})
+    submit(g, {})
+    print("PASS fish, recipes, camps, connected levels and conflicting wall keys", flush=True)
     submit(g, {}, close=True)
     back = api["connect"](b, a)
     assert back["state"] == s and back["cash"] == g["cash"] and back["count"] == g["count"]

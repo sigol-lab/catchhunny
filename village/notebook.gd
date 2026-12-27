@@ -74,8 +74,9 @@ func setup(g):
 	art.draw.connect(draw_town.bind(art))
 	add_child(art)
 	note(self,"마을 수첩",143,182,182,26,BLUE)
+	var step_y := mini(45,414/maxi(1,game.life.modules.size()))
 	for j in game.life.modules.size():
-		var b := button(game.life.modules[j].title,137,232+j*45,202,39,select.bind(j))
+		var b := button(game.life.modules[j].title,137,232+j*step_y,202,step_y-5,select.bind(j),16 if step_y>32 else 14)
 		tabs.append(b)
 	heading = note(self,"",396,80,554,29,INK)
 	blurb = note(self,"",396,128,709,16,"70645a")

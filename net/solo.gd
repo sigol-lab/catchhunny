@@ -128,7 +128,7 @@ func update(g,leader: int):
 		detour.clear()
 		trail.clear()
 		coupled = false
-	if chooser.visible or g.wardrobe.visible() or g.current(p)!=u or u.seat[p] or u.hit[p]>0 or u.pulling.has(true) or u.with_pet(p) or u.playtime.passenger(p) or u.playtime.seated(u,p):
+	if g.life.outings.active(p) or g.life.outings.active(leader) or chooser.visible or g.wardrobe.visible() or g.current(p)!=u or u.seat[p] or u.hit[p]>0 or u.pulling.has(true) or u.with_pet(p) or u.playtime.passenger(p) or u.playtime.seated(u,p):
 		trail.clear()
 		detour.clear()
 		return

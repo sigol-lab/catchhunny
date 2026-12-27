@@ -197,7 +197,7 @@ func reseat():
 				game.driver = pn
 				game.speed = r.speed
 		else:
-			actor(pn).collision_layer = 0 if game.playtime.passenger(pn) or game.playtime.seated(game,pn) else 8
+			actor(pn).collision_layer = 0 if game.playtime.on_date(game,pn) or game.playtime.passenger(pn) or game.playtime.seated(game,pn) else 8
 
 func feedback(pn: int,r: Rig,reason: int) -> bool:
 	var now := Time.get_ticks_msec()
