@@ -4,6 +4,16 @@ extends "res://tests/live_village.gd"
 const D = preload("res://tests/drive_steps.gd")
 var bumped := false
 var observed := false
+var retries := 0
+
+# Retry only on an actual message on the guest HUD. A lost input without
+# a response must still fail the original ten-second deadline.
+func pet_reply(note: String,ok: bool):
+	if ok or phase!=3 or not sent or retries>=2: return
+	if not note.contains("다시"): return
+	retries += 1
+	sent = false
+	print("Pet out of reach, approach again ",retries)
 
 func aim(s,i: int,at: Vector2,speed: float):
 	var sim = s.traffic
@@ -66,6 +76,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				advance(2)
 		2:
 			if actor.x> -60. and body.active and absf(pet.pos.x+58.)<.5:
+				if p: g.village.reply.connect(pet_reply)
 				advance(3)
 		3:
 			if body.lean.length()>.046:
@@ -75,19 +86,20 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				# verge. Follow the actual replicated animal rather than
 				# running straight past the place where it used to be.
 				var way: Vector2 = pet.pos-s.pets.point(s,p)
-				if observed and way.length()<1.16:
+				if observed and way.length()<1.16 and s.pets.nearest(s,p)==0 and g.hit[1]<=.1:
 					send.call("liftpet")
 					sent = true
 				else:
-					g.motion[1] = way.normalized()
+					g.motion[1] = way.normalized()*clampf(way.length()*.75,.50,1.)
 			if observed and s.pets.carried[1]==0 and not body.active:
-				print("pet contact and lift on ",p)
+				print("pet contact and lift on ",p," retries ",retries)
 				advance(4)
 		4:
 			if p and age>.55 and not sent:
 				send.call("liftpet")
 				sent = true
 			if s.pets.carried[1]<0 and body.active:
+				print("pet released on ",p)
 				advance(5)
 		5:
 			if not p and age>.57:
@@ -101,7 +113,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				sim.elapsed = 0.
 				sim.phase[0] = sim.paths[0].closest(s.flat(car.position))
 				sim.locate(0)
-				sim.pace[0] = 6.4
+				sim.pace[0] = minf(6.4,sim.Routes.cruise[0])
 				set_player(g,car.position+Vector3.RIGHT*2.22)
 				advance(7)
 			elif p and g.hit[1]>.01:

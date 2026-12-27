@@ -23,6 +23,9 @@ var art: Models
 var elapsed := 0.
 var serial := 0
 var received := false
+# Only the car that braked gets a barrier. Do not throw away movement
+# for the rest of the village if a lane report crosses the contact.
+var brake_stamp := {}
 var blockers := PackedVector3Array()
 var shoo := PackedVector2Array()
 var vehicles := PackedVector2Array()
@@ -353,6 +356,17 @@ func packet() -> PackedByteArray:
 		data[8+5*i] = roundi(pace[i]*20.)
 	return data
 
+# Contact packets arrive independently of the five-Hz traffic reports.
+# The same lane serial may still describe the instant before the impact.
+func emergency(n: int,i: int,mm: int):
+	if received and ((n-serial)&0xffffffff)>=0x80000000: return
+	if brake_stamp.has(i) and ((n-int(brake_stamp[i]))&0xffffffff)>=0x80000000: return
+	brake_stamp[i] = n
+	phase[i] = float(mm)*.001
+	pace[i] = 0.
+	if not received: shown[i] = phase[i]
+	locate(i)
+
 func receive(data: PackedByteArray) -> bool:
 	if data.size()!=BYTES or paths.size()!=N:
 		return false
@@ -364,7 +378,12 @@ func receive(data: PackedByteArray) -> bool:
 	for i in N:
 		if data.decode_u32(4+5*i)>=paths[i].length*1000. or data[8+5*i]>roundi(Routes.cruise[i]*20.):
 			return false
+	var held := not brake_stamp.is_empty()
 	for i in N:
+		if held and brake_stamp.has(i):
+			var after := (n-int(brake_stamp[i]))&0xffffffff
+			if after==0 or after>=0x80000000: continue
+			brake_stamp.erase(i)
 		phase[i] = data.decode_u32(4+5*i)*.001
 		pace[i] = data[8+5*i]*.05
 		if not received:

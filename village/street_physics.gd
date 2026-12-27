@@ -200,6 +200,7 @@ var expiry := 0.
 
 func packet(s) -> PackedByteArray:
 	var rows := []
+	var stops := []
 	for i in users.size():
 		var b := users[i]
 		if not b.active: continue
@@ -207,11 +208,33 @@ func packet(s) -> PackedByteArray:
 		if d.length_squared()<.0001 and b.lean.length_squared()<.0009:
 			continue
 		rows.append([i,roundi(d.x*100),roundi(d.y*100),roundi(b.lean.x*100),roundi(b.lean.y*100)])
+		if i<CARS and b.brake>0. and s.traffic.pace[i]==0.:
+			if stops.is_empty(): stops.append(s.traffic.serial)
+			stops.append(i)
+			stops.append(floori(s.traffic.phase[i]*1000.))
 	if rows.is_empty() and not sending:
 		return PackedByteArray()
 	sending = not rows.is_empty()
 	serial += 1
-	return JSON.stringify({"type":"contacts","round":s.game.round_id,"seq":serial,"rows":rows}).to_utf8_buffer()
+	var event := {"type":"contacts","round":s.game.round_id,"seq":serial,"rows":rows}
+	if not stops.is_empty(): event.stops = stops
+	return JSON.stringify(event).to_utf8_buffer()
+
+# Optional [lane serial, car id, lane millimetres, ...]. An invalid final
+# stop must not commit earlier positions, lean or either channel's serial.
+func valid_stops(s,rows: Array,stops: Array) -> bool:
+	if s.traffic.paths.size()!=N or stops.size()<3 or stops.size()>1+2*CARS or stops.size()%2==0: return false
+	for value in stops:
+		if not value is float or value<0. or value>4294967295. or value!=floorf(value): return false
+	var prev := -1
+	var k := 0
+	for j in range(1,stops.size(),2):
+		var i := int(stops[j])
+		if i<=prev or i>=CARS or stops[j+1]>=s.traffic.paths[i].length*1000.: return false
+		while k<rows.size() and rows[k][0]<i: k += 1
+		if k==rows.size() or rows[k][0]!=i: return false
+		prev = i
+	return true
 
 func receive(s,d: Dictionary) -> bool:
 	if s.game.my!=1 or d.get("round")!=s.game.round_id or not d.get("seq") is float:
@@ -226,6 +249,10 @@ func receive(s,d: Dictionary) -> bool:
 		if row[0]<=prev or row[0]>=users.size() or absf(row[3])>100 or absf(row[4])>100:
 			return false
 		prev = int(row[0])
+	if d.has("stops"):
+		if not d.stops is Array or not valid_stops(s,d.rows,d.stops): return false
+		for j in range(1,d.stops.size(),2):
+			s.traffic.emergency(int(d.stops[0]),int(d.stops[j]),int(d.stops[j+1]))
 	serial = int(d.seq)
 	expiry = .5
 	for b in users:

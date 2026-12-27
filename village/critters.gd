@@ -23,8 +23,15 @@ static func species(i: int) -> int:
 func point(s,p: int) -> Vector2:
 	return s.flat(s.game.current(p).players[p].global_position-s.scenery.global_position)
 
+const REACH := 1.68
+
+func visible_from(s,p: int,dest: Vector2) -> bool:
+	var actor: Vector3 = s.game.to_local(s.game.current(p).players[p].global_position)
+	var where: Vector3 = Vector3(dest.x,B.elevation(dest),dest.y)-s.datum
+	return absf(actor.y-where.y)<0.65 and s.game.in_reach(actor,where)
+
 func nearest(s,p: int) -> int:
-	var best := 1.68
+	var best := REACH
 	var found := -1
 	var origin := point(s,p)
 	for i in animals.size():
@@ -33,10 +40,7 @@ func nearest(s,p: int) -> int:
 		var gap := origin.distance_to(animals[i].pos)
 		if gap>=best:
 			continue
-		var dest: Vector2 = animals[i].pos
-		var actor: Vector3 = s.game.to_local(s.game.current(p).players[p].global_position)
-		var where: Vector3 = Vector3(dest.x,B.elevation(dest),dest.y)-s.datum
-		if absf(actor.y-where.y)<0.65 and s.game.in_reach(actor,where):
+		if visible_from(s,p,animals[i].pos):
 			best = gap
 			found = i
 	return found
@@ -81,23 +85,57 @@ func release_pet(s,p: int,forced:=false):
 	if forced:
 		carried[p] = -1
 
-func interact(s,p: int,key: String):
+# A delayed second press must never put down a pet just lifted or target
+# a different animal that crossed the guest's hand on the way to the host.
+func gesture(s,key: String,i: int) -> String:
+	var unit = s.game.current(1)
+	return "paw/%s/%d/%d/%d/%d/%d"%[key,unit.job,unit.round_id,int(unit.on_road(1)),carried[1],i]
+
+func intent(s,key: String) -> String:
+	if s.game.current(1).seat[1]: return "paw/none"
+	var i: int = carried[1] if carried[1]>=0 else stroking[1]
+	if i<0: i = nearest(s,1)
+	return gesture(s,key,i)
+
+# Return false only while a specific moving animal can still enter reach.
+# Re-check the original radius, height, wall and both hands on every attempt.
+func resolve(s,tag: String,wait: bool) -> bool:
+	if tag.length()>70: return true
+	var parts := tag.split("/")
+	if parts.size()!=7 or parts[1] not in ["pet","liftpet"] or not parts[6].is_valid_int(): return true
+	var i := int(parts[6])
+	if i<0 or i>=animals.size() or tag!=gesture(s,parts[1],i): return true
+	return interact(s,1,parts[1],i,wait)
+
+func interact(s,p: int,key: String,selected: int=-1,wait:=false) -> bool:
 	var unit = s.game.current(p)
 	if unit.seat[p] or unit.hit[p]>0.1 or unit.playtime.kind[p]:
-		return
+		return true
 	if carried[p]>=0:
-		if key=="liftpet":
+		if key=="liftpet" and selected in [-1,carried[p]]:
 			release_pet(s,p)
-		return
+		return true
 	if unit.holding_work(p) or not unit.playtime.free_hands(unit,p):
-		return
-	var i: int = stroking[p] if stroking[p]>=0 else nearest(s,p)
-	if i<0:
-		return
+		return true
+	var i := selected
+	if selected<0:
+		i = stroking[p] if stroking[p]>=0 else nearest(s,p)
+		if i<0: return true
+	else:
+		if i>=animals.size() or i in carried or stroking[1-p]==i or (stroking[p]>=0 and stroking[p]!=i): return true
+		var dest: Vector2 = animals[i].pos
+		var gap := point(s,p).distance_to(dest)
+		if gap>2.6 or not visible_from(s,p,dest):
+			s.game.village.offer(p,"가까이 다가가 다시 손을 내밀어 주세요")
+			return true
+		if gap>=REACH:
+			if wait: return false
+			s.game.village.offer(p,"조금 멀어졌어요. 가까이서 다시 시도해 보세요")
+			return true
 	var a: Dictionary = animals[i]
 	var delta: Vector2 = a.pos-point(s,p)
 	if delta.length()>1.7:
-		return
+		return true
 	unit.players[p].rotation.y = atan2(delta.x,delta.y)
 	a.yaw = unit.players[p].rotation.y+PI
 	a.pace = 0.0
@@ -111,6 +149,7 @@ func interact(s,p: int,key: String):
 	else:
 		stroking[p] = i
 		affection[p] = 1.32
+	return true
 
 func cuddle(s):
 	for p in 2:

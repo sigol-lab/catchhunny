@@ -147,6 +147,7 @@ func tick(dt: float) -> void:
 		town.dealer.live(town.town_time(),dt)
 		town.contacts.step(town,dt)
 	if not braking_exit.is_empty(): finish_stop(dt)
+	if not pending_pet.is_empty(): finish_pet(dt)
 
 var strain := [0.0,0.0]
 
@@ -318,6 +319,7 @@ func open_room(is_host: bool, text: String) -> void:
 
 func leave_room(reason := "") -> void:
 	life.end()
+	pending_pet.clear()
 	braking_exit.clear()
 	if not cloud or (cloud.town and book.writable):
 		shifts.save_current(self)
@@ -351,6 +353,7 @@ func _exit_tree() -> void:
 	link.close()
 
 func start_play():
+	pending_pet.clear()
 	braking_exit.clear()
 	home.begin_session()
 	tool_transition.clear()
@@ -421,6 +424,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			elif cloud:
 				cloud.receive(body)
 		"-":
+			pending_pet.clear()
 			braking_exit.clear()
 			if my==0: life.disconnect_peer()
 			if cloud:
@@ -467,6 +471,8 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 		"A":
 			if my == 0 and online:
 				var action := body.get_string_from_ascii()
+				# Network animal actions must identify the pet and observed hand.
+				if action in ["pet","liftpet"]: return
 				if home.control(action): return
 				var now := Time.get_ticks_msec()
 				allowance = minf(8,allowance+(now-last_action)*0.018)
@@ -675,6 +681,8 @@ func request(key: String) -> void:
 # Bind toggles to what the guest actually saw. Retried pickup and boarding
 # requests must never release cargo or eject an already seated player.
 func intent(key: String) -> String:
+	if key in ["pet","liftpet"]:
+		return street().pets.intent(street(),key) if not hub and street() else "paw/none"
 	# Reliable jump commands and motion reports use different channels.
 	# Include the takeoff direction so a scramble is evaluated against the
 	# same edge even if the first movement report is late or missing.
@@ -884,7 +892,27 @@ func guest_jump(key: String):
 	else:
 		last_move = Time.get_ticks_msec()
 
+# The contact can cross the input packet by a few physics ticks. Retain
+# only the same guest gesture for at most half a second, never across rooms.
+var pending_pet := {}
+
+func finish_pet(dt: float):
+	var town = street()
+	if not town or not online or my!=0 or hub or solo or life.outings.active(1) or town.get_instance_id()!=pending_pet.town:
+		pending_pet.clear()
+		return
+	pending_pet.left -= dt
+	if pending_pet.left<-.00001:
+		pending_pet.clear()
+		village.offer(1,"조금 멀어졌어요. 가까이서 다시 시도해 보세요")
+		return
+	if town.pets.resolve(town,pending_pet.key,pending_pet.left>.00001):
+		pending_pet.clear()
+
 func decide(i: int,key: String) -> void:
+	if i==1 and not pending_pet.is_empty():
+		if pending_pet.key==key: return
+		pending_pet.clear()
 	if key.begins_with("life/"):
 		life.command(i,key)
 		return
@@ -894,6 +922,11 @@ func decide(i: int,key: String) -> void:
 	if i==1 and not braking_exit.is_empty():
 		if key==braking_exit.tag: return
 		braking_exit.clear()
+	if key.begins_with("paw/"):
+		if i==1 and not hub and street():
+			pending_pet = {"town":street().get_instance_id(),"key":key,"left":clampf(input_delay*.75,.08,.50)}
+			finish_pet(0.)
+		return
 	if i==1 and key.begins_with("hop/"):
 		guest_jump(key)
 		return

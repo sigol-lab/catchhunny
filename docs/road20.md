@@ -87,6 +87,10 @@
 
 **손님이 보는 동료와 짐**　위치 정보가 몰려오더라도 길을 걷는 방장의 이동을 여러 화면에 나눠 보여 준다. 한 짐의 두 손잡이를 같이 들었을 때는 두 사람과 짐이 같은 속도로 따라잡는다. 긴 통신 끊김으로 짐이 한 번에 이동하면 사람도 그 위치를 따라간다. 한 사람이라도 놓으면 공동 운반 보정은 해제된다.
 
+**달아나는 동물과 2P의 손**　쓰다듬기와 안아 들기는 손님이 실제로 본 동물을 기억한다. 통신이 늦어 동물이 한 발짝 앞서면 입력을 최대 0.5초 동안 보관한다. 같은 동물이 원래의 1.68m 범위 안으로 들어왔을 때만 잡힌다. 연타해도 다시 내려놓지 않는다. 다른 행동을 하거나 동료가 먼저 안아 들면 기다리기를 멈춘다.
+
+**통행 차량이 급정거할 때**　주행 정보가 몇 번 빠져도 2P에게 충돌과 정지 위치가 함께 전달된다. 사고 직전의 주행 정보가 뒤늦게 도착해도 해당 차만 계속 정지해 있다. 다른 차량은 계속 움직이고, 멈췄던 차량도 더 최근의 정보를 받으면 다시 출발한다.
+
 **빠르게 집에 들어갔다 나올 때**　정차한 차와 짐은 마을에 보관하면서 가게와 길가 이벤트를 그리는 작업만 중단한다. 관람차에 탔거나 길에서 통나무를 끌던 사람도 실내에서 바로 움직일 수 있다. 집에서 받은 위치 표시는 유효 시간 안에 돌아오면 다시 보인다.
 
 ## 재현하기
@@ -100,6 +104,8 @@ python -B -X utf8 tools/walk_shifts.py $g --workers 2 --pickup
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --reload
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --in-transit
 python -B -X utf8 tools/verify.py $g cliff_stride bridge_stride pair_stride --inspect-art
+python -B -X utf8 tools/verify.py $g paw_order street_contacts adoption lead_walk --inspect-art
+python -B -X utf8 tools/verify.py $g brake_echo footpath side_contacts traffic --inspect-art
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --mirror
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --one-stick
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --follower

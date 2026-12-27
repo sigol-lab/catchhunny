@@ -102,6 +102,8 @@ SUITE = {
     "jet_order": (),
     "traffic": (),
     "street_contacts": (),
+    "paw_order": (),
+    "brake_echo": (),
     "street_junction": (),
     "footpath": (),
     "turn_pickup": (),
