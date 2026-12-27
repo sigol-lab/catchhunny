@@ -12,6 +12,8 @@ var history := []
 var pending_walk := Vector2.ZERO
 var offset := Vector3.ZERO
 var walk_base := Vector3.INF
+var preview_tip := Vector3.INF
+var preview_heading := Vector2.ZERO
 var wheel_pose := Transform3D.IDENTITY
 var driving := false
 var cargo := {}
@@ -24,6 +26,7 @@ func new_session() -> void:
 
 func restart(continued:=false) -> void:
 	walk_base = Vector3.INF
+	preview_tip = Vector3.INF
 	road.reset()
 	for track in tracks:
 		track.clear()
@@ -49,6 +52,7 @@ func longer_approach(g) -> bool:
 
 func reset() -> void:
 	walk_base = Vector3.INF
+	preview_tip = Vector3.INF
 	history.clear()
 	pending_walk = Vector2.ZERO
 	offset = Vector3.ZERO
@@ -101,8 +105,34 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 		wheel_pose = preview_drive(g)
 		return packet
 	var delta := Vector3(pending_walk.x,0,pending_walk.y)
+	var steady: bool = (stick.length_squared()>.98 and long_walk and g.field_job()
+		and not g.acting[1] and g.hit[1]<=0. and not g.carried[1] and g.held[1]<0
+		and not g.carrying_heavy(1) and not g.footing[1].display_tag)
+	if steady:
+		var direction := stick.normalized()
+		delta = pace_walk(g.target[1].origin,delta,direction,stride*dt)
+		preview_heading = direction
 	offset = preview_walk(g,delta.limit_length(MAX_LEAD if long_walk else 1.05))
+	preview_tip = g.target[1].origin+offset if steady else Vector3.INF
 	return packet
+
+func pace_walk(base: Vector3,delta: Vector3,direction: Vector2,step: float) -> Vector3:
+	# A burst can delay input acknowledgements even as the host keeps
+	# walking. Replaying every unconfirmed step again makes the preview
+	# run ahead, then retreat when a single ACK removes several steps.
+	# Only pace a straight, uninterrupted walk. Recheck the entire sweep
+	# against current geometry and apply the same lead bound afterwards.
+	if not preview_tip.is_finite() or not walk_base.is_finite(): return delta
+	if direction.dot(preview_heading)<.999 or direction.dot(pending_walk.normalized())<.999: return delta
+	var axis := Vector3(direction.x,0.,direction.y)
+	var progress := base-walk_base
+	if progress.length_squared()>4. or progress.dot(axis)<-.001: return delta
+	var lead := (preview_tip-base).dot(axis)
+	if lead<=0. or lead>MAX_LEAD+.02: return delta
+	var planned := delta.dot(axis)
+	# Allow a little catch-up, without projecting past the existing
+	# preview when an ACK reduces the remaining distance.
+	return delta+axis*(clampf(planned,lead,lead+step*1.12)-planned)
 
 func preview_walk(g, delta: Vector3) -> Vector3:
 	if delta.is_zero_approx():

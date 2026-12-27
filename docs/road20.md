@@ -83,6 +83,8 @@
 
 **고갯길을 걷는 2P**　오르막과 평지, 출렁다리의 경계에서는 각 구간의 경사를 따라 이동할 자리를 예측한다. 화면에 보이는 위치가 크게 달라질 때는 방장이 보낸 실제 이동량도 함께 본다. 경사로에서 멈췄다가 한 프레임에 4m 넘게 건너뛰는 현상을 수정했다. 같은 길을 계속 걷는 중에는 보정을 나눠 적용하고 재접속이나 실제 위치 전환은 즉시 반영한다.
 
+**출렁다리와 현장의 직진 보행**에서 2P가 계속 같은 방향으로 걷는데도 위치 보고 몇 개가 사라지면 앞섰다가 뒤로 밀리던 점을 고쳤다. 이미 걸은 구간을 화면에서 두 번 더하지 않게 했다. 걷던 자리에 새 장애물이 생기면 매번 충돌을 다시 검사한다. 멈춤, 방향 전환, 피격이나 실제 밀림에는 직진 보정을 적용하지 않는다.
+
 ## 재현하기
 
 Windows 프로젝트 루트에서 Godot 4.5.1 콘솔 실행 파일의 전체 경로를 `$g`로 지정한다. 데이터베이스 검사는 로컬 Docker의 PostgreSQL 17 임시 인스턴스를 사용한다. 로컬 초대 방을 쓰는 검사는 한 번에 하나씩 실행한다.
@@ -93,7 +95,7 @@ python -B -X utf8 tools/walk_shifts.py $g --workers 2 --from-square
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --pickup
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --reload
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --in-transit
-python -B -X utf8 tools/verify.py $g cliff_stride --inspect-art
+python -B -X utf8 tools/verify.py $g cliff_stride bridge_stride --inspect-art
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --mirror
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --one-stick
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --follower
