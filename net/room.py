@@ -18,7 +18,7 @@ from dataclasses import dataclass
 import iroh
 
 # Both peers need town snapshots, stable contract IDs and the new interactions.
-ALPN = b"sigol-lab/catch-hunny/34"
+ALPN = b"sigol-lab/catch-hunny/35"
 DIRECT_PORT = 27561
 MAX_FRAME = 262144
 MAX_GAME = 1080
@@ -26,8 +26,9 @@ MAX_GAME = 1080
 REGIONS = ("aps1-1", "euc1-1", "use1-1", "usw1-1")
 RELAYS = tuple("https://" + region + ".relay.n0.iroh.link./" for region in REGIONS)
 U32 = struct.Struct("!I")
-HOST = 0xA0
-DIRECT = 0xAF
+HOST = 0xB0
+DIRECT = 0xBF
+PRACTICE = False
 
 
 class RoomError(Exception):
@@ -59,11 +60,17 @@ class Invite:
             raw = bytes([HOST + RELAYS.index(self.relay)]) + self.secret
         raw += binascii.crc_hqx(raw, 0xFFFF).to_bytes(2, "big")
         chars = base64.b32encode(raw).decode("ascii")
-        return "-".join(chars[i:i+4] for i in range(0, len(chars), 4))
+        code = "-".join(chars[i:i+4] for i in range(0, len(chars), 4))
+        return "DUO-" + code if PRACTICE else code
 
     @classmethod
     def parse(cls, text):
         compact = "".join(text.upper().split()).replace("-", "")
+        duo = len(compact) in (27, 35) and compact.startswith("DUO")
+        if duo != PRACTICE:
+            raise RoomError("mode")
+        if duo:
+            compact = compact[3:]
         if len(compact) not in (24, 32):
             raise RoomError("code")
         try:
@@ -362,5 +369,10 @@ async def main(port, token):
 
 
 if __name__ == "__main__":
+    # Practice is a separate, explicitly selected room type. A copied code
+    # must never connect a temporary host to a real account or vice versa.
+    if sys.argv[3:] == ["--duo-practice"]:
+        PRACTICE = True
+        ALPN += b"/duo-practice"
     with contextlib.suppress(ConnectionError):
         asyncio.run(main(int(sys.argv[1]), sys.argv[2]))

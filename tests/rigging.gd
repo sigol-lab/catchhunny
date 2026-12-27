@@ -9,7 +9,7 @@ func start():
 	kit = g.life.rigging
 	if parts:
 		await unpack()
-		return end("two-person furniture packing, window and door removal, physical clearance, saved shape and legacy client")
+		return await end("two-person furniture packing, window and door removal, physical clearance, saved shape and legacy client")
 	s = g.site
 	var initial: int = g.life.packed_at
 	var start_ship := Vector3(-3.4,0,-12.)
@@ -48,7 +48,7 @@ func start():
 	await convoy()
 	await ride_ramp()
 	check(initial==g.life.packed_at,"solo messages")
-	end("menu + LMB, both incline walks, draft vs iron, balloon, cable lift, tape snap, magnet and convoy")
+	await end("menu + LMB, both incline walks, draft vs iron, balloon, cable lift, tape snap, magnet and convoy")
 
 func material_test():
 	drop_near(3,Vector3(61.,1.2,53.))

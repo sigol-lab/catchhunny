@@ -26,6 +26,13 @@ def exercise(server, stage):
     request, submit = api["request"], api["submit"]
     a, b = [api["session"]("town_" + secrets.token_hex(5), secrets.token_hex(12), True)
             for _ in range(2)]
+    # 1.2 ignores the offer edition. The old pair must not take a lease.
+    challenge = request("offer", token=a)["challenge"]
+    ticket = request("accept", token=b, challenge=challenge)["ticket"]
+    for tag in ("", "19:", "21:"):
+        assert request("open", token=a, challenge=challenge, ticket=tag+ticket,
+                       lease=secrets.token_hex(32), existing="") == {"error":"version"}
+    print("PASS obsolete and unknown clients cannot open a shared save", flush=True)
     g = api["connect"](a, b)
     assert g["edition"] >= 18 and not g["cash"] and "life" not in g["state"]
     s = g["state"]
@@ -150,6 +157,37 @@ def exercise(server, stage):
     world["travel"] = (1 << 21)-1
     submit(g, {})
     print("PASS 21 shared passport stamps, monotonic restoration", flush=True)
+    assert g["edition"]>=20
+    bare = dict(flags=15,v=0,r=[],skin=[2,0,6,4,1])
+    world["isle"] = bare
+    submit(g, {}, duplicate=True)
+    def check_invalid(why="inventory", **bad):
+        submit(g, {}, state=dict(s,life=dict(world,isle=bad)),fail=why)
+    for wrong in ({"flags":31},{"flags":3},{"flags":-1},{"flags":4096},{"flags":4093},{"v":1},
+                  {"r":[[0,1,1,0]]},{"r":None},{"skin":[1]*5},{"flags":"15"},{"q":1}):
+        check_invalid(**dict(bare,**wrong))
+    plan = dict(bare,flags=47,v=1)
+    check_invalid("cottage",**plan)
+    cash = g["cash"]
+    submit(g, dict(kind="begin",id=64))
+    check_invalid("cottage",**plan)
+    submit(g, dict(kind="job",id=64,by=1,seconds=970),duplicate=True)
+    assert g["cash"]==cash+7100 and g["rows"][0][2].startswith("달조개섬 첫 입주")
+    world["isle"]=plan
+    submit(g, {}, duplicate=True)
+    full = [[i,35-i,i%4,i%7] for i in range(36)]
+    for wrong in ({"v":0},{"v":True},{"v":-1},{"v":2,"flags":63},{"flags":15},
+                  {"v":2,"r":[[0,36,0,0]]},{"v":2,"skin":[0,1,2,3,7]},
+                  {"v":2,"skin":[0,1,2,3,"1"]},{"v":2,"skin":None},{"v":2,"r":[[0,1,2,3.1]]},
+                  {"v":2,"r":[full[35],full[35]]},{"v":2,"r":full+[full[0]]},{"r":full},
+                  {"v":2,"r":[[0,0,4,6]]},{"v":2,"r":[[0,1,1,0,1]]},{"v":2,"r":[[0,0,1,None]]}):
+        check_invalid(**dict(plan,**wrong))
+    plan.update(v=2,r=full,flags=4095,skin=[0,2,4,6,1])
+    submit(g, {},duplicate=True)
+    submit(g, dict(kind="job",id=64,by=0,seconds=0),fail="job")
+    submit(g, {},state=dict(s,life={k:v for k,v in world.items() if k!="isle"}),fail="inventory")
+    check_invalid(**dict(plan,flags=2047))
+    print("PASS island salary, locked cottage, 36 distinct cells, stale edit and 12 memory bits",flush=True)
     def album(owner, action, **kw):
         return request("album", token=owner, action=action, **kw)
     c = api["session"]("wall_" + secrets.token_hex(5), secrets.token_hex(12), True)

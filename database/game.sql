@@ -1,4 +1,4 @@
--- Catch hunny 0.20. Apply game.sql, prices.sql, album.sql in one transaction.
+-- Catch hunny 2.0.0, compatible base save format 20. Apply game.sql, prices.sql, album.sql in one transaction.
 -- The public API consists only of the RPCs granted at the end. Keep hunny
 -- outside the Data API's exposed schemas, even when RLS is enabled.
 create schema if not exists hunny;
@@ -204,7 +204,7 @@ begin
   delete from hunny.invites where expires<=now() or presenter=hunny.hash(p_token);
   insert into hunny.invites(challenge,presenter,expires)
     values(hunny.hash(k),hunny.hash(p_token),now()+interval '90 seconds');
-  return jsonb_build_object('challenge',k);
+  return jsonb_build_object('challenge',k,'edition',20);
 end $$;
 
 create or replace function public.ch_accept(p_token text, p_challenge text)
@@ -239,9 +239,13 @@ declare
   lock0 bytea:=hunny.hash(p_lease); start0 jsonb;
 begin
   if a is null then return '{"error":"session"}'; end if;
+  -- This version tag is a compatibility check, never a credential. Older
+  -- pairs ignore the offer's edition. Stop them before taking a lock,
+  -- inserting a blank town, or reusing a lease for an unreadable save.
+  if left(p_ticket,3) is distinct from '20:' then return '{"error":"version"}'; end if;
   if p_lease is null or p_lease!~'^[a-f0-9]{64}$' or p_existing is null then return '{"error":"ticket"}'; end if;
   select * into inv from hunny.invites where challenge=hunny.hash(p_challenge)
-    and ticket=hunny.hash(p_ticket) and presenter=hunny.hash(p_token) and expires>now() for update;
+    and ticket=hunny.hash(substr(p_ticket,4)) and presenter=hunny.hash(p_token) and expires>now() for update;
   if not found or (inv.used_by is not null and inv.used_by<>lock0) then return '{"error":"ticket"}'; end if;
   select player into b from hunny.sessions where proof=inv.participant and expires>now();
   if b is null or b=a then return '{"error":"ticket"}'; end if;
@@ -268,7 +272,7 @@ begin
   insert into hunny.wallets(town) values(t.id) on conflict(town) do nothing;
   select * into w from hunny.wallets where town=t.id;
   if p_existing<>'' then return jsonb_build_object('town',t.id,'resumed',true); end if;
-  return jsonb_build_object('town',t.id,'edition',19,'revision',t.revision,'state',t.state,
+  return jsonb_build_object('town',t.id,'edition',20,'revision',t.revision,'state',t.state,
     'cash',w.coins,'count',w.entries,'rows',hunny.history(t.id,a,w.entries+1));
 end $$;
 
@@ -561,6 +565,49 @@ begin
 exception when data_exception then return false;
 end $$;
 
+-- A home on the island has its own furnishings. Its flags never spend
+-- coins, move possessions between lots or create a second salary.
+create or replace function hunny.island(prev jsonb, doc jsonb)
+returns boolean language plpgsql immutable set search_path='' as $$
+declare marks int; before_marks int; revision int; old_revision int;
+  part jsonb; z jsonb; cells bigint:=0; spot int; one bigint; j int;
+begin
+  if doc is null then return prev is null; end if;
+  if jsonb_typeof(doc)<>'object' or not (doc ?& array['v','flags','skin','r'])
+    or doc-array['v','flags','skin','r']::text[]<>'{}'
+    or (doc->'v')::text !~ '^[0-9]{1,7}$'
+    or (doc->'flags')::text !~ '^[0-9]{1,4}$'
+    or jsonb_typeof(doc->'skin')<>'array' or jsonb_array_length(doc->'skin')<>5
+    or jsonb_typeof(doc->'r')<>'array' or jsonb_array_length(doc->'r')>36
+    then return false; end if;
+  marks:=(doc->'flags')::int;
+  before_marks:=coalesce((prev->'flags')::int,0);
+  revision:=(doc->'v')::int;
+  old_revision:=coalesce((prev->'v')::int,0);
+  if marks>4095 or (marks & before_marks)<>before_marks
+    or ((marks & 16)<>0 and (marks & 4032)<>4032) or revision<old_revision then return false; end if;
+  if (marks & 32)=0 then
+    return revision=0 and doc->'skin'='[2,0,6,4,1]'::jsonb and doc->'r'='[]'::jsonb;
+  end if;
+  if revision=0 or ((doc-array['v','flags']::text[]) is distinct from (prev-array['v','flags']::text[])
+    and revision<=old_revision) then return false; end if;
+  for z in select * from jsonb_array_elements(doc->'skin') loop
+    if z::text !~ '^[0-6]$' then return false; end if;
+  end loop;
+  for part in select * from jsonb_array_elements(doc->'r') loop
+    if jsonb_typeof(part)<>'array' or jsonb_array_length(part)<>4 then return false; end if;
+    for j in 0..3 loop
+      if (part->j)::text !~ '^[0-9]{1,2}$' or (part->j)::int>(array[35,35,3,6])[j+1] then return false; end if;
+    end loop;
+    spot:=(part->0)::int;
+    one:=1::bigint<<spot;
+    if (cells & one)<>0 then return false; end if;
+    cells:=cells|one;
+  end loop;
+  return true;
+exception when data_exception then return false;
+end $$;
+
 create or replace function hunny.town_life(before0 jsonb, after0 jsonb, op text, k int)
 returns boolean language plpgsql set search_path='' as $$
 declare z jsonb:='[0,0,0,0,0,0,0,0,0,0]'; expected jsonb; last0 int;
@@ -572,6 +619,7 @@ begin
     or coalesce(after0->'seen','0')::text !~ '^[0-7]$'
     or coalesce((after0->'seen')::int,0)&coalesce((before0->'seen')::int,0)<>coalesce((before0->'seen')::int,0)
     then return false; end if;
+  if not hunny.island(before0->'isle',after0->'isle') then return false; end if;
   if not hunny.leisure(before0,after0) then return false; end if;
   if not hunny.pet_family(before0->'pets',after0->'pets') then return false; end if;
   expected:=coalesce(before0->'aids',z);
@@ -739,6 +787,12 @@ begin
   elsif (t.state#>'{life,market}') is distinct from (p_state#>'{life,market}') then return '{"error":"market"}';
   end if;
   if not hunny.inventory(t.state,p_state,op,k) then return '{"error":"inventory"}'; end if;
+  -- The first cottage is unlocked by an existing, authoritative salary.
+  -- This is checked once, not on every subsequent save of the same town.
+  if coalesce((t.state#>>'{life,isle,flags}')::int,0)&32=0 and coalesce((p_state#>>'{life,isle,flags}')::int,0)&32<>0
+    and not exists(select 1 from hunny.ledger l join hunny.prices p on p.category='job' and p.code=64
+      where l.town=t.id and l.change>0 and (l.title=p.title or l.title like p.title||' · 빠른 완료 +%'))
+    then return '{"error":"cottage"}'; end if;
   if not hunny.tanks(t.state->'tanks',p_state->'tanks',p_event) then return '{"error":"fuel"}'; end if;
   select * into strict w from hunny.wallets where town=t.id for update;
   r:=t.revision+1; n:=w.entries;

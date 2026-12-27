@@ -4,6 +4,7 @@ const INK := Color("513844")
 const CREAM := Color("fff5da")
 const GREEN := Color("276b63")
 var folder := "user://albums"
+var picture_path := "user://picture.txt"
 var busy := false
 const PHOTO_FILTER := "user://capture_filter.cfg"
 const LOOKOUTS = preload("res://village/coast.gd").STOPS + preload("res://village/backroads.gd").STOPS
@@ -75,8 +76,10 @@ func setup(g) -> void:
 	font = g.font
 	panel_buttons = g.panel(16,657,442,58)
 	panel_buttons.scale = Vector2.ONE*0.84
-	button_capture = g.btn(panel_buttons,"촬영  F12",9,6,128,manual)
-	button_album = g.btn(panel_buttons,"추억 앨범  P",146,6,146,toggle)
+	button_capture = g.btn(panel_buttons,"촬영  F12",9,6,106,manual)
+	button_album = g.btn(panel_buttons,"앨범  P",123,6,98,toggle)
+	button_capture.size.y = 44
+	button_album.size.y = 44
 	notice = g.label_at(g.ui,"",255,618,16,"ffffff")
 	notice.add_theme_color_override("font_outline_color",INK)
 	notice.add_theme_constant_override("outline_size",7)
@@ -143,8 +146,8 @@ func setup(g) -> void:
 		return
 	if not g.test and not "--capture" in g.args:
 		load_preferences()
-	if not g.test and not "--capture" in g.args and FileAccess.file_exists("user://picture.txt"):
-		var chosen := FileAccess.get_file_as_string("user://picture.txt")
+	if not g.test and not "--capture" in g.args and FileAccess.file_exists(picture_path):
+		var chosen := FileAccess.get_file_as_string(picture_path)
 		if chosen.begins_with(folder+"/") and chosen.ends_with("_frame.png") and not chosen.contains(".."):
 			g.home.image_path = chosen
 
@@ -429,7 +432,7 @@ func set_picture() -> void:
 		remote.choose()
 		return
 	var chosen := file_list[moment_index]
-	var file := FileAccess.open("user://picture.txt",FileAccess.WRITE)
+	var file := FileAccess.open(picture_path,FileAccess.WRITE)
 	if not file:
 		caption.text = "설정 저장 실패"
 		return

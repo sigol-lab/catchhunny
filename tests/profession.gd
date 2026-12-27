@@ -24,7 +24,7 @@ func story(first: int,last: int,message: String):
 		if not errors: print("PASS rendered "+message)
 		quit(int(errors>0))
 		return
-	end(message)
+	await end(message)
 
 func contract(_n: int):
 	pass

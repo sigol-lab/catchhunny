@@ -49,7 +49,7 @@ func run():
 		tap(KEY_F5)
 		check(old.solo.chooser.visible,"chooser "+str(k))
 		var options: Array = old.solo.chooser.get_children().filter(func(node): return node is Button)
-		check(options.size()==dest.size()+1,"all practice shortcuts")
+		check(options.size()==dest.size()+2,"all practice shortcuts")
 		if failures: break
 		ids[options[index].text] = true
 		press(options[index])

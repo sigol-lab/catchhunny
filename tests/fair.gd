@@ -77,7 +77,7 @@ func start():
 	var b := g.Wallet.new()
 	b.path = g.book.path
 	b.load_book()
-	check(b.data.cash==initial and b.data.rows==JSON.parse_string(JSON.stringify(g.book.data.rows)),"ledger reload")
+	check(b.data.cash==initial and b.data.rows==g.book.data.rows,"ledger reload")
 	g.elapsed += 4.2
 	g.book.data.cash = 10
 	g.decide(1,"play/0/90/2/100/1")

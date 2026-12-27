@@ -48,6 +48,28 @@ SCENARIOS = {
     "roof": (500, 30, 5),
 }
 REJOIN = {"walk", "split", "parallel", "village", "return", "gate"}
+# Chapter scripts always include a disconnect followed by a new process.
+# They use the delayed protocol even when invoked by name. Keep the normal
+# 30 room set unchanged for compatibility with older build exercises.
+BASE_ROOMS = tuple(SCENARIOS)
+CHAPTERS = {
+    "chapter13": (600, 50, 10),
+    "chapter14": (700, 60, 10),
+    "chapter15": (600, 50, 10),
+    "chapter16": (500, 50, 10),
+    "chapter17": (700, 60, 10),
+    "chapter18": (700, 60, 10),
+    "chapter19": (500, 50, 10),
+    "chapter20": (700, 60, 10),
+    "chapter20boat": (500, 95, 20),
+    "chapter20shift": (700, 60, 10),
+}
+TWO_WORKERS = {f"chapterjob{n}": ((500, 45, 10) if n%2==0 else (700, 60, 10))
+               for n in range(50, 64)}
+STRESS = (1000, 115, 20)
+EXPANSIONS = {**CHAPTERS, **TWO_WORKERS}
+SCENARIOS.update(EXPANSIONS)
+REJOIN.update(EXPANSIONS)
 DELIVER = {"split", "drive"}
 AUTO = {"gate", "sprayer", "platform", "platform_guest", "roof"}
 METRIC = re.compile(r"^Delayed pair role=(\d) target_ms=(\d+) actual_mean_ms=([\d.]+) "
@@ -55,7 +77,7 @@ METRIC = re.compile(r"^Delayed pair role=(\d) target_ms=(\d+) actual_mean_ms=([\
 
 
 def build_command(package, name, delayed, network, inspect_art=False):
-    cmd = [sys.executable, "-X", "utf8", "-B", str(ROOT / "tests/two_pcs.py"),
+    cmd = [sys.executable, "-u", "-X", "utf8", "-B", str(ROOT / "tests/two_pcs.py"),
            str(package / "Godot.exe"), "--project", str(package), "--scenario", name]
     if inspect_art:
         cmd.append("--inspect-art")
@@ -71,15 +93,18 @@ def build_command(package, name, delayed, network, inspect_art=False):
     return cmd
 
 
-def run_pair(folder, package, name, delayed, network, inspect_art=False):
+def run_pair(folder, package, name, delayed, network, inspect_art=False, loopback_port=0):
     cmd = build_command(package, name, delayed, network, inspect_art)
+    if loopback_port:
+        cmd += ["--loopback-port", str(loopback_port)]
     mode = "delayed" if delayed else "standard"
     start = time.monotonic()
-    child = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           encoding="utf8", errors="replace")
-    out = child.stdout
+    # A single complete contract can run for many minutes. Keep its log
+    # visible while both players are working, including timeout diagnostics.
     file = folder / f"{mode}_{name}.log"
-    file.write_text(out, encoding="utf8")
+    with file.open("wb") as stream:
+        child = subprocess.run(cmd, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+    out = file.read_text(encoding="utf8", errors="replace")
     metrics = METRIC.findall(out)
     ok = (child.returncode == 0 and f"PASS 2PC {name} " in out
           and not re.search(r"^(FAIL|SCRIPT ERROR:|ERROR:|WARNING:)", out, re.M))
@@ -89,7 +114,7 @@ def run_pair(folder, package, name, delayed, network, inspect_art=False):
         ok = ok and all(int(row[1]) * 2 == SCENARIOS[name][0] and int(row[5]) > int(row[6]) >= 0
                         and int(row[4]) > 1 for row in metrics)
     elapsed = round(time.monotonic() - start, 2)
-    record = dict(scenario=name, mode=mode, automatic="--internet" in cmd, seconds=elapsed,
+    record = dict(scenario=name, mode=mode, loopback_port=loopback_port, automatic="--internet" in cmd, seconds=elapsed,
                   profile=SCENARIOS[name] if delayed else (0, 0, 0), ok=ok, log=file.name)
     with (folder / "results.jsonl").open("a", encoding="utf8") as stream:
         stream.write(json.dumps(record) + "\n")
@@ -106,10 +131,34 @@ def main():
                      help="mixed runs 5 auto and 25 manual rooms, then every delayed room in auto")
     cli.add_argument("--list", action="store_true", help="Print profiles without starting games")
     cli.add_argument("--inspect-art", action="store_true", help="Load the full village in both headless clients")
-    args = cli.parse_args()
-    names = list(dict.fromkeys(args.names or SCENARIOS))
+    cli.add_argument("--stress", action="store_true",
+                     help="extra delayed run with RTT 1 s, each way +/-115 ms and 20 percent transient loss")
+    cli.add_argument("--contracts", action="store_true",
+                     help="Real two-process shifts from job 50 to 64. Allows several hours.")
+    cli.add_argument("--chapters", action="store_true",
+                     help="Run the 1.3–2.0 tests including the crossing and a complete island shift")
+    cli.add_argument("--loopback-port", type=int, default=0, choices=range(27610, 27640), metavar="PORT",
+                     help="Isolate an additional suite of chapters in a private loopback copy")
+    args = cli.parse_intermixed_args()
+    if args.contracts:
+        if args.names or args.chapters or args.network=="auto":
+            cli.error("--contracts runs the 15 local delayed jobs, without other suites")
+        args.names = [*TWO_WORKERS, "chapter20shift"]
+        args.network = "direct"
+    if args.chapters and args.names:
+        cli.error("Use --chapters for all expansion tests or specify individual names")
+    names = list(dict.fromkeys(args.names or (CHAPTERS if args.chapters else BASE_ROOMS)))
+    if args.loopback_port and (args.network != "direct" or not set(names).issubset(EXPANSIONS)):
+        cli.error("Isolated loopback copies are for direct chapter/contract checks only")
+    if args.mode == "standard" and any(name in EXPANSIONS for name in names):
+        cli.error("Expansion checks require the delayed room protocol")
     if not set(names).issubset(SCENARIOS):
         cli.error("Unknown scenario. Use --list for choices.")
+    if args.stress:
+        if args.mode == "standard" or args.network != "direct":
+            cli.error("--stress requires --network direct and a delayed room")
+        args.mode = "delayed"
+        SCENARIOS.update({name: STRESS for name in names})
     if args.list:
         for name in names:
             print(name, *SCENARIOS[name])
@@ -122,8 +171,8 @@ def main():
     folder = Path(tempfile.mkdtemp(prefix="rooms_", dir=base))
     print("Room results", folder, flush=True)
     flags = [False, True] if args.mode == "both" else [args.mode == "delayed"]
-    checks = [run_pair(folder, package, name, delayed, args.network, args.inspect_art)
-              for delayed in flags for name in names]
+    checks = [run_pair(folder, package, name, delayed, args.network, args.inspect_art, args.loopback_port)
+              for delayed in flags for name in names if delayed or name not in EXPANSIONS]
     print(f"Passed {sum(checks)}/{len(checks)} room scenarios")
     return int(not all(checks))
 

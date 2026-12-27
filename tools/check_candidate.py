@@ -1,6 +1,7 @@
 """Exercise a local Windows candidate against the checkout, without production accounts."""
 from argparse import ArgumentParser
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -9,7 +10,7 @@ from verify_models import EXPECTED
 from verify_village import GROUPS, verify
 
 CASES = """
-outfits wardrobe mainstreet road_clearance village_board roadmap walk_routes lag_walk lag_walk_b rig_motion ride_links twins lag_roof lag_roof_drive lag_platform rig_dynamics winch lag_winch flatbed tray_limits lag_deck solo_deck bed_freight freight_view moving_view bed_resume bed_limits solo_bed lag_bed rollover roll_resume roll_codec solo_roll lag_roll rescue_gear solo_rescue physics_tour crests crest_hits lag_crest solo_crest tool_order solo_rigs solo_winch rig_panel solo_entry solo_gate solo_gate_play rebuild controls click case_unload tow_exit parallel_all
+outfits wardrobe mainstreet road_clearance village_board roadmap walk_routes lag_walk lag_walk_b rig_motion ride_links twins lag_roof lag_roof_drive lag_platform rig_dynamics winch lag_winch flatbed tray_limits lag_deck solo_deck bed_freight freight_view moving_view bed_resume bed_limits solo_bed lag_bed rollover roll_resume roll_codec solo_roll lag_roll rescue_gear solo_rescue physics_tour crests crest_hits lag_crest solo_crest tool_order solo_rigs solo_winch rig_panel solo_entry solo_gate solo_gate_play solo_space solo_trades trade_assist late_grip handoff offers find_job book_layout rebuild controls click case_unload tow_exit parallel_all
 motion_playback host_motion latency lag_ivy lag_hill fleet machines rural_drive road_trip
 cloud_queue large_commit receipt_order history_order gallery_order memories album_edit frame_order lag_lift burst wake town_carry visit_cycles house_cache home_sync home_limit jet_order effects_soak fire_view water_view first_frame solo_cycle solo_path solo_angles stream_swap house_preview field_preview field_preview_b loaded_gate lag_gate gate_return gate_wall tow_gate tow_gate_b wallet rounds two_jobs shifts job_shuffle job_shuffle_b independent long_save unusual_routes
 """.split()
@@ -27,8 +28,22 @@ def check_package(folder):
     for name in ("home", "jobs", "net", "village"):
         for pattern in ("*.gd", "*.gdshader"):
             scripts.extend((BASE / name).glob(pattern))
-    scripts.extend((BASE / "tests").glob("live_*.gd"))
-    scripts.extend(BASE / name for name in ("tests/pilot.gd", "tests/drive_steps.gd", "PLAY.md",
+    # The built-in smoke command loads some scripts at runtime. External
+    # two-process drivers are staged only in the temporary QA copy. Audit
+    # the transitively reachable files independently of the packer list.
+    drivers = set()
+    todo = [p for p in scripts if p.suffix==".gd"]
+    while todo:
+        source = todo.pop()
+        for rel in re.findall(r'"res://(tests/[A-Za-z0-9_]+\.gd)"', source.read_text("utf8")):
+            if rel not in drivers:
+                todo.append(BASE / rel)
+                drivers.add(rel)
+    shipped = {p.relative_to(folder).as_posix() for p in (folder / "tests").rglob("*.gd")}
+    if drivers!=shipped:
+        raise SystemExit(f"Missing or unexpected game drivers: {drivers ^ shipped}")
+    scripts.extend(BASE / rel for rel in sorted(drivers))
+    scripts.extend(BASE / name for name in ("docs/road20.md", "docs/qa-2.0.md", "docs/crossing-20.jpg", "PLAY.md",
                                              "ROADBOOK.md", "village/highlands.dat", "assets/vehicles/pickup.glb"))
     scripts.extend((BASE / "sounds").glob("*.wav"))
     scripts.extend(BASE / p for p in ("assets/village/catalog.json", "assets/moving/moving.glb", "assets/moving/catalog.json",

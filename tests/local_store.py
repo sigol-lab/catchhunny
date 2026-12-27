@@ -57,7 +57,8 @@ def sql(container, statement):
 
 
 @contextlib.contextmanager
-def postgres():
+def postgres(schema=None):
+    schema = BASE / "database" if schema is None else Path(schema)
     name = "ch-check-" + secrets.token_hex(8)
     env = dict(os.environ, POSTGRES_PASSWORD=secrets.token_hex(32))
     command = ["docker", "run", "--detach", "--pull=never", "--rm", "--name", name,
@@ -77,7 +78,7 @@ def postgres():
         else:
             raise RuntimeError("Temporary server did not start")
         sources = ["game.sql", "prices.sql", "album.sql"]
-        body = "\n".join((BASE / "database" / name).read_text("utf-8") for name in sources)
+        body = "\n".join((schema / name).read_text("utf-8") for name in sources)
         sql(ident, "begin; create role anon; create role authenticated; create schema extensions;\n"
             + body + "\ncommit;\n")
         print("PASS clean PostgreSQL bootstrap", flush=True)
@@ -229,7 +230,7 @@ def gallery(stage, server, name, password):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", choices=["api", "rejoin", "basic", "parallel", "delivery",
-                                            "dealer", "living", "props", "album", "wardrobe"])
+                                            "dealer", "living", "props", "album", "wardrobe", "island"])
     parser.add_argument("--package", type=Path)
     parser.add_argument("--internet", action="store_true", help="Use Iroh for the room. SQL stays local.")
     parser.add_argument("--lost-receipt", action="store_true")
@@ -277,7 +278,7 @@ def main():
                 if args.internet:
                     opts.append("--internet")
                 env = dict(os.environ, CH_TEST_CREW=",".join(names[:2]), CH_TEST_PASSWORD=password,
-                           CH_TEST_WALL="loopback" if args.scenario=="wardrobe" else "",
+                           CH_TEST_WALL="loopback" if args.scenario in {"wardrobe", "island"} else "",
                            CH_TEST_PROJECT=str(stage), NO_PROXY="127.0.0.1,localhost")
                 cmd = [sys.executable, "-B", "-X", "utf8", str(BASE / "tests" / "cloud_pair.py"),
                        str(stage / "Godot.exe"), "--create", *opts]
@@ -289,6 +290,14 @@ def main():
                 report.check_returncode()
                 if report.stdout.count("PASS cloud client clean shutdown") < 4:
                     raise RuntimeError("Missing guest or host result after switching accounts")
+                if args.scenario == "island":
+                    assert report.stdout.count("PASS cloud client clean shutdown") == 6
+                    assert report.stdout.count("PASS cottage validation") == 6
+                    assert sql(db, "select count(*), sum(coins), sum(entries) from hunny.wallets;") == "1|7100|1"
+                    assert sql(db, "select state#>>'{life,isle,v}', state#>>'{life,isle,flags}', "
+                               "jsonb_array_length(state#>'{life,isle,r}') from hunny.towns;") == "6|2144|12"
+                    assert sql(db, "select count(*) from hunny.sessions;") == "0"
+                    print("PASS first settlement, 12 furnishings, 2 shores, 1 wage, no extra receipt", flush=True)
                 if args.scenario == "wardrobe":
                     assert report.stdout.count("PASS cloud client clean shutdown") == 6
                     assert report.stdout.count("PASS wardrobe reconnect") == 4

@@ -2,7 +2,9 @@ extends SceneTree
 ## Inject viewport events so the engine delivers press and release through
 ## Control filtering before the world can consume them.
 const Game = preload("res://yard.gd")
-var g := Game.new()
+# A network replay uses its own Game subclass. An unmounted Game has
+# child bodies/camera controls that only become children in _ready.
+var g: Game = null if "--crew-shift" in OS.get_cmdline_user_args() else Game.new()
 var errors := 0
 const DT := 1.0/60
 const CENTER := Vector2(631,367)
@@ -27,10 +29,11 @@ func click(where:=CENTER):
 	mouse(true,where)
 	mouse(false,where)
 
-func key(code: Key):
+func key(code: Key,shift:=false):
 	for down in [true,false]:
 		var e := InputEventKey.new()
 		e.keycode = code
+		e.shift_pressed = shift
 		e.pressed = down
 		root.push_input(e,true)
 

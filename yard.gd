@@ -142,6 +142,11 @@ func _ready() -> void:
 		book.memory_only = true
 		album.folder = "user://practice_albums"
 		album.enabled = false
+	elif duo_practice:
+		book.memory_only = true
+		album.folder = "user://duo_albums"
+		album.picture_path = "user://duo_picture.txt"
+		album.enabled = false
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_tree().auto_accept_quit = false
 	font.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR"])
@@ -254,7 +259,7 @@ func _ready() -> void:
 	timer_hint = label_at(room_ui,"",192,5,16,"24645e")
 	room_status.position.y = 27
 	room_status.add_theme_font_size_override("font_size",13)
-	if not solo and not test and not "--tour" in args and not "--capture" in args and (DisplayServer.get_name()!="headless" or "--test-accounts" in args):
+	if not solo and not duo_practice and not test and not "--tour" in args and not "--capture" in args and (DisplayServer.get_name()!="headless" or "--test-accounts" in args):
 		cloud = preload("res://net/cloud.gd").new()
 		add_child(cloud)
 	add_child(album)
@@ -492,14 +497,14 @@ func style_input(field: LineEdit) -> void:
 
 func build_menu() -> void:
 	menu = panel(50,68,498,584)
-	label_at(menu,"CATCH   /   HUNNY      •      우리 동네 심부름센터",32,29,16,"a3542e")
+	label_at(menu,"CATCH   /   HUNNY      •      2인 연습실" if duo_practice else "CATCH   /   HUNNY      •      우리 동네 심부름센터",32,29,16,"a3542e")
 	label_at(menu,"Catch hunny",28,60,52)
-	label_at(menu,"둘이 드는 소파 하나, 같이 꾸미는 우리 집.",32,148,19)
-	host_button = btn(menu,"온라인 방 만들기   ·   1P "+CREW[0],32,203,434,host_game)
+	label_at(menu,"둘 다 DuoTest로 열어요. 마을은 저장되지 않아요." if duo_practice else "둘이 드는 소파 하나, 같이 꾸미는 우리 집.",32,148,19)
+	host_button = btn(menu,("연습 방 만들기   ·   1P " if duo_practice else "온라인 방 만들기   ·   1P ")+CREW[0],32,203,434,host_game)
 	label_at(menu,"초대받았다면",32,279,17,"765240")
 	code_field = LineEdit.new()
 	style_input(code_field)
-	code_field.placeholder_text = "초대 코드 붙여넣기"
+	code_field.placeholder_text = "DUO- 로 시작하는 연습용 초대 코드" if duo_practice else "초대 코드 붙여넣기"
 	code_field.max_length = 64
 	code_field.position = Vector2(32,313)
 	code_field.size = Vector2(434,46)
@@ -509,7 +514,7 @@ func build_menu() -> void:
 	menu.add_child(code_field)
 	paste_button = btn(menu,"붙여넣기",32,372,130,paste_code)
 	join_button = btn(menu,"참가하기   ·   2P "+CREW[1],174,372,292,join_game)
-	info = label_at(menu,"두 사람의 마을과 가계부는 온라인에 저장돼요.",32,445,16,"7b553d")
+	info = label_at(menu,DUO_NOTE if duo_practice else "두 사람의 마을과 가계부는 온라인에 저장돼요.",32,445,16,"7b553d")
 	info.size.x = 440
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
@@ -531,7 +536,7 @@ func build_menu() -> void:
 	btn(manual,"직접 연결 방 만들기",178,357,288,host_direct)
 	waiting_ui = panel(50,141,534,437)
 	waiting_ui.hide()
-	label_at(waiting_ui,"CATCH   /   HUNNY       •       ONLINE",30,32,15,"a3542e")
+	label_at(waiting_ui,"CATCH   /   HUNNY       •       2인 연습   저장 안 함" if duo_practice else "CATCH   /   HUNNY       •       ONLINE",30,32,15,"a3542e")
 	wait_title = label_at(waiting_ui,"둘만의 방을 준비하고 있어요",28,80,27)
 	wait_text = label_at(waiting_ui,"",31,149,17,"785743")
 	code_label = label_at(waiting_ui,"",31,223,19,"15685e")
@@ -663,6 +668,7 @@ func show_menu(reason: String) -> void:
 	town_editor.close()
 	planner.close()
 	var messages := {
+		"mode":"두 분 모두 DuoTest로 열고 연습용 코드를 붙여 넣으세요." if duo_practice else "연습 방 초대는 DuoTest로 열어 주세요.",
 		"code":"초대 코드가 맞지 않아요. 복사한 코드를 확인하세요.",
 		"version":"서로 같은 버전의 게임을 사용해 주세요.",
 		"full":"이미 두 명이 함께하고 있는 방이에요.",
@@ -687,7 +693,7 @@ func show_menu(reason: String) -> void:
 	waiting_ui.hide()
 	menu.show()
 	cam.menu_pose()
-	info.text = messages.get(reason,"두 사람의 마을과 가계부는 온라인에 저장돼요.")
+	info.text = messages.get(reason,DUO_NOTE if duo_practice else "두 사람의 마을과 가계부는 온라인에 저장돼요.")
 	if cloud:
 		info.text = cloud.NOTES.get(reason,messages.get(reason,account.welcome()))
 		if reason=="session":
@@ -795,6 +801,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	request("grab")
 
 func _input(e: InputEvent) -> void:
+	if life.voyage.editor.open:
+		life.voyage.editor.input(e)
+		return
 	if life.annex.editor.open:
 		life.annex.editor.input(e)
 		return
@@ -805,6 +814,10 @@ func _input(e: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			return
 		if e is InputEventKey:
+			if life.journal.text_key(e):
+				get_viewport().set_input_as_handled()
+				return
+			if life.journal.query.has_focus(): return
 			life.journal.key(e)
 			get_viewport().set_input_as_handled()
 		return
@@ -897,7 +910,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		return
 	if e.echo or not hud.visible:
 		return
-	if solo and solo.key(self,code):
+	if solo and solo.key(self,code,e.shift_pressed):
 		get_viewport().set_input_as_handled()
 		return
 	if dashboard.menu.visible:
@@ -948,7 +961,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		return
 	if ledger.visible:
 		return
-	if code==KEY_N and cmd.is_empty():
+	if cmd=="notebook":
 		life.journal.open()
 		return
 	match cmd:
@@ -1001,9 +1014,9 @@ func _physics_process(dt: float) -> void:
 	dashboard.advance(dt)
 	if test:
 		smoke(dt)
-	if not hud.visible and not planner.active and not town_editor.active and not life.annex.editor.open:
+	if not hud.visible and not planner.active and not town_editor.active and not life.annex.editor.open and not life.voyage.editor.open:
 		return
-	if town_editor.active or planner.active or life.annex.editor.open:
+	if town_editor.active or planner.active or life.annex.editor.open or life.voyage.editor.open:
 		cam.release_cursor()
 		key_hand = false
 		sprinting[my] = false
@@ -1042,12 +1055,15 @@ func clear_actors():
 	tracked.fill(null)
 
 func sample_actors(unit: Room):
+	if tracked.size()>6: tracked.resize(6)
 	tracked[0] = unit.players[0]
 	tracked[1] = unit.players[1]
 	tracked[2] = unit.truck
 	tracked[3] = unit.sofa
 	for pn in 2:
 		tracked[4+pn] = unit.mounted_body(pn) if unit.seat[pn] else null
+	var ferry = life.voyage.ferry
+	if ferry.moving: ferry.include_crossing(tracked)
 	for actor in previous_positions.keys():
 		if not is_instance_valid(actor):
 			previous_positions.erase(actor)
@@ -1068,7 +1084,7 @@ func prompt() -> String:
 	var unit: Room = current(my)
 	if calendar.failed or save_error or (roster.second and roster.second.save_error) or (my==0 and not book.writable) or shifts.problem:
 		return "저장 오류  ·  온라인 저장 연결을 확인하세요"
-	if my==1 and Time.get_ticks_msec()-last_frame > 950:
+	if not solo and my==1 and Time.get_ticks_msec()-last_frame > 950:
 		return "상대의 신호를 기다리고 있어요…"
 	if street():
 		var pet_hint: String = street().pets.hint(street(),my)
@@ -1086,6 +1102,8 @@ func prompt() -> String:
 		var total := "%s 완료!   +%d 코인"%[Wallet.JOBS[unit.job],Atlas.payment(unit.job,unit.elapsed)]
 		if bonus:
 			total += "  (빠른 완료 +%d)"%bonus
+		if solo and not unit.street_plot and Atlas.NEW_TRADES.has(unit.job):
+			return total+"    ·    F5로 다음 연습을 골라요"
 		# The result replaces the tool strip. A worker on a ladder or
 		# suspended platform still has to get down before walking away.
 		if unit.field_job() and unit.site:
@@ -1160,11 +1178,12 @@ func field_ui(dt: float) -> void:
 	panel_hold = maxf(0,panel_hold-dt)
 	var menus := life.journal.visible or wardrobe.visible() or binds.visible() or ledger.visible or board.visible or album.screen.visible or minimap.enlarged or planner.active or town_editor.active
 	menus = menus or gestures.menu.visible or dashboard.menu.visible or motor_desk.menu.visible or arcade.menu.visible
-	var interrupted := calendar.failed or save_error or shifts.problem or (my==0 and not book.writable) or (my==1 and Time.get_ticks_msec()-last_frame>950)
+	var interrupted: bool = calendar.failed or save_error or shifts.problem or (my==0 and not book.writable) or (not solo and my==1 and Time.get_ticks_msec()-last_frame>950)
 	var open := panel_hold>0 or votes!=[-1,-1] or Time.get_ticks_msec()<leave_until
 	compact = not open
 	room_ui.visible = open and not menus
 	drawer.visible = room_ui.visible
+	road_hud.clear_toolbar(drawer.visible)
 	book_button.visible = drawer.visible
 	home_button.visible = drawer.visible and (unit.job==Job.HOME or (unit==self and unit.on_road(my)))
 	album.panel_buttons.visible = drawer.visible
@@ -1193,6 +1212,7 @@ func _process(dt: float) -> void:
 	if my == 1 and not solo:
 		view.render(self,dt)
 	animate(dt)
+	if my==1 and not solo and online and life.voyage.ferry.moving: life.voyage.ferry.render_remote()
 	album.react(self)
 	move_visuals(my)
 	minimap.update_map(dt)
@@ -1203,8 +1223,9 @@ func _process(dt: float) -> void:
 	sound.hear(unit)
 	planner.update(dt)
 	town_editor.update(dt)
-	if (town_editor.active or planner.active or life.annex.editor.open) and votes[1-my]>=0:
+	if (town_editor.active or planner.active or life.annex.editor.open or life.voyage.editor.open) and votes[1-my]>=0:
 		life.annex.editor.close()
+		life.voyage.editor.close()
 		town_editor.close()
 		planner.close()
 	if job==Job.HOME:
@@ -1220,8 +1241,8 @@ func _process(dt: float) -> void:
 	work_ui()
 	field_ui(dt)
 	timer_hint.text = ("%d건 진행 중"%roster.count(self) if roster.busy(self) else "마을 산책") if unit.job==Job.VILLAGE else "우리 집" if unit.job==Job.HOME else "%02d분 %02d초"%[int(unit.elapsed)/60,int(unit.elapsed)%60]
-	room_status.text = quality
-	leave.text = "정말 나가기?" if Time.get_ticks_msec()<leave_until else ("연습 종료" if solo else "방 나가기")
+	room_status.text = "2인 연습 · 임시" if duo_practice else quality
+	leave.text = "정말 나가기?" if Time.get_ticks_msec()<leave_until else ("연습 종료" if solo or duo_practice else "방 나가기")
 	cam.follow(unit,dt)
 	if unit.job==Job.HOME:
 		home.space.see_inside(cam,unit.players)
@@ -1231,9 +1252,13 @@ func _process(dt: float) -> void:
 		unit.site.sightline(cam,dt)
 	elif (unit.moving_job() or unit.job==Job.BIG_CLEAN) and unit.route:
 		unit.route.sightline(cam)
+	update_partner_tag(unit)
+
+func update_partner_tag(unit: Room):
+	var can_see := online and hand_available() and not minimap.enlarged
 	for i in 2:
-		tags[i].visible = not wardrobe.visible() and not unit.seat[i] and not unit.playtime.passenger(i) and unit.players[i].position.distance_squared_to(unit.players[my].position)<1600 and i!=my and not minimap.enlarged and not ledger.visible and not board.visible and not album.screen.visible and not motor_desk.menu.visible and not gestures.menu.visible and not arcade.menu.visible and not dashboard.menu.visible and not cam.is_position_behind(unit.players[i].global_position) and (i==my or online)
-		tags[i].text = CREW[i]+("  나" if i==my else "")
+		tags[i].visible = i!=my and can_see and not unit.seat[i] and not unit.playtime.passenger(i) and unit.players[i].position.distance_squared_to(unit.players[my].position)<1600 and not cam.is_position_behind(unit.players[i].global_position)
+		tags[i].text = CREW[i]
 		if not tags[i].visible:
 			continue
 		tags[i].position = cam.unproject_position(unit.players[i].global_position+Vector3.UP*2.17)-Vector2(tags[i].size.x*0.5,12)

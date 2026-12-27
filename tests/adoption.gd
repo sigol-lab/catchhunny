@@ -53,7 +53,7 @@ func start():
 		ui.refresh()
 		check(family.rows()[k]==[id,F.CALLS[k],0,0] and family.owners[0]==id and ui.records.size()>=10,"adopt "+str(id)+" "+str(family.rows()))
 		if errors:
-			end("adopt")
+			await end("adopt")
 			return
 		var old: int = family.rev()
 		key(KEY_RIGHT)
@@ -151,4 +151,4 @@ func start():
 		if not errors: print("PASS rendered pets, wardrobes, leashes, ball, family picture and beds")
 		quit(int(errors>0))
 		return
-	end("5 adoptions, name IME, outfits, leads, retrieval, two owners, held, rejoin and all pet houses")
+	await end("5 adoptions, name IME, outfits, leads, retrieval, two owners, held, rejoin and all pet houses")

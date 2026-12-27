@@ -26,10 +26,18 @@ func standings():
 func proficiency() -> float:
 	return 1.+standings().level*.02
 
+# Godot decodes every JSON number as a float. Normalize validated
+# receipts once, so the two local ledgers and later reload agree on types.
+static func whole_row(r: Array) -> Array:
+	r[1] = int(r[1])
+	r[3] = int(r[3])
+	r[4] = int(r[4])
+	return r
+
 func valid_book(value: Variant) -> bool:
 	if not value is Dictionary or not value.has_all(["cash","owned","rows"]):
 		return false
-	if not value.rows is Array or not value.owned is Array or not value.cash is float or value.cash<0:
+	if not value.rows is Array or not value.owned is Array or not value.cash is float or value.cash<0 or not is_finite(value.cash) or value.cash!=int(value.cash):
 		return false
 	for id in value.owned:
 		if not id is float or id<0 or id>=ITEMS.size() or id!=int(id):
@@ -38,6 +46,8 @@ func valid_book(value: Variant) -> bool:
 		if not row is Array or row.size()!=5 or not row[0] is String or not row[2] is String:
 			return false
 		if not row[1] is float or not row[3] is float or not row[4] is float:
+			return false
+		if not is_finite(row[1]) or row[1]!=int(row[1]) or not is_finite(row[3]) or row[3]!=int(row[3]) or not is_finite(row[4]) or row[4]!=int(row[4]) or row[4]<0:
 			return false
 	return true
 
@@ -69,6 +79,7 @@ func restore(value: Variant) -> bool:
 	writable = true
 	data = value
 	data.cash = int(data.cash)
+	for receipt in data.rows: whole_row(receipt)
 	for i in data.owned.size():
 		data.owned[i] = int(data.owned[i])
 	return true

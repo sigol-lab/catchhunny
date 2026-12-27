@@ -66,7 +66,7 @@ func visit_address(id: int):
 		if id%3==0:
 			offload(s,1-lead,0)
 		await watch(1-lead,0,23)
-		if id in [1,5,9,14,22,36,48]:
+		if id in [1,5,9,14,22,36,48] or D.R.M.NEW_TRADES.has(id):
 			await reboot()
 			s = g.street()
 			reloads += 1
@@ -99,7 +99,8 @@ func start():
 	for id in D.R.LOTS:
 		await visit_address(id)
 		if errors: break
-	check(addresses==48 and parcels==89 and held_on_entry>20 and reloads>3,"matrix coverage")
+	var extra := D.R.M.NEW_TRADES.size()
+	check(addresses==48+extra and parcels==89+2*extra and held_on_entry>20 and reloads>=4+extra,"matrix coverage %d/%d, %d grips, %d restarts"%[addresses,parcels,held_on_entry,reloads])
 	g.started = false
 	g.online = false
 	g.free()

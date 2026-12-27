@@ -120,7 +120,7 @@ func filled():
 	check(OS.get_static_memory_usage()<=then*1.1 and fresh==max_nodes,"stable after reuse "+str([fresh,max_nodes]))
 	print("reuse ",placed-count," nodes ",fresh," -> ",max_nodes," mem ",then," -> ",OS.get_static_memory_usage())
 	check(placed==last and spent==14525 and g.book.data.cash==10675,"inventory and price")
-	check(g.book.data.rows.size()==269 and peer.book.data.rows==JSON.parse_string(JSON.stringify(g.book.data.rows)),"all receipts")
+	check(g.book.data.rows.size()==269 and peer.book.data.rows==g.book.data.rows,"all receipts")
 	for uid in g.home.space.pieces:
 		check(g.home.space.pieces[uid].transform.is_equal_approx(peer.home.space.pieces[uid].transform),"transforms")
 	for p in [0,1]:

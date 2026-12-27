@@ -34,10 +34,11 @@ const NEW_STOPS := {
 	60:Vector2(-104,-186),
 	61:Vector2(534,440),
 	62:Vector2(640,440),
-	63:Vector2(89,-186)
+	63:Vector2(89,-186),
+	64:Vector2(1050,-225)
 }
 const ROWS := [
-	[28,29,26,27,12,22,49,23,46,47,24,25,35,34,50,60,63],
+	[28,29,26,27,12,22,49,23,46,47,24,25,35,34,50,60,63,64],
 	[36,32,14,7,3,0,20,21,37,33,51,53],
 	[42,44,40,8,1,2,4,9,10,11,54,55,57,58,59],
 	[38,39,15,30,31,43,16,17,5,18,19,45,48,13,52,56,61,62]]
@@ -111,7 +112,8 @@ const LOTS := {
 	60:[14,55,55,[V.CRANE,V.VAN],["공기 호스", "모래주머니"]],
 	61:[40,88,88,[V.PICKUP,V.FORK],["발사 밧줄", "예비 버너"]],
 	62:[18,90,90,[V.CRANE,V.PICKUP],["가설 도르래", "장력계"]],
-	63:[16,86,86,[V.LADDER,V.SKYLIFT],["풍력 브레이크", "검전기"]]
+	63:[16,86,86,[V.LADDER,V.SKYLIFT],["풍력 브레이크", "검전기"]],
+	64:[22,65,65,[V.VAN,V.FORK],["방수 포장", "정박 밧줄"]]
 }
 
 static func vehicles(id: int) -> Array:
@@ -141,6 +143,7 @@ static func plot(id: int) -> Rect2:
 	return Rect2(gate(id)-Vector2(a[0],h),Vector2(2*a[0],h))
 
 static func name_at(p: Vector2) -> String:
+	if Coast.Islet.district(p): return "달조개섬"
 	var row := clampi(STREETS.bsearch(p.y),1,4)-1
 	var col := clampi(MERIDIANS.bsearch(p.x),1,5)-1
 	return NAMES[row][col]
@@ -154,7 +157,7 @@ static func list_text(id: int) -> String:
 		fleet.append(V.NAMES[k])
 	if fleet.is_empty():
 		return "자유 시승 · 준비물 없음"
-	return " + ".join(fleet)+"   /   "+" · ".join(kits(id))
+	return "선택 대여    "+" + ".join(fleet)+"   /   "+" · ".join(kits(id))
 
 static func crossroad(x: int,z: int) -> bool:
 	for lane in CROSSINGS:

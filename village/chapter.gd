@@ -12,7 +12,7 @@ func setup(g,id: String,label: String):
 	title = label
 
 func authority() -> bool:
-	return game.solo!=null or game.my==0
+	return is_instance_valid(game) and (game.solo!=null or game.my==0)
 
 func here(p: int) -> Vector2:
 	var small = game.current(p)

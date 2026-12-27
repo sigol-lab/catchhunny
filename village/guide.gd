@@ -8,7 +8,8 @@ var worst := 0.
 func setup(g):
 	g.hud.add_child(self)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	position = Vector2(314,59)
+	position = Vector2(330,59)
+	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	size = Vector2(620,60)
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_theme_font_override("font",g.font)
@@ -36,14 +37,29 @@ func refresh(g,dt: float):
 	if cooldown>0: return
 	cooldown = .25
 	if mode==1:
-		text = "첫 출동    ·    Shift + F1  진단 보기\n"+next_task(g)
+		var unit = g.current(g.my)
+		if trade_at_hand(unit,g.my):
+			var tally: String = unit.site.tally(g.my)
+			# A balloon already reports the rebound ride key, even when it is F.
+			if unit.site.code!="balloon": tally = g.binds.describe(tally)
+			text = "%s    ·    Shift + F1  진단 보기\n%s\n%s"%[unit.site.main_title,next_task(g),tally]
+		else:
+			text = "첫 출동    ·    Shift + F1  진단 보기\n"+next_task(g)
 	else:
 		var transport: String = g.quality if g.quality else "연결 측정 대기"
-		var gap := "   ·   최근 수신 %d ms 전"%maxi(0,Time.get_ticks_msec()-g.last_frame) if g.my==1 and g.last_frame else ""
+		var gap := "   ·   최근 수신 %d ms 전"%maxi(0,Time.get_ticks_msec()-g.last_frame) if not g.solo and g.my==1 and g.last_frame else ""
 		text = "%d FPS   ·   최대 프레임 %.1f ms   ·   물리 %.1f ms   ·   Shift + F1 닫기\n%s%s   ·   그리기 %d회"%[Engine.get_frames_per_second(),worst*1000,Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000,transport,gap,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)]
 	worst = 0
+	size.y = maxf(60.,get_minimum_size().y)
+
+func trade_at_hand(unit,p: int) -> bool:
+	return Roads.M.NEW_TRADES.has(unit.job) and unit.site and (not unit.street_plot or unit.at_site(p)) and not unit.finished and unit.visit.waiting_for<0
 
 func next_task(g) -> String:
+	var here = g.current(g.my)
+	if trade_at_hand(here,g.my): return Roads.M.NOTE[here.job-Roads.M.FIRST]
+	if g.solo and not g.street() and Roads.M.NEW_TRADES.has(here.job):
+		return "정산 완료! F5에서 다음 연습을 고르세요." if here.finished else "정산 중"
 	if g.job==g.Job.HOME: return "집 안에서 "+g.binds.label("build")+"로 가구를 배치해 보세요."
 	if not g.roster.busy(g):
 		return "노란 느낌표가 뜬 주민에게 다가가 좌클릭하세요. 지도는 "+g.binds.label("town")+" 키예요."

@@ -27,7 +27,7 @@ func start():
 		if not errors: print("PASS rendered event locations")
 		quit(int(errors>0))
 		return
-	end("three event crews, interchangeable seats, weighted switches, stage timing, shape rescue and four cakes, single payments")
+	await end("three event crews, interchangeable seats, weighted switches, stage timing, shape rescue and four cakes, single payments")
 
 func haul(j: int,dest: int,via: Array) -> bool:
 	if not await stage_hand(j): return false

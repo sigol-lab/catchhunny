@@ -44,7 +44,7 @@ func start():
 	await frames(2)
 	check(e.open and not g.hud.visible,"planner physical")
 	if not e.open:
-		end("planner")
+		await end("planner")
 		return
 	await shot("draft15")
 	var spot: Vector2 = g.cam.unproject_position(B.pos(0,6))
@@ -117,4 +117,4 @@ func start():
 	g.configure_work(6,false)
 	await frames(5)
 	check(a.model.live and a.rev()==before and a.model.parent==visible,"same geometry restored")
-	end("yard entrance, 3 walkable levels, stairs, free pool exit, concurrent edit, undo, protected players, save and return")
+	await end("yard entrance, 3 walkable levels, stairs, free pool exit, concurrent edit, undo, protected players, save and return")

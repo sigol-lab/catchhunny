@@ -22,9 +22,12 @@ func foundation(col: String,style: String):
 	for k in R.vehicles(order_id).size():
 		var kind: int = R.vehicles(order_id)[k]
 		if slice_until and await stage_model(kind): return
-		spawn(kind,at((area.x-4.5)*(1 if k==0 else -1),area.y-6.7))
+		spawn(kind,vehicle_bay(k))
 	controls = "좌클릭  잡기 · 놓기    N  마을 수첩    R  바로 세우기"
 	pair_start(at(0,area.y-6.),1.41,PI)
+
+func vehicle_bay(k: int) -> Vector3:
+	return at((area.x-4.5)*(1 if k==0 else -1),area.y-6.7)
 
 func placard(base: Vector3,words: String,tint: String,width:=3.26):
 	for side in [-1,1]:

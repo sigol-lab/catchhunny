@@ -11,8 +11,16 @@ var coupled := false
 var seeking := -2
 var span := Vector3.ZERO
 var banner: Label
+var strip: Panel
+var shown_mode := -1
+var shown_hint := ""
 var chooser: Panel
+var trades: Panel
 var state := ""
+var post := Vector3.INF
+var post_ring: MeshInstance3D
+var post_job := -1
+var post_room := 0
 
 func setup(g):
 	g.book.memory_only = true
@@ -26,7 +34,7 @@ func setup(g):
 	g.decorate()
 	g.enter()
 	g.refresh_book()
-	var strip: Panel = g.panel(335,8,610,35)
+	strip = g.panel(335,8,610,35)
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner = g.label_at(strip,"",12,6,15)
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -55,29 +63,128 @@ func setup(g):
 	for i in layouts.size():
 		var item = layouts[i]
 		g.btn(chooser,item[2],386,139+i*50,336,g.open_practice.bind(item[0],item[1]))
-	g.label_at(chooser,"F2로 바꿔도 운전자는 자리에 남아요.",30,466,15)
-	g.label_at(chooser,"차량 연습에서는 따라오기가 꺼져 있어요.",30,490,15)
+	g.btn(chooser,"새 직업 15곳 연습하기",28,442,334,show_trades.bind(g))
+	g.label_at(chooser,"F2로 바꿔도 운전자는 자리에 남아요.",30,494,14)
+	g.label_at(chooser,"차량 연습에서는 따라오기가 꺼져 있어요.",30,516,14)
 	g.btn(chooser,"계속하기   F5",28,546,694,chooser.hide)
 	chooser.hide()
 	refresh(g)
 
-func refresh(g):
-	banner.text = "싱글  %s  ·  F2 전환   F3 따라오기 %s   F4 운반 %s   F5 장소   %s"%[g.CREW[g.my],"켬" if follow else "끔","켬" if assist else "끔",state]
+func show_trades(g):
+	const Jobs = preload("res://jobs/manifest.gd")
+	if not trades:
+		trades = g.panel(0,0,750,610)
+		trades.reparent(chooser,false)
+		trades.mouse_filter = Control.MOUSE_FILTER_STOP
+		g.label_at(trades,"새 직업 연습장",28,18,25)
+		g.label_at(trades,"현장부터 시작해요. 선택하면 지금 연습이 끝나고 10만 코인으로 새로 시작해요.",29,56,16)
+		g.label_at(trades,"기본 보수와 S등급 기준 시간   ·   시간이 지나도 계속할 수 있어요.",29,89,15,"936044")
+		var i := 0
+		for id in Jobs.NEW_TRADES:
+			var caption := "%s\n%d코인  ·  %s"%[Jobs.TITLE[id],Jobs.REWARD[id],Jobs.time_text(Jobs.target_seconds(id))]
+			var choice: Button = g.btn(trades,caption,28+234*(i%3),126+80*(i/3),226,g.open_practice.bind(id))
+			choice.size.y = 69
+			choice.add_theme_font_size_override("font_size",16)
+			choice.set_meta("practice_trade",id)
+			i += 1
+		g.btn(trades,"장소 선택으로   Esc",28,546,694,back_to_places)
+	for child in chooser.get_children(): child.visible = child==trades
 
-func key(g,code: int) -> bool:
+func back_to_places():
+	if trades and trades.visible:
+		for child in chooser.get_children(): child.visible = child!=trades
+
+func refresh(g):
+	strip.visible = g.hand_available() and not (g.minimap.enlarged or g.life.annex.editor.open or g.life.voyage.editor.open)
+	if not strip.visible: return
+	var hint := state
+	var room = g.current(g.my)
+	if hint.is_empty() and room.field_job() and room.job!=room.Job.VILLAGE and not room.finished and not room.on_road(g.my) and not room.seat.has(true):
+		hint = "Shift+F3 자리 맡기기"
+	var mode: int = g.my+int(follow)*2+int(assist)*4
+	if shown_mode==mode and shown_hint==hint: return
+	shown_mode = mode
+	shown_hint = hint
+	banner.text = "싱글  %s  ·  F2 전환   F3 동행 %s   F4 운반 %s   F5 장소   %s"%[g.CREW[g.my],"켬" if follow else "끔","켬" if assist else "끔",hint]
+
+# In a practice worksite, the leader can stand on a real pedal and
+# ask the partner to take their place. Only motion goes into gameplay.
+# No writes to positions, switches, counters, network data or save state.
+func clear_post():
+	post = Vector3.INF
+	if is_instance_valid(post_ring):
+		post_ring.queue_free()
+	post_ring = null
+
+func available(g,u) -> bool:
+	if not u.field_job() or u.finished or u.seat.has(true) or g.current(0)!=u or g.current(1)!=u: return false
+	if u.on_road(0) or u.on_road(1) or not u.site: return false
+	for p in 2:
+		if u.holding_work(p) or u.with_pet(p) or u.playtime.passenger(p) or u.playtime.seated(u,p) or g.life.outings.active(p): return false
+	return not u.pulling.has(true)
+
+func mark_post(g):
+	var u = g.current(g.my)
+	if not available(g,u) or u.hit[g.my]>0: return
+	var at: Vector3 = u.players[g.my].position
+	if absf(at.y-u.floor_at(at))>.46: return
+	clear_post()
+	follow = false
+	post = at
+	post_room = u.get_instance_id()
+	post_job = u.job
+	var torus := TorusMesh.new()
+	torus.outer_radius = .55
+	torus.inner_radius = .49
+	torus.rings = 36
+	torus.ring_segments = 6
+	var color := StandardMaterial3D.new()
+	color.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	color.albedo_color = Color(g.COATS[1-g.my]).lightened(.25)
+	torus.material = color
+	post_ring = MeshInstance3D.new()
+	post_ring.mesh = torus
+	post_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	u.add_child(post_ring)
+	post_ring.position = at+Vector3.UP*.115
+
+func to_post(g,u,p: int,b: Vector3):
+	var gap := flat(post-b).length()
+	if gap<.115 and absf(post.y-b.y)<.64:
+		state = "자리 지키는 중"
+		if detour.active() or detour.wait or detour.unreachable: detour.clear()
+		return
+	var next := detour.next(u,p,b,post,post)
+	if detour.unreachable:
+		state = "길이 막혔어요"
+		return
+	state = "표시로 이동"
+	g.sprinting[p] = gap>3.5 and not detour.active()
+	walk_to(g,p,next,.035)
+
+func key(g,code: int,shift:=false) -> bool:
 	if chooser.visible:
-		if code in [KEY_ESCAPE,KEY_F5]: chooser.hide()
+		if code==KEY_ESCAPE and trades and trades.visible:
+			back_to_places()
+		elif code in [KEY_ESCAPE,KEY_F5]:
+			chooser.hide()
+			back_to_places()
 		return true
 	if not g.hand_available(): return false
 	match code:
 		KEY_F2:
+			clear_post()
 			g.my = 1-g.my
 			span = -span
 			if g.roster.second: g.roster.second.my = g.my
 			g.cam.start_view()
 			trail.clear()
 		KEY_F3:
-			follow = not follow
+			if shift:
+				mark_post(g)
+			else:
+				clear_post()
+				follow = not follow
 			trail.clear()
 		KEY_F4:
 			assist = not assist
@@ -115,6 +222,31 @@ func walk_to(g,p: int,goal: Vector3,stop: float):
 	if v.length()>stop:
 		g.motion[p] = (v*4.).limit_length()
 
+# When the player turns back, the helper may be standing right across
+# their path. Follow only with ordinary movement. Avoid a blind sidestep
+# into a box, a parked car or down the lip of the raised floor.
+func give_way(g,u,leader: int,p: int,a: Vector3,b: Vector3):
+	var input0: Vector2 = g.motion[leader]
+	if input0.length_squared()<.019 or absf(a.y-b.y)>.49: return
+	var axis := input0.normalized()
+	var gap := flat(b-a)
+	var ahead := gap.dot(axis)
+	if ahead<.074: return
+	var side := axis.orthogonal()
+	var across := gap.dot(side)
+	if absf(across)>.87: return
+	if across<-.015 or absf(across)<=.015 and p==0: side = -side
+	var actor: CharacterBody3D = u.players[p]
+	var y0: float = u.floor_at(b)
+	var pose := actor.global_transform.translated(Vector3.UP*.078)
+	for n in 3:
+		var dir: Vector2 = side if not n else (-side if n==1 else axis)
+		var sweep := Vector3(dir.x,0.,dir.y)*(.63 if n==2 else .84)
+		if absf(u.floor_at(b+sweep)-y0)>.38: continue
+		if actor.test_move(pose,sweep): continue
+		g.motion[p] = dir
+		return
+
 func update(g,leader: int):
 	var p := 1-leader
 	var u = g.current(leader)
@@ -128,6 +260,9 @@ func update(g,leader: int):
 		detour.clear()
 		trail.clear()
 		coupled = false
+	if post.is_finite() and (post_room!=u.get_instance_id() or post_job!=u.job or not is_instance_valid(post_ring) or not available(g,u)):
+		clear_post()
+		detour.clear()
 	if g.life.outings.active(p) or g.life.outings.active(leader) or chooser.visible or g.wardrobe.visible() or g.current(p)!=u or u.seat[p] or u.hit[p]>0 or u.pulling.has(true) or u.with_pet(p) or u.playtime.passenger(p) or u.playtime.seated(u,p):
 		trail.clear()
 		detour.clear()
@@ -140,11 +275,15 @@ func update(g,leader: int):
 		seeking = -2
 		detour.clear()
 	if coupled: release(g,p)
+	if post.is_finite():
+		to_post(g,u,p,b)
+		return
 	if not follow or u.seat[leader] or u.carrying_heavy(p) or u.grabbing[p]>=0 or u.held[p]>=0:
 		trail.clear()
 		detour.clear()
 		return
 	if detour.within_reach(u,p,a,b):
+		give_way(g,u,leader,p,a,b)
 		trail.clear()
 		if detour.active() or detour.wait or detour.unreachable: detour.clear()
 		return
@@ -219,9 +358,15 @@ func help_carry(g,u,l: int,p: int,a: Vector3,b: Vector3) -> bool:
 	var side := Vector3(-axis.y,0,axis.x)
 	var lateral := (b-middle).dot(side)
 	var width := .65
+	var end_plane := flat(target-middle).length()-.1
 	if u.moving_job(): width = u.Catalog.DATA[item][2].z*.5
-	elif u.field_job(): width = u.site.dims[item].z*.5
-	if (b-middle).dot(outward)<flat(target-middle).length()-.1:
+	elif u.field_job():
+		width = u.site.dims[item].z*.5
+		# A grip is inside the box. A capsule that turns inward at that
+		# point wedges against the corner of a broad, moving load. Let
+		# the feet clear the end plus their radius before turning.
+		end_plane = minf(flat(target-middle).length()+.59,u.site.dims[item].x*.5+.47)
+	if (b-middle).dot(outward)<end_plane:
 		goal += side*(width+.68)*(1 if lateral>=0 else -1)
 		if absf(lateral)<width+.45:
 			goal -= outward*(goal-b).dot(outward)

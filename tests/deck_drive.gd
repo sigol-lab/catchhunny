@@ -24,7 +24,7 @@ func start():
 	switch(0)
 	check(g.seat==[true,true] and r.pilot==0 and r.rider==1,"driver and passenger")
 	if errors:
-		end("test drive")
+		await end("test drive")
 		return
 	var mid := false
 	var worst := .0
@@ -57,4 +57,4 @@ func start():
 	print("Recorded ",km," m for two passengers")
 	check(km>=164 and km<219 and d.journal().m[r.kind]==km,"one odometer per cabin")
 	check(d.flush() and d.journal()==g.life.state().diary,"flush driving stats")
-	end("driver and passenger, ten moving panels take pickup axle loads")
+	await end("driver and passenger, ten moving panels take pickup axle loads")

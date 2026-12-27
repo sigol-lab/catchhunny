@@ -67,6 +67,10 @@ func setup():
 		item(source(j),size0,66.8 if cart else 43.+3.*(j%4),"",label0,RACK)
 		if cart:
 			make_float(j,color)
+			# The animal and garlands extend beyond the platform collider.
+			# Lift the load name above both without changing its handholds.
+			for part in skin[j].get_children():
+				if part is Label3D: part.position.y = 2.737
 			var b := goods[j]
 			b.physics_material_override.friction = .172
 			b.physics_material_override.bounce = .006

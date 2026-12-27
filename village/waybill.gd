@@ -13,6 +13,7 @@ var g
 var style := StyleBoxFlat.new()
 var chip := StyleBoxFlat.new()
 var cap := StyleBoxFlat.new()
+var sizes := {}
 
 func setup(game):
 	g = game
@@ -32,7 +33,7 @@ func setup(game):
 	hide()
 
 func update():
-	visible = g.hud.visible and not g.wardrobe.visible() and g.roster.busy(g) and not g.minimap.enlarged and not g.ledger.visible and not g.board.visible and not g.album.screen.visible and not g.dashboard.menu.visible and not g.arcade.menu.visible and not g.gestures.menu.visible and not g.motor_desk.menu.visible
+	visible = g.roster.busy(g) and g.hand_available() and not g.minimap.enlarged
 	if visible:
 		position.y = 66 if g.compact else 82
 		var unit = selected()
@@ -73,6 +74,17 @@ func height_for(unit) -> int:
 
 func label(p: Vector2,txt: String,sz: int,color:=INK,limit: float= -1):
 	draw_string(g.font,p,txt,HORIZONTAL_ALIGNMENT_LEFT,limit,sz,color)
+
+# Only the bounded catalogue is cached. Distances, timers and member
+# positions change every frame and must never grow this table.
+func catalogue(text: String,px: int,limit: int) -> int:
+	if not sizes.has(limit): sizes[limit] = {}
+	var bucket: Dictionary = sizes[limit]
+	if not bucket.has(text):
+		while px>11 and g.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>limit:
+			px -= 1
+		bucket[text] = px
+	return bucket[text]
 
 func arrow(p: Vector2):
 	var unit = selected()
@@ -157,7 +169,7 @@ func _draw():
 	draw_style_box(style,Rect2(0,0,size.x,h))
 	draw_style_box(cap,Rect2(0,0,size.x,36))
 	label(Vector2(13,24),letter(unit),17,GOLD)
-	label(Vector2(35,24),R.M.TITLE[id],17,PAPER,182)
+	label(Vector2(35,24),R.M.TITLE[id],catalogue(R.M.TITLE[id],17,182),PAPER,182)
 	label(Vector2(221,24),"현장" if unit.street_plot else "출동",13,PAPER)
 	status_row(h-14)
 	if R.M.target_seconds(id):
@@ -166,22 +178,24 @@ func _draw():
 	if b:
 		var t: int = b.street().job_id()
 		draw_style_box(style,Rect2(0,h+8,size.x,52))
-		label(Vector2(14,h+30),letter(b)+"    "+R.M.TITLE[t],15,WOOD,204)
+		var alt: String = letter(b)+"    "+R.M.TITLE[t]
+		label(Vector2(14,h+30),alt,catalogue(alt,15,191),WOOD,191)
 		label(Vector2(210,h+30),g.binds.label("route")+"  전환",14,SEA)
 		var state := "출동 준비" if not b.street_plot else ("완료" if b.finished else ("작업 중" if b.counting_time() else "잠시 비움"))
 		label(Vector2(37,h+50),state+"   ·   "+R.address(t),13,SUB,248)
 	if summary_only(unit):
 		return
 	label(Vector2(15,57),R.address(id),15,WOOD)
-	label(Vector2(210,57),"출동표  %02d"%(id+1),13,SUB)
+	if kits: label(Vector2(210,57),"선택 대여",13,SUB)
 	if kits.is_empty():
 		label(Vector2(17,81),"자유 시승    ·    먼저 시작해도 돼요",14,SEA)
 	for k in kits.size():
 		var y: float = 81+26*k
 		var j: int = s.FIRST_KIT+k
 		carton(Vector2(21,y-5),ORANGE if k==0 else Color("287da2"))
-		label(Vector2(34,y),kits[k],14,INK,103)
-		label(Vector2(137,y),R.V.NAMES[s.required_kind(k)],13,SUB,90)
+		label(Vector2(34,y),kits[k],catalogue(kits[k],14,100),INK,100)
+		var vehicle: String = R.V.NAMES[s.required_kind(k)]
+		label(Vector2(137,y),vehicle,catalogue(vehicle,13,90),SUB,90)
 		var done: bool = s.delivered(k)
 		var loaded: bool = s.state[j]==s.CARGO
 		var took: int = s.hand.find(j)

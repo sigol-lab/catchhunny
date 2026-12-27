@@ -4,6 +4,7 @@ extends "res://village/chapter.gd"
 const O = preload("res://home/outfit.gd")
 const U = preload("res://home/uniforms.gd")
 const Jobs = preload("res://jobs/manifest.gd")
+const D = preload("res://village/directory.gd")
 enum { WEAR, STORE, ERASE }
 const MODE := ["미리 입기","지금 옷 저장","비우기"]
 var mode := WEAR
@@ -64,7 +65,9 @@ func cards(ui):
 	var history: Dictionary = game.book.standings().history
 	for k in U.SETS.size():
 		var ready0 := history.has(50+k)
-		ui.card("작업",U.NAMES[k],Jobs.TITLE[50+k]+("  ·  기념 배지" if ready0 else " 완료 후 열려요."),"미리 입기" if ready0 else "아직 잠김",trade.bind(k) if ready0 else Callable())
+		var person: Array = D.FOLK[D.resident(50+k)]
+		var hint: String = Jobs.TITLE[50+k]+("  ·  기념 배지" if ready0 else "  ·  "+person[0]+"의 의뢰를 마치면 열려요.")
+		ui.card("작업",U.NAMES[k],hint,"미리 입기" if ready0 else "이웃 찾기",trade.bind(k) if ready0 else ui.route.bind(person[2],person[0]))
 
 func show_look(value: Array,label: String):
 	var clean := O.read(value)

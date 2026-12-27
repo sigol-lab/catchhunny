@@ -35,7 +35,8 @@ enum Job { MOVE, WASH, CLEAN, BIG_MOVE, BIG_WASH, BIG_CLEAN, HOME, SCRAP, RESTOR
 	INFLATABLE,
 	BALLOON,
 	SPAN,
-	GUST }
+	GUST,
+	HARBOUR }
 const Atlas = preload("res://jobs/manifest.gd")
 const MOVES := [Job.BIG_MOVE,Job.IVY_MOVE,Job.HILL_MOVE]
 const BIN_POSITIONS := [Vector3(-3.8,0,1.1), Vector3(3.8,0,1.1)]
@@ -85,7 +86,7 @@ func wave_out(i: int) -> bool:
 func job_uses_tires() -> bool:
 	return moving_job() or job in [Job.BIG_WASH,Job.HOME,Job.SCRAP,Job.RESTORE]
 
-func setup_work() -> void:
+func setup_work(preview_only := false) -> void:
 	wash_ground = group(self)
 	bins = group(self)
 	for side in SIDES:
@@ -159,7 +160,9 @@ func setup_work() -> void:
 				cylinder(obj,Vector3(0,side*0.258,0),0.229,0.065,"b6c5cd")
 			cylinder(obj,Vector3.ZERO,0.222,0.13,MILK)
 		disposed.append(false)
-	configure_work(0,false)
+	# The initial sofa is scenery while a second plot is being allocated.
+	# Only an accepted offer may start the corresponding paid contract.
+	configure_work(Job.MOVE,preview_only)
 
 func cylinder(n: Node3D, p: Vector3, radius: float, height: float, color: String) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()

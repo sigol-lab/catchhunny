@@ -109,7 +109,7 @@ func ensure(g):
 	b.position = -g.street().datum
 	g.add_child(b)
 	b.create_game(false)
-	b.setup_work()
+	b.setup_work(true)
 	b.configure_work(VILLAGE,g.my==1)
 	b.round_id = serial+1
 	b.equipment = g.equipment
@@ -345,10 +345,22 @@ func close_job(g):
 # F and T retain their existing budgets. B carries a second full work
 # frame plus two ownership flags and map pins. S is its independent street
 # snapshot. The relay discards old datagrams per kind rather than globally.
+# The sentinel -1 also occupies a code. Job 63 is the first one that
+# would carry into the other player's pin with the old six-bit field.
+const PIN_BITS := 7
+const PIN_MASK := (1<<PIN_BITS)-1
+const MAX_HEADER := 1<<(2+2*PIN_BITS)
+
+static func pin_pack(flags: Array,ids: Array) -> int:
+	return int(flags[0])+(int(flags[1])<<1)+((ids[0]+1)<<2)+((ids[1]+1)<<(2+PIN_BITS))
+
+static func pin_read(bits: int,p: int) -> int:
+	return ((bits>>(2+p*PIN_BITS))&PIN_MASK)-1
+
 func packet() -> PackedByteArray:
 	var frame := PackedByteArray()
 	frame.resize(4)
-	var header: int = int(side[0])+2*int(side[1])+((pins[0]+1)<<2)+((pins[1]+1)<<8)
+	var header: int = pin_pack(side,pins)
 	frame.encode_u32(0,header)
 	frame.append_array(second.encode_state())
 	return frame
@@ -377,8 +389,11 @@ func flush(g):
 		var bits := frame.decode_u32(0)
 		var n := frame.decode_float(4+47*4)
 		var job := frame.decode_float(4+46*4)
-		if bits>=16384 or not is_finite(n) or n!=int(n) or n<serial or n>999999 or not is_finite(job) or job!=int(job) or (int(job)!=VILLAGE and not Roads.LOTS.has(int(job))):
+		if bits>=MAX_HEADER or not is_finite(n) or n!=int(n) or n<serial or n>999999 or not is_finite(job) or job!=int(job) or (int(job)!=VILLAGE and not Roads.LOTS.has(int(job))):
 			return
+		for pn in 2:
+			var id := pin_read(bits,pn)
+			if id!=-1 and not Roads.LOTS.has(id): return
 		var b = ensure(g)
 		if not b or n<b.round_id:
 			return
@@ -392,7 +407,7 @@ func flush(g):
 		var old: int = pins[g.my]
 		for p in 2:
 			side[p] = bool(bits&(1<<p))
-			pins[p] = ((bits>>(2+p*6))&63)-1
+			pins[p] = pin_read(bits,p)
 		if old!=pins[g.my]:
 			select(g,g.my,pins[g.my])
 		show_crew(g)

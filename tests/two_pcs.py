@@ -3,13 +3,26 @@ from contextlib import contextmanager
 from pathlib import Path
 import argparse
 import json
+import math
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def compare_landings(job, count, landings):
+    for who, points in enumerate(landings):
+        if (set(points) != set(range(count))
+                or not all(len(v) == 3 and all(map(math.isfinite, v)) for v in points.values())):
+            raise RuntimeError(f"Incomplete landing positions for worker {who}")
+    peak = max(math.dist(landings[0][k], v) for k, v in landings[1].items())
+    print("Landing position gap", job, count, "peak metres", round(peak, 4))
+    if peak > .075:
+        raise RuntimeError("Host and guest delivery positions disagree")
 
 
 @contextmanager
@@ -35,16 +48,40 @@ def private_room():
                 time.sleep(.2)
 
 
-def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False, inspect_art=False, wardrobe=False):
+def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False, inspect_art=False, wardrobe=False, loopback_port=0, capture_crossing=False):
     # The walk is a complete sofa delivery too. Its normal 23 s
     # per-phase watchdog stays active. Allow the same startup, restart
     # and crossing budget as the truck delivery before killing the room.
     deliver = deliver or scenario == "walk"
+    job = 0
+    if scenario.startswith("chapterjob"):
+        if not re.fullmatch(r"chapterjob(?:5[0-9]|6[0-3])", scenario):
+            raise ValueError("Choose job 50 to 63, or chapter20shift for 64")
+        job = int(scenario[-2:])
+        # Reuse the exact same route as tools/walk_shifts.py. Only the
+        # receivers for sticks, clicks and meeting points are different.
+        from_shift = ROOT / "tools"
+        import sys
+        sys.path.insert(0, str(from_shift))
+        try:
+            from walk_shifts import TREKS, COUNTS
+        finally:
+            sys.path.pop(0)
+        if not (rtt and rejoin) or internet or render or caps:
+            raise ValueError("Automated shift checks require local headless reconnecting peers")
+    if loopback_port and (not 27610 <= loopback_port <= 27639 or internet or project == ROOT
+                          or not scenario.startswith("chapter") or not rejoin or not rtt):
+        raise ValueError("An isolated port is only for a local chapter replay in a private build copy")
+    watch = bool(caps and scenario == "chapter20boat")
+    if watch and (not rejoin or not rtt or render or internet or project == ROOT):
+        raise ValueError("Use a packaged local crossing with delay and reconnect")
+    if capture_crossing and not watch:
+        raise ValueError("Only an isolated two-view ferry crossing can be recorded")
     with private_room() as temp:
         ticket = Path(temp) / "invite"
-        if complete:
+        if complete or scenario.startswith("chapter"):
             # Stage a private copy of the extracted build, adding only missing
-            # test drivers. Leave all original runtime files byte-for-byte.
+            # test drivers. Default runs leave all runtime files byte-for-byte.
             if project != ROOT:
                 work = Path(temp) / "scene"
                 if not (project / "runtime" / "pythonw.exe").is_file():
@@ -55,7 +92,22 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     if not dest.exists():
                         dest.parent.mkdir(exist_ok=True)
                         shutil.copyfile(src, dest)
+                if loopback_port:
+                    # Only the private copy is changed, never the package or
+                    # checkout. Confine this additional room to 127.0.0.1.
+                    # The usual pass on port 27561 exercises the shipped helper.
+                    helper = work / "net/room.py"
+                    body = helper.read_bytes()
+                    placeholders = [b"DIRECT_PORT = 27561", b'bind_addr=f"0.0.0.0:{DIRECT_PORT}"']
+                    if not all(body.count(p) == 1 for p in placeholders):
+                        raise RuntimeError("Unrecognized room helper")
+                    body = body.replace(placeholders[0], f"DIRECT_PORT = {loopback_port}".encode("ascii"))
+                    helper.write_bytes(body.replace(placeholders[1], b'bind_addr=f"127.0.0.1:{DIRECT_PORT}"'))
+                    print("Isolated local room at", loopback_port, flush=True)
                 godot, project = work / godot.name, work
+        if capture_crossing:
+            shots = project / ".tests" / "watch"
+            shots.mkdir(parents=True)
         procs = []
         logs = []
         def start(role, returning=False):
@@ -63,20 +115,30 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             cmd = [str(godot), "--path", str(project), "--log-file", str(log)]
             if caps:
                 fps = caps[0 if role == "host" else 1]
-                cmd += ["--verbose", "--disable-vsync", "--max-fps", str(fps), "--resolution", "1280x720",
-                        "--audio-driver", "Dummy", "--script", str(ROOT / "tests" / "display_pair.gd")]
+                cmd += ["--disable-vsync", "--max-fps", str(fps), "--resolution", "1280x720",
+                        "--audio-driver", "Dummy"]
+                if watch:
+                    cmd += ["--position", "-4200,-3000", "--script", "res://tests/drawn_crossing.gd"]
+                else:
+                    cmd += ["--verbose", "--script", str(ROOT / "tests" / "display_pair.gd")]
             elif not render:
                 cmd += ["--headless"]
                 if complete:
                     cmd += ["--script", "res://tests/full_move.gd"]
-                if scenario.startswith("chapter"):
-                    cmd += ["--script", str(ROOT / "tests" / "road_pair.gd")]
+                if job:
+                    cmd += ["--script", f"res://tests/{TREKS[job-50]}.gd"]
+                elif scenario.startswith("chapter"):
+                    cmd += ["--script", "res://tests/road_pair.gd"]
                 elif rtt or wardrobe:
                     cmd += ["--script", str(ROOT / "tests" / "delay_pair.gd")]
             cmd += ["--", "--smoke", "--" + role, "--scenario=" + scenario]
             if scenario.startswith("chapter"):
                 # The same ordinary street startup as the home-return check.
                 cmd += ["--scenario=return"]
+                if job:
+                    cmd += ["--crew-shift", f"--job{job}"]
+            if capture_crossing:
+                cmd.append("--capture-crossing")
             if inspect_art:
                 cmd.append("--inspect-art")
             if wardrobe:
@@ -93,7 +155,12 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 cmd.append("--deliver")
             if returning:
                 cmd.append("--returning")
-            procs.append(subprocess.Popen(cmd, cwd=project,
+            startup = None
+            if watch and os.name == "nt":
+                startup = subprocess.STARTUPINFO()
+                startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                startup.wShowWindow = subprocess.SW_HIDE
+            procs.append(subprocess.Popen(cmd, cwd=project, startupinfo=startup,
                 env=dict(os.environ, CH_TEST_INVITE=str(ticket)),
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
             logs.append(log)
@@ -109,7 +176,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             start("guest")
             # The split pilot checks payment within 252 s. Its separate
             # return walk can use up to 33 s. Leave the same 18 s for boot.
-            limit = time.monotonic() + (2750 if complete else 303 if scenario == "split" else 195 if deliver else 112)
+            limit = time.monotonic() + (2750 if complete or job else 1930 if scenario == "chapter20shift" else 303 if scenario == "split" else 195 if deliver else 112)
             progress = [0, 0, 0]
             show_at = time.monotonic()
             while any(p.poll() is None for p in procs):
@@ -117,13 +184,13 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     for check_log in logs:
                         if check_log.exists() and "ERROR:" in check_log.read_text(encoding="utf-8", errors="replace"):
                             raise RuntimeError("Engine reported an error in " + check_log.name)
-                if complete and time.monotonic() >= show_at:
+                if (complete or job or scenario == "chapter20shift") and time.monotonic() >= show_at:
                     show_at = time.monotonic() + 9
                     for i, log in enumerate(logs):
                         if log.exists():
                             recent = log.read_text(encoding="utf8", errors="replace").splitlines()
                             for line in recent[progress[i]:]:
-                                if line.startswith(("Checkpoint ", "Set stool ", "Settling ", "Settled ", "Removal", "Loaded ", "Inventory ", "Delivered ", "Receipt ", "FAIL")):
+                                if line.startswith(("Shift pilot ", "Checkpoint ", "Set stool ", "Settling ", "Settled ", "Removal", "Loaded ", "Inventory ", "Delivered ", "Receipt ", "FAIL")):
                                     print(line, flush=True)
                             progress[i] = len(recent)
                 if any(p.poll() not in (None, 0) for p in procs):
@@ -232,6 +299,53 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 for logfile in (logs[0], logs[-1]):
                     if "PASS 2PC " + scenario not in logfile.read_text(encoding="utf-8"):
                         raise RuntimeError("Missing road test result")
+                if job:
+                    if (len(amounts) != 2 or amounts[1] != 130
+                            or f"interrupted at an empty gate {job}" not in logs[1].read_text(encoding="utf-8")):
+                        raise RuntimeError("Did not disconnect on entry and finish one paid job")
+                    count = COUNTS[job-50]
+                    landings = []
+                    for who, logfile in enumerate((logs[0], logs[-1])):
+                        text = logfile.read_text(encoding="utf-8")
+                        moved = re.findall(rf"^Delivered (\d+) client {who} ticks ", text, re.M)
+                        receipt = re.findall(rf"^Receipt co-op {job} side {who} legs {count} clicks (\d+) "
+                                             rf"joint (\d+) .* earned {amounts[0]}(?:\.0+)? balance {saved['cash']}(?:\.0+)?$", text, re.M)
+                        if (f"Checkpoint gate again {job} role {who}" not in text
+                                or sorted(map(int, moved)) != list(range(count)) or len(receipt) != 1
+                                or int(receipt[0][0]) < 2 or int(receipt[0][1]) < 500):
+                            raise RuntimeError(f"Incomplete history for worker {who}")
+                        snapshots = re.findall(rf"^Delivered (\d+) client {who} ticks \d+ target \(([^)]+)\) done ", text, re.M)
+                        points = {int(k): tuple(map(float, s.split(","))) for k, s in snapshots}
+                        landings.append(points)
+                    compare_landings(job, count, landings)
+                    print("PASS paid co-op", job, count, "different loads, earned", amounts[0])
+                if scenario == "chapter20shift":
+                    if (len(amounts) != 2 or amounts[1] != 130 or amounts[0] < 5680
+                            or "interrupted with first fridge" not in logs[1].read_text(encoding="utf-8")):
+                        raise RuntimeError("Incomplete island move after rejoin")
+                    landings, slots = [], []
+                    for who, logfile in enumerate((logs[0], logs[-1])):
+                        text = logfile.read_text(encoding="utf-8")
+                        fixed = re.findall(rf"^Harbour fixed (\d+) client {who} slot (\d+) at \(([^)]+)\)$", text, re.M)
+                        slots.append({int(k): int(s) for k, s, _ in fixed})
+                        if len(fixed) != 15 or sorted(slots[-1].values()) != list(range(15)):
+                            raise RuntimeError(f"Missing final island placement for {who}")
+                        landings.append({int(k): tuple(map(float, pos.split(","))) for k, _, pos in fixed})
+                        if f"Receipt harbour side {who}" not in text or f"coins {saved['cash']}" not in text:
+                            raise RuntimeError("Movement receipts differ")
+                    if slots[0] != slots[1]:
+                        raise RuntimeError("Different island placement after rejoining")
+                    compare_landings(64, 15, landings)
+                    print("PASS paid co-op", 64, 15, "different loads, earned", amounts[0])
+                    print("PASS interrupted first grip, 15 deliveries, all three beacons, shared receipt")
+                if scenario == "chapter20boat":
+                    if saved["life"]["isle"]["flags"] != 1 or amounts != [130]:
+                        raise RuntimeError("Crossing after a disconnection did not settle")
+                    print("PASS ferry interrupted, cabin and manifest after restart")
+                if scenario == "chapter20":
+                    if saved["life"]["isle"]["flags"] != 2113 or amounts != [130]:
+                        raise RuntimeError("Island record missing or changed the wallet")
+                    print("PASS voyage, concurrent shells, unchanged balance")
                 print("PASS shared balance, signed receipts", len(amounts))
             if scenario == "return":
                 [save_file] = Path(temp).glob("test_*.json")
@@ -265,6 +379,21 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     raise RuntimeError("Incomplete rendered check or engine warning in " + str(log))
                 if "PASS 2PC" not in data or "ERROR:" in data or "FAIL" in data:
                     raise RuntimeError("Playthrough failed")
+            if watch:
+                for logfile in (logs[0], logs[-1]):
+                    if "Crossing steady role=" not in logfile.read_text(encoding="utf-8"):
+                        raise RuntimeError("No live measurements after rejoin")
+            if capture_crossing:
+                for role in (0, 1):
+                    if len(list(shots.glob(f"{role}_*.jpg"))) < 80:
+                        raise RuntimeError("Short view sequence")
+                root = ROOT / ".tests"
+                root.mkdir(exist_ok=True)
+                dest = Path(tempfile.mkdtemp(prefix="passage_", dir=root))
+                for frame in shots.glob("*.jpg"):
+                    if re.fullmatch(r"[01]_\d{13}\.jpg", frame.name):
+                        shutil.copyfile(frame, dest / frame.name)
+                print("Crossing frames", dest)
             print("PASS 2PC", scenario, "automatic" if internet else "manual")
         finally:
             for p in procs:
@@ -274,12 +403,18 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             for path in logs:
                 if path.exists():
                     data = path.read_text(encoding="utf-8", errors="replace").splitlines()
-                    lines = [s for s in data if s.startswith(("Wardrobe both looks received","Rendered pair","Delayed pair","Walk clock","Split clock","Retry bridge approach","WARNING:","SCRIPT ERROR:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
+                    lines = [s for s in data if s.startswith(("Wardrobe both looks received","Crossing ","Rendered pair","Delayed pair","Walk clock","Split clock","Retry bridge approach","WARNING:","SCRIPT ERROR:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
                     if scenario in ("drive", "split") and any(child.returncode for child in procs):
                         phases = [s for s in data if s.startswith(("split  side ", "delivery "))]
                         if phases:
                             print(path.name, *phases[-4:], sep="\n")
-                    if complete:
+                    if job:
+                        print(path.name, *[s for s in data if s.startswith(("Checkpoint ", "Delivered ", "Receipt co-op ", "Waited on delivery "))], *lines, sep="\n")
+                        if any(s.startswith("FAIL") for s in lines):
+                            print(*data[-10:], sep="\n")
+                    elif scenario == "chapter20shift":
+                        print(path.name, *[s for s in data if s.startswith(("Checkpoint ", "Harbour fixed ", "Receipt harbour "))], *lines, sep="\n")
+                    elif complete:
                         print(path.name, *data[-14:], sep="\n")
                     elif caps or rtt:
                         print(path.name, *lines[:24], sep="\n")
@@ -298,17 +433,23 @@ if __name__ == "__main__":
     p.add_argument("--render", action="store_true")
     p.add_argument("--caps", metavar=("HOST","GUEST"), type=int, nargs=2, help="render and time both clients with independent frame caps")
     p.add_argument("--rejoin", action="store_true", help="restart a village or active work-site guest on the same invitation")
-    p.add_argument("--rtt", type=int, default=0, help="add 2 to 1000 ms round-trip delivery delay in two headless clients")
+    p.add_argument("--rtt", type=int, default=0, help="add 2 to 1000 ms round-trip delivery delay in two clients")
     p.add_argument("--jitter", type=int, default=0, help="vary each one-way wait by up to this many ms")
     p.add_argument("--loss", type=int, default=0, help="discard this percent of transient reports, never reliable actions")
     p.add_argument("--inspect-art", action="store_true", help="Load full village packs in headless mode")
     p.add_argument("--wardrobe", action="store_true", help="wear two distinct looks before playing and on reconnect")
+    p.add_argument("--loopback-port", type=int, default=0, choices=range(27610, 27640), metavar="PORT",
+                   help="In the temporary chapter copy only, use a distinct loopback port (27610..27639)")
+    p.add_argument("--capture-crossing", action="store_true",
+                   help="also save post-reconnection frames of a local chapter20boat --caps pair under .tests")
     a = p.parse_args()
+    if a.caps and a.scenario.startswith("chapter") and a.scenario != "chapter20boat":
+        p.error("Rendered chapters support the ferry crossing only")
     if a.wardrobe and (a.caps or a.render or a.complete):
         p.error("--wardrobe requires a headless pair and a normal-length scenario")
-    if (a.rtt or a.jitter or a.loss) and (a.render or a.caps or not 2 <= a.rtt <= 1000
+    if (a.rtt or a.jitter or a.loss) and (a.render or (a.caps and a.scenario != "chapter20boat") or not 2 <= a.rtt <= 1000
             or a.rtt % 2 or not 0 <= a.jitter <= a.rtt // 2 or not 0 <= a.loss <= 20):
-        p.error("delayed headless pair needs even --rtt 2..1000, --jitter 0..rtt/2 and --loss 0..20")
+        p.error("delayed pair needs even --rtt 2..1000, --jitter 0..rtt/2 and --loss 0..20")
     if a.complete and (a.scenario not in ("move20", "ivy", "hill") or a.rtt or a.deliver
                        or a.render or a.caps):
         p.error("--complete needs a headless move20, ivy or hill without render, delay or delivery options")
@@ -320,4 +461,4 @@ if __name__ == "__main__":
         p.error("--deliver needs --scenario drive, walk or split")
     if a.caps and any(x < 10 or x > 480 for x in a.caps):
         p.error("frame caps must be between 10 and 480")
-    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete, a.inspect_art, a.wardrobe)
+    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete, a.inspect_art, a.wardrobe, a.loopback_port, a.capture_crossing)

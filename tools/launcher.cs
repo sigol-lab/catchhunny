@@ -112,6 +112,8 @@ internal static class Launcher
             string folder = Prepare();
 #if SOLO
             const string options = "--path . -- --solo";
+#elif DUO
+            const string options = "--path . -- --duo-practice";
 #else
             const string options = "--path .";
 #endif

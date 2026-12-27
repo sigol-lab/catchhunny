@@ -267,6 +267,33 @@ func return_to(s,p: int,id: int):
 		send()
 		return
 
+# A dog can be dropped directly in front of a boot, or stand in the
+# owner's return path after a U-turn. Pick the clear shoulder of that
+# path. Keep the same physical body and normal turning/acceleration.
+func make_room(s,p: int,a: Dictionary,gap: Vector2) -> bool:
+	var direction: Vector2 = game.current(p).motion[p]
+	if direction.length_squared()<.016: return false
+	direction = direction.normalized()
+	var ahead := -gap.dot(direction)
+	if ahead<-.36: return false
+	var shoulder := direction.orthogonal()
+	var sideways := -gap.dot(shoulder)
+	if absf(sideways)>1.08: return false
+	if absf(sideways)<.105:
+		var other := here(1-p)
+		if other.is_finite() and other.distance_squared_to(a.pos)<12.25:
+			if (other-a.pos).dot(shoulder)>0.: shoulder = -shoulder
+		elif p: shoulder = -shoulder
+	elif sideways<0.: shoulder = -shoulder
+	for i in 2:
+		var q := shoulder if i==0 else -shoulder
+		if s.pets.clear_at(s,a.pos+q*.305) and s.pets.clear_at(s,a.pos+q*.802):
+			a.dir = q
+			last_good[p] = game.life.pulse
+			last_gap[p] = INF
+			return true
+	return false
+
 func lead(s,id: int) -> float:
 	var p := owners.find(id)
 	if p<0: return -1.
@@ -277,6 +304,7 @@ func lead(s,id: int) -> float:
 	var gap: Vector2 = aim-a.pos
 	var reach := .683 if mode[p]==BALL else 1.26 if mode[p]==BRING else 1.63 if leash[p] else 2.02
 	var distance := gap.length()
+	if mode[p]==0 and distance<2.16 and make_room(s,p,a,gap): return 3.19
 	if distance<reach or mode[p]==SHOW:
 		if mode[p]==BRING:
 			returned[p] = mini(99999,returned[p]+1)

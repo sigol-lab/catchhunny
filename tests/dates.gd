@@ -20,7 +20,12 @@ func start():
 	key(KEY_1)
 	check(g.street().flat(g.street().goal)==d.destinations[0],"destination only")
 	for k in d.SITES.size():
-		check(d.sites[k]==Vector2(d.SITES[k][0],d.SITES[k][1]),"location "+str(k)+" "+str(d.sites[k]))
+		var origin := Vector2(d.SITES[k][0],d.SITES[k][1])
+		if d.sites[k]!=origin:
+			var half := Vector2(d.SITES[k][2],d.SITES[k][3])*.5
+			for obstacle in g.village.index.fixed:
+				if obstacle[2]!=d.NAMES[k] and absf(origin.x-obstacle[0].x)<half.x+obstacle[1].x and absf(origin.y-obstacle[0].y)<half.y+obstacle[1].y: print("Conflict ",k," with ",obstacle)
+		check(d.sites[k]==origin,"location "+str(k)+" "+str(d.sites[k]))
 	if pictures:
 		await gallery()
 		return
@@ -77,7 +82,7 @@ func start():
 	check(g.wardrobe.visible() and g.wardrobe.draft[0]==3 and g.outfits.worn[0]==prev,"recipient alone tries on")
 	g.wardrobe.close()
 	check(g.outfits.worn[0]==prev,"refused recommendation not saved")
-	end("20 dates, bowling pins, fresh + salt fish, dishes, paired pedal and kayak, stars, 16 kart gates, sled, reconnect and duplicate commands")
+	await end("20 dates, bowling pins, fresh + salt fish, dishes, paired pedal and kayak, stars, 16 kart gates, sled, reconnect and duplicate commands")
 
 func enter_date(i: int,p: int):
 	switch(p)
@@ -249,4 +254,4 @@ func gallery():
 		await shot("date15_"+str(i))
 		await finish_date(1)
 		await finish_date(0)
-	end("rendered dates and manual four cuts")
+	await end("rendered dates and manual four cuts")

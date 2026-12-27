@@ -9,6 +9,11 @@ signal book_changed
 var link := RoomLink.new()
 var cloud
 var solo
+# An opt-in two-player rehearsal has neither a login session nor persistent
+# town data. It uses a separate invitation protocol and a transient wallet.
+var duo_practice := "--duo-practice" in OS.get_cmdline_user_args() and not "--solo" in OS.get_cmdline_user_args() and not "--smoke" in OS.get_cmdline_user_args()
+const DUO_CASH := 100000
+const DUO_NOTE := "연습용 10만 코인을 함께 써요. 방장이 나가면 마을과 가계부가 사라져요. 사진은 각자의 PC에 남아요."
 var life := preload("res://village/life.gd").new()
 var outfits := preload("res://net/outfits.gd").new()
 var my := 0
@@ -238,16 +243,21 @@ func init_link() -> void:
 
 func open_room(is_host: bool, text: String) -> void:
 	if solo: return
-	if not cloud and "--smoke" not in OS.get_cmdline_user_args():
+	if not cloud and not duo_practice and "--smoke" not in OS.get_cmdline_user_args():
 		left.emit("session")
 		return
-	if started or (cloud and (not cloud.token or cloud.finishing)):
+	if started or (duo_practice and cloud) or (cloud and (not cloud.token or cloud.finishing)):
 		return
 	my = 0 if is_host else 1
 	online = false
 	started = true
 	room_code = ""
 	book = Wallet.new()
+	if duo_practice:
+		book.memory_only = true
+		if is_host:
+			book.data.cash = DUO_CASH
+			book.data.rows = [[Time.get_datetime_string_from_system(false,true),0,"2인 연습 지원금",DUO_CASH,DUO_CASH]]
 	shifts = Shifts.new()
 	roster.reset(self)
 	visit.clear(self)
@@ -304,7 +314,7 @@ func open_room(is_host: bool, text: String) -> void:
 	sofa.freeze = true
 	save_error = false
 	decorate()
-	link.start(is_host,text)
+	link.start(is_host,text,duo_practice)
 
 func leave_room(reason := "") -> void:
 	life.end()
@@ -316,7 +326,12 @@ func leave_room(reason := "") -> void:
 		cloud.finish()
 	calendar.restore(0.0)
 	link.close()
-	outfits.stop(self)
+	if duo_practice:
+		outfits.reset(self)
+		book = Wallet.new()
+		book.memory_only = true
+	else:
+		outfits.stop(self)
 	view.restart()
 	online = false
 	started = false
@@ -556,16 +571,24 @@ func receive_book(payload: PackedByteArray) -> void:
 	var received: int = (0 if first else guest_rows.size())+d.rows.size()
 	if received>d.count or d.last!=(received==d.count):
 		return
+	# Newest first. Validate the running total across page boundaries
+	# before exposing any of a new page to gameplay or updating the UI.
+	var expected := int(d.cash)
+	if not first and not recent and not guest_rows.is_empty():
+		expected = int(guest_rows.back()[4])-int(guest_rows.back()[3])
 	for r in d.rows:
 		if not r is Array or r.size()!=5 or not r[0] is String or not r[2] is String:
 			return
 		if not r[1] is float or r[1] not in [0.0,1.0] or not r[3] is float or not r[4] is float:
 			return
 		if not is_finite(r[3]) or not is_finite(r[4]) or r[3]!=int(r[3]) or r[4]!=int(r[4]) or r[4]<0: return
+		if r[4]!=expected: return
+		Wallet.whole_row(r)
+		expected -= r[3]
+		if expected<0: return
 	if d.rows.is_empty() and (not first or d.count!=0): return
 	if not first and not recent and d.cash!=book.data.cash: return
-	if (first or recent) and not d.rows.is_empty() and d.rows.front()[4]!=d.cash: return
-	if recent and d.rows.back()[4]-d.rows.back()[3]!=book.data.cash: return
+	if recent and expected!=book.data.cash: return
 	for i in d.owned.size():
 		if not d.owned[i] is float or d.owned[i]<0 or d.owned[i]>=Wallet.ITEMS.size() or d.owned[i]!=int(d.owned[i]):
 			return

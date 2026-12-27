@@ -5,12 +5,12 @@ func start():
 	var opts := OS.get_cmdline_user_args()
 	if not "--piano" in opts and await arrive(50,1):
 		await aquarium()
-		if errors: return end("aquarium")
+		if errors: return await end("aquarium")
 		await leave_site()
 	if not "--fish" in opts and await arrive(51,0):
 		await piano()
 		if not errors: await leave_site()
-	end("NPC to payout on both new lots, no issued kit, slosh, wrong deck, lift clearance, alternate landings")
+	await end("NPC to payout on both new lots, no issued kit, slosh, wrong deck, lift clearance, alternate landings")
 
 func path_fish(j: int) -> bool:
 	if not await stage_hand(j): return false

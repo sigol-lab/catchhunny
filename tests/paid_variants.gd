@@ -1,6 +1,6 @@
 extends "res://tests/job_shuffle.gd"
-## These are disruption tests, not 368 complete playthroughs. Use foot.py
-## for full contracts. Every assertion here uses actual host and guest state.
+## Host and guest state during interruptions. For complete playthroughs
+## with payments use tools/foot.py and tools/walk_shifts.py.
 const PROFILES := ["retry","handoff","carry","abandon","jump","stale","disconnect","mixed"]
 const COMMANDS := [
 	["grab","ride","grab","strap","grab","ride","grab","punch"],

@@ -153,6 +153,7 @@ func defects(mask: int):
 	if is_instance_valid(door): door.visible = not bool(mask&64)
 
 func hands(g,p: int,id: int):
+	if id<0 and binder[p]==id: return
 	var u = g.current(p)
 	var holder = u.dolls[p].root
 	if binder[p]==id and (id<0 or (is_instance_valid(cases[p]) and cases[p].get_parent()==holder)): return
@@ -183,6 +184,12 @@ func update(g,s,b,dt: float):
 	if lift.visible!=near:
 		lift.visible = near
 		bench.visible = near
+	# Empty hands and no pending diagnosis are the normal driving case.
+	# Avoid inspecting both skeletons or dirtying hidden markers each tick.
+	if lot<0 and binder[0]<0 and binder[1]<0 and b.held[0]<0 and b.held[1]<0:
+		for m in markers:
+			if m.visible: m.hide()
+		return
 	for p in 2:
 		hands(g,p,b.held[p])
 		var k := int(b.requested[p])

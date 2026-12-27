@@ -15,7 +15,7 @@ var active := false
 var start_time := 0
 var waiting := true
 
-func start(host: bool, text: String) -> void:
+func start(host: bool, text: String,duo_practice:=false) -> void:
 	close()
 	token = Crypto.new().generate_random_bytes(24).hex_encode()
 	init = ("H" if host else "J") + text.strip_edges()
@@ -27,6 +27,7 @@ func start(host: bool, text: String) -> void:
 		problem.emit("helper")
 		return
 	var args := ["-B",ProjectSettings.globalize_path("res://net/room.py"),str(server.get_local_port()),token]
+	if duo_practice: args.append("--duo-practice")
 	if OS.create_process(app,args,false) < 0:
 		server.stop()
 		problem.emit("helper")

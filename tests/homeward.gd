@@ -1,7 +1,7 @@
 extends RefCounted
 ## After a real paid contract, leave through the street on foot, close it,
 ## reload the persisted ledger and take the same offer again. Only the last
-## walk back to the resident is staged, after the first ticket has closed.
+## walk back to the resident is staged unless --full-route is selected.
 const Nav = preload("res://net/follow_route.gd")
 const D = preload("res://tests/drive_steps.gd")
 const DT := 1./60.
@@ -16,8 +16,12 @@ static func fail(g,label: String) -> bool:
 
 static func paid(g,cash: int,count: int,id: int) -> bool:
 	var wallet = g.Wallet.new()
-	wallet.path = g.book.path
-	wallet.load_book()
+	if g.book.memory_only:
+		# Never fall back to an account or a user:// save for practice.
+		if not wallet.restore(JSON.parse_string(JSON.stringify(g.book.data))): return false
+	else:
+		wallet.path = g.book.path
+		wallet.load_book()
 	for book in [wallet,g.book]:
 		if book.data.cash!=cash or book.data.rows.size()!=count or book.data.get("shifts",{}).has(str(id)): return false
 	return true
@@ -89,7 +93,10 @@ static func check_trip(g,grid=null) -> bool:
 	for n in 12:
 		await g.get_tree().physics_frame
 		g.tick(DT)
-	D.ask(g,id)
+	if "--full-route" in OS.get_cmdline_user_args():
+		if not await preload("res://tests/resident_walk.gd").request(g,id,true): return fail(g,"revisit")
+	else:
+		D.ask(g,id)
 	if g.job!=41 or g.street().ticket!=id or not paid(g,cash,count,id): return fail(g,"repeat")
 	vote(g,id)
 	if g.street().ticket>=0 or not paid(g,cash,count,id): return fail(g,"cancel repeat")

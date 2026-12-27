@@ -73,4 +73,4 @@ func start():
 		if not errors: print("PASS rendered graphics, presets, both players' collision range and breakable details")
 		quit(int(errors>0))
 		return
-	end("local display presets, persisted overrides, physics contacts, shards and no shared state changes")
+	await end("local display presets, persisted overrides, physics contacts, shards and no shared state changes")

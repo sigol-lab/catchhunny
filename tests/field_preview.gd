@@ -164,6 +164,6 @@ func run():
 	g.started = false
 	g.free()
 	await process_frame
-	check(address==37,"35 jobs and two practice yards "+str(address))
+	check(address==37+preload("res://jobs/manifest.gd").NEW_TRADES.size(),"all field jobs and both practice yards "+str(address))
 	if not errors: print("PASS identical physical layers, actors, goods and snapshots across ",address," cold and prepared fields on both peers, cancellation")
 	quit(int(errors>0))

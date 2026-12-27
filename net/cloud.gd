@@ -16,6 +16,7 @@ const NOTES := {
 	"stale":"다른 방에서 마을을 열었거나 연결이 만료됐어요. 마지막 저장부터 다시 시작해 주세요.",
 	"storage":"저장된 마을을 읽을 수 없어요. 원본은 그대로 보관했어요.",
 	"conflict":"거래 확인이 중단됐어요. 다시 입장하면 서버의 마지막 저장을 불러옵니다.",
+	"edition":"온라인 서버와 실행판의 버전이 달라요. 업데이트 전에는 DuoTest에서 둘이 연습할 수 있어요.",
 	"version":"두 사람 모두 최신 버전으로 업데이트해 주세요."
 }
 var game
@@ -24,6 +25,7 @@ var handle := ""
 var town := ""
 var lease := ""
 var challenge := ""
+const EDITION := 20
 var phase := ""
 var round_no := 0
 var deadline := 0
@@ -138,6 +140,11 @@ func peer_up():
 	var res := await query("offer",{"p_token":token})
 	if interrupted(mark,res):
 		return
+	# Never claim an old town lease with a client that can write new
+	# furniture, garage and occupation data. Check before either town opens.
+	if res.get("edition",12)!=EDITION:
+		deny("edition")
+		return
 	challenge = res.challenge
 	phase = "ticket"
 	game.link.send("U",("C"+challenge).to_ascii_buffer())
@@ -208,7 +215,7 @@ func receive(body: PackedByteArray):
 
 func open_pair(mark: int,ticket: String):
 	var proof := lease if town else key()
-	var args := {"p_token":token,"p_challenge":challenge,"p_ticket":ticket,"p_lease":proof,"p_existing":town}
+	var args := {"p_token":token,"p_challenge":challenge,"p_ticket":str(EDITION)+":"+ticket,"p_lease":proof,"p_existing":town}
 	var d := await query("open",args)
 	if d.get("error","")=="network" and mark==round_no:
 		d = await query("open",args)
@@ -217,6 +224,10 @@ func open_pair(mark: int,ticket: String):
 	if interrupted(mark,d):
 		return
 	if not d.get("resumed",false):
+		if d.get("edition",12)!=EDITION:
+			release(d.town,proof,int(d.revision))
+			deny("edition")
+			return
 		var rows: Array = d.rows
 		while rows.size()<d.count:
 			deadline = Time.get_ticks_msec()+70000
@@ -332,9 +343,9 @@ func acknowledge(d: Dictionary,event: Dictionary) -> bool:
 		if won!=(actual.size()==2) or not d.get("won") is bool or d.won!=won: return false
 	revision += 1
 	var provisional: bool = ledger[index]!=actual[-1]
-	ledger[index] = actual[-1]
+	ledger[index] = preload("res://wallet.gd").whole_row(actual[-1].duplicate())
 	if actual.size()==2:
-		ledger.insert(index,actual[0])
+		ledger.insert(index,preload("res://wallet.gd").whole_row(actual[0].duplicate()))
 	confirmed = int(d.count)
 	var funds := int(d.cash)
 	for j in range(index-1,-1,-1):

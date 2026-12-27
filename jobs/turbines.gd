@@ -25,6 +25,10 @@ var pressing := 0
 var phase := 0.
 var shape_mask := -1
 
+# Keep both outriggers out of the folded blades and transformer grips.
+func vehicle_bay(k: int) -> Vector3:
+	return at((area.x-2.05)*(1 if k==0 else -1),area.y-6.7)
+
 func source(j: int) -> Vector3:
 	# Three rows. Both road margins stay clear for a different vehicle.
 	if j<9: return at(-9.16,54.27+j*2.976)

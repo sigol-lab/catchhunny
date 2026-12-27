@@ -68,12 +68,14 @@ def icon(art):
     return struct.pack("<HHHBBBBHHII", 0, 1, 1, size, size, 0, 0, 1, 32, len(bmp), 22) + bmp
 
 
-def build(archive, verify, solo=False):
+def build(archive, verify, solo=False, duo=False):
+    if duo and solo:
+        raise ValueError("Choose either solo or duo practice")
     match = re.fullmatch(r"Catch-hunny-(\d+\.\d+(?:\.\d+)?(?:-RC\d+|-Wardrobe)?)-Windows\.zip", archive.name)
     if not match:
         raise ValueError(archive.name)
     ver = match[1]
-    output = archive.with_name("Catch-hunny-" + ver + ("-Solo.exe" if solo else ".exe"))
+    output = archive.with_name("Catch-hunny-" + ver + ("-Solo.exe" if solo else "-DuoTest.exe" if duo else ".exe"))
     compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     with tempfile.TemporaryDirectory(prefix="ch-exe-") as tmp:
         d = Path(tmp)
@@ -86,10 +88,12 @@ def build(archive, verify, solo=False):
             'static class Build { public const string Folder = "' + archive.stem + '";'
             'public const string Digest = "' + digest(archive) + '"; }\n', encoding="ascii")
         with ZipFile(archive) as data:
+            if duo and archive.stem + "/DuoTest.cmd" not in data.namelist():
+                raise ValueError("The archive does not support disposable two-player rooms")
             art = data.read(archive.stem + "/art.gd").decode("utf-8")
         (d / "pair.ico").write_bytes(icon(art))
         subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/optimize+",
-                        *(["/define:SOLO"] if solo else []),
+                        *(["/define:SOLO"] if solo else ["/define:DUO"] if duo else []),
                         "/target:winexe", "/platform:x64", "/win32icon:pair.ico",
                         "/reference:System.IO.Compression.dll",
                         "/reference:System.IO.Compression.FileSystem.dll",
@@ -117,6 +121,8 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("archive", type=Path)
     cli.add_argument("--verify", action="store_true")
-    cli.add_argument("--solo", action="store_true", help="Launch isolated practice directly")
+    practice = cli.add_mutually_exclusive_group()
+    practice.add_argument("--solo", action="store_true", help="Launch isolated practice directly")
+    practice.add_argument("--duo", action="store_true", help="Launch a disposable two-player room")
     args = cli.parse_args()
-    build(args.archive.resolve(), args.verify, args.solo)
+    build(args.archive.resolve(), args.verify, args.solo, args.duo)

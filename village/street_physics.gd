@@ -8,6 +8,7 @@ const B = Traffic.B
 const N := Traffic.N
 const CARS := Traffic.CARS
 var users: Array[Body] = []
+var rear := KinematicCollision3D.new()
 var residents := 0
 var focus := [Vector2.ZERO,Vector2.ZERO]
 
@@ -66,14 +67,31 @@ func step(s,dt: float):
 
 # Lane position stays in metres. Lateral and longitudinal displacement from
 # contact is transient. Sweep the return too, so a parked rig still blocks it.
+func can_reverse(b: Body,distance: float) -> bool:
+	var axis := b.global_basis.z
+	if not b.test_move(b.global_transform,-axis*(distance+.52),rear,.006): return true
+	# A turning queue can leave the first car wedged between a ladder
+	# truck and its follower. Request a little space in the SAME direction.
+	# Every follower checks its own rear before it moves. A pedestrian, a
+	# player vehicle or even a car facing the other way stops the request.
+	var next := rear.get_collider()
+	if next is Body and next.kind==Body.CAR and next.global_basis.z.dot(axis)>.52 and (b.global_position-next.global_position).dot(axis)>2.4:
+		if next.retry<=0. and next.velocity.length_squared()<2.25:
+			next.backing = minf(5.15,b.backing+.6)
+			next.retry = 3.4
+			next.brake = maxf(next.brake,.58)
+		if b.retry>.18 and next.backing>0.:
+			b.brake = maxf(b.brake,.41)
+			return false
+	b.backing = 0.
+	return false
+
 func drive(s,b: Body,i: int,dt: float):
 	var sim: Traffic = s.traffic
 	var lane := sim.paths[i]
 	if b.backing>0. and b.retry<3.15 and b.active:
 		var travel := minf(b.backing,dt*1.89)
-		if b.test_move(b.global_transform,-b.global_basis.z*(travel+.52),null,.006):
-			b.backing = 0.
-		else:
+		if can_reverse(b,travel):
 			sim.phase[i] = fposmod(sim.phase[i]-travel,lane.length)
 			sim.pace[i] = 0.
 			sim.locate(i)

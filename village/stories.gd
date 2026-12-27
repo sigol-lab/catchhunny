@@ -360,7 +360,11 @@ func story_line(id: int,standard: String) -> String:
 	return standard
 
 func cards(ui):
-	ui.describe("다음에 만날 이웃","마을 곳곳의 부탁이 하나의 이야기로 이어집니다. 이미 끝낸 일도 남아 있어요.","길을 찍은 다음 이웃에게 직접 말을 걸어 보세요.    ·    1~4  선택")
+	var past: Dictionary = game.book.standings().history
+	var completed := 0
+	for k in Jobs.NEW_TRADES:
+		if past.has(k): completed += 1
+	ui.describe("다음에 만날 이웃","이웃 이야기 세 편   ·   새 직업 %d개 중 %d개 완료"%[Jobs.NEW_TRADES.size(),completed],"← →   쪽 넘기기      1~4   길 표시      의뢰는 이웃에게 직접 받아요.")
 	for i in 3:
 		var k: int = progress[i]
 		var dest: Vector2 = destination[i]
@@ -378,6 +382,14 @@ func cards(ui):
 		ui.card("♥","친구가 찍은 곳",D.district(point(aim))+"  ·  내 경로에 표시할 수 있어요.","길 찾기",ui.route.bind(aim,"친구의 표시"))
 	else:
 		ui.card("길","우리 둘의 약속 장소","휠 클릭으로 표시  ·  Shift + 휠 클릭은 지도 목적지 공유","내 위치 알림",mark)
+
+	# Keep a stable page and position even if a receipt arrives while the
+	# player is reading. A click only traces a route to the resident.
+	for id in Jobs.NEW_TRADES:
+		var person: Array = D.FOLK[D.resident(id)]
+		var badge := "완료" if past.has(id) else "새 일"
+		var name0: String = person[0]+"  ·  "+Jobs.TITLE[id]
+		ui.card(badge,name0,Jobs.NOTE[id-Jobs.FIRST],"이웃 찾기",ui.route.bind(person[2],name0,id),Jobs.REWARD[id])
 
 func mark():
 	var at := here(game.my)

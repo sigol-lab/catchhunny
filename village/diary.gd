@@ -89,7 +89,7 @@ func peer_left(_p: int):
 	prior.fill(0)
 
 func enabled() -> bool:
-	return authority() and active and game.life.bound and game.online and game.life.edition>=19
+	return active and authority() and game.life.bound and game.online and game.life.edition>=19
 
 func journal() -> Dictionary:
 	if authority() and active: return current
@@ -192,7 +192,7 @@ func advance(dt: float):
 
 func sample(p: int,dt: float):
 	var u = game.current(p)
-	if not u.seat[p] or not u.mounted_driver(p):
+	if not u.seat[p] or not u.mounted_driver(p) or game.life.voyage.ferry.travelling(p):
 		prior[p] = 0
 		return
 	var body: Node3D = u.mounted_body(p)

@@ -31,7 +31,7 @@ func start():
 	run_mix(12)
 	check(mix.count==1 and mix.road[0]==0 and mix.channels.size()==6,"asphalt one motor %s %s %s %s %s"%[mix.count,mix.road,mix.channels.size(),g.mounted_driver(1),s_head()])
 	if mix.channels.size()!=6:
-		end("audio setup")
+		await end("audio setup")
 		return
 	check(mix.channels[0].volume_linear>.048 and mix.channels[1].volume_db<=-79. and mix.channels[2].volume_db<=-79.,"idling")
 	var idle: float = mix.rpm[0]

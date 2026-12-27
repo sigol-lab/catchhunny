@@ -79,7 +79,11 @@ func setup():
 		for h in 6:
 			post(land,mast+Vector3.UP*(.5+2.*h),.141,.43,OAT)
 		box(land,mast+Vector3(1.115,MARK,0),Vector3(2.255,1.244,.068),tint,.017)
-		sign_at(land,mast+Vector3(1.115,MARK,.086),"우편",tint,.012)
+		for facing in [-1,1]:
+			var word := sign_at(land,mast+Vector3(1.115,MARK,.07*facing),"우편",tint,.012)
+			word.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+			word.double_sided = false
+			if facing<0: word.rotation.y = PI
 		shack(at(X[i],-74.),0.,OAT,tint)
 		build_envelope(i,where,tint)
 	for j in COUNT:

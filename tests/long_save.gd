@@ -92,7 +92,7 @@ func start():
 			break
 	check(g.book.data.rows.size()>=n+2 and g.book.data.owned==[1],"mid-stream sale and wager")
 	check(not guest.syncing and guest.book.data.cash==g.book.data.cash,"wallet")
-	check(guest.book.data.rows==JSON.parse_string(JSON.stringify(g.book.data.rows)),"ordered complete history")
+	check(guest.book.data.rows==g.book.data.rows,"ordered complete history")
 	var reload = g.Wallet.new()
 	reload.path = g.book.path
 	reload.load_book()

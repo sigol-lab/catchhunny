@@ -69,4 +69,4 @@ func start():
 	wall.reset()
 	await frames(2)
 	check(wall.frames==[null,null] and wall.snapshots==[null,null],"no photo on signout")
-	end("month card leap dates, WebP bounds, local only, clean teardown and explicit export rendered="+str(DisplayServer.get_name()!="headless"))
+	await end("month card leap dates, WebP bounds, local only, clean teardown and explicit export rendered="+str(DisplayServer.get_name()!="headless"))

@@ -20,6 +20,19 @@ class Invitations(unittest.TestCase):
                 with self.assertRaises(RoomError):
                     Invite.parse(bad)
 
+    def test_separate_practice_codes(self):
+        for host in (Invite(os.urandom(12), RELAYS[0]), Invite(os.urandom(12), ip="127.0.0.1")):
+            live = host.code()
+            with patch("net.room.PRACTICE", True):
+                copy = host.code()
+                self.assertTrue(copy.startswith("DUO-"))
+                self.assertEqual(Invite.parse(copy.lower().replace("-", " ")), host)
+                with self.assertRaisesRegex(RoomError, "mode"):
+                    Invite.parse(live)
+            with self.assertRaisesRegex(RoomError, "mode"):
+                Invite.parse(copy)
+            self.assertEqual(Invite.parse(live), host)
+
     def test_old_room_reports_version(self):
         for machine in (Invite(os.urandom(12), RELAYS[0]), Invite(os.urandom(12), ip="127.0.0.1")):
             for previous in range(0x10, 0x100, 0x10):

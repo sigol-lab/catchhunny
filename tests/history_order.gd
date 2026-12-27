@@ -50,10 +50,27 @@ func start():
 	var bad := next.duplicate(true)
 	bad.rows[65][3] = 42.5
 	corrupt(bad)
+	for i in [0,6,65,91,126]:
+		bad = next.duplicate(true)
+		bad.rows[i][4] += 31
+		corrupt(bad)
+	bad = next.duplicate(true)
+	for row in bad.rows: row[4] += 17
+	corrupt(bad)
 	for j in 2:
 		g.next_history(g.next_page_ms+1)
 		deliver()
-	check(not guest.syncing and guest.book.data.rows==JSON.parse_string(JSON.stringify(g.book.data.rows)),"all receipts")
+	check(not guest.syncing and guest.book.data.rows==g.book.data.rows,"all receipts")
+	for r in guest.book.data.rows:
+		check(r[1] is int and r[3] is int and r[4] is int,"whole coins after transfer")
+	var restored = preload("res://wallet.gd").new()
+	check(restored.restore(JSON.parse_string(JSON.stringify(g.book.data))),"whole saved book")
+	for r in restored.data.rows:
+		check(r[1] is int and r[3] is int and r[4] is int,"whole coins after reload")
+	for key in [1,3,4]:
+		var broken = JSON.parse_string(JSON.stringify(g.book.data))
+		broken.rows[1][key] += .25
+		check(not restored.restore(broken),"reject fractional value")
 	corrupt(stale)
 	corrupt(next)
 	corrupt({"cash":1,"owned":[],"rows":[["",0,"wrong",1,1]],"start":-1,"last":true,"count":266})

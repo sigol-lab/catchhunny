@@ -5,14 +5,14 @@ const SECTIONS := ["이동과 시점","상호작용과 작업","지도와 메뉴
 const COLUMNS := [
 	["forward","backward","left","right","sprint","jump","view","center"],
 	["use","ride","strap","punch","pull","pet","liftpet","pose"],
-	["map","town","route","build","book","recover","photo","album","sound","wardrobe"]]
+	["map","town","route","build","book","recover","photo","album","sound","wardrobe","notebook"]]
 const DEFAULT := {
 	"forward":KEY_W,"backward":KEY_S,"left":KEY_A,"right":KEY_D,"sprint":KEY_SHIFT,
 	"jump":KEY_SPACE,"view":KEY_V,"center":KEY_HOME,
 	"use":KEY_E,"ride":KEY_F,"strap":KEY_Q,"punch":KEY_G,"pull":KEY_H,
 	"pet":KEY_Z,"liftpet":KEY_C,"pose":KEY_X,
 	"map":KEY_M,"town":KEY_TAB,"route":KEY_T,"build":KEY_B,"book":KEY_I,
-	"recover":KEY_R,"photo":KEY_F12,"album":KEY_P,"sound":KEY_F10,"wardrobe":KEY_O}
+	"recover":KEY_R,"photo":KEY_F12,"album":KEY_P,"sound":KEY_F10,"wardrobe":KEY_O,"notebook":KEY_N}
 const TITLES := {
 	"forward":"앞으로 · 가속","backward":"뒤로 · 후진","left":"왼쪽","right":"오른쪽",
 	"sprint":"달리기 · 가속","jump":"점프 · 경적","view":"시점 전환","center":"시점 복귀",
@@ -20,7 +20,7 @@ const TITLES := {
 	"punch":"주먹 · 보조 도구","pull":"상대 잡아당기기","pet":"쓰다듬기","liftpet":"안기 · 내려놓기",
 	"pose":"몸짓과 장난","map":"현재 지도","town":"마을 전체 지도","route":"의뢰 길 안내 전환",
 	"build":"집 · 마을 꾸미기","book":"가계부와 상점","recover":"구조 요청","photo":"사진 촬영",
-	"album":"추억 앨범","sound":"소리 조절","wardrobe":"옷장"}
+	"album":"추억 앨범","sound":"소리 조절","wardrobe":"옷장","notebook":"마을 수첩"}
 # Command tokens used in the existing job descriptions. Replace in a single
 # pass so exchanging two keys never rewrites the same label twice.
 const TOKENS := {"W":"forward","S":"backward","A":"left","D":"right",
@@ -38,6 +38,7 @@ var targeting := ""
 var saving := false
 var overlay: ColorRect
 var notice: Label
+var shortcut: Button
 var confirm: Button
 var matcher := RegEx.new()
 var loaded := false
@@ -96,8 +97,9 @@ func describe(text: String) -> String:
 
 func setup(game):
 	g = game
-	var shortcut = g.btn(g.album.panel_buttons,"키 설정  F1",301,6,131,open)
-	shortcut.add_theme_font_size_override("font_size",16)
+	shortcut = g.btn(g.album.panel_buttons,"키 설정  F1",334,6,99,open)
+	shortcut.add_theme_font_size_override("font_size",15)
+	shortcut.size.y = 44
 	overlay = ColorRect.new()
 	overlay.color = Color("122a368f")
 	overlay.size = Vector2(1280,720)
@@ -112,7 +114,7 @@ func setup(game):
 		g.label_at(panel,SECTIONS[col],left,80,19,"ac5037")
 		for j in COLUMNS[col].size():
 			var name: String = COLUMNS[col][j]
-			var top: int = 118+40*j
+			var top: int = 118+(36 if col==2 else 40)*j
 			g.label_at(panel,TITLES[name],left,top+5,16,"4c4140")
 			var b = g.btn(panel,"",left+202,top,111,capture.bind(name))
 			b.size.y = 35
@@ -150,7 +152,10 @@ func open():
 	draft = bound.duplicate()
 	overlay.move_to_front()
 	overlay.show()
-	refresh("연습 중에만 적용됩니다. F2~F5는 싱글 테스트 전용입니다." if g.solo else "변경한 키는 내 계정에만 적용돼요.  F1, Esc, Enter는 고정입니다.")
+	if g.solo or g.duo_practice:
+		refresh("연습 중에만 적용됩니다. F2~F5는 싱글 테스트 전용입니다." if g.solo else "이 PC의 이번 연습에만 적용돼요.")
+	else:
+		refresh("변경한 키는 내 계정에만 적용돼요.  F1, Esc, Enter는 고정입니다.")
 
 func close():
 	if saving:
@@ -231,10 +236,10 @@ func restore(values: Variant) -> bool:
 	var seen := {}
 	for name in DEFAULT:
 		var value = values.get(name,DEFAULT[name])
-		# Preserve every pre-wardrobe binding, including an occupied O key.
-		if name=="wardrobe" and not values.has(name) and seen.has(value):
+		# Upgrade a pre-wardrobe or pre-notebook layout without stealing O or N.
+		if name in ["wardrobe","notebook"] and not values.has(name) and seen.has(value):
 			for fallback in range(KEY_A,KEY_Z+1):
-				if not seen.has(fallback):
+				if not seen.has(fallback) and not values.values().has(fallback) and (name=="notebook" or fallback!=KEY_N):
 					value = fallback
 					break
 		if not (value is int or value is float) or value<0 or value>0xffffff or value!=int(value) or not allowed(int(value)) or seen.has(int(value)):
@@ -284,8 +289,18 @@ func update_labels():
 	if not g or not g.album.button_album:
 		return
 	g.album.button_capture.text = "촬영  "+label("photo")
-	g.album.button_album.text = "추억 앨범  "+label("album")
+	g.album.button_album.text = "앨범  "+label("album")
 	g.book_button.text = "가계부  "+label("book")
 	if g.wardrobe.shortcut: g.wardrobe.shortcut.text = "옷장  "+label("wardrobe")
+	if is_instance_valid(g.life.journal) and g.life.journal.fallback:
+		g.life.journal.fallback.text = "수첩  "+label("notebook")
+	for b in [g.album.button_capture,g.album.button_album,g.life.journal.fallback if is_instance_valid(g.life.journal) else null,g.wardrobe.shortcut]:
+		if not is_instance_valid(b): continue
+		b.clip_text = true
+		b.tooltip_text = b.text
+		var measure: Font = b.get_theme_font("font")
+		var sz := 15
+		while sz>11 and measure.get_string_size(b.text,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x>b.size.x-12.: sz -= 1
+		b.add_theme_font_size_override("font_size",sz)
 	if g.hud.visible and g.started:
 		g.work_ui()

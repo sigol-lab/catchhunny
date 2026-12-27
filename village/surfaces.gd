@@ -462,7 +462,8 @@ func terrain(s):
 	for i in range(1,Coast.shore.size()):
 		var a := Coast.shore[i-1]
 		var b := Coast.shore[i]
-		Coast.Country.barrier(s,a,b)
+		if not Coast.Islet.rail(s,a,b): Coast.Country.barrier(s,a,b)
+	Coast.Islet.ground(self,s)
 	for i in Coast.roads.size():
 		var route: PackedVector2Array = Coast.roads[i]
 		ribbon(route,6.51,-0.014,SHOULDER)

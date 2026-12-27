@@ -85,4 +85,4 @@ func start():
 	check(not g.life.snapshot().has("closet") and not g.life.state().has("closet") and not g.album.remote,"private")
 	switch(1)
 	await frames(26)
-	end("two sets of six private looks, four complementary pairs, %d trade badges, override, undo, clear, unlock and mirror"%U.SETS.size())
+	await end("two sets of six private looks, four complementary pairs, %d trade badges, override, undo, clear, unlock and mirror"%U.SETS.size())

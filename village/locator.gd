@@ -30,6 +30,9 @@ func _draw():
 	for p in R.Coast.shore:
 		shape.append(at(D.point(p)))
 	draw_colored_polygon(shape,Color("afd28f"))
+	var pearl := PackedVector2Array()
+	for p in R.Coast.Islet.coast: pearl.append(at(D.point(p)))
+	draw_colored_polygon(pearl,Color("afd28f"))
 	draw_polyline(shape,Color("f8daa0"),2,true)
 	draw_line(at(Vector3(62,0,-583)),at(Vector3(62,0,565)),Color("56b0bb"),2)
 	for road in R.Coast.roads:

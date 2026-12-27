@@ -30,7 +30,7 @@ func start():
 	check(ui.visible and g.life.modules[ui.section]==shop,"journal from dealer")
 	if not ui.visible:
 		print("At ",shop.here(0)," ",g.motor_desk.menu.visible," ",g.life.journal.visible)
-		end("dealer")
+		await end("dealer")
 		return
 	if shots: await shot("bids17")
 	key(KEY_1)
@@ -54,7 +54,7 @@ func start():
 	check(shop.row()==[0,158,85,0] and g.book.data.cash==start_cash-158 and g.book.data.rows.size()==base_count+1,"paid once "+str(shop.row())+" "+str(shop.pack())+" "+g.life.notice_line.text)
 	key(KEY_ESCAPE)
 	if shop.row().is_empty() or errors:
-		end("starter")
+		await end("starter")
 		return
 	shop.once("strip",0,shop.rev())
 	check(not shop.row().is_empty(),"confirm breakdown")
@@ -63,7 +63,7 @@ func start():
 	check(shop.data().s==[0,1,0,1,0,1,0,1] and shop.row().is_empty(),"donor stock")
 	await bid_for(3)
 	if shop.row().is_empty():
-		end("bid")
+		await end("bid")
 		return
 	if shots: await shot("lot17",Chapter.point(B.WORK,1.52),Chapter.point(B.WORK+Vector2(6.981,7.17),4.126))
 	await inspect_car()
@@ -114,7 +114,7 @@ func start():
 		if not errors: print("PASS market stall photos")
 		quit(int(errors>0))
 		return
-	end("auction, occupied lift, donor inventory, parallel repair, lost sale, title, 333 quotes")
+	await end("auction, occupied lift, donor inventory, parallel repair, lost sale, title, 333 quotes")
 
 func bid_for(lot: int):
 	switch(0)

@@ -17,7 +17,7 @@ func start():
 	await run_for(11)
 	check(g.seat[0] and r.pilot==0,"board")
 	if not g.seat[0]:
-		end("cliff road")
+		await end("cliff road")
 		return
 	var saw_rise := false
 	var saw_top := false
@@ -39,4 +39,4 @@ func start():
 	g.request("ride")
 	await run_for(16)
 	check(not g.seat[0] and r.pilot<0,"leave")
-	end("drive over a full 5.26 m ridge, tilt, driver held, both shoulders, stop and exit")
+	await end("drive over a full 5.26 m ridge, tilt, driver held, both shoulders, stop and exit")

@@ -170,7 +170,7 @@ begin
     if exists(select 1 from jsonb_each(p_info) v
       where v.key not in ('forward','backward','left','right','sprint','jump','view','center',
         'use','ride','strap','punch','pull','pet','liftpet','pose','map','town','route',
-        'build','book','recover','photo','album','sound','wardrobe')
+        'build','book','recover','photo','album','sound','wardrobe','notebook')
         or jsonb_typeof(v.value)<>'number' or v.value::text !~ '^[1-9][0-9]{0,6}$')
       or (select count(*)<>count(distinct value) from jsonb_each(p_info)) then
       return '{"error":"invalid"}';

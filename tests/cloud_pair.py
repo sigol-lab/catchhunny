@@ -12,6 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 def pair(godot,handles,password,swap,create=False,internet=False,extra=()):
     project=Path(os.environ.get('CH_TEST_PROJECT',ROOT)).resolve()
     script=str(ROOT/'tests/cloud_pair.gd') if project!=ROOT else 'res://tests/cloud_pair.gd'
+    if "--old-client" in extra:
+        # Standalone driver keeps the 1.2 runtime and its project untouched.
+        script=str(Path(__file__).with_name("refuse_legacy.gd").resolve())
     with tempfile.TemporaryDirectory(prefix="ch-cloud-") as temp:
         path=Path(temp)
         invite=path/"code"
@@ -56,6 +59,8 @@ def pair(godot,handles,password,swap,create=False,internet=False,extra=()):
                 need_closet = "--wardrobe" in extra
                 need_rejoin = need_closet and "--rejoin" in extra and "--legacy-closet" not in extra
                 if ('ERROR:' in s or 'FAIL' in s or 'PASS cloud client clean shutdown' not in s
+                    or ('--old-client' in extra and 'PASS obsolete pair stayed out' not in s)
+                    or ('--old-backend' in extra and 'PASS refused old store' not in s)
                     or ('--preferences-only' in extra and 'PASS private capture key' not in s)
                     or (need_closet and 'PASS personal wardrobe and peer meshes' not in s)
                     or (need_rejoin and 'PASS wardrobe reconnect' not in s)):
@@ -77,5 +82,7 @@ if __name__=="__main__":
     if "--wardrobe" in sys.argv and "--rejoin" in sys.argv and "--legacy-closet" not in sys.argv:
         # Re-open the original seats in new processes, with no dressing action.
         pair(sys.argv[1],crew,password,False,False,"--internet" in sys.argv,["--wardrobe","--check-outfits"])
+    if "--island" in sys.argv:
+        pair(sys.argv[1],crew,password,False,False,"--internet" in sys.argv,["--island","--check-house"])
     if "--dealer" in sys.argv:
         pair(sys.argv[1],crew,password,False,False,"--internet" in sys.argv,["--dealer","--check-colors"])

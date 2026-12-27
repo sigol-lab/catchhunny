@@ -87,7 +87,16 @@ func outing(id: int) -> String:
 	var closest := [INF,INF]
 	var last_gain := [0,0]
 	var backing_until := [0,0]
-	for tick in 14400:
+	# The alternate depot adds two long straightaways to the island
+	# approach. Budget distance at 5.5 m/s plus manoeuvres, without
+	# relaxing the independent 35 s lack-of-progress check below.
+	var budget := 14400
+	for line in routes:
+		var metres := 0.
+		for j in range(1,line.size()): metres += line[j-1].distance_to(line[j])
+		budget = maxi(budget,ceili(metres*60./5.5)+1800)
+	for tick in budget:
+		if tick==1256 and id==63 and "--queue" in OS.get_cmdline_user_args(): stage_turn()
 		for i in routes.size():
 			if i!=leader and tick<=326:
 				continue
@@ -104,6 +113,7 @@ func outing(id: int) -> String:
 				return "no route progress for 35 s, driver "+str(i)
 			if next[i]<routes[i].size() and waiting>360 and absf(car.speed)<0.15 and tick-backing_until[i]>360:
 				print("backing up ",id," ",i," at ",car.position," tick ",tick)
+				if "--debug" in OS.get_cmdline_user_args(): preload("res://tests/traffic_probe.gd").probe(s,car)
 				backing_until[i] = tick+44
 				give_way[i] = 274
 			if tick<backing_until[i]:
@@ -119,7 +129,7 @@ func outing(id: int) -> String:
 	for i in routes.size():
 		if next[i]!=routes[i].size() or not s.parked_at_gate(i) or not s.travelled(i):
 			status()
-			return "stuck "+str(id)
+			return "trip time exceeded after %d ticks on job %d"%[budget,id]
 		if s.flat(s.rigs[10+i].position).distance_to(routes[i][-1])>2.22:
 			status()
 			return "wrong stall"
@@ -183,3 +193,21 @@ func run():
 	if not issue:
 		print("PASS route steering from ",depot,", loads, parking bays and transfer on ",list," for %.1f and %.1f m"%distances)
 	quit(int(not issue.is_empty()))
+
+# A turning queue encountered on a 15-stop run with both tall vehicles.
+# Reproduce it without having to replay the first thirteen drives.
+func stage_turn():
+	var traffic = s.traffic
+	for i in JAM:
+		s.contacts.users[i].retire()
+		traffic.pace[i] = 0.
+		traffic.phase[i] = traffic.paths[i].closest(JAM[i])
+		traffic.locate(i)
+	print("Traffic queue ahead of ",s.rigs[10].position," and ",s.rigs[11].position)
+
+const JAM := {
+	5:Vector2(92.94877,-103.581),
+	11:Vector2(106.3434,-108.0041),
+	12:Vector2(101.7831,-105.8709),
+	13:Vector2(99.11961,-102.7205)
+}

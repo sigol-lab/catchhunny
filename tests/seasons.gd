@@ -78,7 +78,7 @@ func start():
 		if not errors: print("PASS rendered four seasons, 21 souvenirs")
 		quit(int(errors>0))
 		return
-	end("ice bounds, roll, gifts, vows, fruit, volley, three drains, four quarters and 9 off-road stops")
+	await end("ice bounds, roll, gifts, vows, fruit, volley, three drains, four quarters and 9 off-road stops")
 
 func see(i: int):
 	var origin: Transform3D = q.anchor(i)

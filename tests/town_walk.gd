@@ -1,6 +1,6 @@
 extends RefCounted
-## The only staged positions are beside the actual resident. Both workers
-## then follow independent HUD updates with motion and sprint until inside.
+## --full-route walks to the resident from spawn. Shorter cases begin at
+## the offer. Both workers follow independent HUD updates until inside.
 const RoadUser = preload("res://village/road_body.gd")
 const D = preload("res://tests/drive_steps.gd")
 const R = D.R
@@ -15,14 +15,21 @@ static func approach(g,id: int) -> bool:
 		await g.get_tree().physics_frame
 		g.tick(DT)
 	var npc: int = D.D.resident(id)
-	D.stand(g,1,s.residents[npc].position+Vector3(.91,0,2.02))
-	D.ask(g,id)
+	if "--full-route" in OS.get_cmdline_user_args():
+		if not await preload("res://tests/resident_walk.gd").request(g,id,false): return false
+	else:
+		D.stand(g,1,s.residents[npc].position+Vector3(.91,0,2.02))
+		D.ask(g,id)
 	if s.ticket!=id:
 		print("FAIL no offer ",id," npc ",npc," pos ",g.players[0].position," near ",s.nearby_resident(0))
 		return false
 	for i in 27:
 		await g.get_tree().physics_frame
 		g.tick(DT)
+	return await follow_case(g,id)
+
+static func follow_case(g,id: int,practice:=false) -> bool:
+	var s = g.street()
 	var planners := [s.path,preload("res://village/itinerary.gd").new()]
 	var gate := R.gate(id)
 	var pos := [s.map_point(g.players[0].position),s.map_point(g.players[1].position)]
@@ -43,6 +50,9 @@ static func approach(g,id: int) -> bool:
 			if done[p]: continue
 			var here: Vector2 = s.map_point(g.players[p].position)
 			var distance := here.distance_to(pos[p])
+			if distance>.56:
+				print("FAIL stepped ",distance," m at ",here," from ",pos[p])
+				return false
 			total[p] += distance
 			stopped[p] = stopped[p]+1 if distance<.012 else 0
 			pos[p] = here
@@ -93,7 +103,11 @@ static func approach(g,id: int) -> bool:
 					print("FAIL stuck ",id," player ",p," from ",here," to ",dest[p]," at ",n," job ",g.job," hit ",g.hit[p]," detours ",detours," path ",planner.route)
 					return false
 				marker[p] = here
+		if practice:
+			g.life.tick(DT)
+			g.calendar.run(g,DT)
 		g.tick(DT)
+		if practice: g.shifts.advance(g,DT)
 		if n%60==0: g.animate(DT)
 		if done[0] and done[1]:
 			for p in 2:

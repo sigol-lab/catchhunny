@@ -85,4 +85,4 @@ func start():
 	check(d.day()==366 and d.stamp(366)=="2년차 1월 1일","sunrise rollover")
 	check(g.book.data.cash==balance+g.book.standings().gross,"no diary earnings")
 	await frames(15)
-	end("diary, guest gifts, old metrics, invoice, collision samples and immutable timeline")
+	await end("diary, guest gifts, old metrics, invoice, collision samples and immutable timeline")

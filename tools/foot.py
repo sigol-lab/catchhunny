@@ -1,4 +1,4 @@
-"""Run full contracts from site spawn or a resident's doorstep, with no dispatched vehicles or kits."""
+"""Run the original 46 paid jobs on foot. For 50 to 64 see walk_shifts.py."""
 import argparse
 import re
 import subprocess
@@ -19,7 +19,7 @@ SCRIPTS = {
 }
 
 
-def run(engine, job, detour, from_town=False, resume=False, round_trip=False, inspect_art=False):
+def run(engine, job, detour, from_town=False, resume=False, round_trip=False, inspect_art=False, full_route=False):
     flags = {8: ["--restore"], 10: ["--ivy"], 11: ["--hill"]}.get(job, [])
     if (12 <= job < 40 or job >= 46) and job % 2:
         flags.append("--alt")
@@ -34,6 +34,9 @@ def run(engine, job, detour, from_town=False, resume=False, round_trip=False, in
     if round_trip:
         flags.append("--round-trip")
         prefix = "round_" + prefix
+    if full_route:
+        flags.append("--full-route")
+        prefix = "full_" + prefix
     if resume:
         flags.append("--resume")
         if job in (7, 8, 9):
@@ -60,6 +63,10 @@ def run(engine, job, detour, from_town=False, resume=False, round_trip=False, in
     if round_trip:
         exits = re.findall(r"^HOMEWARD (\d+) ", out, re.M)
         ok = ok and exits == (["1", "2"] if job == 1 else [str(job)])
+    if full_route:
+        people = re.findall(r"^GREETED (\d+) (start|return) via ([01]) npc ", out, re.M)
+        ok = ok and people == [(str(n), when, str(n % 2 if when == "start" else 1 - n % 2))
+                               for n in ([1, 2] if job == 1 else [job]) for when in ("start", "return")]
     if resume:
         ok = ok and bool(re.search(rf"^RESUMED {job} [1-9]\d* ", out, re.M))
     detail = lines[-1] if ok else out[-1200:] or result.stderr[-600:].decode(errors="replace")
@@ -80,7 +87,10 @@ def main():
     parser.add_argument("--round-trip", action="store_true",
                         help="Also walk out, close, reread payment and retake the same offer")
     parser.add_argument("--inspect-art", action="store_true", help="Load the full village model set in headless runs")
+    parser.add_argument("--full-route", action="store_true",
+                        help="walk to the resident from spawn, then let the partner walk back to rebook")
     args = parser.parse_args()
+    args.round_trip |= args.full_route
     if args.round_trip:
         args.from_town = True
     if args.workers < 1 or not args.engine.is_file():
@@ -98,7 +108,7 @@ def main():
     (ROOT / ".tests").mkdir(exist_ok=True)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         results = list(pool.map(lambda job: run(args.engine.resolve(), job, args.detour, args.from_town, args.resume,
-                                               args.round_trip, args.inspect_art), jobs))
+                                               args.round_trip, args.inspect_art, args.full_route), jobs))
     passed = sum(2 if i == 1 else 1 for i, ok in zip(jobs, results) if ok)
     print(f"Passed {passed}/{len(jobs) + int(1 in jobs)} contracts")
     return int(not all(results))

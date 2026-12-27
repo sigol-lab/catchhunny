@@ -278,6 +278,15 @@ func install(p: int,key: int,k: int,yaw: int):
 	var axis := Vector3.BACK.rotated(Vector3.UP,yaw*.001)
 	var here0 := player.global_position
 	var foot := here0+axis*(1.66 if k==Art.HOIST else 1.06)
+	# Devices have stationary feet. Prevent the ferry leaving a ladder
+	# behind in midair or a ramp projecting over the moving boarding gate.
+	var street0 = game.street()
+	if street0:
+		var channel := preload("res://village/islet.gd").CHANNEL.grow(1.92)
+		var tip := foot+axis*(0. if k==Art.HOIST else 6.16)
+		if channel.has_point(street0.flat(street0.scenery.to_local(foot))) or channel.has_point(street0.flat(street0.scenery.to_local(tip))):
+			say(p,"고정 장치는 선착장에서 조금 떨어진 땅에 설치해 주세요.")
+			return
 	var space := player.get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.create(foot+Vector3.UP*.85,foot-Vector3.UP*1.79,1)
 	var floor0 := space.intersect_ray(ray)

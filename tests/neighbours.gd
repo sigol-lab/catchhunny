@@ -6,7 +6,7 @@ func start():
 	var logs = g.life.stories
 	key(KEY_N)
 	await frames(2)
-	check(book.visible and book.records.size()==4 and book.heading.text=="다음에 만날 이웃","open journal")
+	check(book.visible and book.records.size()==4+preload("res://jobs/manifest.gd").NEW_TRADES.size() and book.heading.text=="다음에 만날 이웃","open journal")
 	await shot("journal13")
 	key(KEY_1)
 	check(g.street().goal.is_finite() and not book.visible and g.job==41 and not g.board.visible,"route only")
@@ -61,6 +61,7 @@ func start():
 		if h.kind!=k: continue
 		var steps = {4:[0,2],6:[0,2,4],8:[2,0,1]}.get(k,range(h.total()))
 		if k in [0,4,8]:
+			switch(1)
 			place(1,h.center()+Vector2(0,3.))
 			await frames(2)
 			await shot("road13_"+str(k),Chapter.point(h.center(),.84),Chapter.point(h.center()+Vector2(3.4,9.4),5.))
@@ -105,4 +106,4 @@ func start():
 	var raw = g.life.state().duplicate(true)
 	g.receive_book(JSON.stringify({"start":0,"count":0,"last":true,"cash":0,"rows":[],"owned":[]}).to_utf8_buffer())
 	check(g.life.state()==raw,"late ledger event keeps town state")
-	end("three stories, merged history, invites, pins, ten incidents, dual grip, reconnect, late ledger")
+	await end("three stories, merged history, invites, pins, ten incidents, dual grip, reconnect, late ledger")

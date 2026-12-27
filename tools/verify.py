@@ -108,7 +108,12 @@ SUITE = {
     "house_cache": (),
     "first_frame": (),
     "solo_cycle": (),
+    "solo_trades": ("--tour",),
     "solo_path": (),
+    "solo_space": (),
+    "trade_assist": ("--tour",),
+    "late_grip": ("--tour",),
+    "solo_harbour": ("--tour", "--from-square"),
     "solo_homeward": (),
     "solo_repair_route": (),
     "finish_prompt": (),
@@ -140,11 +145,14 @@ SUITE = {
     "free_trip": (),
     "independent": (),
     "two_jobs": (),
+    "dual_accept": (),
     "side_contacts": (),
     "parallel_all": (),
     "parallel_foot": ("--foot",),
     "manifest": (),
     "convoy": (),
+    "rear_guard": (),
+    "turn_queue": ("63","--queue"),
     "road_return": (),
     "road_clearance": ("--inspect-art",),
     "mainstreet": ("--solo","--inspect-art"),
@@ -169,6 +177,11 @@ SUITE = {
     "controls": (),
     "wardrobe": ("--tour",),
     "neighbours": ("--tour",),
+    "noticebook": ("--tour",),
+    "offers": ("--tour",),
+    "find_job": ("--tour",),
+    "handoff": ("--tour",),
+    "book_layout": ("--tour",),
     "cargo_couple": ("--tour",),
     "events": ("--tour",),
     "dates": ("--tour",),
@@ -178,6 +191,14 @@ SUITE = {
     "outdoors": ("--tour",),
     "seasons": ("--tour",),
     "skyline": ("--tour",),
+    "voyage": ("--tour",),
+    "port_pins": (),
+    "port_drive": (),
+    "sailing": ("--tour",),
+    "ferry_move": ("--tour",),
+    "pier_shift": ("--tour",),
+    "cottage": ("--tour",),
+    "shore": ("--tour",),
     "deck_drive": ("--tour",),
     "diary": ("--tour",),
     "stylebook": ("--tour",),
@@ -188,6 +209,8 @@ SUITE = {
     "road_mix": ("--tour",),
     "companions": (),
     "adoption": ("--tour",),
+    "lead_walk": ("--tour",),
+    "incident_view": ("--tour",),
     "view_settings": ("--tour",),
     "rigging": ("--tour",),
     "unbolt": ("--tour", "--parts"),
@@ -283,12 +306,13 @@ def run(godot: Path, names, workers=1, *, inspect_art=False):
     (BASE / ".tests").mkdir(exist_ok=True)
     failed = []
     for name in names or SUITE:
-        program = {"unbolt": "rigging", "polish": "restore", "polish_b": "restore",
+        program = {"turn_queue": "convoy", "unbolt": "rigging", "polish": "restore", "polish_b": "restore",
                    "restore": "garage", "ivy": "removal", "hill": "removal",
                    "parallel_foot": "parallel_all", "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name.removeprefix("creative_").removesuffix("_b"))
         log = BASE / ".tests" / ("verify_" + name + ".log")
         start = time.monotonic()
         full_day = name in ("street_day", "pair_day")
+        timeout = 1500 if name=="pair_day" else 600 if full_day or name in ("solo_harbour","solo_trades") else 230
         args = SUITE[name]
         if inspect_art and "--inspect-art" not in args:
             args = (*args, "--inspect-art")
@@ -297,7 +321,7 @@ def run(godot: Path, names, workers=1, *, inspect_art=False):
                    "--quit-after", "155000" if full_day else "120000", "--script", f"res://tests/{program}.gd",
                    "--", *args]
         try:
-            result = subprocess.run(command, cwd=BASE, capture_output=True, timeout=1500 if name=="pair_day" else 600 if full_day else 230)
+            result = subprocess.run(command, cwd=BASE, capture_output=True, timeout=timeout)
             output = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
             success = re.findall(r"^PASS .+$", output, flags=re.MULTILINE)
             if result.returncode or not success or re.search(r"ERROR:|^FAIL|^WARNING:", output, re.M):

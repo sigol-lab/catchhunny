@@ -527,6 +527,23 @@ func follow_cargo():
 func water_height(_position: Vector3) -> float:
 	return -INF
 
+# Split the displaced volume over four sample columns. Their offsets
+# reproduce the second moment of a rectangular footprint (L²/12). Give
+# a submerged corner the lift lost by its opposite corner. Equal and
+# opposite changes conserve the total upward force even at the waterline.
+static func pressure_offset(basis: Basis,size0: Vector3,span: float,f: float) -> Vector3:
+	if f<=.0001 or f>=.9999: return Vector3.ZERO
+	const CENTROID := .28867513459
+	var across := basis.x*(size0.x*CENTROID)
+	var along := basis.z*(size0.z*CENTROID)
+	var a := across+along
+	var b := across-along
+	var room := minf(f,1.-f)
+	var depth := maxf(span,.08)
+	var delta_a := clampf(-a.y/depth,-room,room)
+	var delta_b := clampf(-b.y/depth,-room,room)
+	return (a*delta_a+b*delta_b)/(2.*f)
+
 func displace(j: int,surface: float,dt: float):
 	var b := goods[j]
 	var span := dims[j].dot(Vector3(b.basis.x.y,b.basis.y.y,b.basis.z.y).abs())
@@ -540,6 +557,9 @@ func displace(j: int,surface: float,dt: float):
 	if b.sleeping and density>1.: return
 	b.apply_central_force(force*b.mass)
 	var restore := b.basis.y.cross(Vector3.UP)*(2.14*f)
+	if absf(b.basis.y.y)<.99999 and f<1.:
+		var offset := pressure_offset(b.basis,dims[j],span,f)
+		restore += offset.cross(Vector3.UP)*(9.81*f/density)
 	b.apply_torque((restore-b.angular_velocity*(2.6*f))*b.mass)
 	if v.y< -6.4: b.linear_velocity.y = lerpf(v.y,-3.4,clampf(dt*f*5.,0.,1.))
 

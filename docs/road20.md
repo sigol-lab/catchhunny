@@ -4,7 +4,7 @@
 
 ## 1.3 · 아빠의 간판
 
-- **마을 수첩**은 N 또는 하단 수첩 버튼으로 연다. 방향키로 탭과 페이지를 넘기고 1~4로 항목을 선택한다. 수첩은 길만 안내한다. 유료 의뢰는 주민과 직접 대화해 수락한다. N을 다른 동작에 지정한 사람은 버튼을 쓸 수 있다.
+- **마을 수첩**은 N 또는 하단 수첩 버튼으로 연다. 방향키로 탭과 페이지를 넘기고 1~4로 항목을 선택한다. 수첩은 길만 안내한다. 유료 의뢰는 주민과 직접 대화해 수락한다. F1에서 수첩 키를 바꿀 수 있다. 이전에 N을 다른 동작에 지정한 경우 그 키를 그대로 두고 빈 문자 키를 수첩에 배정한다.
 - **이웃 이야기**는 12개 의뢰의 실제 정산 내역을 읽는다. 앞서 해결한 일도 인정한다. 콩이의 식당에서 떼어 낸 간판은 복원대에, 완성된 식탁과 간판은 노을식당에 놓인다. 시장과 목장 버스까지 세 가지 이야기마다 공사가 진행된다. 마지막 현장에서 불을 켜고 두 사람이 차례로 좌클릭해 저녁을 받는다. 둘이 떠나면 초대는 만료된다. 개장한 가게는 남는다.
 - **길 위의 소식**은 마을 시계 31초부터 5분 20초 간격으로 바뀐다. 쓰러진 나무, 진창의 차, 쏟아진 택배, 강아지, 고장 난 버스, 나룻배, 정전, 수박, 천막, 접촉 사고를 다룬다. 진행 중인 일에는 최대 110초를 더 준다. 지나쳐도 불이익이 없다. 주민과 친해지고 건당 90~180코인을 함께 받는다.
 - **약속 장소**는 기본 시점에서 마우스 가운데 버튼으로 찍는다. 위에서 내려다볼 때는 같은 버튼으로 시점을 복구한다. Shift와 함께 누르면 경로의 목적지를 보낸다. 화면 표시는 16초 뒤 사라지며 마지막 위치는 수첩에 남는다.
@@ -65,14 +65,63 @@
 
 - **픽업 물리**를 다듬었다. 붐대가 전복된 차량을 한 번 더 건드리면 힘이 전달된다. 타이어가 좁은 지지대에 걸려 운전자가 빠져나오지 못했던 장면을 재현해 양방향으로 복구하고 하차하는지 검사했다. 온라인 실행판의 재접속과 방장 교체, 앨범의 날짜·메모 저장과 전시 철회는 운영 서버와 분리한 데이터베이스에서 확인했다.
 
+## 2.0 · 달조개섬 첫 입주
+
+![픽업트럭을 실은 나룻배에서 보이는 달조개대교와 등대](crossing-20.jpg)
+
+- **N → 이웃의 이야기**에서 오른쪽으로 한 쪽 넘기면 새 직업 15개의 주민, 보수와 길 찾기가 나온다. 수첩에서 Ctrl+F로 이름·초성·번지를 찾는다. ‘신규’는 새 직업 15곳, ‘52번지’나 ‘보리 ㅍㅇㄴ’는 다락방 연주회다. 5분 안에 표시한 주민을 만나면 고른 대화가 한 번만 먼저 나온다. 어느 쪽이든 주민을 만나야 계약이 성립한다. 수첩을 여는 키와 다른 키를 F1에서 바꿀 수 있다. 이전 버전에서 N이나 O를 다른 동작에 쓰던 두 사람의 설정은 각각 유지한다.
+- **N → 달조개섬 → 본섬 나루**로 찾아간다. 150m 뱃길을 건너거나 달조개대교로 직접 운전해 동쪽 해안 순환로에 진입한다. 배에 차와 짐을 싣고 멈춘 뒤 운전자가 좌클릭한다. 배가 반대편에 있을 때는 부두에서 부를 수 있다. 갑판 가장자리나 선착장에 걸린 짐, 육지에 이어진 줄을 정리하면 출항한다. 배에서 건넌 거리는 자동차 주행 기록에 더하지 않는다. 한 사람이 배를 타고 다른 사람이 육지에 남아도 된다.
+- **파도의 첫 입주**에는 파란 집과 빵집, 등대의 가구와 생활용품 15개가 있다. 집마다 다섯 개를 옮기고 신호를 맞춘다. 기본 5,680코인과 속도 보너스를 포함해 최대 7,100코인을 받는다. 처음 정산하면 별장 부지가 열린다. 같은 의뢰를 다시 해도 별장은 유지된다.
+- **두 사람의 별장**에서는 36곳에 가구와 바깥 장식을 놓고 돌릴 수 있다. 빈 집이라면 예시 배치에서 시작할 수도 있다. 지붕, 벽, 마루, 덧문, 차양은 각각 일곱 가지 색 중 고른다. 위치와 출입구를 확인해 겹친 배치를 막고, 다른 사람이 방금 옮긴 가구를 이전 화면에서 지우지 않도록 마지막 편집 번호를 검사한다. R은 돌리기, 우클릭은 지우기, Ctrl+Z는 되돌리기다.
+- **섬의 산책**에는 항구 저울과 종, 등댓불 언덕, 조개 여섯 종류와 소원등이 있다. 둘이 다른 쪽 해변을 돌아도 발견 기록을 나눠 갖는다. 도로와 바닷가, 등대의 나선 길은 직접 걸어 다닐 수 있다. 새 표식은 마을 지도와 길 찾기에 연결된다.
+- **혼자 또는 둘이 연습하기**는 저장형 방과 분리했다. 두 PC에서 `DuoTest.cmd`를 열고 `DUO-` 초대 코드를 주고받는다. 10만 코인으로 시작한다. 방장을 유지한 채 손님만 같은 코드로 재입장할 수 있다. 방장이 나가면 연습 마을을 폐기한다. 직접 찍은 사진은 각자 PC의 연습 앨범에 남는다. 혼자라면 `Solo.cmd`에서 F2로 두 캐릭터를 오간다. F3으로 따라오게 한 동료는 갑자기 돌아설 때 진행 방향을 비켜 준다. F4로 함께 운반할 수 있다. 싱글의 F5 → 새 직업 15곳 연습하기에서 각 현장으로 들어갈 수 있다. Shift + F1로 현재 작업의 숫자와 목표를 볼 수 있다.
+- **접속과 성능**에서는 움직이는 갑판 위의 보행자, 동승자와 차량을 같은 위치에서 보간한다. 배가 정지하면 진행 중에만 쓰는 위치 표본을 보내지 않는다. 일정에 따라 나타나는 교통 차량은 골목에서 대기 행렬에 갇힌 경우 뒤쪽 공간을 다시 확인하고 순서대로 길을 낸다. 마을의 남쪽 대체 창고, 섬과 동쪽 나루까지 일반 도로에 포함했다.
+
+**두 의뢰의 정산**　두 번째 현장을 준비하던 중 임시 소파가 기본 이사 의뢰를 등록하는 문제를 고쳤다. 마을에서 실제로 수락한 의뢰만 저장 요청에 포함된다. 바람 먹는 놀이터와 첫 입주에서 물건을 모두 옮긴 뒤 마지막 장치를 같은 물리 프레임에 맞추는 검사도 추가했다.
+
+**항해 화면**에서는 방장과 싱글 플레이어의 차량, 갑판, 짐과 트레일러가 같은 물리 시점에서 그려진다. 배가 선착장에 닿으면 갑판과 내린 짐에 적용하던 설정을 되돌린다. 손님 화면은 받은 차량 위치에서 갑판을 맞춘다.
+
 ## 재현하기
 
-Windows의 프로젝트 루트에서 Godot 4.5.1 콘솔 실행 파일을 `$g`로 지정한다. 테스트는 계정과 기존 저장을 사용하지 않는다. 데이터베이스 검사는 로컬에 설치된 Docker의 PostgreSQL 17 임시 인스턴스에서만 실행한다. 운영 서버에는 별도 배포가 필요하다.
+Windows 프로젝트 루트에서 Godot 4.5.1 콘솔 실행 파일의 전체 경로를 `$g`로 지정한다. 데이터베이스 검사는 로컬 Docker의 PostgreSQL 17 임시 인스턴스를 사용한다. 로컬 초대 방을 쓰는 검사는 한 번에 하나씩 실행한다.
 
 ```powershell
-python -B -X utf8 tools/verify.py $g neighbours solo wardrobe cloud_queue village_board peer_cost traffic road_trip menu house_preview open_contracts addresses --workers 4 --inspect-art
-python -B -X utf8 tests/two_pcs.py $g --scenario chapter13 --rejoin --inspect-art --rtt 600 --jitter 50 --loss 10
+python -B -X utf8 tools/verify.py $g --workers 3 --inspect-art
+python -B -X utf8 tools/walk_shifts.py $g --workers 2 --from-square
+python -B -X utf8 tools/walk_shifts.py $g --workers 2 --pickup
+python -B -X utf8 tools/walk_shifts.py $g --workers 2 --reload
+python -B -X utf8 tools/walk_shifts.py $g --workers 2 --mirror
+python -B -X utf8 tools/walk_shifts.py $g --workers 2 --one-stick
+python -B -X utf8 tools/walk_shifts.py $g --workers 2 --follower
+python -B -X utf8 tools/walk_shifts.py $g --workers 2 --post
+python -B -X utf8 tests/two_pcs.py $g --scenario chapter20shift --rejoin --inspect-art --rtt 700 --jitter 60 --loss 10
+python -B -X utf8 tests/two_pcs.py $g --scenario chapter20boat --rejoin --inspect-art --rtt 500 --jitter 95 --loss 20
 python -B -X utf8 tests/expansion_db.py
+python -B -X utf8 tests/trade_store.py $g
+python -B -X utf8 tools/foot.py $g --round-trip --workers 2 --inspect-art
+python -B -X utf8 tools/foot.py $g --full-route --workers 2 --inspect-art
+python -B -X utf8 tools/walk_shifts.py $g --full-route --reload --workers 2
+python -B -X utf8 tools/foot.py $g --round-trip --detour --workers 2 --inspect-art
+python -B -X utf8 tools/foot.py $g --resume --workers 2 --inspect-art
+python -B -X utf8 tools/interruptions.py $g --workers 2 --inspect-art
+$pairId = [Guid]::NewGuid().ToString("N")
+python -B -X utf8 tools/finish_together.py $g --prepare $pairId
+python -B -X utf8 tools/finish_together.py $g --use $pairId
+python -B -X utf8 tests/last_store.py .tests/road20/Catch-hunny-2.0-Windows $pairId
+$game = ".tests/road20/Catch-hunny-2.0-Windows"
+python -B -X utf8 tests/two_pcs.py "$game/Godot.exe" --project $game --scenario chapter20boat --rejoin --rtt 700 --jitter 60 --loss 10 --caps 30 75 --inspect-art
+python -B -X utf8 tools/room_matrix.py .tests/road20/Catch-hunny-2.0-Windows --chapters --inspect-art --network direct
+python -B -X utf8 tools/room_matrix.py .tests/road20/Catch-hunny-2.0-Windows --contracts --inspect-art --network direct
 ```
 
-시나리오 검사는 지정한 장소에 인물을 놓고 실제 게임 입력, 물리, UI와 영수증을 확인한다. 이야기의 과거 이력은 장부에 시험용 정산 기록으로 준비한다. 의뢰마다 실제 도로 주행과 모든 단계를 수동 조작했다는 의미는 아니다.
+**의뢰 안내창**에서는 첫 수락, 동행 신청과 이어 하기 184개 조합을 검사한다. 63개 주소에서 실제 한국어 폰트의 줄 수, 보너스·장비 대여·시간과 선택 버튼의 여백을 확인하고 수첩과 싱글 장소 보기가 열리면 아래의 다른 의뢰 버튼을 숨긴다.
+
+**의뢰별로 검사하려면** 마지막에 의뢰 번호를 붙인다. 예를 들어 `tools/walk_shifts.py $g --pickup 50 64`는 수족관과 달조개섬을 선택한다. 기본 검사는 NPC와 현장 입구, 매번 처음 짐을 집으러 갈 곳에 캐릭터를 미리 놓는다. `--continuous`는 입구부터 모든 왕복을 직접 움직인다. `--from-square`는 첫 광장에서 주민까지 찾아가 수락하고 둘이 현장으로 걷는다. `--pickup`은 번지로 주민을 검색한 후 두 사람이 광장의 공용 픽업에 타고 운전해 현장에서 내리게 한다. `--reload`는 공동 운반 중에 한 번, 여덟 번째 운반을 마친 다음 한 번 더 새 월드에서 세이브를 읽는다. `--mirror`는 두 번째 월드에서 방장의 상태를 받아 중간에 손님 월드를 새로 만든다. `--one-stick`은 싱글 연습장에 있는 한 사람씩 조작한다. `--follower`로 공유하는 동선에서 따라오기를 추가로 시험한다. 물건을 내려놓고 Shift+F3로 동료에게 발판을 맡길 수 있다. ‘자리 지키는 중’은 두 발이 실제로 도달했을 때 표시된다. `--post` 검사는 F2로 전환하면 실패한다. 어느 모드든 잘못된 물품, 누락이나 중복 운반, 정산 누락과 이중 지급을 실패로 처리한다.
+
+**의뢰 왕복**에서 `--round-trip`은 정산 후 거리까지 나가 다시 수락하고 취소한다. `--full-route`는 주민에게 가는 길과 그곳에 돌아가는 길까지 실제 이동한다. 처음 의뢰를 맡은 사람의 동료가 재방문한다. 세차 뒤 분리수거는 같은 마을에서 이어서 한다. `tools/check_rounds.py .tests 경로 --full-route`의 경로에는 `walk_shifts`가 출력한 폴더를 넣는다. `tools/check_pairs.py 경로`의 경로에는 `room_matrix --contracts`의 결과 폴더를 넣는다. 두 검사 모두 `--csv 파일명`으로 숫자와 판정을 저장할 수 있다.
+
+**두 화면의 배**는 방장과 손님의 FPS 상한을 `--caps`로 지정해 확인한다. 물리 좌표 외에 실제 프레임마다 보간한 갑판과 차량 사이의 거리도 확인한다. `--capture-crossing`은 재접속 뒤 두 테스트용 창의 항해 장면만 프로젝트의 `.tests` 폴더에 저장한다. 이미지 저장은 측정에 영향을 주므로 성능 검사 때는 끈다.
+
+**임시 방의 포트**　기본 검사는 배포용 통신 파일과 UDP 27561을 그대로 쓴다. 장시간의 신규 의뢰를 추가로 격리하려면 별도로 실행하는 각 검사에 서로 다른 포트를 지정할 수 있다. 예를 들어 `--network direct --loopback-port 27612`는 임시 패키지 사본의 통신 도우미에서 직접 연결 주소를 127.0.0.1, 포트를 27612로 제한한다. 기존 실행판, 게임 코드와 사용자 설정은 바뀌지 않는다. 격리용 포트 범위는 27610~27639다.
+
+**두 프로세스 검사**는 별도 게임 두 개로 진행한다. `--chapters`는 버전별 복귀와 나룻배, 섬 입주를 확인한다. `--contracts`는 새 의뢰 15개를 실제 시간으로 진행하므로 여러 시간이 걸린다. 두 창의 조작을 맞추기 위해 각 체크포인트에서 도착 여부만 빈 파일로 표시하며, 위치와 행동·진행도·보수는 게임 통신으로만 주고받는다. 시나리오에 맞춰 인물이나 물건의 시작 위치를 정해 두고, 도중에 2P를 닫은 뒤 새 프로세스로 입장한다. 손실은 일시적인 위치 보고 등에만 적용한다. 실제 인터넷의 라우팅과 릴레이 상태는 이 검사에 포함되지 않는다. 조건과 결과는 [2.0 검증 기록](qa-2.0.md)에서 확인할 수 있다.

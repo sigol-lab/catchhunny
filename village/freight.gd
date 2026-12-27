@@ -171,7 +171,7 @@ func assign(next: int):
 	new_ticket(next)
 	game.shifts.save_current(game)
 	for p in 2:
-		game.village.offer(p,"약속했어요  ·  "+Roads.address(job_id())+"    "+("출동 창고에서 준비해요" if kits() else "먼저 도착하면 바로 시작해요"),true)
+		game.village.offer(p,"약속했어요  ·  "+Roads.address(job_id())+"    "+("바로 출발해도 돼요  ·  대여는 선택" if kits() else "먼저 도착하면 바로 시작해요"),true)
 	latch()
 
 func cancel_reason() -> String:

@@ -34,11 +34,14 @@ def session(handle, pw, create=False):
 
 
 def connect(a, b, lease=None, existing=''):
-    challenge = request('offer', token=a)['challenge']
+    offer = request('offer', token=a)
+    if offer.get("edition") != 20:
+        return {"error": "version"}
+    challenge = offer["challenge"]
     reply = request('accept', token=b, challenge=challenge)
     if "error" in reply:
         return reply
-    args = dict(token=a, challenge=challenge, ticket=reply['ticket'],
+    args = dict(token=a, challenge=challenge, ticket='20:'+reply['ticket'],
                 lease=lease or secrets.token_hex(32), existing=existing)
     result = request("open", **args)
     if result.get("town"):

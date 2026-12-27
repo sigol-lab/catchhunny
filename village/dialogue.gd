@@ -30,7 +30,7 @@ var ignore_until := 0
 
 func setup(game):
 	g = game
-	panel = g.panel(202,409,876,224)
+	panel = g.panel(202,399,876,234)
 	g.board = panel
 	panel.hide()
 	nameplate = g.label_at(panel,"",29,16,20,"22786c")
@@ -38,15 +38,15 @@ func setup(game):
 	fee = g.label_at(panel,"",413,53,18,"ac552e")
 	fee.size.x = 430
 	fee.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	line = g.label_at(panel,"",29,94,19)
-	line.size = Vector2(819,43)
+	line = g.label_at(panel,"",29,88,18)
+	line.size = Vector2(819,51)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	foot = g.label_at(panel,"",29,132,15,"925635")
-	primary = g.btn(panel,"같이 갈까?",635,165,213,accept)
-	back = g.btn(panel,"다음에",26,165,132,cancel)
-	next = g.btn(panel,"다른 이야기",170,165,177,cycle)
-	fresh = g.btn(panel,"처음부터",359,165,132,restart)
-	instant = g.btn(panel,"바로 맡기",666,165,182,take)
+	foot = g.label_at(panel,"",29,141,15,"925635")
+	primary = g.btn(panel,"같이 갈까?",635,175,213,accept)
+	back = g.btn(panel,"다음에",26,175,132,cancel)
+	next = g.btn(panel,"다른 이야기",170,175,177,cycle)
+	fresh = g.btn(panel,"처음부터",359,175,132,restart)
+	instant = g.btn(panel,"바로 맡기",666,175,182,take)
 
 func reset():
 	panel.hide()
@@ -93,6 +93,7 @@ func talk() -> bool:
 		if g.shifts.cards.has(c) and not g.roster.find_job(g,c):
 			choice = c
 			break
+	choice = g.life.journal.finder.conversation(g.my,g.street(),j,choice)
 	start(j,choice)
 	return true
 

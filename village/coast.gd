@@ -2,6 +2,7 @@ extends RefCounted
 ## Metres in the permanent village frame. These same samples drive the
 ## shoreline collision, driving surface, route graph, map and plot checks.
 const Country = preload("res://village/backroads.gd")
+const Islet = preload("res://village/islet.gd")
 const EXTENT := Country.EXTENT
 const NORTH := -529
 const SOUTH := 519
@@ -86,6 +87,8 @@ static func prepare():
 	roads.append(curve(RING,12.0))
 	for ends in SPURS:
 		roads.append(curve(ends,14.0,false))
+	Islet.prepare()
+	roads.append_array(Islet.roads)
 	for road in roads:
 		for i in range(1,road.size()):
 			length += road[i].distance_to(road[i-1])
@@ -132,7 +135,7 @@ static func contains(p: Vector2) -> bool:
 	if p.abs().x<=OLD.x and p.abs().y<=OLD.y:
 		return true
 	prepare()
-	return Geometry2D.is_point_in_polygon(p,shore) or Country.land(p) or Country.on_bridge(p)
+	return Islet.land(p) or Geometry2D.is_point_in_polygon(p,shore) or Country.land(p) or Country.on_bridge(p)
 
 static func near_lane(p: Vector2,r: float) -> bool:
 	for line in roads:
@@ -144,6 +147,11 @@ static func near_lane(p: Vector2,r: float) -> bool:
 	return false
 
 static func stop_name(point: Vector2) -> String:
+	if point in Islet.PIER: return "달조개호 선착장"
+	if point==Islet.COTTAGE: return "조개 지붕 별장"
+	if point==Islet.LIGHT: return "등댓불 언덕"
+	if point==Islet.MARKET: return "노을 장터"
+	if point==Islet.COVE: return "소원 해변"
 	if Country.sight(point)!="":
 		return Country.sight(point)
 	for place in STOPS:
@@ -152,6 +160,7 @@ static func stop_name(point: Vector2) -> String:
 	return ""
 
 static func district(p: Vector2) -> String:
+	if Islet.district(p): return "달조개섬"
 	if Country.in_country(p):
 		return Country.district(p)
 	for place in STOPS:

@@ -86,7 +86,7 @@ func act(p: int,parts: PackedStringArray):
 	parcel[j] = n
 	stamp[j] += 1
 	say(p,game.CREW[j]+"에게 선물을 보냈어요.")
-	say(j,"깜짝 선물이 왔어요!  ·  N  작은 선물")
+	say(j,"깜짝 선물이 왔어요!  ·  {수첩}  작은 선물")
 	var u = game.current(p)
 	if u==game.current(j) and not u.playtime.kind[p] and not u.playtime.kind[j]:
 		u.playtime.do_action(u,p,PLAY.Act.STYLE if n>=TOKENS.size() else PLAY.Act.PRESENT)

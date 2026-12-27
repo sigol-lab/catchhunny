@@ -41,6 +41,7 @@ func build(site,source):
 			facade(id,R.PALETTE[row])
 			front(id,R.PALETTE[row])
 	borders()
+	preload("res://village/harbour_art.gd").new().build(site,art,self)
 	orchards()
 	terraces()
 	waymarks()
@@ -85,7 +86,7 @@ func facade(id: int,tint: String):
 	index.reserve(R.gate(id)+Vector2(0,10.5),Vector2(30,22),"의뢰 차량 진입로예요")
 	var reserve := pieces
 	pieces = []
-	var dock := id in [20,24,25,34,35,48]
+	var dock := id in [20,24,25,34,35,48,64]
 	var snow := id in [26,27]
 	var grove := id in [22,23,28,29,30,31,49]
 	var plant := id in [4,7,8,12,13,14,15,40,42,43,44,46,47]
@@ -417,6 +418,9 @@ func borders():
 				continue
 			var pos := D.point(v)
 			var h := random.randf_range(3.71,8.26)
+			# Preserve the seeded sequence outside the lot even when a
+			# new venue reserves one of the old coastal tree locations.
+			if at_promenade(v): continue
 			var tint: String = ["569374","70995d","83ad69","497555"][i%4]
 			if (v.y< -390 or v.x< -710) and art.collection.enabled:
 				add_leaf(pos,h,"86b8ae")
@@ -435,7 +439,7 @@ func borders():
 		var end: Vector2 = coast.shore[i]
 		var along := a.direction_to(end)
 		var sea := along.orthogonal()
-		if absf(a.x-62)<24 or coast.Country.on_span(a,31.):
+		if absf(a.x-62)<24 or coast.Country.on_span(a,31.) or coast.Islet.reserved(a) or coast.Islet.reserved(end):
 			continue
 		for j in 5:
 			var rock := D.point(a.lerp(end,j*0.2)+sea*random.randf_range(-1.08,1.89))
@@ -444,10 +448,16 @@ func borders():
 			b(rock+D.point(sea)*random.randf_range(10.0,13.6)-Y*0.045,0.38,0.048,random.randf_range(2.33,6.47),"c5efe8",Y*atan2(along.x,along.y))
 		if i%5==1:
 			var island := D.point(a+sea*random.randf_range(63,164))
-			if coast.Country.on_span(Vector2(island.x,island.z),78.) or coast.Country.land(Vector2(island.x,island.z)):
+			if Rect2(732,-526,444,398).has_point(Vector2(island.x,island.z)) or coast.Country.on_span(Vector2(island.x,island.z),78.) or coast.Country.land(Vector2(island.x,island.z)):
 				continue
 			o(island-Y*4,68,22+22*sin(i*0.941),61,"60998b")
 			o(island+D.point(along)*28,39,10,31,"91b887")
+
+static func at_promenade(v: Vector2) -> bool:
+	if v.y<425: return false
+	for site in preload("res://village/datebook.gd").SITES:
+		if absf(v.x-site[0])<site[2]*.5+2.9 and absf(v.y-site[1])<site[3]*.5+2.9: return true
+	return false
 
 func orchard_clear(p: Vector2) -> bool:
 	if p.abs().x<194 and p.abs().y<184:

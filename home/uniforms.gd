@@ -2,7 +2,7 @@ extends RefCounted
 ## A completed trade adds a ready-made pattern to the book. The pin follows
 ## that pattern (including dyes) across seats, old towns and both mannequins.
 ## No career information or extra fields are needed by the peer.
-const NAMES := ["물방울 사육사","한밤의 조율사","들꽃 예식장","필름 감독","산딸기 제과사","연둣빛 구조반","주황 구명복","금빛 악대","바위산 정비반","솔잎 제재소","파도 물놀이장","구름 비행사","강철 다리팀","서풍 기술자"]
+const NAMES := ["물방울 사육사","한밤의 조율사","들꽃 예식장","필름 감독","산딸기 제과사","연둣빛 구조반","주황 구명복","금빛 악대","바위산 정비반","솔잎 제재소","파도 물놀이장","구름 비행사","강철 다리팀","서풍 기술자","달조개 항해사"]
 const SETS := [
 	[4,3,10,2,6,8,11,1,7,9],
 	[6,6,2,1,5,12,11,12,11,5],
@@ -18,6 +18,7 @@ const SETS := [
 	[4,6,6,4,5,1,11,8,11,7],
 	[10,5,9,7,6,2,12,1,12,11],
 	[11,5,3,2,2,9,3,9,1,1],
+	[6,3,7,2,6,1,8,9,8,4],
 ]
 const COUPLES := ["딸기와 우유","해 질 무렵의 항해","공원 야구단","봄날의 들꽃"]
 const PAIRS := [

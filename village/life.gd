@@ -20,6 +20,7 @@ var workshop := preload("res://village/workshop.gd").new()
 var roadtrip := preload("res://village/roadtrip.gd").new()
 var diary := preload("res://village/diary.gd").new()
 var stylebook := preload("res://village/stylebook.gd").new()
+var voyage := preload("res://village/voyages.gd").new()
 var modules := []
 var registry := {}
 var focus := -1
@@ -27,7 +28,7 @@ var serial := 0
 var accepted := -1
 var request_id := 0
 var last_request := [-1,-1]
-var edition := 19
+var edition := 20
 var bound := false
 var stage_id := 0
 var notice_line: Label
@@ -57,6 +58,7 @@ func setup(game):
 	register(roadtrip,"fair","계절 여행")
 	register(diary,"diary","둘이 쓴 일기")
 	register(stylebook,"looks","코디 보관함")
+	register(voyage,"isle","달조개섬")
 	notice_line = banner(65,"263a3bf5","fff6cc")
 	action_cue = banner(540,"173635dc","fff9e0")
 	journal = Notebook.new()
@@ -82,6 +84,7 @@ func banner(y: int,fill: String,ink: String) -> Label:
 	return n
 
 func present(node: Label,msg: String):
+	if "{수첩}" in msg: msg = msg.replace("{수첩}",g.binds.label("notebook"))
 	if node.text!=msg:
 		node.text = msg
 		node.reset_size()
@@ -130,7 +133,7 @@ func end():
 		action_cue.hide()
 	notice_time = 0.
 	bound = false
-	edition = 19
+	edition = 20
 	serial = 0
 	accepted = -1
 	request_id = 0
@@ -286,6 +289,7 @@ static func valid(v: Variant) -> bool:
 	if not Chapter.number(v.get("rev",0),0,2147483647): return false
 	if not Chapter.number(v.get("seen",0),0,7) or not Chapter.number(v.get("last",-1),-1,2147483647): return false
 	if not Chapter.number(v.get("travel",0),0,2097151): return false
+	if v.has("isle") and not preload("res://home/beach_plan.gd").valid(v.isle): return false
 	if v.has("diary") and not preload("res://village/diary.gd").valid(v.diary): return false
 	if not preload("res://village/datebook.gd").clean(v): return false
 	if v.has("house") and not preload("res://home/blueprint.gd").clean(v.house): return false

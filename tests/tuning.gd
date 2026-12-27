@@ -27,7 +27,7 @@ func start():
 	await frames(3)
 	if not ui.visible or g.life.modules[ui.section]!=t:
 		check(false,"tuning door")
-		end("dealer")
+		await end("dealer")
 		return
 	check(t.choice==1 and t.ready(1)=="","open for pickup "+t.ready(1))
 	key(KEY_2)

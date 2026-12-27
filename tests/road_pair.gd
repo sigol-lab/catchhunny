@@ -48,14 +48,20 @@ class Pair:
 
 	func smoke(dt: float):
 		test_age += dt
-		if test_age>95.: fail("timeout")
+		var route := check_name.begins_with("chapterjob")
+		if test_age>(2540. if route else 1870. if check_name=="chapter20shift" else 95.): fail("timeout")
 		if round_stage==32 and my==0 and not online:
 			ok("reconnected")
 			return
 		if not online or not hud.visible or not life.bound or not life.stage_id: return
-		if job!=Job.VILLAGE and round_stage<20: return
+		if job!=Job.VILLAGE and round_stage<20 and check_name!="chapter20shift" and not route: return
 		marker += dt
 		var h = life.help
+		if extension and extension.has_method("seating") and round_stage>=2 and round_stage<30:
+			if extension.seating(self,dt):
+				round_stage = 30
+				marker = 0.
+			return
 		if round_stage==0:
 			if h.kind!=4 or marker<.55: return
 			if my==0:
@@ -151,5 +157,8 @@ func _initialize():
 	if g.check_name=="chapter17": g.extension = preload("res://tests/live_motor.gd").new()
 	if g.check_name=="chapter18": g.extension = preload("res://tests/live_festival.gd").new()
 	if g.check_name=="chapter19": g.extension = preload("res://tests/live_diary.gd").new()
+	if g.check_name=="chapter20": g.extension = preload("res://tests/live_voyage.gd").new()
+	if g.check_name=="chapter20shift": g.extension = preload("res://tests/live_shift.gd").new()
+	if g.check_name=="chapter20boat": g.extension = preload("res://tests/live_crossing.gd").new()
 	g.lag_rng.seed = 7101 if "--host" in args else 8231
 	root.add_child.call_deferred(g)

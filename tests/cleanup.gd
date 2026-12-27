@@ -17,6 +17,7 @@ var jam := [0,0]
 var walked := [0.0,0.0]
 var sidestep := [0,0]
 var evade := [Vector2.ZERO,Vector2.ZERO]
+var crossings := 0
 
 func _initialize():
 	call_deferred("start")
@@ -51,6 +52,20 @@ func seek(p: int,to: Vector3,dist := 0.22) -> bool:
 
 func pos_to_other(p: int) -> float:
 	return g.players[p].position.distance_to(g.players[1-p].position)
+
+func pass_at_corner():
+	# When agents meet from opposite sides of a corner, their next grid
+	# point can be exactly between the two capsules. Aim for the next
+	# stretch instead. Both bodies still have to walk around each other.
+	if phase!=[2,2] or pos_to_other(0)>1.04: return
+	if paths[0].size()<2 or paths[1].size()<2 or paths[0][0]!=paths[1][0]: return
+	for p in 2:
+		if horizontal(paths[p][0]-g.players[p].position).length()>.70: return
+	for p in 2:
+		paths[p].pop_front()
+		sidestep[p] = 0
+		jam[p] = 0
+	crossings += 1
 
 func follow(p: int) -> bool:
 	var route: Array = paths[p]
@@ -161,6 +176,7 @@ func play(p: int):
 
 func run():
 	frames += 1
+	pass_at_corner()
 	for p in 2:
 		play(p)
 	g.tick(1.0/60)
@@ -180,7 +196,7 @@ func run():
 			print("FAIL cleanup ",g.binned," items + ",g.swept," spills, ",g.book.data.rows.size()," payments, ",g.book.data.cash," coins")
 			quit(1)
 			return
-		print("PASS full cleanup ",g.binned," items + ",g.swept," spills. Time ",int(g.elapsed)," s, walks ",walked," m")
+		print("PASS full cleanup ",g.binned," items + ",g.swept," spills. Time ",int(g.elapsed)," s, walks ",walked," m, shared corners ",crossings)
 		if "--round-trip" in OS.get_cmdline_user_args():
 			physics_frame.disconnect(run)
 			if not await preload("res://tests/homeward.gd").check_trip(g):

@@ -132,20 +132,25 @@ func advance(dt: float):
 	if done():
 		if is_instance_valid(scene): scene.hide()
 		return
-	var close := false
-	for p in 2:
-		if near(p,center(),94.): close = true
-		if p==game.my and near(p,center(),29.) and pinged!=slot:
-			pinged = slot
-			say(p,"근처 소식  ·  "+NAMES[kind]+"   +%d 코인"%amount())
-	if authority() and (close or moving!=[-1,-1]):
+	# Only the local camera needs the display meshes. A guest in another
+	# district still drives full-rate host physics and reliable changes.
+	var home := center()
+	var viewer: int = game.my
+	var local_gap := here(viewer).distance_squared_to(home)
+	var show_local := local_gap<=94.*94.
+	if pinged!=slot and local_gap<=29.*29.:
+		pinged = slot
+		say(viewer,"근처 소식  ·  "+NAMES[kind]+"   +%d 코인"%amount())
+	if authority() and (show_local or moving[0]>=0 or moving[1]>=0 or near(1-viewer,home,94.)):
 		step(dt)
 		if done():
 			reward()
 			return
 	if not is_instance_valid(scene): return
-	scene.visible = close
-	if close: draw(dt)
+	if scene.visible!=show_local:
+		scene.visible = show_local
+		if show_local: predict = positions.duplicate()
+	if show_local: draw(dt)
 	if pending and authority():
 		transducer -= dt
 		if transducer<=0.:
@@ -431,11 +436,13 @@ func rebuild():
 func draw(dt: float):
 	if objects.size()!=total(): return
 	var street = game.street()
+	var host := authority()
+	var weight := 1. if host else 1.-exp(-18.*dt)
 	for n in total():
 		var obj = objects[n][0]
 		var light = objects[n][1]
 		var old: Vector2 = predict[n]
-		predict[n] = positions[n] if authority() else old.lerp(positions[n],1.-exp(-18.*dt))
+		predict[n] = positions[n] if host else old.lerp(positions[n],weight)
 		obj.position = point(predict[n])
 		if kind in [4,6,8]:
 			if bits!=decorated:

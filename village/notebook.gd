@@ -26,6 +26,11 @@ var draft: LineEdit
 var confirm_text: Callable
 var prompt_title: Label
 var prompt_tip: Label
+var finder := preload("res://village/job_finder.gd").new()
+var find_button: Button
+var close_button: Button
+var query: LineEdit
+var previous_page := 0
 
 func block(where: Rect2,fill: String,rad:=12,par: Control=self) -> Control:
 	var p := Panel.new()
@@ -64,7 +69,7 @@ func setup(g):
 	game.ui.add_child(self)
 	size = Vector2(1280,720)
 	hide()
-	fallback = game.btn(game.album.panel_buttons,"수첩   N",301,6,130,open)
+	fallback = game.btn(game.album.panel_buttons,"수첩  N",229,6,97,open)
 	fallback.add_theme_font_size_override("font_size",15)
 	fallback.size.y = 44
 	block(Rect2(0,0,1280,720),"121d2a99",0)
@@ -83,18 +88,38 @@ func setup(g):
 	for j in game.life.modules.size():
 		var b := button(game.life.modules[j].title,137,232+j*step_y,202,step_y-5,select.bind(j),16 if step_y>32 else 14)
 		tabs.append(b)
-	heading = note(self,"",396,80,554,29,INK)
+	heading = note(self,"",396,80,448,29,INK)
 	blurb = note(self,"",396,128,709,16,"70645a")
 	tip = note(self,"",394,604,569,15,"785635")
-	tint(button("닫기   Esc",1013,79,110,39,close,15),"eadeca",INK)
+	find_button = button("의뢰 찾기  Ctrl+F",852,79,150,39,find_jobs,15)
+	close_button = button("닫기   Esc",1013,79,110,39,leave_page,15)
+	tint(close_button,"eadeca",INK)
+	query = LineEdit.new()
+	add_child(query)
+	query.position = Vector2(570,76)
+	query.size = Vector2(432,46)
+	query.placeholder_text = "이웃 이름, 초성 또는 번지"
+	query.clear_button_enabled = true
+	query.max_length = 32
+	game.style_input(query)
+	query.add_theme_font_size_override("font_size",18)
+	query.text_changed.connect(filter_jobs)
+	query.text_submitted.connect(func(_s): query.release_focus())
+	query.hide()
 	for i in PAGE:
 		var y := 177+i*103
 		var tile := block(Rect2(392,y,733,94),"edf2e8",17)
-		var index := note(tile,"",17,16,55,16,BLUE)
+		var index := note(tile,"",13,16,47,16,BLUE)
+		index.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var subject := note(tile,"",65,13,470,20,INK)
-		var detail := note(tile,"",65,49,492,15,"475957")
+		var detail := note(tile,"",65,43,492,15,"475957")
+		detail.size.y = 44
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		detail.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var price := note(tile,"",565,9,149,16,SPICE)
+		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var b := button("",957,y+23,149,46,perform.bind(i),15)
-		rows.append([tile,index,subject,detail,b])
+		rows.append([tile,index,subject,detail,b,price])
 	page_label = note(self,"",1002,606,72,15,BLUE)
 	page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left = button("‹",949,599,44,36,turn.bind(-1),21)
@@ -161,6 +186,53 @@ func draw_town(a: Control):
 		a.draw_circle(Vector2(x+20,y+18),2,Color("ffe196"))
 	a.draw_line(Vector2(1,103),Vector2(205,103),Color(BLUE),5,true)
 
+func find_jobs():
+	if not visible or prompt.visible: return
+	if not query.visible:
+		previous_page = offset
+		query.show()
+		find_button.hide()
+		close_button.text = "뒤로  Esc"
+		heading.size.x = 168
+		query.text = ""
+		filter_jobs("")
+	query.grab_focus()
+	query.select_all()
+
+func filter_jobs(raw: String):
+	if not query.visible: return
+	offset = 0
+	finder.match_query(raw)
+	refresh()
+
+func close_search():
+	if not query or not query.visible: return
+	query.release_focus()
+	query.hide()
+	find_button.show()
+	close_button.text = "닫기   Esc"
+	heading.size.x = 448
+	offset = previous_page
+
+func leave_page():
+	if query.visible:
+		close_search()
+		refresh()
+	else:
+		close()
+
+func text_key(e: InputEventKey) -> bool:
+	if e.pressed and not e.echo and e.ctrl_pressed and game.binds.code(e)==KEY_F:
+		find_jobs()
+		return true
+	if not query.has_focus(): return false
+	# Allow the widget and system IME to handle letters and cursor keys.
+	# Esc leaves search. Numbers are never treated as actions until Enter.
+	if e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
+		leave_page()
+		return true
+	return false
+
 func open(start:=0):
 	if visible or not game.hand_available() or not game.online or game.closing: return
 	game.cam.release_cursor()
@@ -174,6 +246,7 @@ func open(start:=0):
 
 func close():
 	end_text()
+	close_search()
 	hide()
 	records.clear()
 	reserved.clear()
@@ -181,6 +254,7 @@ func close():
 
 func select(i: int):
 	if i<0 or i>=tabs.size(): return
+	close_search()
 	section = i
 	offset = 0
 	for j in tabs.size():
@@ -192,14 +266,15 @@ func describe(title: String,desc: String,foot: String):
 	blurb.text = desc
 	tip.text = foot
 
-func card(kicker: String,subject: String,detail: String,action: String,fn: Callable=Callable()):
-	records.append([kicker,subject,detail,action,fn])
+func card(kicker: String,subject: String,detail: String,action: String,fn: Callable=Callable(),coins:=0):
+	records.append([kicker,subject,detail,action,fn,coins])
 
-func route(dest: Vector2,label: String):
+func route(dest: Vector2,label: String,id: int= -1):
 	var s = game.current(game.my).street()
 	if not s:
 		tip.text = "마을로 돌아온 뒤 경로를 찍을 수 있어요."
 		return
+	finder.remember(game.my,s,id)
 	s.goal = Vector3(dest.x,0,dest.y)
 	game.album.announce(label+"  ·  길을 표시했어요")
 	close()
@@ -208,7 +283,8 @@ func refresh():
 	if not visible: return
 	again = .45
 	records.clear()
-	game.life.modules[section].cards(self)
+	if query.visible: finder.cards(self)
+	else: game.life.modules[section].cards(self)
 	offset = mini(offset,maxi(0,(records.size()-1)/PAGE))
 	page_label.text = "%d / %d"%[offset+1,maxi(1,ceili(float(records.size())/PAGE))]
 	left.disabled = offset==0
@@ -224,6 +300,13 @@ func refresh():
 			var cell = r[j+1]
 			cell.text = data[j]
 			if j<3: cell.tooltip_text = data[j]
+		# Keep wages visible in the action column, independent of body
+		# wrapping, and restore the regular button on other pages.
+		var paid: bool = data[5]>0
+		r[5].visible = paid
+		r[5].text = "기본 %d코인"%data[5] if paid else ""
+		r[4].position.y = r[0].position.y+(39 if paid else 23)
+		r[4].size.y = 42 if paid else 46
 		r[4].disabled = not data[4].is_valid()
 
 func turn(dir: int):
@@ -251,9 +334,11 @@ func step(dt: float):
 func key(e: InputEventKey):
 	if not e.pressed or e.echo: return
 	match game.binds.code(e):
-		KEY_ESCAPE,KEY_N: close()
+		KEY_ESCAPE: leave_page()
 		KEY_LEFT,KEY_PAGEUP: turn(-1)
 		KEY_RIGHT,KEY_PAGEDOWN: turn(1)
 		KEY_UP: select(posmod(section-1,tabs.size()))
 		KEY_DOWN,KEY_TAB: select((section+1)%tabs.size())
 		KEY_1,KEY_2,KEY_3,KEY_4: perform(game.binds.code(e)-KEY_1)
+		_:
+			if game.binds.action(e)=="notebook": close()

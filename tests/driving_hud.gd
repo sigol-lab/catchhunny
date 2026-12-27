@@ -20,6 +20,16 @@ func start():
 	s.goal = Vector3(116,0,28)
 	await frames(5)
 	check(g.road_hud.visible and s.path.route.size()>1,"speedometer and route")
+	g.panel_hold = 1.
+	await frames(3)
+	check(g.drawer.visible and g.road_hud.get_global_rect().end.y<g.drawer.get_global_rect().position.y,"toolbar clears entire inset and gauge")
+	check(g.road_hud.center.distance_to(g.site.map_point(car.position))<.02 or DisplayServer.get_name()=="headless","vehicle stays centred")
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://.tests/road20/toolbar20.png")
+	g.panel_hold = 0.
+	await frames(3)
+	check(not g.drawer.visible and g.road_hud.position==Vector2(16,504),"restore bottom placement")
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.tests/driving24.png")

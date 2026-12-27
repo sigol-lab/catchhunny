@@ -14,6 +14,7 @@ const Surfaces = preload("res://village/surfaces.gd")
 const SCALE := 0.313
 var island := PackedVector2Array()
 var winding := []
+var pearl := PackedVector2Array()
 const WIDE := Rect2(22,65,792,480)
 var regional := true
 var prefer_region := true
@@ -184,6 +185,7 @@ func draw_world():
 	if not island:
 		for p in R.Coast.shore:
 			island.append(at(p))
+		for p in R.Coast.Islet.coast: pearl.append(at(p))
 		for road in R.Coast.roads:
 			var curve := PackedVector2Array()
 			for p in road:
@@ -195,6 +197,9 @@ func draw_world():
 	map.draw_polyline(island,Color("d6eee0"),11,true)
 	map.draw_colored_polygon(island,Color("add086"))
 	map.draw_polyline(island,Color("f6dc98"),6,true)
+	map.draw_polyline(pearl,Color("92d7cd"),16,true)
+	map.draw_colored_polygon(pearl,Color("acd78c"))
+	map.draw_polyline(pearl,Color("f6dc98"),5,true)
 	for p in [Vector2(616,-425),Vector2(-540,409),Vector2(812,132),Vector2(-927,-142),Vector2(211,574),Vector2(-361,-201)]:
 		for j in 7:
 			var patch := at(p)+Vector2(18*cos(j),15*sin(j))
@@ -209,7 +214,7 @@ func draw_world():
 	for j in 508:
 		var world := Vector2(fposmod(211.71*j,2220.0)-1110, fposmod(j*146.74,1432.0)-716)
 		var p := at(world)
-		if Geometry2D.is_point_in_polygon(world,R.Coast.shore):
+		if Geometry2D.is_point_in_polygon(world,R.Coast.shore) or R.Coast.Islet.district(world):
 			if absf(world.x-62)>24:
 				fir(p,Color("6d9e75" if world.y<0 else "83b573"),3.92 if j%5 else 5.48)
 		else:
@@ -242,6 +247,17 @@ func draw_world():
 			var right := 195 if z in R.LINKS else 670
 			street_line(PackedVector2Array([at(Vector2(-right,z)),at(Vector2(right,z))]),3.48)
 		map.draw_line(at(Vector2(51,z)),at(Vector2(73,z)),Color("af7251"),4,true)
+	var port := at(R.Coast.Islet.WEST)
+	var pier := at(R.Coast.Islet.EAST)
+	map.draw_dashed_line(port,pier,PAPER,2.5,4.)
+	for dock in R.Coast.Islet.PIER:
+		map.draw_circle(at(dock),4.2,PAPER)
+		map.draw_circle(at(dock),3.1,Color("206c8a"))
+		marks.append([Rect2(at(dock)-Vector2.ONE*6,Vector2.ONE*12),at(dock),dock])
+	var quay := Rect2(at(Vector2(928,-546)),Vector2(65,20))
+	map.draw_rect(quay,PAPER)
+	caption(quay.position+Vector2(5,15),"달조개섬",14,TEAL)
+	marks.append([quay,at(R.Coast.Islet.LIGHT),R.Coast.Islet.LIGHT])
 	for place in R.Coast.STOPS:
 		var marker := at(place[1])
 		var shift := Vector2(7,5)
@@ -310,7 +326,7 @@ func draw_world():
 		caption(Vector2(28,569),R.address(id)+"    ·    "+R.M.TITLE[id],18,INK)
 		caption(Vector2(28,592),R.list_text(id),15,TEAL)
 	else:
-		caption(Vector2(28,569),g.binds.label("route")+"  ·  두 의뢰 길 안내 전환" if g.roster.count(g)==2 else "번지에 마우스를 올려 주소와 준비물을 확인해요",17,INK)
+		caption(Vector2(28,569),g.binds.label("route")+"  ·  두 의뢰 길 안내 전환" if g.roster.count(g)==2 else "번지에 마우스를 올려 주소와 대여 목록을 확인해요",17,INK)
 		caption(Vector2(28,592),"목적지 클릭  ·  길 표시      마을 주민에게 말을 걸어 의뢰를 받아요",15,TEAL)
 
 func overlays():

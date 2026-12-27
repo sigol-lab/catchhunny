@@ -1,5 +1,5 @@
 extends SceneTree
-## All 48 addresses as a second assignment, in an already translated world.
+## Every address as a second assignment, in an already translated world.
 ## Drive distance is credited only by this fixture. Rental keys, loading and
 ## unloading, entering/leaving, the HUD and the two closing votes are real.
 const D = preload("res://tests/drive_steps.gd")

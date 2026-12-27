@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>둘이서 어디부터 갈까? · Catch hunny 2.0</title>
+<style>
+:root{--ink:#153c3a;--sea:#12695e;--dim:#466b65;--line:#d4e0d9;--cream:#f8f8ef;--pale:#e2f2e8;--honey:#ffd970}
+*{box-sizing:border-box}
+html{background:var(--cream);color:var(--ink);font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;scroll-behavior:smooth;scroll-padding:20px}
+body{margin:0 auto;width:min(1136px,100% - 64px);line-height:1.65;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.023em}
+button,input,select{font:inherit;color:inherit}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.3em}
+button,select,summary{cursor:pointer}
+button{border:1px solid var(--line);border-radius:24px;padding:8px 16px;background:white;font-size:.9rem;font-weight:700}
+button:hover,select:hover{border-color:var(--sea)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #016fc5;outline-offset:3px}
+button[aria-pressed=true],button.on{background:var(--sea);color:white;border-color:var(--sea)}
+h1,h2,h3,p,ol{margin:0}
+kbd{font:700 .9em "Segoe UI",sans-serif;border:1px solid #bfd2ca;background:#f6fdf9;border-bottom-width:2px;padding:.04em .4em;border-radius:6px;white-space:nowrap}
+header,nav,.line,.result,.tags,.route,.bar,.heading,.box,footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,footer,.heading,.result{justify-content:space-between}
+header{padding:25px 0}
+nav{gap:24px;font-size:.88rem;font-weight:bold}
+nav a{text-decoration:none}
+nav a:hover{color:var(--sea);text-decoration:underline}
+.logo{display:inline-flex;gap:9px;align-items:center;font:800 1.36rem "Segoe UI",sans-serif;letter-spacing:-.055em}
+.logo svg{width:43px}
+.logo small{font-size:.74rem;letter-spacing:0;color:var(--sea);border:1px solid #b5d3c5;border-radius:50px;padding:3px 8px}
+.cover{display:grid;grid-template-columns:minmax(345px,.93fr) 1.32fr;border:1px solid var(--line);background:white;border-radius:26px;overflow:hidden;box-shadow:0 8px 20px #26351f07}
+.photo{position:relative;min-height:220px;background:var(--pale)}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:12% 50%}
+.intro{padding:clamp(22px,3vw,42px)}
+label,.kicker{color:var(--sea);font-weight:bold;font-size:.85rem}
+h1{letter-spacing:-.07em;line-height:1.29;font-size:clamp(1.85rem,3.05vw,2.58rem);margin:6px 0 20px}
+h2{font-size:clamp(1.5rem,2.3vw,2rem);line-height:1.36;letter-spacing:-.06em}
+h3{font-size:1.07rem;letter-spacing:-.045em}
+.line{gap:8px}
+.start{margin-top:16px;font-size:.96rem;min-height:6.5em}
+.file{display:block;font-family:"Segoe UI","Malgun Gothic",sans-serif;letter-spacing:.01em;font-size:.98em;margin-bottom:6px}
+.note{margin-top:14px;color:var(--dim);font-size:.84rem}
+.steps{margin:23px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.steps li{display:grid;grid-template-columns:34px 1fr;gap:10px}
+.number{color:var(--ink);background:var(--honey);display:grid;place-items:center;border-radius:45% 55% 47% 53%;width:33px;height:33px;font-weight:900;font-size:.92rem}
+.steps p,.wanders p{font-size:.9rem;color:var(--dim);margin-top:4px}
+section{margin:44px 0}
+.heading{margin-bottom:13px}
+.heading>p{font-size:.9rem;color:var(--dim)}
+.panel{background:white;border:1px solid var(--line);border-radius:20px;padding:22px}
+.bar{gap:12px}
+.search{flex:1;min-width:min(19rem,100%);display:flex;align-items:center;gap:10px;background:#f4f8f5;border:1px solid var(--line);padding:0 15px;border-radius:13px}
+.search svg{min-width:20px}
+input{width:100%;min-width:0;background:none;border:0;padding:12px 1px;font-size:1rem}
+input::placeholder{color:#58756e}
+select{padding:11px 28px 11px 11px;background:white;border:1px solid var(--line);border-radius:12px;font-size:.9rem}
+.tags{gap:7px}
+.result{color:var(--dim);margin:17px 0 10px;font-size:.88rem}
+.result strong{color:var(--ink)}
+.list{padding-top:1px}
+.row{display:grid;grid-template-columns:48px minmax(180px,1fr) minmax(110px,.6fr) minmax(116px,.58fr) minmax(120px,.58fr) auto;gap:12px;align-items:center;border-top:1px solid var(--line);padding:15px 0}
+.addr{font-size:.78rem;background:var(--pale);color:var(--sea);font-weight:bold;border-radius:11px;padding:9px 1px;text-align:center;line-height:1.1}
+.addr b{display:block;font:800 1.1rem "Segoe UI",sans-serif}
+.location{color:var(--dim);font-size:.83rem}
+.money{font-variant-numeric:tabular-nums;font-size:.97rem;font-weight:700}
+.row h3{font-size:1.01rem}
+.row small, .money small{display:block;font-size:.77rem;color:var(--dim);font-weight:normal}
+.row details{grid-column:2/-1;font-size:.88rem;color:var(--dim)}
+details p{padding:7px 0 0}
+summary{font-size:.89rem;font-weight:700;color:var(--sea)}
+.row .checked{background:var(--pale);color:var(--sea);border-color:var(--pale)}
+.pages{display:flex;gap:15px;justify-content:center;align-items:center;padding-top:18px;font-weight:700;font-size:.88rem;border-top:1px solid var(--line)}
+button:disabled{cursor:default;color:#75857c;background:#f8faf8;border-color:var(--line)}
+.route{margin:15px 0 0;color:#fff;background:var(--ink);border-radius:15px;padding:14px 18px;gap:9px 16px;font-size:.91rem}
+.route>strong{color:#ffe396}
+.route .fill{flex:1;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.route .sum{font-variant-numeric:tabular-nums;font-weight:bold}
+.route button{font-size:.83rem;padding:6px 12px;background:#f4fbf8;color:var(--ink)}
+#empty{padding:28px 8px;text-align:center}
+#live{min-height:1.55em;font-size:.86rem;color:var(--dim);margin:8px 2px 0}
+.wanders{display:grid;grid-template-columns:1fr 1.15fr;gap:24px;align-items:center}
+.wanders img{width:100%;display:block;border-radius:20px}
+.wanders h3{margin-top:16px}
+footer{border-top:1px solid var(--line);font-size:.83rem;color:var(--dim);padding:23px 0 34px}
+[hidden]{display:none!important}
+@media(max-width:925px){
+body{width:calc(100% - 44px)}.steps{gap:14px}.intro{padding:24px}.photo img{object-position:50% 50%}
+.row{grid-template-columns:48px 1fr 1fr auto;gap:7px 14px}.row>.addr{grid-row:1/3}
+.row>.about{grid-column:2/4}.row>.money{grid-row:2}.row>.money:nth-child(5){grid-column:2/4;grid-row:3}.row>.money:nth-child(5) small{display:inline;margin-right:7px}
+.row>button{grid-column:4;grid-row:1/3}.row details{grid-column:2/5}
+}
+@media(min-width:711px) and (max-width:925px){.cover{grid-template-columns:1fr}.photo{grid-row:1;aspect-ratio:16/9}.start{min-height:0}}
+@media(max-width:710px){
+body{width:calc(100% - 30px)}header{padding:17px 0 14px;gap:10px}.logo{font-size:1.18rem}.logo svg{width:36px}nav{gap:14px;font-size:.82rem}
+.cover,.steps,.wanders{grid-template-columns:1fr}.photo{grid-row:1;min-height:0;aspect-ratio:16/9}.intro{padding:21px}.start{min-height:0}.steps{gap:17px;padding:2px}
+.panel{padding:15px}.bar{align-items:stretch;gap:9px}.bar>label{flex:auto}.tags{flex:auto}.tags button{flex:1;padding:8px 11px;white-space:nowrap;font-size:.84rem}.row{grid-template-columns:39px 1fr 1fr auto;gap:8px}.row>button{padding:8px 10px;font-size:.81rem}.addr{font-size:.69rem}.money{font-size:.9rem}
+.row h3{font-size:.96rem}.row details{grid-column:1/5;padding-left:47px}section{margin:30px 0}.wanders{gap:16px}.result{gap:2px}
+.route .fill{flex-basis:100%;order:3}.route .sum{margin-left:auto}.route{gap:8px}footer{gap:7px}
+}
+@media(max-width:450px){.bar select{width:100%}.bar .tags{order:2}.row>.about{grid-column:2/5}.row>button{grid-row:2/4}.row>.addr{grid-row:1}.row>.money:nth-child(3){grid-column:2}.row>.money:nth-child(4){grid-column:3}.row details{padding-left:0}.route{font-size:.85rem}.row>.money:nth-child(5){font-size:.87rem}.result{font-size:.82rem}.photo{min-height:160px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body id="top">
+<header>
+<div class="logo"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M4 14Q3 4 11 3Q20 2 23 14L20 28H9Q4 25 4 14" fill="#549dd8"/><path d="M23 13Q28 1 37 4Q47 8 43 20Q42 28 35 29H25Z" fill="#ffcd50"/><path d="M12 15h1m5 0h1m9 0h1m6 0h1M14 20q2 2 4 0m12 0q2 2 4 0" fill="none" stroke="#153c3a" stroke-linecap="round" stroke-width="2.5"/></svg>Catch hunny <small>2.0</small></div>
+<nav aria-label="바로 가기"><a href="#play">시작하기</a><a href="#jobs">일감 찾기</a><a href="#rest">놀러 가기</a></nav>
+</header>
+<main>
+<div id="play" class="cover">
+<div class="intro">
+<p class="kicker">따치와 뭉치의 첫날</p>
+<h1>둘이서 어디부터 갈까?</h1>
+<div class="line" role="group" aria-label="연습 방식"><button data-mode="duo" aria-pressed="true">두 PC로 함께</button><button data-mode="solo" aria-pressed="false">혼자 연습</button></div>
+<div id="duo" class="start">
+<b class="file">Catch-hunny-2.0-DuoTest.exe</b>
+각자 같은 버전을 열어요. 한 사람이 <b>방 만들기</b>를 누르고, 다른 사람이 <b>DUO-</b>로 시작하는 초대 코드를 붙여 넣어요. 방장이 남아 있으면 같은 코드로 돌아올 수 있어요.
+</div>
+<div id="solo" class="start" hidden>
+<b class="file">Catch-hunny-2.0-Solo.exe</b>
+<kbd>F5</kbd>에서 새 직업 15곳을 골라요. <kbd>F2</kbd>로 교대하고 <kbd>F3</kbd>로 따라오게 해요. <kbd>F4</kbd>는 공동 운반, <kbd>Shift + F3</kbd>는 내 자리를 동료에게 맡기는 키예요.
+</div>
+<p class="note">연습은 공용 10만 코인으로 시작해요. 혼자서는 종료할 때, 두 명은 방장이 나갈 때 연습 마을이 사라져요. 직접 찍은 사진은 각자 PC에 남아요.</p>
+</div>
+<div class="photo"><img src="docs/duck-cove-20.jpg" alt="따치와 뭉치가 함께 오리배를 타는 남쪽 강변" width="1920" height="1080"></div>
+</div>
+<ol class="steps">
+<li><span class="number">1</span><div><h3>주민 만나기</h3><p>마을에서 <kbd>N</kbd>을 열고 <kbd>Ctrl + F</kbd>로 ‘신규’나 ‘52번지’를 검색해요. 안내를 따라 주민에게 가서 좌클릭으로 의뢰를 받아요.</p></div></li>
+<li><span class="number">2</span><div><h3>각자 출발하기</h3><p><kbd>F</kbd>로 타고 내려요. 한 명이 먼저 가도 돼요. <kbd>T</kbd>로 내 길 안내를 바꿔요. 차나 도구를 고를 때는 아래 추천을 참고하세요.</p></div></li>
+<li><span class="number">3</span><div><h3>같이 끝내기</h3><p>짐은 양쪽에서 좌클릭으로 잡아요. 막히면 <kbd>Shift + F1</kbd>로 진행도를 확인해요. 일이 끝나면 공용 코인과 가계부에 자동으로 반영돼요.</p></div></li>
+</ol>
+<section id="jobs" aria-labelledby="job-title">
+<div class="heading"><h2 id="job-title">오늘의 일감</h2><p>최대 두 개를 메모해 두세요. 게임에서 직접 수락해야 해요.</p></div>
+<div class="panel">
+<div class="bar">
+<label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m16 16 6 6"/></svg><input id="query" type="search" placeholder="보리, ㅍㅇㄴ, 52번지" aria-label="주민, 일감, 초성, 번지 검색" autocomplete="off"></label>
+<div class="tags" role="group" aria-label="의뢰 목록">
+<button data-group="new" aria-pressed="true">신규 15</button>
+<button data-group="all" aria-pressed="false">전체 61</button>
+<button data-group="mine" aria-pressed="false">메모 0</button>
+</div>
+<select id="sort" aria-label="일감 정렬"><option value="street">번지 순</option><option value="quick">목표 시간 짧은 순</option><option value="pay">기본 보수 높은 순</option></select>
+</div>
+<div class="route" id="picked" hidden>
+<strong>오늘의 메모</strong><div class="fill" id="chosen"></div><span class="sum" id="estimate"></span>
+</div>
+<div id="live" role="status" aria-live="polite">실수해도 괜찮아요. 보너스 목표 시간을 넘겨도 기본 보수는 전액 받아요.</div>
+<div class="result"><strong id="counter" aria-live="polite"></strong><span>차량과 장비는 선택 사항이에요.</span></div>
+<div id="rows" class="list"></div>
+<div id="empty" hidden><p id="why"></p><button id="reset">전체 일감 보기</button></div>
+<div class="pages" id="pages"><button id="prev" aria-label="이전 페이지">← 이전</button><span id="step"></span><button id="next" aria-label="다음 페이지">다음 →</button></div>
+<noscript>검색을 사용하려면 이 HTML을 브라우저에서 여세요. 게임 수첩에서도 전체 의뢰를 검색할 수 있어요.</noscript>
+</div>
+<p class="note">목표 시간은 첫 사람이 현장에 들어갔을 때부터 계산해요. 둘 다 나온 동안에는 멈춰요. 목표 이내에는 25%, 목표의 1.5배까지는 15%, 2배까지는 5%가 더 붙어요. 메모는 이 페이지를 닫거나 새로 고치면 사라져요.</p>
+</section>
+<section id="rest" class="wanders" aria-labelledby="rest-title">
+<img src="docs/crossing-20.jpg" alt="동쪽 나루에서 픽업을 실은 달조개호가 섬으로 가는 모습" width="1920" height="1080" loading="lazy">
+<div>
+<h2 id="rest-title">일 끝나고 한 바퀴</h2>
+<h3>차를 싣고 섬에 가기</h3><p>수첩에서 달조개섬의 본섬 나루를 찾아요. 차와 짐이 갑판 안에 다 들어오면 정차한 뒤 운전자가 좌클릭해요. 65번지 첫 입주를 마치면 둘만의 별장 터가 열려요.</p>
+<h3>남쪽 강변에서 데이트하기</h3><p>수첩에서 ‘둘이 놀러 가기’를 골라요. 오리배를 타거나 네 컷 사진을 찍어 보세요. <kbd>X</kbd>로 어깨동무도 할 수 있어요.</p>
+<h3>집에 돌아가기 전에</h3><p>수첩의 ‘작은 선물’에서 동료에게 선물을 건네 보세요. 코디 선물은 받은 사람이 직접 입어 볼 수 있어요.</p>
+</div>
+</section>
+</main>
+<footer><span>Catch hunny 2.0　·　오프라인 안내서　·　기본 키 기준</span><a href="#top">처음으로 ↑</a></footer>
+<script id="lots" type="application/json">[[1,"빵나무로","빵집 소파 배송","보리",360,450,120,"픽업트럭","소파 벨트","","이사 소파"],[2,"구름세차길","목장 트럭 세차","구름",300,375,75,"픽업트럭","거품총","","차 씻기"],[3,"햇살길","창고 앞 분리수거","솜솜",320,400,90,"픽업트럭","집게","","폐차"],[4,"톱니공방길","스무 살림 이삿날","보리",2100,2625,660,"픽업트럭","운반 벨트 · 보호 담요","","이사 가구"],[5,"햇살길","마을 세차 대작전","구름",1950,2438,300,"픽업트럭","고압 세척기 · 세차 솔","","차 씻기"],[6,"장날로","축제 뒤 대청소","솜솜",2000,2500,420,"이삿짐 트럭","밀대 · 수거 자루","","청소"],[8,"톱니공방길","바닷바람 폐차장","철이",2150,2688,330,"픽업트럭","임팩트 렌치 · 절단기","","폐차 분해"],[9,"구름세차길","다시 달리는 꼬마차","구름",2450,3063,360,"이삿짐 트럭","공구 세트 · 도장기","","자동차 복원"],[10,"햇살길","별빛 여관 리모델링","나리",2500,3125,480,"픽업트럭","장도리 · 페인트 롤러","","도색 수리"],[11,"물레길","담쟁이집 이삿날","보리",2750,3438,780,"픽업트럭","모서리 보호대 · 운반 벨트","","이사"],[12,"물레길","물레방아 언덕집","보리",2900,3625,840,"픽업트럭","경사판 · 운반 벨트","","이사"],[13,"눈송이로","논둑길 긴급 견인","백구",2450,3063,270,"견인차","견인 고리 · 안전 삼각대","","구조"],[14,"파도길","해안도로 구조대","백구",2850,3563,270,"견인차","견인 고리 · 바퀴 고임목","","견인"],[15,"톱니공방길","오래된 헛간 철거","콩이",2600,3250,420,"굴삭기 + 지게차","파쇄날 · 인양 고리","","철거"],[16,"사과밭길","식당 문 닫는 날","콩이",2900,3625,420,"굴삭기 + 지게차","절단날 · 유리 보호대","","철거"],[17,"장날로","아침 시장 택배","두리",2100,2625,780,"이삿짐 트럭","송장 묶음 · 운반 끈","","소포"],[18,"장날로","과학실 가는 길","두리",2300,2875,780,"이삿짐 트럭","완충재 · 실험 상자 띠","","택배"],[19,"별등로","도서관 책장 조립","한솔",2300,2875,300,"픽업트럭","클램프 · 전동 드릴","",""],[20,"별등로","신혼집 가구 조립","한솔",2400,3000,300,"픽업트럭","육각 렌치 · 수평계","",""],[21,"빵나무로","등대 유리창 청소","청아",2500,3125,660,"이삿짐 트럭","안전 줄 · 유리 밀대","","세척"],[22,"빵나무로","시청 유리창 청소","청아",2650,3313,660,"이삿짐 트럭","곤돌라 로프 · 유리 세제","","세척"],[23,"솔바람길","솔숲 야영장","모닥",2150,2688,420,"골프 카트","망치 · 텐트 말뚝","",""],[24,"솔바람길","강변의 비 가림막","모닥",2450,3063,420,"골프 카트","방수포 · 로프","",""],[25,"푸른만길","옛 부두 보물 인양","조개",2600,3250,660,"이동식 크레인","자석 · 부표","",""],[26,"푸른만길","푸른 만의 금고","조개",2900,3625,660,"이동식 크레인","인양 벨트 · 잠수등","",""],[27,"눈송이로","산장의 첫눈","설기",2100,2625,660,"트랙터 + 픽업트럭","제설날 · 눈삽","",""],[28,"눈송이로","눈 덮인 종점","설기",2350,2938,660,"트랙터 + 픽업트럭","제설날 · 제설제","",""],[29,"은방울목장길","양 떼가 나간 날","여울",2450,3063,660,"트랙터 + 픽업트럭","건초 · 목줄","",""],[30,"은방울목장길","낙농장 울타리","여울",2550,3188,660,"트랙터 + 픽업트럭","울타리 못 · 송아지 끈","",""],[31,"사과밭길","회관 잔디밭","새봄",2100,2625,660,"잔디깎이 + 픽업트럭","잔디 날 · 갈퀴","",""],[32,"사과밭길","과수원의 가을","새봄",2300,2875,660,"잔디깎이 + 픽업트럭","잔디 날 · 가지치기 가위","",""],[33,"노을시장길","노을빛 관람차","호두",2750,3438,660,"이삿짐 트럭","고정 핀 · 전선 릴","",""],[34,"별사탕길","별사탕 회전목마","호두",2550,3188,660,"이삿짐 트럭","회전축 · 예비 전구","",""],[35,"어부의길","어선 고치는 날","파도",2650,3313,360,"픽업트럭","양수 펌프 · 방수 패치","",""],[36,"어부의길","호수 대여소","파도",2750,3438,360,"픽업트럭","양수 펌프 · 구명 튜브","",""],[37,"노을시장길","벼룩시장 복원사","살구",2300,2875,300,"이삿짐 트럭","광택기 · 부드러운 천","",""],[38,"별사탕길","재봉소의 오래된 틀","살구",2450,3063,300,"이삿짐 트럭","녹 제거제 · 연마기","",""],[39,"온천길","목욕탕 출장 수리","노을",2400,3000,360,"픽업트럭","배관 렌치 · 패킹","",""],[40,"온천길","공동 주방 수리","노을",2600,3250,360,"픽업트럭","누전 측정기 · 배관 렌치","",""],[44,"장날로","장터 골목 수거일","솜솜",2850,3563,480,"압축 수거차 + 노면 청소차","수거 통 · 회전 솔","","쓰레기"],[45,"기관차로","강둑 야적장 반출","철이",3200,4000,660,"덤프트럭 + 집게차","적재 체인 · 집게 핀","",""],[46,"별등로","골목에 별을 켜요","나리",3100,3875,660,"사다리차 + 고소작업차","별등 · 전선 릴","","조명"],[47,"솔바람길","숲길 다시 잇기","바퀴",2970,3713,780,"불도저 + 진동 롤러","다짐 판 · 기초 앵커","",""],[48,"푸른만길","해안도로 난간 공사","바퀴",3380,4225,780,"불도저 + 진동 롤러","방청 볼트 · 난간 받침","",""],[49,"파도길","불꽃놀이 뒤의 부두","노을",3200,4000,660,"소방 펌프차 + 소방 펌프차","방수 호스 · 소화 노즐","","불끄기 화재 소방"],[50,"솔바람길","단풍 야영장 소동","노을",3480,4350,660,"소방 펌프차 + 소방 펌프차","소화 노즐 · 방화 담요","","불끄기 화재 소방"],[51,"은방울목장길","물결 따라 수족관 이사","조개",3350,4188,660,"픽업트럭 + 지게차","수평 벨트 · 보충용 물통","유리 수조가 기울면 안의 물도 움직여요. 먼저 둘이 같은 박자로 멈춰 보세요.","수조 물고기"],[52,"노을시장길","다락방 연주회","보리",3800,4750,720,"이동식 크레인 + 지게차","하역용 끈 · 접이식 발판","피아노의 긴 쪽이 계단을 어떻게 돌아갈지 살펴보세요. 앞뒤 역할을 바꿔도 좋아요.","피아노 계단 악기"],[53,"온천길","들꽃마당 야외 결혼식","새봄",3800,4750,750,"이삿짐 트럭 + 고소작업차","꽃장식 · 전등 상자","하객을 맞을 야외 식장을 꾸며요. 두 사람의 손이 모두 필요한 장식부터 찾아보세요.","결혼 웨딩 꽃"],[54,"별사탕길","달빛 극장 촬영팀","호두",3900,4875,760,"픽업트럭 + 이동식 크레인","필름 통 · 조명 키트","카메라 앞에서 소품과 효과를 맞춰요. 한 명이 무대 전체를 보는 것도 좋은 방법이에요.","영화 세트 촬영"],[55,"기관차로","네 번의 생일 파티","두리",3750,4688,720,"이삿짐 트럭 + 골프 카트","아이싱 백 · 미니 냉장고","네 가지 맛의 케이크를 배달해요. 서둘러 멈추면 윗단이 밀릴 수 있어요.","케이크 케익 배달"],[56,"햇살길","바람뜰 동물 구조대","여울",3950,4938,720,"이삿짐 트럭 + 골프 카트","보호 담요 · 간식 바구니","겁먹은 동물 다섯 마리를 만나요. 가까이 가기 전에 주변을 조용히 해 보세요.","동물 구조"],[57,"장날로","느티골 침수 복구","파도",4500,5625,820,"소방 펌프차 + 픽업트럭","호스 · 구명 튜브","물이 찬 길에서는 구조선과 나무가 떠요. 다가갈 때 물살을 살펴보세요.","수해 홍수 구조 배수"],[58,"물레길","달빛 수레 행진","살구",4230,5288,795,"트랙터 + 픽업트럭","화환 · 수레 바퀴","꽃장식과 수레를 준비해요. 아치를 지날 때는 수레 뒤쪽도 봐 주세요.","퍼레이드 행렬"],[59,"물레길","벼랑 끝 구조반","백구",4980,6225,840,"견인차 + 이동식 크레인","구조용 밧줄 · 제동 쐐기","고갯길의 고장 차가 굴러가지 않게 경사를 살펴보세요. 밧줄을 써도 좋아요.","절벽 견인"],[60,"구름세차길","산벚나무 제재소","한솔",4750,5938,850,"집게차 + 덤프트럭","톱과 쐐기 · 묘목 보호대","미는 방향에 따라 나무가 다른 쪽으로 쓰러져요. 두 사람이 설 자리를 먼저 정해요.","벌목 통나무 나무"],[61,"솔바람길","바람 먹는 놀이터","호두",4250,5313,795,"이동식 크레인 + 이삿짐 트럭","공기 호스 · 모래주머니","동물 풍선에 바람이 들어가면 몸집이 커져요. 밧줄이 어디에 걸리는지 살펴보세요.","바람 풍선 에어바운스 공기"],[62,"파도길","무지개 열기구 우편","모닥",4930,6163,870,"픽업트럭 + 지게차","발사 밧줄 · 예비 버너","편지와 연료, 바구니에 탄 사람의 무게가 모두 비행에 영향을 줘요.","풍선 우편"],[63,"파도길","두물머리 출렁다리","바퀴",5140,6425,910,"이동식 크레인 + 픽업트럭","가설 도르래 · 장력계","두 사람이 한꺼번에 건널 때와 한 명씩 건널 때 다리가 어떻게 흔들리는지 살펴보세요.","현수교 밧줄 교량"],[64,"솔바람길","바람 언덕 발전소","노을",4870,6088,835,"사다리차 + 고소작업차","풍력 브레이크 · 검전기","풍력 발전기의 날개를 맞춰요. 각도를 바꿔 가며 발전량을 살펴보세요.","풍력 터빈"],[65,"달조개섬","달조개섬 첫 입주","파도",5680,7100,970,"이삿짐 트럭 + 지게차","방수 포장 · 정박 밧줄","파란 집, 빵집, 등대가 첫 손님이에요. 이사를 마치면 섬에 두 사람의 별장 터가 열려요.","섬 이사 등대"]]</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const groups=[...document.querySelectorAll("[data-group]")];
+const modes=[...document.querySelectorAll("[data-mode]")];
+const jobs=JSON.parse(el("lots").textContent);
+const picked=new Set();
+const chunk=6;
+let group="new",page=0;
+const pad=n=>String(n).padStart(2,"0");
+const coins=n=>n.toLocaleString("ko-KR")+"코인";
+const clean=s=>s.replace(/[ ·]/g,"").toLowerCase();
+function initials(s){
+ return [...s].map(c=>{
+  const x=c.charCodeAt(0)-44032;
+  return x>=0&&x<11172?"ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"[Math.floor(x/588)]:c;
+ }).join("");
+}
+const index=new Map(jobs.map(([n,street,title,who,,,,car,kit,,aliases])=>{
+ const s=clean([street,title,who,car,kit,aliases,n>=51?"신규 새직업":""].join("|"));
+ return [n,[s,initials(s)]];
+}));
+function visible(){
+ const args=el("query").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ const filtered=jobs.filter(([n])=>{
+  if(group==="new"&&n<51||group==="mine"&&!picked.has(n))return false;
+  return args.every(part=>{
+   const m=part.match(/^(\d+)(?:번지?)?$/);
+   return m?n===Number(m[1]):index.get(n).some(s=>s.includes(clean(part)));
+  });
+ });
+ const sort=el("sort").value;
+ if(sort==="pay")filtered.sort((a,b)=>b[4]-a[4]||a[0]-b[0]);
+ if(sort==="quick")filtered.sort((a,b)=>a[6]-b[6]||a[0]-b[0]);
+ return filtered;
+}
+function node(kind,txt,cls){
+ const q=document.createElement(kind);
+ if(txt!=null)q.textContent=txt;
+ if(cls)q.className=cls;
+ return q;
+}
+function field(name,value){
+ const q=node("div",null,"money");
+ q.append(node("small",name),document.createTextNode(value));
+ return q;
+}
+function memo(n,remove=false){
+ const job=jobs.find(j=>j[0]===n);
+ const active=picked.has(n);
+ const b=node("button",remove?pad(n)+" "+job[2]+" ×":active?"메모 취소":"+ 메모",active?"checked":"");
+ b.setAttribute("aria-label",job[2]+(active?" 메모에서 지우기":" 메모에 추가하기"));
+ if(!remove){b.id="m"+n;b.setAttribute("aria-pressed",String(active))}
+ b.addEventListener("click",()=>{
+  if(picked.has(n))picked.delete(n);
+  else if(picked.size<2)picked.add(n);
+  else{
+   el("live").textContent="두 개가 적혀 있어요. 바꾸려면 위의 메모를 눌러 하나 지워 주세요.";
+   return;
+  }
+  el("live").textContent=job[2]+(picked.has(n)?" · 메모에 추가했어요. 주민에게 직접 찾아가세요.":" · 메모에서 지웠어요.");
+  render();
+  (el("m"+n)||el("query")).focus({preventScroll:true});
+ });
+ return b;
+}
+function card([n,street,title,who,base,max,time,car,kit,hint]){
+ const row=node("article",null,"row");
+ const addr=node("div",null,"addr");
+ addr.append(node("b",pad(n)),document.createTextNode("번지"));
+ const about=node("div",null,"about");
+ const h=node("h3",title);
+ about.append(h,node("div",street+" · "+who,"location"));
+ row.append(addr,about,field("기본 보수",coins(base)),field("최대 보수",coins(max)),
+  field("목표 시간",pad(Math.floor(time/60))+":"+pad(time%60)),memo(n));
+ const detail=node("details");
+ detail.dataset.id=String(n);
+ detail.append(node("summary",hint?"살짝 힌트 보기":"추천 차량과 장비"));
+ if(hint)detail.append(node("p",hint));
+ detail.append(node("p",car+"　·　"+kit));
+ row.append(detail);
+ return row;
+}
+function render(){
+ const old=new Set([...document.querySelectorAll("details[open]")].map(n=>n.dataset.id));
+ const filtered=visible();
+ const total=filtered.length;
+ const last=Math.max(0,Math.ceil(total/chunk)-1);
+ page=Math.max(0,Math.min(page,last));
+ for(const b of groups)b.setAttribute("aria-pressed",String(group===b.dataset.group));
+ groups[2].textContent="메모 "+picked.size;
+ el("picked").hidden=!picked.size;
+ el("chosen").replaceChildren(...[...picked].map(id=>memo(id,true)));
+ const pay=jobs.filter(j=>picked.has(j[0])).reduce((v,t)=>v+t[4],0);
+ el("estimate").textContent="기본 합계 "+coins(pay);
+ const start=page*chunk,end=Math.min(start+chunk,total);
+ el("rows").replaceChildren(...filtered.slice(start,end).map(card));
+ for(const a of document.querySelectorAll(".row details"))a.open=old.has(a.dataset.id);
+ el("counter").textContent=total?"총 "+total+"개 중 "+(start+1)+"–"+end+"번째":"검색 결과 0개";
+ el("empty").hidden=total!==0;
+ el("why").textContent=group==="mine"&&!picked.size?"마음에 드는 일감에 메모를 눌러 보세요.":"조건에 맞는 일감이 없어요. 전체 목록에서 다시 찾아보세요.";
+ el("prev").disabled=page===0;
+ el("next").disabled=page>=last;
+ el("pages").hidden=last===0;
+ el("step").textContent=(page+1)+" / "+(last+1);
+}
+function setGroup(key){
+ group=key;page=0;el("query").value="";render();
+}
+for(const b of groups)b.addEventListener("click",()=>setGroup(b.dataset.group));
+for(const b of modes)b.addEventListener("click",()=>{
+ for(const choice of modes){
+  choice.setAttribute("aria-pressed",String(b===choice));
+  el(choice.dataset.mode).hidden=b!==choice;
+ }
+});
+function flip(delta){page+=delta;render();el("jobs").scrollIntoView({block:"start"})}
+el("prev").addEventListener("click",()=>flip(-1));
+el("next").addEventListener("click",()=>flip(1));
+el("query").addEventListener("input",()=>{page=0;if(group==="new"&&el("query").value.trim())group="all";render()});
+el("sort").addEventListener("change",()=>{page=0;render()});
+el("reset").addEventListener("click",()=>{setGroup("all");el("query").focus()});
+render();
+</script>
+</body>
+</html>

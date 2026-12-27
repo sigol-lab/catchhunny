@@ -10,6 +10,20 @@ var errors := 0
 var lanes := 0
 var span := 0.0
 var paths := 0
+var expected_routes := (48+R.M.NEW_TRADES.size())*2
+
+# In town every access runs along the grid. The coast and the island use
+# spline roads. Even a diagonal must stay over a real segment for the
+# entire turn; endpoints alone would allow a shortcut across the bay.
+func aligned(graph,a: Vector2,b: Vector2) -> bool:
+	if is_equal_approx(a.x,b.x) or is_equal_approx(a.y,b.y):
+		return not R.Coast.Islet.CHANNEL.grow(-1.5).has_point(Geometry2D.get_closest_point_to_segment(R.Coast.Islet.CHANNEL.get_center(),a,b))
+	var samples := maxi(1,ceili(a.distance_to(b)/.77))
+	for n in samples+1:
+		var q := a.lerp(b,float(n)/samples)
+		var lane: Array = graph.anchor(q)
+		if lane.is_empty() or q.distance_to(lane[2])>.73: return false
+	return true
 
 func _initialize():
 	call_deferred("run")
@@ -100,7 +114,7 @@ func examine(s):
 			for i in range(1,path.size()):
 				var a := path[i-1]
 				var b := path[i]
-				check(is_equal_approx(a.x,b.x) or is_equal_approx(a.y,b.y),"short cut at %s %s %s"%[id,a,b])
+				check(aligned(s.path,a,b),"short cut at %s %s %s"%[id,a,b])
 				if minf(a.x,b.x)<54 and maxf(a.x,b.x)>70:
 					check(roundi(a.y) in R.CROSSINGS and roundi(a.y)==roundi(b.y),"outside bridge "+str(id))
 			check(s.path.streets.get_point_count()==s.path.nodes.size(),"temporary vertex")
@@ -110,7 +124,7 @@ func examine(s):
 		check(path.size()==2,"lost bridge %s"%z)
 	var detour: PackedVector2Array = s.path.trace(Vector2(51,47),Vector2(74,47))
 	check(detour.size()>=4,"river shortcut")
-	check(paths==96 and lanes>=150,"route count")
+	check(paths==expected_routes and lanes>=150,"route count")
 
 func run():
 	root.add_child(g)
@@ -126,8 +140,8 @@ func run():
 	g.online = false
 	g.free()
 	await process_frame
-	if errors==0 and paths==96:
-		print("PASS drivable clearance over %.1f km (%d sections), all 9 river and 8 outer bridges, %d routes from both possible warehouse sites"%[span/1000.0,lanes,paths])
+	if errors==0 and paths==expected_routes:
+		print("PASS drivable clearance over %.1f km (%d sections), river crossings, outer bridges and the island causeway, %d routes from both possible warehouse sites"%[span/1000.0,lanes,paths])
 	else:
 		print("FAILED ",errors)
-	quit(int(errors!=0 or paths!=96))
+	quit(int(errors!=0 or paths!=expected_routes))

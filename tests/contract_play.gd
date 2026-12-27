@@ -10,8 +10,10 @@ var clock_ticks := 0
 var start_cash := 0
 var start_entries := 0
 var active_id := -1
+var both_at_gate := false
 var full_walk := "--full-walk" in OS.get_cmdline_user_args()
 var images := "--pictures" in OS.get_cmdline_user_args()
+var echo = preload("res://tests/trade_echo.gd").new() if "--mirror" in OS.get_cmdline_user_args() else null
 
 func arrive(id: int,who:=0) -> bool:
 	active_id = id
@@ -40,8 +42,11 @@ func arrive(id: int,who:=0) -> bool:
 		return false
 	var street = g.street()
 	check(g.job==41 and not street.supplied() and not g.street_plot,"no forced transition")
-	Driver.stand(g,1-who,street.counter()+Vector3.BACK*.75)
-	Driver.stand(g,who,street.check_in()-Vector3.BACK*.53)
+	if both_at_gate:
+		for p in 2: Driver.stand(g,p,street.check_in()+Vector3(p*1.9-.95,0,-.53))
+	else:
+		Driver.stand(g,1-who,street.counter()+Vector3.BACK*.75)
+		Driver.stand(g,who,street.check_in()-Vector3.BACK*.53)
 	for n in 90:
 		await frames()
 		if g.job==id and g.street_plot: break
@@ -56,6 +61,27 @@ func arrive(id: int,who:=0) -> bool:
 	check(g.live_frame().size()<=1076,"packet")
 	switch(0)
 	return true
+
+# For finish_together.py export the real resumable shift *before* the
+# last machine is used. No record of the wallet or an artificial result.
+func before_last_machine():
+	for arg in OS.get_cmdline_user_args():
+		if not arg.begins_with("--prepare-last="): continue
+		var token: String = arg.trim_prefix("--prepare-last=")
+		if not RegEx.create_from_string("^[a-z0-9_]{8,32}$").search(token):
+			check(false,"bad paired fixture")
+			return
+		if not g.book.memory_only or g.my!=0 or g.finished or s.hand!=[-1,-1] or not g.shifts.save_current(g):
+			check(false,"last save only from practice with both hands free")
+			return
+		var row = g.book.data.get("shifts",{}).get(str(g.job))
+		var out := FileAccess.open("res://.tests/last-%s/%d.json"%[token,g.job],FileAccess.WRITE)
+		if not out or not row is Dictionary:
+			check(false,"missing paired snapshot")
+			return
+		out.store_string(JSON.stringify(row))
+		out.close()
+		print("Prepared last ",g.job," ",s.completed,"/",s.total)
 
 func here(p: int,at: Vector3):
 	Driver.stand(g,p,at)
@@ -81,6 +107,7 @@ func step(a:=Vector2.ZERO,b:=Vector2.ZERO):
 	g.shifts.advance(g,DT)
 	g.my = was
 	if clock_ticks%8==0: g.animate(8.*DT)
+	if echo: echo.tick(self)
 
 func run_for(ticks: int):
 	for tick in ticks: await step()
@@ -153,11 +180,32 @@ func verify_reward():
 	else:
 		var row: Array = g.book.data.rows[0]
 		check(row[2].begins_with(g.Atlas.TITLE[active_id]) and row[3]>=g.Atlas.REWARD[active_id] and row[4]==start_cash+row[3],"signed receipt")
+		var base: int = g.Atlas.REWARD[active_id]
+		var t: int = floori(g.elapsed)
+		var deadline: int = g.Atlas.target_seconds(active_id)
+		var speed := 25 if t<=deadline else 15 if 2*t<=3*deadline else 5 if t<=2*deadline else 0
+		var gold := base+int((base*speed+50)/100)
+		check(row[3]==gold,"time tier "+str([active_id,g.elapsed,speed,gold,row]))
+		print("Receipt ",active_id," counted ",g.elapsed," limit ",deadline," base ",base," percent ",speed," posted ",row[3])
 		g.decide(0,"grab")
 		await step()
 		check(g.book.data.rows.size()==start_entries+1 and g.book.data.cash==row[4],"no extra payout")
 	check(g.live_frame().size()<=1076,"final frame")
+	if echo: echo.finish(self)
 	print("Job ",active_id," physics=",clock_ticks," paid=",int(g.book.data.cash)-start_cash)
+
+func paid_return():
+	if errors or "--round-trip" not in OS.get_cmdline_user_args(): return
+	if not g.book.memory_only or g.cloud or g.link.active or not g.street_plot:
+		check(false,"return requires a practice visit")
+		return
+	switch(0)
+	var row := int(g.book.data.rows[0][3])
+	if not await preload("res://tests/homeward.gd").check_trip(g):
+		check(false,"walk out, close, reload, accept, cancel "+str(active_id))
+		return
+	check(g.book.data.cash==start_cash+row and g.book.data.rows.size()==start_entries+1,"unchanged ledger after cancellation")
+	print("Returned ",active_id," starting ",start_cash," final ",g.book.data.cash)
 
 func leave_site():
 	if g.job==41: return

@@ -30,6 +30,12 @@ func setup(game):
 	skin.shadow_color = Color("0a1c223a")
 	hide()
 
+func clear_toolbar(open: bool):
+	# Translate the inset, speed and turn guidance together, leaving
+	# the player's dot in the centre and the gear panel above navigation.
+	var top := 444. if open else 504.
+	if position.y!=top: position.y = top
+
 func route_for(u,pn: int):
 	var town = u.street()
 	if not town: return null
