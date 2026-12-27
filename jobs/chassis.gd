@@ -397,6 +397,11 @@ func support_height(r,axes: Basis,normal: Vector3,estimate: float) -> float:
 			var axis: Vector3 = child.basis.transposed()*down
 			var extent: float = child.position.dot(down)+shape.size.dot(axis.abs())*.5
 			if extent>depth: depth = extent
+		elif child is CollisionShape3D and not child.disabled and child.shape is CylinderShape3D:
+			var tyre: CylinderShape3D = child.shape
+			var axial := absf(down.dot(child.basis.y))
+			var radius := sqrt(maxf(0.,1.-axial*axial))*tyre.radius
+			depth = maxf(depth,child.position.dot(down)+radius+tyre.height*axial*.5)
 	return maxf(estimate,depth/maxf(.25,normal.y))
 
 func airborne(r,dt: float):
@@ -443,6 +448,30 @@ func airborne(r,dt: float):
 			# raised bucket. Clearing Y every tick would pin the chassis to
 			# the implement and send it sideways in the wrong direction.
 			loose_velocity = loose_velocity.slide(n)
+			var guard = bump.get_collider()
+			if guard is StaticBody3D and guard.get_parent() is V and guard.get_parent().contacts.guard==guard:
+				# One rim of a raised tool is not a flat floor. Keep the
+				# unspent part of the motion, projected along the contact.
+				var shape = bump.get_collider_shape()
+				if shape is CollisionShape3D and shape.shape is BoxShape3D and absf(spin)<1.2 and absf(lean)>.14:
+					# The two normals at an elbow can be opposed. Gravity
+					# still rolls an overhanging centre off a narrow link.
+					var half: float = shape.shape.size.x*.5
+					var com: Vector3 = r.global_position+r.global_basis.y*top*.43
+					var arm: float = shape.global_basis.x.dot(com-shape.global_position)
+					var overhang := absf(arm)-half
+					var along := rot.z.slide(n).normalized()
+					var lean_side: float = signf(along.dot(com-bump.get_position()))
+					if overhang>.18 and lean_side*along.dot(loose_velocity)<3.6:
+						loose_velocity += along*lean_side*minf(1.,overhang/.8)*dt*9.81
+				var rest := loose_velocity*dt*clampf(bump.get_remainder().length()/maxf(.00001,delta.length()),0.,1.)
+				for i in 3:
+					if rest.length_squared()<.0000001: break
+					var next: KinematicCollision3D = r.move_and_collide(rest)
+					if not next: break
+					var normal := next.get_normal()
+					rest = next.get_remainder().slide(normal)
+					if loose_velocity.dot(normal)<0.: loose_velocity = loose_velocity.slide(normal)
 			if n.y>.99 and loose_velocity.length_squared()<.15:
 				# A flat obstruction has no downhill direction.
 				loose_velocity += Vector3.BACK.rotated(Vector3.UP,heading)*1.5
@@ -471,6 +500,7 @@ func airborne(r,dt: float):
 	if (rolled and absf(lean)>=PI) or (not rolled and previous*lean<0.) or (absf(lean-dest)<.012 and absf(spin)<.55):
 		if rolled:
 			mode = OVERTURNED
+			r.controls_cab.rollover()
 			lockout = .36
 			lean = turn*PI
 			spin = 0.
@@ -576,7 +606,7 @@ func collide(r,other,normal: Vector3,point: Vector3) -> float:
 	other.dynamics.kick = (other.dynamics.kick+shove).limit_length(16.)
 	other.bounce = maxf(other.bounce,minf(.21,closing*.015))
 	other.controls_cab.impact(shove.length())
-	if shove.length()>6. and other.glass.size()>=4: other.broken |= 4
+	if shove.length()>6. and other.glass.size()>=4: other.broken = other.controls_cab.pane(other.broken,4)
 	if shove.length()>11.:
 		other.dynamics.tip(other,shove,point,shove.length()*.33)
 	return closing

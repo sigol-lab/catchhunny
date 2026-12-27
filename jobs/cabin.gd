@@ -6,6 +6,7 @@ const GEARS := ["자동","P","R","N","D"]
 const TRACKS := ["기본 음악","아침 산책","오솔길","반딧불"]
 const WIPERS := ["끔","간헐","연속"]
 var vehicle: Node3D
+var unit
 var rig
 var doors := []
 var windows := []
@@ -95,7 +96,29 @@ func advance(speed: float,dt: float):
 		if fuel<=0:
 			ignition = false
 
+func diary():
+	if not is_instance_valid(unit) or not "hub" in unit: return null
+	var top = unit.hub if unit.hub else unit
+	if not is_instance_valid(top) or not "life" in top or not top.life or not top.life.bound: return null
+	return top.life.diary
+
+func pane(before: int,bit: int) -> int:
+	var bits := bit & ~before & 15
+	if bits:
+		var book0 = diary()
+		if book0:
+			for i in 4:
+				if bits&(1<<i): book0.add(book0.GLASS)
+	return before | bit
+
+func rollover():
+	var book0 = diary()
+	if book0: book0.add(book0.ROLL)
+
 func impact(speed: float):
+	if absf(speed)>=5.2:
+		var book0 = diary()
+		if book0: book0.impact(rig.kind if rig else 1,speed)
 	if jack and absf(speed)>7.52:
 		flat = true
 
@@ -234,6 +257,7 @@ func command(g,i: int,op: String) -> bool:
 
 func fit(g,body: Node3D,model,root: Node3D,width: float,length: float,h: float,tone: String):
 	vehicle = body
+	unit = g
 	rig = model
 	if rig and rig.kind in [rig.SKATE,rig.TROLLEY]:
 		motorized = false

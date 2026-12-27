@@ -199,6 +199,17 @@ func resolve(r,dt: float):
 					body.apply_impulse(change*minf(body.mass,85.)*.62,point-body.global_position)
 				elif body is CharacterBody3D and (body is V or body==r.site.game.truck):
 					if body is V:
+						if body.dynamics.mode==body.dynamics.AIR:
+							# The sweep can catch a car again after a wall has
+							# stopped its spin. The moving link must still impart
+							# its closing velocity, also on a restored scene.
+							var rel: Vector3 = velocity-body.dynamics.loose_velocity
+							var push_dir := velocity.normalized()
+							var closing := rel.dot(push_dir)
+							if closing>0. and absf(body.dynamics.spin)<1.2:
+								body.dynamics.loose_velocity = (body.dynamics.loose_velocity+push_dir*closing).limit_length(18.)
+								touched[body] = true
+							continue
 						if body.dynamics.mode==body.dynamics.OVERTURNED:
 							var bucket: bool = r.kind in [V.DIGGER,V.LOADER] and part[0]==r.bucket
 							var blade: bool = r.kind==V.FORK and part[0]==r.plate

@@ -31,6 +31,7 @@ func toggle_filter(index: int):
 	if cfg.save(PHOTO_FILTER)!=OK: caption.text = "이 PC의 촬영 필터 저장 실패"
 
 var remote
+var wall := preload("res://net/photo_wall.gd").new()
 var export_button: Button
 var worker: Thread
 # PNG decompression runs off the rendering thread. Keep only the most
@@ -53,7 +54,7 @@ var previous_hit := [0.0,0.0]
 var was_finished := false
 var button_album: Button
 var button_capture: Button
-var enabled := true
+var enabled := false
 const Play = preload("res://jobs/playful.gd")
 const THEMES := ["햇살","꽃길","별밤"]
 var frame_style := 0
@@ -86,7 +87,7 @@ func setup(g) -> void:
 	export_button = g.btn(screen,"저장 폴더",713,15,144,open_folder)
 	g.btn(screen,"닫기",870,15,112,toggle)
 	style_button = g.btn(screen,"프레임   ·   햇살",358,15,192,cycle_theme)
-	auto_button = g.btn(screen,"자동  ON",562,15,138,toggle_auto)
+	auto_button = g.btn(screen,"자동  OFF",562,15,138,toggle_auto)
 	auto_button.tooltip_text = "자동 촬영 · 의뢰 완료, 둘이 함께하는 동작, 충격으로 휘청일 때\n끄면 직접 찍은 사진만 남아요."
 	filters = MenuButton.new()
 	filters.text = "필터 ▾"
@@ -134,7 +135,8 @@ func setup(g) -> void:
 	caption = g.label_at(screen,"",28,547,16,"276b63")
 	g.btn(screen,"이전 사진",27,583,127,advance.bind(1))
 	g.btn(screen,"다음 사진",165,583,127,advance.bind(-1))
-	g.btn(screen,"집 액자에 걸기",500,583,188,set_picture)
+	g.btn(screen,"내 액자에 걸기",490,583,194,set_picture)
+	wall.setup(g,self)
 	if g.cloud:
 		remote = preload("res://net/gallery.gd").new()
 		remote.setup(g,self)
@@ -188,6 +190,7 @@ func reset_stamp():
 	preview_edit("")
 
 func preview_edit(_text: String):
+	wall.cancel()
 	if details.is_empty() or busy or file_list.is_empty():
 		return
 	if not has_draft():
@@ -216,6 +219,8 @@ static func display_stamp(stamp: String) -> String:
 	return stamp.left(10).replace("-",".")+"   "+stamp.substr(11,8)
 
 func blank_fields():
+	wall.cancel()
+	caption.tooltip_text = ""
 	draft.hide()
 	draft.texture = null
 	details.clear()
@@ -368,7 +373,7 @@ func load_preferences():
 	var cfg := ConfigFile.new()
 	var path := folder.path_join("preferences.cfg")
 	if FileAccess.file_exists(path) and cfg.load(path)==OK:
-		var value = cfg.get_value("album","automatic",true)
+		var value = cfg.get_value("album","automatic",false)
 		if value is bool:
 			enabled = value
 		value = cfg.get_value("album","frame",0)
@@ -445,6 +450,7 @@ func open_folder() -> void:
 func toggle() -> void:
 	if editing():
 		return
+	wall.cancel()
 	var g = get_parent()
 	g.cam.release_cursor()
 	g.board.hide()
@@ -541,6 +547,7 @@ func announce(msg: String) -> void:
 	notice_until = Time.get_ticks_msec()+3200
 
 func react(g) -> void:
+	wall.tick()
 	panel_buttons.visible = g.hud.visible and not screen.visible and not g.ledger.visible and not g.board.visible
 	notice.visible = panel_buttons.visible and Time.get_ticks_msec()<notice_until
 	if not g.hud.visible:

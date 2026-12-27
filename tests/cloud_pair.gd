@@ -697,6 +697,20 @@ func wardrobe(relogin: String):
 		if stale.get("error")!="conflict" or O.read(stale.get("outfit"))!=outfits[g.my]:
 			fail("stale request")
 			return
+	if OS.get_environment("CH_TEST_WALL")=="loopback" and not legacy and "slots" in g.outfits and fresh.has("closet"):
+		if not (swap or "--check-outfits" in args):
+			if await g.outfits.store(g,4,outfits[g.my])!="ok":
+				fail("slot not confirmed")
+				return
+		if g.outfits.slots[4]!=outfits[g.my] or g.outfits.closet_revision!=1:
+			fail("private closet after role reversal")
+			return
+		var stale_slot: Dictionary = await g.album.remote.query({"p_action":"closet","p_version":0,"p_info":{"slot":4,"look":[]}})
+		if stale_slot.get("error")!="conflict" or O.read(stale_slot.closet[4])!=outfits[g.my]:
+			fail("stale closet")
+			return
+		print("PASS one private closet slot revision across role switch")
+		await room_print()
 	if g.book.data.cash!=0 or not g.book.data.rows.is_empty():
 		fail("outfit affected wallet")
 		return
@@ -766,9 +780,50 @@ func rejoin_with_outfits(expected: Array,relogin: String):
 		g.join_game()
 		await wait_until(func():return g.online,"same room after wardrobe login",65000)
 	await wait_until(func():return g.hand_available() and g.outfits.worn==expected,"wardrobe republished")
+	if OS.get_environment("CH_TEST_WALL")=="loopback" and "slots" in g.outfits and g.outfits.closet_revision>=0 and (g.outfits.slots[4]!=expected[g.my] or g.outfits.closet_revision!=1):
+		fail("private slots lost on rejoin")
+		return
 	if not check_outfits(expected):
 		return
 	if g.book.data.cash!=0 or not g.book.data.rows.is_empty() or g.outfits.version!=1:
 		fail("wardrobe reconnect changed ledger or version")
 		return
 	print("PASS wardrobe reconnect, personal dyes, both rigs, same invitation, no duplicate save, seat ",g.my)
+
+# Only tests/local_store.py sets the opt-in, on an isolated database.
+func room_print():
+	if not str(g.cloud.Service.URL).begins_with("http://127.0.0.1:"):
+		fail("local board required")
+		return
+	var wall = g.album.wall
+	await wait_until(func():return wall.eligible(),"joined wall")
+	await wall.refresh()
+	if wall.state.is_empty():
+		fail("wall initial read")
+		return
+	if not swap and not "--check-outfits" in args and host:
+		var sample := Image.create(230,101,false,Image.FORMAT_RGB8)
+		sample.fill(Color("de7a58"))
+		var stamp := "2028-02-29 11:22:33"
+		var record := {"date":stamp,"unix":5,"memo":"비공개","job":"해안","captured_at":stamp,"captured_unix":5,"frame":"햇살"}
+		await g.album.remote.upload(sample,record)
+		if not await g.album.remote.refresh() or g.album.file_list.size()!=1 or wall.state.own!=null:
+			fail("print upload")
+			return
+		await wall.refresh(true,g.album.file_list[0])
+		if wall.state.get("mine_v")!=1:
+			fail("owner print")
+			return
+	var owner := host!=swap
+	var cutoff := Time.get_ticks_msec()+14000
+	while not wall.state.get("peer",false) and not owner and Time.get_ticks_msec()<cutoff:
+		await create_timer(.5).timeout
+		await wall.refresh()
+	var slot := 0 if owner==wall.state.get("left") else 1
+	if wall.state.get("peer",false)==owner or (wall.state.get("own") is String)!=owner or not wall.snapshots[slot] or wall.snapshots[1-slot]:
+		fail("photo reference followed wrong seat")
+		return
+	if not owner and not g.album.file_list.is_empty():
+		fail("private metadata crossed")
+		return
+	print("PASS room print, role switch and no private metadata, owner=",owner)

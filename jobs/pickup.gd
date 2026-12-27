@@ -74,7 +74,16 @@ func build(r):
 		g.solid(r,Vector3(1.029*side,1.77,1.544),Vector3(0.17,0.692,1.77))
 		g.solid(r,Vector3(0,1.15,2.5*side),Vector3(1.85,0.21,0.19))
 		for axle in [-1,1]:
-			g.solid(r,Vector3(0.916*side,0.58,1.554*axle),Vector3(0.47,1.11,0.99))
+			# A tyre can roll over an edge. Square wheel proxies trapped
+			# the truck on the back of a boom as if the tyre were a hook.
+			var wheel := CollisionShape3D.new()
+			var tread := CylinderShape3D.new()
+			tread.radius = .531
+			tread.height = .47
+			wheel.shape = tread
+			wheel.rotation.z = PI*.5
+			wheel.position = Vector3(.916*side,.556,1.554*axle)
+			r.add_child(wheel)
 	gate = g.solid(r,Vector3.ZERO,Vector3(1.88,0.684,0.109))
 	hood_shape = g.solid(r,Vector3.ZERO,Vector3(1.72,0.087,1.06))
 	sync(r)

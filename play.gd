@@ -275,7 +275,7 @@ func basic_action(i: int,key: String) -> void:
 		return
 	if seat[i]:
 		if key=="punch" and cab_breakable() and punch[i]<=0 and not (controls_cab.down & (1<<(0 if driver==i else 1))):
-			cab_damage |= 1<<(0 if driver==i else 1)
+			cab_damage = controls_cab.pane(cab_damage,1<<(0 if driver==i else 1))
 			punch[i] = 0.6
 		if key=="jump" and horn<=0.0:
 			horn = 0.56
@@ -299,9 +299,9 @@ func basic_action(i: int,key: String) -> void:
 		if cab_breakable():
 			var off := Space.local(self,truck,p.position)
 			if absf(off.z+1.18)<0.95 and absf(off.x)<2.69 and not (controls_cab.down & (1<<(0 if off.x<0 else 1))):
-				cab_damage |= 1<<(0 if off.x<0 else 1)
+				cab_damage = controls_cab.pane(cab_damage,1<<(0 if off.x<0 else 1))
 			elif absf(off.x)<1.34 and off.z< -2.6 and off.z> -3.48:
-				cab_damage |= 4
+				cab_damage = controls_cab.pane(cab_damage,4)
 		if not seat[j] and hit[j]<=0.0 and not playtime.protects(j) and delta.length()<2.1 and in_reach(p.position,players[j].position):
 			carried[j] = 0
 			pulling = [false,false]
@@ -522,7 +522,7 @@ func steer_truck(dt: float) -> void:
 		var impact := other.closing_speed(collision,-truck.basis.z*speed) if other else absf(speed)
 		if impact>=5.7 and cab_breakable():
 			controls_cab.impact(impact*signf(speed))
-			cab_damage |= 4 if speed>0 else 8
+			cab_damage = controls_cab.pane(cab_damage,4 if speed>0 else 8)
 		speed = other.follow_speed(-truck.basis.z*speed)*signf(speed) if other else 0.
 	else:
 		bumper()

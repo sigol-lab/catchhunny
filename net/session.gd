@@ -894,6 +894,12 @@ func decide(i: int,key: String) -> void:
 		if action=="grab": current(i).grip_wait = 0.
 	elif i==1:
 		tool_transition.clear()
+	if key=="punch" and life.bound:
+		var u = current(i)
+		var before: float = u.punch[i]
+		apply_action(i,key)
+		if is_instance_valid(u) and u.punch[i]>before: life.diary.add(life.diary.PUNCH)
+		return
 	apply_action(i,key)
 
 func apply_action(i: int,key: String) -> void:

@@ -277,6 +277,7 @@ def main():
                 if args.internet:
                     opts.append("--internet")
                 env = dict(os.environ, CH_TEST_CREW=",".join(names[:2]), CH_TEST_PASSWORD=password,
+                           CH_TEST_WALL="loopback" if args.scenario=="wardrobe" else "",
                            CH_TEST_PROJECT=str(stage), NO_PROXY="127.0.0.1,localhost")
                 cmd = [sys.executable, "-B", "-X", "utf8", str(BASE / "tests" / "cloud_pair.py"),
                        str(stage / "Godot.exe"), "--create", *opts]
@@ -294,6 +295,10 @@ def main():
                     assert report.stdout.count("PASS personal wardrobe and peer meshes") == 6
                     assert sql(db, "select count(*), count(distinct outfit), min(outfit_revision), "
                                "max(outfit_revision) from hunny.preferences;") == "2|2|1|1"
+                    assert report.stdout.count("PASS one private closet slot revision") == 6
+                    assert report.stdout.count("PASS room print") == 6
+                    assert sql(db, "select count(distinct closet), min(closet_revision), "
+                               "max(closet_revision) from hunny.preferences;") == "2|1|1"
                     assert sql(db, "select count(*), sum(coins), sum(entries) from hunny.wallets;") == "1|0|0"
                     assert sql(db, "select count(*) from hunny.sessions;") == "0"
                     print("PASS two distinct looks, one write each, no transactions or active sessions")

@@ -35,6 +35,7 @@ func query(params: Dictionary) -> Dictionary:
 
 func reset():
 	epoch += 1
+	a.wall.reset()
 	g.binds.reset()
 	g.wardrobe.dismiss()
 	g.outfits.reset(g)
@@ -261,6 +262,9 @@ func remove_one():
 		return
 	if current==display_id:
 		g.home.display(null)
+	if a.wall.state.get("own")==current:
+		a.wall.reset()
+		a.wall.invalidate()
 	await open()
 
 func export_photo():

@@ -371,7 +371,7 @@ func action(pn: int,key: String) -> bool:
 		elif kind==TOW and operating:
 			reach = minf(reach+1.5,11.5)
 		elif not glass.is_empty():
-			broken |= (1<<(0 if pn==pilot else 1)) & ~controls_cab.down
+			broken = controls_cab.pane(broken,(1<<(0 if pn==pilot else 1)) & ~controls_cab.down)
 			site.game.punch[pn] = 0.51
 		else:
 			light = not light
@@ -579,7 +579,7 @@ func steer(dt: float,stick: Vector2):
 		elif bump and bump.get_collider() is Vehicle:
 			var closing := dynamics.collide(self,bump.get_collider(),bump.get_normal(),bump.get_position())
 			controls_cab.impact(closing*tuning.guard)
-			if closing*tuning.guard>5.2 and (glass.size()>=4 or pickup): broken |= 4 if speed>=0 else 8
+			if closing*tuning.guard>5.2 and (glass.size()>=4 or pickup): broken = controls_cab.pane(broken,4 if speed>=0 else 8)
 			bounce = minf(.29,closing*.047)
 			lateral = 0.
 		elif bump:
@@ -587,7 +587,7 @@ func steer(dt: float,stick: Vector2):
 			var impact := other.closing_speed(bump,vector/dt) if other else absf(speed)
 			controls_cab.impact(impact*signf(speed)*tuning.guard)
 			if impact*tuning.guard>5.2 and (glass.size()>=4 or (pickup and speed>0)):
-				broken |= 4 if speed>0 else 8
+				broken = controls_cab.pane(broken,4 if speed>0 else 8)
 			bounce = minf(0.29,impact*0.051)
 			var follow := other.follow_speed(vector/dt) if other else 0.
 			speed = follow*signf(speed) if follow>.05 else -speed*.11

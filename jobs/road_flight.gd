@@ -88,7 +88,7 @@ static func advance(r,dt: float):
 					other.controls_cab.impact(impulse)
 					other.bounce = maxf(other.bounce,minf(.21,impulse*.016))
 			if closing>5.2 and absf(normal.y)<.58:
-				if r.glass.size()>=4 or r.pickup: r.broken |= 4 if r.speed>=0 else 8
+				if r.glass.size()>=4 or r.pickup: r.broken = r.controls_cab.pane(r.broken,4 if r.speed>=0 else 8)
 				r.bounce = .18
 			v = v.slide(normal)
 			r.controls_cab.impact(closing)

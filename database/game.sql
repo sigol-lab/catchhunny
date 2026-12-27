@@ -47,6 +47,8 @@ create table if not exists hunny.towns (
   host uuid, host_session bytea, lease bytea, expires timestamptz,
   last_lease bytea, last_request uuid, last_result jsonb
 );
+alter table hunny.towns add column if not exists guest_session bytea;
+alter table hunny.towns add column if not exists wall_session uuid;
 create table if not exists hunny.wallets (
   town uuid primary key references hunny.towns on delete cascade,
   coins bigint not null default 0 check(coins between 0 and 2000000000),
@@ -259,11 +261,14 @@ begin
     end if;
   end if;
   update hunny.invites set used_by=lock0 where challenge=inv.challenge;
-  update hunny.towns set lease=lock0,host=a,host_session=inv.presenter,expires=now()+interval '110 seconds' where id=t.id;
+  update hunny.towns set lease=lock0,host=a,host_session=inv.presenter,guest_session=inv.participant,
+    wall_session=case when lease=lock0 and guest_session=inv.participant and wall_session is not null
+                       then wall_session else gen_random_uuid() end,
+    expires=now()+interval '110 seconds' where id=t.id;
   insert into hunny.wallets(town) values(t.id) on conflict(town) do nothing;
   select * into w from hunny.wallets where town=t.id;
   if p_existing<>'' then return jsonb_build_object('town',t.id,'resumed',true); end if;
-  return jsonb_build_object('town',t.id,'edition',18,'revision',t.revision,'state',t.state,
+  return jsonb_build_object('town',t.id,'edition',19,'revision',t.revision,'state',t.state,
     'cash',w.coins,'count',w.entries,'rows',hunny.history(t.id,a,w.entries+1));
 end $$;
 
@@ -516,6 +521,46 @@ begin
 exception when data_exception then return false;
 end $$;
 
+-- Non-financial, bounded counters. Existing photos, ledger rows and user
+-- identities do not go in the town diary. A recorded first date never moves.
+create or replace function hunny.diary(prev jsonb, doc jsonb, elapsed numeric)
+returns boolean language plpgsql immutable set search_path='' as $$
+declare k text; i int; val bigint; was bigint; limit0 int; oldbits int; newbits int;
+  dates int[]:='{1,7,30,50,100,365}'; today int;
+begin
+  if doc is null then return prev is null; end if;
+  if prev=doc then return true; end if;
+  if jsonb_typeof(doc)<>'object' or not doc?&array['m','n','g','f']
+    or doc-array['m','n','g','f']::text[]<>'{}'
+    or (doc->'g')::text !~ '^[0-9]{1,2}$' then return false; end if;
+  today:=least(floor(elapsed/2400)+1,3650000);
+  oldbits:=coalesce((prev->'g')::int,0);
+  newbits:=(doc->'g')::int;
+  if newbits>63 or newbits & oldbits<>oldbits then return false; end if;
+  for i in 1..6 loop
+    if newbits & (1<<(i-1))<>0 and today<dates[i] then return false; end if;
+  end loop;
+  foreach k in array array['m','n','f'] loop
+    limit0:=case k when 'm' then 25 when 'n' then 6 else 10 end;
+    if jsonb_typeof(doc->k)<>'array' or jsonb_array_length(doc->k)<>limit0 then return false; end if;
+    for i in 0..limit0-1 loop
+      if (doc->k->i)::text !~ '^[0-9]{1,10}$' then return false; end if;
+      val:=(doc->k->i)::bigint;
+      was:=coalesce((prev->k->i)::bigint,0);
+      if val>2147483647 then return false; end if;
+      if k='f' then
+        if val>today or (was<>0 and was<>val) then return false; end if;
+      elsif k='n' and i>=4 then
+        if (i=4 and val>=25) or (i=5 and val>today) then return false; end if;
+        if (doc->'n'->3)::int=coalesce((prev->'n'->3)::int,0) and val<>was then return false; end if;
+      elsif val<was then return false;
+      end if;
+    end loop;
+  end loop;
+  return ((doc->'n'->3)::int=0)=((doc->'n'->5)::int=0);
+exception when data_exception then return false;
+end $$;
+
 create or replace function hunny.town_life(before0 jsonb, after0 jsonb, op text, k int)
 returns boolean language plpgsql set search_path='' as $$
 declare z jsonb:='[0,0,0,0,0,0,0,0,0,0]'; expected jsonb; last0 int;
@@ -556,6 +601,7 @@ begin
     or jsonb_typeof(next0->'garage')<>'array' or jsonb_array_length(next0->'garage')<>3
     or jsonb_typeof(next0->'owned')<>'array' then return false; end if;
   if not hunny.town_life(old0->'life',next0->'life',op,k) then return false; end if;
+  if not hunny.diary(old0#>'{life,diary}',next0#>'{life,diary}',(next0->'village_seconds')::numeric) then return false; end if;
   expected:=old0->'owned';
   if op='item' then
     if expected @> jsonb_build_array(k) then return false; end if;
@@ -674,7 +720,7 @@ begin
   if t.host_session is distinct from hunny.hash(p_token) or t.lease is distinct from lock0
     or t.host is distinct from a or t.revision<>p_revision then return '{"error":"stale"}'; end if;
   if op='release' and p_close then
-    update hunny.towns set expires=null,host_session=null,host=null,lease=null where id=t.id;
+    update hunny.towns set expires=null,host_session=null,guest_session=null,wall_session=null,host=null,lease=null where id=t.id;
     return '{"ok":true}';
   end if;
   if op='ping' and not p_close then
@@ -755,6 +801,7 @@ begin
   update hunny.towns set revision=r,state=p_state,modified=now(),last_request=p_request,
     last_lease=lock0,last_result=receipt,lease=case when not p_close then lock0 end,
     host_session=case when not p_close then host_session end,host=case when not p_close then a end,
+    guest_session=case when not p_close then guest_session end,wall_session=case when not p_close then wall_session end,
     expires=case when not p_close then now()+interval '110 seconds' end where id=t.id;
   return receipt;
 exception when sqlstate 'CH001' then return jsonb_build_object('error',sqlerrm);

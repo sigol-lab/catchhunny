@@ -40,4 +40,9 @@ func shot(tag: String,where:=Vector3.INF,eye:=Vector3.INF):
 func end(msg: String):
 	if not errors: print("PASS "+msg)
 	g.sound.stop_all()
+	# Match yard.close_game. The dummy mixer also releases stopped streams
+	# on its next block, which is asynchronous to the render loop.
+	if DisplayServer.get_name()!="headless":
+		var cutoff := Time.get_ticks_msec()+175
+		while Time.get_ticks_msec()<cutoff: await process_frame
 	quit(int(errors>0))

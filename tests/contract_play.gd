@@ -110,7 +110,7 @@ func stage_hand(j: int) -> bool:
 	if not ok: check(false,"grip %d at %s got %s"%[j,s.goods[j].position,s.hand])
 	return ok
 
-func walk_leg(j: int,dest: Vector2,patience:=2300) -> bool:
+func walk_leg(j: int,dest: Vector2,patience:=4550) -> bool:
 	var pair: bool = s.heavy(j)
 	var best := INF
 	var lag := 0

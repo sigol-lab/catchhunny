@@ -91,6 +91,7 @@ func run(g,dt: float):
 	if changed or seconds>=next_sync:
 		transmit(g)
 	if changed or seconds>=next_save:
+		if "life" in g and g.life: g.life.diary.flush()
 		flush(g)
 		next_save = seconds+30
 

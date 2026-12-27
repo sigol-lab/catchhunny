@@ -1,6 +1,7 @@
 """Check the expansion against volatile local data only. No hosted requests."""
 from __future__ import annotations
 
+import base64
 import json
 import runpy
 import secrets
@@ -149,8 +150,61 @@ def exercise(server, stage):
     world["travel"] = (1 << 21)-1
     submit(g, {})
     print("PASS 21 shared passport stamps, monotonic restoration", flush=True)
+    def album(owner, action, **kw):
+        return request("album", token=owner, action=action, **kw)
+    c = api["session"]("wall_" + secrets.token_hex(5), secrets.token_hex(12), True)
+    assert album(c,"board").get("error")=="room"
+    assert album(a,"index")["automatic"] is False
+    board = album(a, "board")
+    assert not board["own"] and not board["peer"]
+    tag = {"room":board["room"]}
+    assert album(b,"board")["left"]!=board["left"]
+    ids = [str(uuid.uuid4()) for _ in range(3)]
+    frames = []
+    for i, who in enumerate([a,b,a]):
+        # Opaque byte fixtures. The packaged GPU test verifies real WebP.
+        frames.append(base64.b64encode(b"RIFF"+bytes(4)+b"WEBP"+bytes([i])*24).decode("ascii"))
+        rec = dict(date="2026-12-27 12:30:00",unix=5,memo="private",job="walk",captured_at="now",
+                   captured_unix=5,frame="day")
+        assert album(who,"capture",id=ids[i],info=rec,image=frames[i])=={"version":1}
+    assert album(a,"print",id=ids[1],info=tag,version=0)["error"]=="missing"
+    assert album(a,"print",id=ids[0],info={"room":str(uuid.uuid4())},version=0)["error"]=="room"
+    assert album(b,"viewprint",version=0,info=dict(tag,mine=False))["error"]=="changed"
+    assert album(a,"print",id=ids[0],info=tag,version=0)["mine_v"]==1
+    assert album(a,"print",id=ids[2],info=tag,version=0)["error"]=="conflict"
+    assert album(b,"print",id=ids[1],info=tag,version=0)["mine_v"]==1
+    assert album(b,"fetch",id=ids[0])["error"]=="missing"
+    assert ids[0] not in str(album(b,"board"))
+    assert album(b,"viewprint",version=1,id=ids[2],info=dict(tag,mine=False))["error"]=="invalid"
+    assert album(b,"viewprint",version=1,info=dict(tag,mine=False))=={"version":1,"image":frames[0]}
+    assert album(c,"viewprint",version=1,info=dict(tag,mine=False))["error"]=="room"
+    assert album(b,"print",info=tag,version=1)["own"] is None
+    assert album(a,"viewprint",version=1,info=dict(tag,mine=False))["error"]=="changed"
+    assert not album(a,"board")["peer"]
+    print("PASS revocable single-photo share, no gallery ID/notes, uninvited account and stale view rejected",flush=True)
+    assert g["edition"]>=19
+    diary = {"n":[2,3,1,291,4,1], "f":[1]*7+[0]*3, "m":[0,5961]+[0]*23, "g":1}
+    world["diary"] = diary
+    submit(g, {}, duplicate=True)
+    for wrong in ({"n":[2,3,1,291,3,1]}, {"f":[0]*10}, {"g":0}, {"g":63}, {"m":[1]*25},
+                 {"m":[2]*26}, {"m":None}, {"n":[2,3,1,291,25,1]}, {"f":[4000]*10},
+                 {"g":"1"}, {"n":[2.2,3,1,291,4,1]}, {"i":1}, {"f":[1]*7+[True]*3}):
+        submit(g, {}, state=dict(s,life=dict(world,diary=dict(diary,**wrong))),fail="inventory")
+    diary["m"][1] += 11
+    diary["n"][3:] = [297,2,1]
+    submit(g, {})
+    print("PASS diary monotone mileage, estimate, earned gifts, immutable first day",flush=True)
     submit(g, {}, close=True)
+    assert album(a,"board")["error"]=="room"
     back = api["connect"](b, a)
+    reverse = album(b,"board")
+    assert reverse["room"]!=tag["room"] and reverse["peer"] and not reverse["own"]
+    assert album(a,"print",info=tag,version=1)["error"]=="room"
+    assert album(b,"viewprint",version=1,info={"room":reverse["room"],"mine":False})["image"]==frames[0]
+    assert album(a,"remove",id=ids[0],version=1)["ok"]
+    assert not album(b,"board")["peer"]
+    assert album(b,"viewprint",version=1,info={"room":reverse["room"],"mine":False})["error"]=="changed"
+    print("PASS swapped seats and removal cascade to hanging print",flush=True)
     assert back["state"] == s and back["cash"] == g["cash"] and back["count"] == g["count"]
     assert all(r[1] != prev[1] and r[2:] == prev[2:] for r, prev in zip(back["rows"], g["rows"]))
     print("PASS 10 roadside incidents, concurrent award, late delivery, stale replays, role reversal", flush=True)
@@ -161,6 +215,8 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Enable assertions")
     with tempfile.TemporaryDirectory(prefix="ch-town-") as tmp, postgres() as db:
+        assert sql(db,(BASE / "tests" / "outfit_account.sql").read_text("utf-8")).startswith("PASS outfit validation")
+        print("PASS six wardrobe slots, no peer edits, fresh automatic photo choice, malformed controls",flush=True)
         with endpoint(db, False) as server:
             exercise(server, Path(tmp))
         audit(db)

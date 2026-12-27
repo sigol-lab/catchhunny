@@ -1,6 +1,6 @@
 extends "res://tests/rig_dynamics.gd"
 
-func restore_case(reload: bool,midair: bool,owned: bool,blocked:=false):
+func restore_case(reload: bool,midair: bool,owned: bool,blocked:=false,checkpoint:=0):
 	var fleet = preload("res://village/fleet.gd")
 	g.book.data.garage = [fleet.BONUS|(1<<Rig.DIGGER),Rig.DIGGER,Rig.PICKUP]
 	g.round_id += 1
@@ -48,6 +48,20 @@ func restore_case(reload: bool,midair: bool,owned: bool,blocked:=false):
 	var velocity := car.dynamics.loose_velocity
 	var loc: Vector3 = yard.goods[1].position
 	var packet := {}
+	if blocked and checkpoint:
+		car.position = Vector3(-57.1711,2.728516,-14.9133)
+		car.dynamics.lean = -.46633
+		if checkpoint==2:
+			car.position = Vector3(-57.76296,2.681245,-16.89384)
+			car.dynamics.lean = -.49394
+		car.rotation = Vector3(0,0,car.dynamics.lean)
+		car.dynamics.loose_velocity = Vector3.ZERO
+		pose = car.transform
+		velocity = car.dynamics.loose_velocity
+		car.force_update_transform()
+		car.update_gear()
+		yard.follow_cargo()
+		loc = yard.goods[1].position
 	if reload:
 		g.shifts.capture(g,packet,packet,false,false)
 		check(packet.has("outbound"),"saved at street")
@@ -67,7 +81,17 @@ func restore_case(reload: bool,midair: bool,owned: bool,blocked:=false):
 	check(g.seat==([true,true] if reload else [false,false]),"crew or empty parked car")
 	check(yard.goods[1].position.distance_to(loc)<.13,"box pose preserved")
 	replica(car,"after restore")
-	await advance(96 if blocked else 210)
+	if checkpoint:
+		# These captures predate the continuous wheel contacts. Require
+		# the real carried crates, not just the occupant, to come down.
+		var ticks := 0
+		while ticks<270 and car.dynamics.mode==D.AIR:
+			await advance(1)
+			ticks += 1
+		print("Stationary boom ",checkpoint," landed at tick ",ticks," pose ",car.position)
+		await advance(9)
+	else:
+		await advance(96 if blocked else 210)
 	print("after ",car.dynamics.mode," state ",yard.state.slice(0,2)," box ",yard.goods[1].position)
 	if blocked:
 		check(car.dynamics.mode==D.ROAD and not car.pinned and car.basis.y.y>.97,"settled on wheels")
