@@ -14,6 +14,7 @@ var poles := []
 var pilot_id := [-1,-1]
 var pushing := [-1,-1]
 var main_title := ""
+var order_id := -1
 var controls := "F 물건    Q 도구·회전    E 승하차·높이    G 작업    R 복구    N 지도"
 var total := 0
 var completed := 0
@@ -28,6 +29,7 @@ var reading_model := -1
 
 func enter(g,id: int,preparing:=false,progressive:=false):
 	game = g
+	order_id = id
 	alt = (id-Atlas.FIRST)%2==1
 	code = Atlas.trade(id)
 	main_title = Atlas.TITLE[id]

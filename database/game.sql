@@ -263,7 +263,7 @@ begin
   insert into hunny.wallets(town) values(t.id) on conflict(town) do nothing;
   select * into w from hunny.wallets where town=t.id;
   if p_existing<>'' then return jsonb_build_object('town',t.id,'resumed',true); end if;
-  return jsonb_build_object('town',t.id,'edition',13,'revision',t.revision,'state',t.state,
+  return jsonb_build_object('town',t.id,'edition',14,'revision',t.revision,'state',t.state,
     'cash',w.coins,'count',w.entries,'rows',hunny.history(t.id,a,w.entries+1));
 end $$;
 

@@ -139,11 +139,11 @@ func run():
 	for id in [0,1,2]+g.Atlas.SITES:
 		await play(id)
 		if failures>24: break
-	check(contracts==46 and saves==43 and restarts==3 and observed==322,"profile coverage "+str([contracts,saves,restarts,observed]))
+	check(contracts==g.Atlas.SITES.size()+3 and saves==g.Atlas.SITES.size() and restarts==3 and observed==contracts*7,"profile coverage "+str([contracts,saves,restarts,observed]))
 	g.started = false
 	g.free()
 	view.free()
 	await process_frame
 	if not failures:
-		print("PASS ",PROFILES[profile]," 46 contracts, ",inputs," commands, ",observed," replica checks, 43 resumes, 3 short restarts")
+		print("PASS ",PROFILES[profile]," ",contracts," contracts, ",inputs," commands, ",observed," replica checks, ",saves," resumes, 3 short restarts")
 	quit(int(failures>0))

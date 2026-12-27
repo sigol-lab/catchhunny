@@ -609,7 +609,7 @@ func pack_freight(f: PackedFloat32Array):
 func unpack_freight(f: PackedFloat32Array):
 	var k := manifest_offset
 	var choice := int(f[k])
-	if choice!= -1 and (choice<0 or choice>=150 or not Roads.LOTS.has(choice%RESUME)):
+	if choice!= -1 and (choice<0 or choice>=RESUME+Roads.M.TITLE.size() or not Roads.LOTS.has(choice%RESUME)):
 		return
 	version = int(f[k+1])
 	var codeword := int(f[k+2])

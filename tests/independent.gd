@@ -138,7 +138,9 @@ func run():
 		await try_one(id)
 		if g.job!=41 or g.street().ticket>=0:
 			break
-	check(seen==48 and waiting==36,"all job gates and transport roles")
+	var expected := 36
+	for id in R.NEW_STOPS: expected += R.vehicles(id).size()
+	check(seen==R.LOTS.size() and waiting==expected,"all job gates and transport roles")
 	if g.job==41:
 		await drive_in()
 	g.online = false

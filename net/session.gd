@@ -84,6 +84,24 @@ func doll(body: Node3D,idx: int) -> Dictionary:
 	outfits.Outfit.fit(self,d,idx,outfits.worn[idx])
 	return d
 
+func hand_task(p: int,k: int) -> Vector3:
+	var normal := super.hand_task(p,k)
+	if k!=1 or normal.is_finite() or seat[p]: return normal
+	var grip: Vector3 = (hub.life if hub else life).rigging.palms[p]
+	return to_local(grip) if grip.is_finite() else normal
+
+func road_pose(next: Transform3D,wheelbase:=1.6) -> Transform3D:
+	var tools = hub.life.rigging if hub else life.rigging
+	var result := super.road_pose(next,wheelbase)
+	if tools.devices.is_empty(): return result
+	return tools.grade(self,result,wheelbase)
+
+func floor_at(at: Vector3) -> float:
+	var tools = hub.life.rigging if hub else life.rigging
+	var h := super.floor_at(at)
+	if tools.devices.is_empty(): return h
+	return tools.floor_level(self,at,h)
+
 func configure_work(next: int, view_only: bool) -> void:
 	if not hub and next==Job.HOME and roster.second:
 		roster.clear(self)
@@ -681,6 +699,7 @@ func intent(key: String) -> String:
 	return "intent/%s/%d/%d/%d/%d/%d/%d/%d"%[key,unit.job,unit.round_id,int(unit.on_road(1)),int(unit.seat[1]),unit.grabbing[1],unit.spare_grip[1],int(unit.raised[1])]
 
 func vote(i: int, choice: int) -> void:
+	if choice>=0 and not Atlas.available(choice%100,life.edition): return
 	if not hub and online and not legacy_test and choice in [Job.VILLAGE,roster.CLOSE_B] and street():
 		var room = roster.second if choice==roster.CLOSE_B else self
 		if not room or not room.street() or room.street().ticket<0 or (votes[1-i]>=0 and votes[1-i]!=choice):
@@ -964,6 +983,7 @@ func encode_state() -> PackedByteArray:
 			fields.append_array([bay[i],p.x,p.y,p.z,q.x,q.y,q.z,q.w])
 		if job==Job.IVY_MOVE:
 			route.screens.pack(fields)
+		joinery.append(fields)
 	elif job==Job.BIG_WASH:
 		fields.append_array([fleet_index,nozzle[0],nozzle[1],aiming[0],aiming[1],water_level[0],water_level[1]])
 		for mark in spots:
@@ -990,7 +1010,12 @@ func receive_state(payload: PackedByteArray) -> bool:
 	if new_job<0 or new_job>=Wallet.JOBS.size():
 		return false
 	var size_needed: int = 55+Field.WIRE_SIZE if new_job>=Atlas.FIRST else expected[new_job]
-	if f.size()!=size_needed:
+	var with_parts := new_job in MOVES and f.size()==size_needed+3
+	if with_parts:
+		for offset in 3:
+			var part0: float = f[size_needed+offset]
+			if part0!=int(part0) or part0<0 or part0>(65535 if offset==2 else 1023): return false
+	elif f.size()!=size_needed:
 		return false
 	# Preflight before changing the room, task or a single actor. In
 	# particular, never accept half of a damaged resume or acknowledge it.
@@ -1078,6 +1103,8 @@ func receive_state(payload: PackedByteArray) -> bool:
 		var replay: bool = guest_view and not target.is_empty()
 		if not replay: cargo_draw.reset()
 		var inverse: Transform3D = poses[2].affine_inverse()
+		var opening := int(f[size_needed+2]) if with_parts else 0
+		joinery.restore(self,int(f[size_needed])|(int(f[size_needed+1])<<10) if with_parts else 0,opening&1023,opening>>10)
 		if route.shattered!=int(f[62]):
 			route.set_glass(int(f[62]),not target.is_empty())
 		for i in loads.size():

@@ -72,7 +72,16 @@ func terrain():
 	site.ground.collision_layer = 1
 	var w := T.LIMIT.x
 	var d := T.LIMIT.y
-	site.game.solid(site.ground,Vector3.DOWN*0.51,Vector3(2*w+1,1.02,2*d+1))
+	# The river used to have an invisible pavement over its full width.
+	# Give the channel a bed, preserving the roads and bridge approaches.
+	var bank := w+.5
+	for span0 in [Vector2(-bank,54.),Vector2(70.,bank)]:
+		site.game.solid(site.ground,pt((span0.x+span0.y)*.5,0,-.51),Vector3(span0.y-span0.x,1.02,2*d+1))
+	site.game.solid(site.ground,pt(62.,0,-2.38),Vector3(16.,1.02,2*d+1))
+	for z in Roads.CROSSINGS+Roads.Coast.WATER_GATES:
+		site.game.solid(site.ground,pt(62.,z,-.51),Vector3(16.,1.02,10.55))
+	site.game.solid(site.ground,pt(62.,(-d-.5-583.)*.5,-.51),Vector3(16.,1.02,d+.5-583.))
+	site.game.solid(site.ground,pt(62.,(d+.5+565.)*.5,-.51),Vector3(16.,1.02,d+.5-565.))
 	surfaces.terrain(site)
 	mountains.setup(site,self)
 	# Retain the original beach as a little sandy park beyond the arcade.

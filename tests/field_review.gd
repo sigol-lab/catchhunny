@@ -139,7 +139,7 @@ func start():
 			check(not bodies.is_empty(),"colliders "+str(i))
 			print("Assembly ",i," ",key," ",bodies.size()," models ",models)
 			await process_frame
-		check(tags.size()==50,"all sites")
+		check(tags.size()==Names.TITLE.size(),"all sites")
 		print("Combined ",("".join(PackedStringArray(tags.values()))).sha256_text())
 	if not errors:
 		if real: print("PASS field stills")

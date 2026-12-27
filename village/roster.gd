@@ -297,9 +297,12 @@ func command(g,p: int,key: String) -> bool:
 	return false
 
 func take(g,p: int,choice: int):
-	if not g.online or g.my!=0 or not g.street() or choice<0 or choice>=150:
+	if not g.online or g.my!=0 or not g.street() or choice<0 or choice>=100+Roads.M.TITLE.size():
 		return
 	var id := choice%100
+	if not Roads.M.available(id,g.life.edition):
+		g.village.offer(p,"새 의뢰를 저장하려면 마을 서버 업데이트가 필요해요.")
+		return
 	if not Roads.LOTS.has(id) or (choice>=100 and not g.shifts.cards.has(id)):
 		return
 	if not g.in_village(p) or g.street().nearby_resident(p)!=g.Residents.resident(id) or locked(owner(g,p),p):

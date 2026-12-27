@@ -26,6 +26,7 @@ var gates := []
 var room_fronts := []
 var panels: Array[StaticBody3D] = []
 var shattered := 0
+var removed := 0
 var fragments := []
 var glass := StandardMaterial3D.new()
 const OPENINGS := [-0.84,-1.94,1.64,-1.55]
@@ -358,7 +359,7 @@ func build_glass(at: Vector3, across := false) -> void:
 
 func hit_glass(pos: Vector3, reach: float) -> bool:
 	for i in panels.size():
-		if shattered & (1<<i):
+		if (shattered|removed) & (1<<i):
 			continue
 		var gap := Space.local(self,panels[i],pos)
 		if absf(gap.x)<reach and absf(gap.z)<1.17 and gap.y<2.2 and gap.y> -0.82:
@@ -375,7 +376,7 @@ func set_glass(bits: int, effects: bool) -> void:
 				var piece: Node3D = g.box(self,p,Vector3(0.05,0.28,0.21),"a5e1e5")
 				var velocity := Vector3(sin(k*3.73)*2.7,1.35+cos(k*2.17),sin(k*1.1))
 				fragments.append([piece,velocity,0.95])
-		pane.visible = not (bits & (1<<i))
+		pane.visible = not ((bits|removed) & (1<<i))
 		pane.collision_layer = 1 if pane.visible and visible else 0
 	shattered = bits
 
@@ -401,6 +402,7 @@ func enable(on: bool) -> void:
 	ground.collision_layer = 1 if on else 0
 	if ivy:
 		screens.reset(on,g.guest_view)
+	removed = 0
 	set_glass(0,false)
 	for a in fragments:
 		a[0].queue_free()

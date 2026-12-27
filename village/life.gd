@@ -9,6 +9,7 @@ const Notebook = preload("res://village/notebook.gd")
 var journal: Notebook
 var stories := preload("res://village/stories.gd").new()
 var help := preload("res://village/helping.gd").new()
+var rigging := preload("res://village/rigging.gd").new()
 var modules := []
 var registry := {}
 var focus := -1
@@ -16,7 +17,7 @@ var serial := 0
 var accepted := -1
 var request_id := 0
 var last_request := [-1,-1]
-var edition := 13
+var edition := 14
 var bound := false
 var stage_id := 0
 var notice_line: Label
@@ -35,6 +36,7 @@ func setup(game):
 	g = game
 	register(stories,"letters","이웃의 이야기")
 	register(help,"help","길 위의 소식")
+	register(rigging,"tools","물리 공구함")
 	notice_line = banner(65,"263a3bf5","fff6cc")
 	action_cue = banner(540,"173635dc","fff9e0")
 	journal = Notebook.new()
@@ -108,7 +110,7 @@ func end():
 		action_cue.hide()
 	notice_time = 0.
 	bound = false
-	edition = 13
+	edition = 14
 	serial = 0
 	accepted = -1
 	request_id = 0
@@ -162,10 +164,10 @@ func hud(dt: float):
 	update_ui -= dt
 	if update_ui<=0.:
 		update_ui = .11
-		cached_hint = ""
+		cached_hint = rigging.cue(g.my)
 		for item in modules:
-			cached_hint = item.cue(g.my)
 			if not cached_hint.is_empty(): break
+			if item!=rigging: cached_hint = item.cue(g.my)
 	if cached_hint.is_empty():
 		action_cue.hide()
 	else:
@@ -269,7 +271,7 @@ func command(p: int,key: String):
 
 func intercept(key: String) -> bool:
 	if not bound: return false
-	for item in modules:
+	for item in ([rigging] if rigging.armed(g.my) else modules):
 		var token: String = item.local_action(g.my,key)
 		if not token.is_empty():
 			ask(item.code+"/"+token)

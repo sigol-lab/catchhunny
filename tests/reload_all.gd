@@ -39,8 +39,8 @@ func start():
 		g.decide(0,"vote41")
 		check(g.job==41 and g.street().ticket<0 and g.book.data.cash==0,"close "+str(id))
 		count += 1
-		print("reload ",id," ",count," of 48")
-	check(count==48,"every property restored")
+		print("reload ",id," ",count," of ",preload("res://village/addresses.gd").LOTS.size())
+	check(count==preload("res://village/addresses.gd").LOTS.size(),"every property restored")
 	g.online = false
 	g.started = false
 	g.free()
@@ -49,5 +49,5 @@ func start():
 	space.free()
 	await process_frame
 	if not errors:
-		print("PASS both game instances reopened on all 48 jobs with courier still at the depot")
+		print("PASS both game instances reopened on all ",count," jobs with courier still at the depot")
 	quit(int(errors>0))

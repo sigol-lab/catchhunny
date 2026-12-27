@@ -157,11 +157,11 @@ func run():
 	for id in g.Atlas.SITES:
 		await play(id)
 		if failures>20: break
-	check(saves==86 and boarded>20 and held>2,"coverage "+str([saves,boarded,held]))
+	check(saves==g.Atlas.SITES.size()*2 and boarded>20 and held>2,"coverage "+str([saves,boarded,held]))
 	g.started = false
 	g.free()
 	view.free()
 	await process_frame
 	if not failures:
-		print("PASS 43 shifts, seed %d, %d actions, %d boardings, %d grips, %d interrupted saves, %d snapshots, no extra payments"%[seed_value,inputs,boarded,held,saves,checked])
+		print("PASS ",saves/2," shifts, seed %d, %d actions, %d boardings, %d grips, %d interrupted saves, %d snapshots, no extra payments"%[seed_value,inputs,boarded,held,saves,checked])
 	quit(int(failures>0))

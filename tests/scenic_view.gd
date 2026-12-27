@@ -116,7 +116,7 @@ func chart():
 	await save_view("route")
 	atlas.click(atlas.COUNTRY.get_center(),MOUSE_BUTTON_LEFT)
 	await save_view("return")
-	check(not atlas.rural and atlas.addresses.size()==48,"original city pins")
+	check(not atlas.rural and atlas.addresses.size()==preload("res://village/addresses.gd").LOTS.size(),"original city pins")
 	atlas.open_for(g)
 	check(atlas.rural,"country map opens out of town")
 	atlas.click(Vector2(22,584),MOUSE_BUTTON_RIGHT)

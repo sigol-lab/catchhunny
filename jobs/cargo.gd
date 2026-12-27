@@ -2,6 +2,7 @@ extends "res://jobs/land.gd"
 ## Hand grips pull on rigid bodies. A fixture/strap replaces the grip only
 ## after a local contact test. Never create a second copy of a workpiece.
 const Rig = preload("res://jobs/rig.gd")
+const Flotation = preload("res://village/gear_target.gd")
 const LOOSE := 0
 const RACK := 1
 const CARGO := 2
@@ -520,6 +521,28 @@ func follow_cargo():
 					pos.y = lerpf(lerpf(origin.y,peak,smoothstep(0,0.25,t)),end.y,smoothstep(0.72,1.0,t))
 					goods[j].position = pos
 
+# Sites with water specify the real surface in their local physics frame.
+# Archimedes displacement uses the rotated hull height, so turning a crate
+# changes its draft without switching solver mode or overriding transforms.
+func water_height(_position: Vector3) -> float:
+	return -INF
+
+func displace(j: int,surface: float,dt: float):
+	var b := goods[j]
+	var span := dims[j].dot(Vector3(b.basis.x.y,b.basis.y.y,b.basis.z.y).abs())
+	var f := clampf(.5+(surface-b.position.y)/maxf(.08,span),0.,1.)
+	if not f or b.freeze: return
+	var kind: int = call("stock_material",j) if has_method("stock_material") else Flotation.TIMBER
+	var density: float = Flotation.DENSITY[kind]
+	var v := b.linear_velocity
+	var drag := Vector3(v.x*1.68,v.y*5.7,v.z*1.68)*minf(f*2.44,1.)
+	var force := Vector3.UP*(9.81*f/density)-drag.limit_length(31.)
+	if b.sleeping and density>1.: return
+	b.apply_central_force(force*b.mass)
+	var restore := b.basis.y.cross(Vector3.UP)*(2.14*f)
+	b.apply_torque((restore-b.angular_velocity*(2.6*f))*b.mass)
+	if v.y< -6.4: b.linear_velocity.y = lerpf(v.y,-3.4,clampf(dt*f*5.,0.,1.))
+
 func cargo_tick(dt: float):
 	if not tie_down.motion.is_empty() or not tie_down.departing.is_empty(): tie_down.step(self,dt)
 	if not settling.is_empty():
@@ -534,6 +557,8 @@ func cargo_tick(dt: float):
 				if b.position.y< -4 or not game.bounds.grow(1.3).has_point(flat(b.position)):
 					return_item(i)
 					continue
+				var surface := water_height(b.position)
+				if is_finite(surface): displace(i,surface,dt)
 				if not hand.has(i) and b.linear_velocity.length_squared()>256.:
 					b.linear_velocity = b.linear_velocity.limit_length(16)
 	for pn in 2:

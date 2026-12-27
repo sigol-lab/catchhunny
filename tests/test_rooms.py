@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from net.room import Invite, RoomError, Room, frame, read_frame, RELAYS, U32, valid_game, valid_reliable
+from net.room import HOST, Invite, RoomError, Room, frame, read_frame, RELAYS, U32, valid_game, valid_reliable
 
 
 class Invitations(unittest.TestCase):
@@ -22,7 +22,9 @@ class Invitations(unittest.TestCase):
 
     def test_old_room_reports_version(self):
         for machine in (Invite(os.urandom(12), RELAYS[0]), Invite(os.urandom(12), ip="127.0.0.1")):
-            for previous in (0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0):
+            for previous in range(0x10, 0x100, 0x10):
+                if previous == HOST:
+                    continue
                 with patch("net.room.HOST", previous), patch("net.room.DIRECT", previous+15):
                     legacy = machine.code()
                 with self.assertRaisesRegex(RoomError, "version"):

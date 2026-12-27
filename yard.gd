@@ -389,6 +389,7 @@ func toggle_map(village_map:=false):
 		mouse_hand = false
 
 func talk_here() -> bool:
+	if life.rigging.armed(my): return life.intercept("grab")
 	return (in_village(my) and (motor_desk.open() or dialogue.talk() or arcade.open())) or life.intercept("grab")
 
 func show_work() -> void:
@@ -948,6 +949,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		_:
 			if minimap.enlarged and minimap.town_map():
 				return
+			if code==KEY_ESCAPE and life.rigging.mode[my]:
+				life.rigging.choose(0)
+				return
 			if code==KEY_ESCAPE and (job!=Job.VILLAGE or roster.busy(self)):
 				dialogue.task()
 				return
@@ -963,7 +967,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 				"ride":
 					if not dashboard.begin():
 						request("ride")
-				"pet","liftpet","strap","punch","pull","jump": request(cmd)
+				"strap":
+					if not life.intercept("strap"): request(cmd)
+				"pet","liftpet","punch","pull","jump": request(cmd)
 
 func _physics_process(dt: float) -> void:
 	if closing:

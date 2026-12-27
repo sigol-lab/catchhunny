@@ -6,6 +6,7 @@ const DONE := -2
 const CARGO_LAYER := 32
 const BAY_CENTERS := [Vector3(-0.655,0,0.31),Vector3(0.655,0,0.31),Vector3(-0.655,0,1.71),Vector3(0.655,0,1.71)]
 var packing_pattern := 0
+var joinery := preload("res://jobs/unbolt.gd").new()
 # Sequence counts physics ticks, including idle ticks. Use the echoed
 # acknowledgement to measure the control loop without synchronized clocks.
 var input_delay := 0.
@@ -105,6 +106,7 @@ func setup_cargo(batch:=0) -> void:
 			box(marker,Vector3(0.59*s,0,0),Vector3(0.06,0.02,1.2),MILK)
 
 func configure_work(next: int, view_only: bool) -> void:
+	joinery.reset(self)
 	cargo_draw.reset()
 	super.configure_work(next,view_only)
 	for p in 2:
@@ -170,7 +172,7 @@ func configure_work(next: int, view_only: bool) -> void:
 
 func place_at_start(i: int) -> void:
 	var b := loads[i]
-	var size: Vector3 = Catalog.DATA[i][2]
+	var size: Vector3 = joinery.dimensions(i)
 	b.freeze = true
 	b.collision_layer = CARGO_LAYER
 	b.transform = Transform3D(Basis.IDENTITY,route.start_map[origin_slot(i)]+Vector3.UP*(size.y*0.5+0.03))
@@ -197,7 +199,7 @@ func physics_pause(pause: bool) -> void:
 		guest_view = false
 
 func grip_world(i: int, side: int) -> Vector3:
-	return Space.point(self,loads[i],Vector3(side*Catalog.DATA[i][2].x*0.49,0,0))
+	return Space.point(self,loads[i],Vector3(side*joinery.dimensions(i).x*0.49,0,0))
 
 func nearest(p: int, radius := 1.6, small_only := false) -> int:
 	var best := FREE
@@ -217,7 +219,7 @@ func nearest(p: int, radius := 1.6, small_only := false) -> int:
 			var d := delta.length()
 			if bay[i]==DONE:
 				d *= 1.16
-			if bay[i]>=0 and Catalog.heavy(i) and not Catalog.long_load(i):
+			if bay[i]>=0 and Catalog.heavy(i) and not (joinery.dimensions(i).x>1.25):
 				d *= 0.73
 			if grabbing[1-p]==i:
 				d *= 0.7
@@ -233,7 +235,7 @@ func packed_count() -> int:
 	var total := 0
 	for i in loads.size():
 		if bay[i]>=0:
-			total += 2 if Catalog.long_load(i) else 1
+			total += 2 if (joinery.dimensions(i).x>1.25) else 1
 	return total
 
 func payload_kg() -> float:
@@ -249,14 +251,14 @@ func used_mask() -> int:
 	var mask := 0
 	for i in loads.size():
 		if bay[i]>=0:
-			mask |= (3 if Catalog.long_load(i) else 1) << int(bay[i])
+			mask |= (3 if (joinery.dimensions(i).x>1.25) else 1) << int(bay[i])
 	return mask
 
 func slot_at(i: int, idx: int) -> Vector3:
 	var value: Vector3 = BAY_CENTERS[idx]
-	if Catalog.long_load(i):
+	if (joinery.dimensions(i).x>1.25):
 		value.x = 0
-	value.y = 0.953+Catalog.DATA[i][2].y*0.5
+	value.y = 0.953+joinery.dimensions(i).y*0.5
 	return value
 
 func available_slot(i: int) -> int:
@@ -265,9 +267,9 @@ func available_slot(i: int) -> int:
 	var mask := used_mask()
 	var space := 1.17
 	var pos := Space.local(self,truck,loads[i].position)
-	if pos.y-Catalog.DATA[i][2].y*0.5 < 0.76:
+	if pos.y-joinery.dimensions(i).y*0.5 < 0.76:
 		return FREE
-	var large := Catalog.long_load(i)
+	var large := (joinery.dimensions(i).x>1.25)
 	if large and absf(loads[i].basis.x.dot(truck.basis.x))<0.84:
 		return FREE
 	var best := FREE
@@ -459,7 +461,7 @@ func recover(p: int) -> void:
 	if i>=0 and i!=grabbing[1-p] and bay[i]==FREE:
 		var b := loads[i]
 		var pos := b.position
-		var half: Vector3 = Catalog.DATA[i][2]*0.5
+		var half: Vector3 = joinery.dimensions(i)*0.5
 		for angle in [b.rotation.y,0.0,PI/2]:
 			var rotation_basis := Basis(Vector3.UP,angle)
 			var top := floor_at(pos)
@@ -521,7 +523,7 @@ func hand_task(p: int,k: int) -> Vector3:
 		var i: int = grabbing[p]
 		var held := load_pose(i)
 		if Catalog.heavy(i):
-			var half: Vector3 = Catalog.DATA[i][2]*0.5
+			var half: Vector3 = joinery.dimensions(i)*0.5
 			return held*Vector3(grip_side[p]*half.x*.98,-maxf(0,half.y-.66),float(SIDES[k]*grip_side[p])*minf(.33,half.z*.75))
 		if spare_grip[p]>=0:
 			return (load_pose(spare_grip[p]).origin if k==0 else held.origin)-players[p].basis.x*SIDES[k]*.19
@@ -574,9 +576,9 @@ func lift_piece(i: int, dt: float) -> void:
 	var b := loads[i]
 	var pair: bool = grabbing[0]==i and grabbing[1]==i
 	var heavy := Catalog.heavy(i)
-	var half_h: float = Catalog.DATA[i][2].y*0.5
+	var half_h: float = joinery.dimensions(i).y*0.5
 	var enough := pair or not heavy
-	var level := enough and (not pair or balance_ends(b,Catalog.DATA[i][2].x))
+	var level := enough and (not pair or balance_ends(b,joinery.dimensions(i).x))
 	b.axis_lock_angular_x = level
 	b.axis_lock_angular_z = level
 	if level:
@@ -626,7 +628,7 @@ func catch_in_bed(i: int) -> bool:
 	if straps_on or b.position.distance_squared_to(truck.position)>21.0:
 		return false
 	var at := Space.local(self,truck,b.position)
-	var bottom: float = at.y-Catalog.DATA[i][2].y*0.5
+	var bottom: float = at.y-joinery.dimensions(i).y*0.5
 	if absf(bottom-0.94)>0.086 or absf(at.x)>1.27 or at.z< -0.22 or at.z>2.48:
 		return false
 	if b.linear_velocity.length()>0.86 or b.angular_velocity.length()>1.15:
@@ -652,8 +654,8 @@ func catch_in_bed(i: int) -> bool:
 func load_motion(i: int, local_accel: Vector2, dt: float, impact := 0.0) -> void:
 	var b := loads[i]
 	var s := slot_at(i,bay[i])
-	var broad := Catalog.long_load(i)
-	var top_heavy := clampf(Catalog.DATA[i][2].y/1.6,0.32,1.33)
+	var broad := (joinery.dimensions(i).x>1.25)
+	var top_heavy := clampf(joinery.dimensions(i).y/1.6,0.32,1.33)
 	var resistance := 0.31 if straps_on else (1.42 if i in [7,19] else 0.78+top_heavy*0.45)
 	var k := 130.0 if straps_on else 19.0
 	var damp := 18.0 if straps_on else 4.2
@@ -740,12 +742,13 @@ func move_tick(dt: float) -> void:
 			if catch_in_bed(i):
 				continue
 			var rel: Vector3 = b.position-route.target_map[i]
-			if absf(rel.x)<1.06 and absf(rel.z)<1.08 and absf(rel.y-Catalog.DATA[i][2].y*0.5)<0.32 and b.linear_velocity.length()<0.46 and b.basis.y.y>0.7:
+			if absf(rel.x)<1.06 and absf(rel.z)<1.08 and absf(rel.y-joinery.dimensions(i).y*0.5)<0.32 and b.linear_velocity.length()<0.46 and b.basis.y.y>0.7:
 				settled[i] += dt
 				if settled[i]>0.41:
+					if joinery.compact(i): joinery.shape(self,i,false,false)
 					bay[i] = DONE
 					b.freeze = true
-					b.position = route.target_map[i]+Vector3.UP*(Catalog.DATA[i][2].y*0.5+0.055)
+					b.position = route.target_map[i]+Vector3.UP*(joinery.dimensions(i).y*0.5+0.055)
 					b.rotation = Vector3.ZERO
 					work_done += 1
 			else:

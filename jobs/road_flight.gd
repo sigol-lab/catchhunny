@@ -15,18 +15,24 @@ static func allow(r) -> bool:
 static func launch(r,old: Vector3,v: Vector3,ground: Transform3D,dt: float) -> bool:
 	# Free rolling over a crest requires both downward curvature and enough
 	# future clearance for the suspension to extend. No work on level roads.
-	if absf(r.speed)<MIN_SPEED or old.y<.18 or dt<=0. or not allow(r): return false
+	if old.y<.18 or dt<=0.: return false
+	# Short removable ramps have a sharp end even at walking speeds.
+	# Only a real drop can launch a slow car. The slope solver still
+	# rejects gentle rises, grades and stationary cars.
+	var lip := old.y-ground.origin.y>.45 and v.length_squared()>.36
+	if (absf(r.speed)<MIN_SPEED and not lip) or not allow(r): return false
 	if v.y-(ground.origin.y-old.y)/dt<GRAVITY*dt*1.07: return false
 	var horizontal := Vector3(v.x,0,v.z)
 	var speed := horizontal.length()
-	if speed<MIN_SPEED: return false
+	if speed<MIN_SPEED and not lip: return false
 	var span := clampf(r.spec[1]*.342,.68,2.71)
 	var rear := old-horizontal*(span/speed)
 	var rise: float = (old.y-r.site.game.floor_at(rear))/span
 	var up := clampf(rise,-.42,.42)*speed
+	if lip: up = maxf(0.,v.y)
 	var ahead := old+horizontal*LOOK_AHEAD
 	var predicted := old.y+LOOK_AHEAD*(up-.5*GRAVITY*LOOK_AHEAD)
-	if predicted-r.site.game.floor_at(ahead)<TRAVEL or up<(ground.origin.y-old.y)/dt: return false
+	if not lip and (predicted-r.site.game.floor_at(ahead)<TRAVEL or up<(ground.origin.y-old.y)/dt): return false
 	var d = r.dynamics
 	d.mode = d.FLIGHT
 	d.first_flight = true

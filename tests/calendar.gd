@@ -50,7 +50,7 @@ func run():
 		await photo("farm_map")
 		g.minimap.atlas.regional = true
 		await photo("farm_region")
-		check(atlas.addresses.size()==48,"all map markers drawn")
+		check(atlas.addresses.size()==preload("res://village/addresses.gd").LOTS.size(),"all map markers drawn")
 		for mark in atlas.addresses:
 			g.minimap.enlarged = true
 			g.site.goal = Vector3.INF

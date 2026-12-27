@@ -59,6 +59,7 @@ class Pair:
 		if round_stage==0:
 			if h.kind!=4 or marker<.55: return
 			if my==0:
+				if extension and extension.has_method("prepare"): extension.prepare(self)
 				set_actor(0,h.positions[0]+Vector2(0,.73))
 				set_actor(1,h.positions[2]+Vector2(0,.73))
 				mark(POINT)
@@ -94,6 +95,7 @@ class Pair:
 			elif h.moving[1]==0: round_stage = 4
 		elif round_stage==4:
 			if my==1 and h.moving[1]==0:
+				if extension and extension.has_method("before_return"): extension.before_return(self)
 				ok("exit holding the boat")
 		elif round_stage==10:
 			if h.kind!=5 or book.data.cash!=130 or life.state().get("last",-1)!=4 or marker<.47: return
@@ -143,5 +145,6 @@ func _initialize():
 		if arg.begins_with("--jitter="): g.jitter_ms = int(arg.get_slice("=",1))
 		if arg.begins_with("--loss="): g.loss_percent = int(arg.get_slice("=",1))
 		if arg.begins_with("--scenario=chapter"): g.check_name = arg.get_slice("=",1)
+	if g.check_name=="chapter14": g.extension = preload("res://tests/live_gear.gd").new()
 	g.lag_rng.seed = 7101 if "--host" in args else 8231
 	root.add_child.call_deferred(g)

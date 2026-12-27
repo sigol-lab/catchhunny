@@ -44,7 +44,7 @@ func run():
 			check(false,"return")
 			break
 		seen += 1
-	check(seen==46,"all paying jobs")
+	check(seen==g.Atlas.SITES.size()+3,"all paying jobs")
 	# Empty matching rental enters under power, with both boxes at the depot.
 	if g.job==41:
 		D.ask(g,12)
@@ -69,5 +69,5 @@ func run():
 	g.free()
 	await process_frame
 	if not errors:
-		print("PASS all 46 no-kit payout callbacks, duplicates, sofa physics, RC2 migration")
+		print("PASS all ",seen," no-kit payout callbacks, duplicates, sofa physics, RC2 migration")
 	quit(int(errors>0))

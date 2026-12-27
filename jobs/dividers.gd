@@ -72,6 +72,7 @@ func reset(active: bool, watching: bool):
 	for i in leaves.size():
 		var b := leaves[i]
 		b.freeze = true
+		b.visible = true
 		b.collision_layer = 1 if active else 0
 		b.position = starts[i]
 		b.linear_velocity = Vector3.ZERO
@@ -81,7 +82,7 @@ func reset(active: bool, watching: bool):
 
 func pause(value: bool):
 	for b in leaves:
-		b.freeze = value
+		b.freeze = value or not b.visible
 
 func shift(i: int) -> float:
 	return (leaves[i].position.z-starts[i].z)*signs[i]
@@ -89,6 +90,7 @@ func shift(i: int) -> float:
 func shove(here: Vector3, direction: Vector2) -> bool:
 	for i in leaves.size():
 		var b := leaves[i]
+		if not b.visible: continue
 		var gap := here-b.position
 		if absf(gap.x)>1.36 or absf(gap.z)>1.48 or gap.y>2.2:
 			continue

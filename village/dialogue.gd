@@ -198,6 +198,10 @@ func paint():
 	if Roads.LOTS.has(job):
 		foot.text = Roads.address(job)+"    ·    "+Roads.list_text(job)
 		primary.text = "함께 수락" if from_partner else "동행 제안"
+	if not Atlas.available(job,g.life.edition):
+		primary.disabled = true
+		instant.disabled = true
+		foot.text = "마을 서버가 업데이트되면 받을 수 있어요. 싱글 연습에서 먼저 만나 보세요."
 	if away:
 		title.text = ("B" if secondary else "A")+"  ·  출동을 취소할까요?"
 		fee.text = "공용 코인 변동 없음"

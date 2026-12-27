@@ -18,9 +18,15 @@ const ANNEX := Vector2(-20,184)
 const HUB := Vector2(23,19)
 const WINGS := [-600,-463,-356,-295,-234,234,295,356,463,600]
 const FULL := [-600,-463,-356,-295,-234,-146,-62,18,134,234,295,356,463,600]
+# New sites fit between the established gates. Preserve every 1.2 coordinate,
+# including gates referenced by an active multiplayer save.
+const NEW_STOPS := {
+	50:Vector2(-531,-186),
+	51:Vector2(-517,-12)
+}
 const ROWS := [
-	[28,29,26,27,12,22,49,23,46,47,24,25,35,34],
-	[36,32,14,7,3,0,20,21,37,33],
+	[28,29,26,27,12,22,49,23,46,47,24,25,35,34,50],
+	[36,32,14,7,3,0,20,21,37,33,51],
 	[42,44,40,8,1,2,4,9,10,11],
 	[38,39,15,30,31,43,16,17,5,18,19,45,48,13]]
 const NAMES := [
@@ -79,7 +85,10 @@ const LOTS := {
 	46:[25.55,65.76,65.76,[V.DOZER,V.ROLLER],["다짐 판","기초 앵커"]],
 	47:[25.55,65.76,65.76,[V.DOZER,V.ROLLER],["방청 볼트","난간 받침"]],
 	48:[24.83,68.33,68.33,[V.FIRE,V.FIRE],["방수 호스","소화 노즐"]],
-	49:[24.83,68.33,68.33,[V.FIRE,V.FIRE],["소화 노즐","방화 담요"]]}
+	49:[24.83,68.33,68.33,[V.FIRE,V.FIRE],["소화 노즐","방화 담요"]],
+	50:[18,54,54,[V.PICKUP,V.FORK],["수평 벨트", "보충용 물통"]],
+	51:[24,52,52,[V.CRANE,V.FORK],["하역용 끈", "접이식 발판"]]
+}
 
 static func vehicles(id: int) -> Array:
 	return LOTS[id][3]
@@ -88,10 +97,11 @@ static func kits(id: int) -> Array:
 	return LOTS[id][4]
 
 static func road(id: int) -> Vector2:
+	if NEW_STOPS.has(id): return NEW_STOPS[id]
 	for j in ROWS.size():
 		var n: int = ROWS[j].find(id)
 		if n>=0:
-			return Vector2((FULL if ROWS[j].size()==FULL.size() else WINGS)[n],STREETS[j+1])
+			return Vector2((FULL if j in [0,3] else WINGS)[n],STREETS[j+1])
 	return Vector2.INF
 
 static func gate(id: int) -> Vector2:

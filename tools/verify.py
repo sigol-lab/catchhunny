@@ -168,6 +168,9 @@ SUITE = {
     "controls": (),
     "wardrobe": ("--tour",),
     "neighbours": ("--tour",),
+    "cargo_couple": ("--tour",),
+    "rigging": ("--tour",),
+    "unbolt": ("--tour", "--parts"),
     "outfits": ("--tour",),
     "dashboard": (),
     "fuel": (),
@@ -260,7 +263,7 @@ def run(godot: Path, names, workers=1, *, inspect_art=False):
     (BASE / ".tests").mkdir(exist_ok=True)
     failed = []
     for name in names or SUITE:
-        program = {"polish": "restore", "polish_b": "restore",
+        program = {"unbolt": "rigging", "polish": "restore", "polish_b": "restore",
                    "restore": "garage", "ivy": "removal", "hill": "removal",
                    "parallel_foot": "parallel_all", "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name.removeprefix("creative_").removesuffix("_b"))
         log = BASE / ".tests" / ("verify_" + name + ".log")

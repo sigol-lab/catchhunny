@@ -24,6 +24,21 @@ var traffic := preload("res://village/traffic.gd").new()
 var contacts := preload("res://village/street_physics.gd").new()
 var scenery := Node3D.new()
 
+func water_height(pos: Vector3) -> float:
+	var v := pos+datum
+	if absf(v.x-62.)>=8. or v.z< -583. or v.z>565.: return -INF
+	for road_z in Roads.CROSSINGS:
+		if absf(v.z-road_z)<5.27: return -INF
+	for road_z in Roads.Coast.WATER_GATES:
+		if absf(v.z-road_z)<5.27: return -INF
+	return -.1-datum.y
+
+func stock_material(index: int) -> int:
+	if index==4: return Flotation.METAL
+	if index==2: return Flotation.FOAM
+	if index>=FIRST_KIT: return Flotation.FABRIC if index==FIRST_KIT else Flotation.TIMBER
+	return Flotation.TIMBER
+
 func rebase(next: Vector3):
 	var delta := datum-next
 	if delta.is_zero_approx():

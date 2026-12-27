@@ -161,8 +161,8 @@ func run():
 		side.started = false
 		side.configure_work(0,true)
 	await process_frame
-	if not failed and runs==48:
-		print("PASS all 48 distinct road addresses, gated work, hand loading, machinery transfer, compact packets, 2P scenes, physical return and both message orders")
+	if not failed and runs==R.LOTS.size():
+		print("PASS all ",R.LOTS.size()," distinct road addresses, gated work, hand loading, machinery transfer, compact packets, 2P scenes, physical return and both message orders")
 	else:
 		print("FAILED ",failed," after ",runs)
-	quit(int(failed>0 or runs!=48))
+	quit(int(failed>0 or runs!=R.LOTS.size()))

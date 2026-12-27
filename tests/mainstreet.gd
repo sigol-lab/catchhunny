@@ -144,7 +144,7 @@ func start():
 	visible_types = found.duplicate()
 	var placements := count
 	check(art.FEATURES.size()==96,"complete town catalogue")
-	check(Roads.LOTS.size()==48 and Roads.LOTS.has(40) and Roads.LOTS.has(42),"46 contracts and both training sites")
+	check(Roads.LOTS.size()==Roads.M.SITES.size()+5 and Roads.LOTS.has(40) and Roads.LOTS.has(42),"contracts and both training sites")
 	check(art.paving.areas==[Roads.LOTS.size(),1,0,art.Fuel.PUMPS.size()],"cover all entrances, dealer and pumps")
 	var flooring: MeshInstance3D = scene.land.get_node("Forecourt")
 	check(flooring.mesh.surface_get_array_len(0)==6*art.paving.strips,"shared paving vertices")
@@ -219,5 +219,5 @@ func start():
 	inspect(scene)
 	check(found==counts and count==placements and nodes==expected_nodes,"stable tree after unloads and rebase")
 	if not errors:
-		print("PASS world ",found.size(),", with editor ",expected.size()," models, ",count," placements, ",nodes," render nodes, 48 gate cycles, 96 facilities, 972 suspended poses, origin rebase")
+		print("PASS world ",found.size(),", with editor ",expected.size()," models, ",count," placements, ",nodes," render nodes, ",Roads.LOTS.size()," gate cycles, 96 facilities, 972 suspended poses, origin rebase")
 	g.close_game()

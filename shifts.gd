@@ -186,7 +186,7 @@ func restore_slot(g,data: Dictionary) -> bool:
 			return false
 	var ticket := int(f[s.manifest_offset])
 	var idle: bool = ticket== -1 and row.get("idle",false)==true and g.book.data.get("side") is Dictionary
-	if not idle and (ticket<0 or ticket>=150 or not s.Roads.LOTS.has(ticket%RESUME) or (ticket>=RESUME and read_frame(g.book,ticket%RESUME).is_empty())):
+	if not idle and (ticket<0 or ticket>=RESUME+s.Roads.M.TITLE.size() or not s.Roads.LOTS.has(ticket%RESUME) or (ticket>=RESUME and read_frame(g.book,ticket%RESUME).is_empty())):
 		return false
 	if f[46]!=g.Job.VILLAGE or f[34]!=0 or int(f[44])&g.Visit.STREET_BIT:
 		return false

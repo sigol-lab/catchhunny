@@ -59,9 +59,9 @@ func run():
 	ids.erase(40)
 	ids.erase(42)
 	ids.sort()
-	check(ids.size()==46,"all paying residents")
+	check(ids.size()==preload("res://jobs/manifest.gd").SITES.size()+3,"all paying residents")
 	for i in range(1,runs+1):
-		var id: int = ids[(i-1)*17%ids.size()]
+		var id: int = ids[(i-1)*37%ids.size()]
 		unique[id] = true
 		D.ask(g,id)
 		if not check(g.job==41 and g.site.ticket==id,"accept job "+str(id)): break
@@ -105,7 +105,7 @@ func run():
 		if errors: break
 	if not errors:
 		check(peak_frame<=1076 and breaks==runs/5 and previewed==runs,"coverage")
-		check(short_run or unique.size()==46,"paid routes")
+		check(short_run or unique.size()==ids.size(),"paid routes")
 		check(max_memory<=1.1*begin_memory and max_nodes-last_nodes<1800,"bounded memory and scene count")
 		open_us.sort()
 		close_us.sort()
