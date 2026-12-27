@@ -76,6 +76,18 @@ def exercise(server, stage):
     world.update(rev=16, house={"v": 2, "r": floors+[[0, 6, 3, 8, 0, 2]]})
     submit(g, {})
     print("PASS fish, recipes, camps, connected levels and conflicting wall keys", flush=True)
+    assert g["edition"] >= 16
+    pets = [[3, "보리", 7, 3], [1, "가을 2", 4, 2], [14, "밤", 2, 2], [15, "토리", 1, 2], [16, "Row 4", 0, 0]]
+    world.update(rev=17, pets={"v": 1, "r": pets})
+    submit(g, {}, duplicate=True)
+    for broken in ([], [1, "보리", 7, 3], [6, "보리", 7, 3], [3, "", 7, 3], [3, "시/도", 7, 3],
+                   [3, "LongLongLong", 7, 3], [3, "콩", 8, 0], [3, "간식", 0, 4], [3, 3, 2, 1]):
+        other = dict(world, pets={"v": 2, "r": [broken, *pets[1:]]})
+        submit(g, {}, state=dict(s, life=other), fail="inventory")
+    submit(g, {}, state=dict(s, life=dict(world, pets={"v": 1, "r": [[3,"보리",1,1], *pets[1:]]})), fail="inventory")
+    world.update(rev=18, pets={"v": 2, "r": [[3,"밤톨",2,0], *pets[1:]]})
+    submit(g, {})
+    print("PASS 5 pet identities, UTF-8 names, outfits, beds and stale updates", flush=True)
     submit(g, {}, close=True)
     back = api["connect"](b, a)
     assert back["state"] == s and back["cash"] == g["cash"] and back["count"] == g["count"]

@@ -13,6 +13,8 @@ var rigging := preload("res://village/rigging.gd").new()
 var outings := preload("res://village/outings.gd").new()
 var together := preload("res://village/together.gd").new()
 var annex := preload("res://home/annex.gd").new()
+var companions := preload("res://village/companions.gd").new()
+var preferences := preload("res://village/preferences.gd").new()
 var modules := []
 var registry := {}
 var focus := -1
@@ -20,7 +22,7 @@ var serial := 0
 var accepted := -1
 var request_id := 0
 var last_request := [-1,-1]
-var edition := 15
+var edition := 16
 var bound := false
 var stage_id := 0
 var notice_line: Label
@@ -43,6 +45,8 @@ func setup(game):
 	register(outings,"dates","둘이 놀러 가기")
 	register(together,"together","작은 선물")
 	register(annex,"annex","별채 설계도")
+	register(companions,"pets","반려동물")
+	register(preferences,"view","화면과 물리 효과")
 	notice_line = banner(65,"263a3bf5","fff6cc")
 	action_cue = banner(540,"173635dc","fff9e0")
 	journal = Notebook.new()
@@ -116,7 +120,7 @@ func end():
 		action_cue.hide()
 	notice_time = 0.
 	bound = false
-	edition = 15
+	edition = 16
 	serial = 0
 	accepted = -1
 	request_id = 0
@@ -252,6 +256,7 @@ static func valid(v: Variant) -> bool:
 	if not Chapter.number(v.get("seen",0),0,7) or not Chapter.number(v.get("last",-1),-1,2147483647): return false
 	if not preload("res://village/datebook.gd").clean(v): return false
 	if v.has("house") and not preload("res://home/blueprint.gd").clean(v.house): return false
+	if v.has("pets") and not preload("res://village/family_pet.gd").clean(v.pets): return false
 	if v.has("aids") and not Chapter.ints(v.aids,10,0,99999999): return false
 	return true
 

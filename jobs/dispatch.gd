@@ -36,7 +36,9 @@ const FIELDS := {
 	"piano":preload("res://jobs/piano.gd"),
 	"wedding":preload("res://jobs/wedding.gd"),
 	"studio":preload("res://jobs/studio.gd"),
-	"patisserie":preload("res://jobs/patisserie.gd")
+	"patisserie":preload("res://jobs/patisserie.gd"),
+	"refuge":preload("res://jobs/refuge.gd"),
+	"flood":preload("res://jobs/flood.gd")
 }
 
 func configure_work(next: int, view_only: bool) -> void:

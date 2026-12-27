@@ -180,7 +180,8 @@ func daylight(fraction: float,leaving:=false):
 	# town's caster list in four cascades is expensive on a laptop.
 	game.day_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if leaving else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	game.day_sun.directional_shadow_split_1 = 0.1 if leaving else 0.263
-	game.day_sun.directional_shadow_max_distance = 52 if leaving else 58
+	var depth := 52. if leaving else 58.
+	game.day_sun.directional_shadow_max_distance = game.life.preferences.depth(depth) if "life" in game else depth
 	for lamp in lamps:
 		lamp.light_energy = 2.45*night_factor
 

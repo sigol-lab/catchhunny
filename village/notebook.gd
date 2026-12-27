@@ -21,6 +21,11 @@ var launched := -1
 var again := 0.
 var reserved := {}
 var fallback: Button
+var prompt: Control
+var draft: LineEdit
+var confirm_text: Callable
+var prompt_title: Label
+var prompt_tip: Label
 
 func block(where: Rect2,fill: String,rad:=12,par: Control=self) -> Control:
 	var p := Panel.new()
@@ -96,6 +101,49 @@ func setup(g):
 	right = button("›",1080,599,44,36,turn.bind(1),21)
 	for b in [left,right]: tint(b,"e0ebd9",BLUE)
 
+	# Text entry stays inside the journal. Gameplay keys must never leak
+	# through the IME when editing Korean names or number plates.
+	prompt = block(Rect2(0,0,1280,720),"152c37b4",0)
+	prompt.mouse_filter = MOUSE_FILTER_STOP
+	prompt.hide()
+	var form := block(Rect2(391,234,498,250),"fff9eb",25,prompt)
+	prompt_title = note(form,"",31,27,436,23,BLUE)
+	prompt_tip = note(form,"",32,64,435,15,"646353")
+	draft = LineEdit.new()
+	form.add_child(draft)
+	draft.position = Vector2(30,103)
+	draft.size = Vector2(438,49)
+	game.style_input(draft)
+	draft.add_theme_font_size_override("font_size",20)
+	draft.text_submitted.connect(accept_text)
+	var cancel: Button = game.btn(form,"취소",174,178,115,end_text)
+	tint(cancel,"eadeca",INK)
+	game.btn(form,"저장",309,178,158,func(): accept_text(draft.text))
+
+func begin_text(title: String,hint: String,first: String,limit: int,fn: Callable):
+	if not visible: return
+	confirm_text = fn
+	prompt_title.text = title
+	prompt_tip.text = hint
+	draft.max_length = limit
+	draft.text = first
+	prompt.show()
+	draft.grab_focus()
+	draft.select_all()
+
+func end_text():
+	prompt.hide()
+	draft.release_focus()
+	confirm_text = Callable()
+
+func accept_text(txt: String):
+	if not prompt.visible or not confirm_text.is_valid(): return
+	var msg: String = confirm_text.call(txt.strip_edges())
+	if msg.is_empty():
+		end_text()
+		refresh()
+	else: prompt_tip.text = msg
+
 func draw_town(a: Control):
 	var hill := Color("8db69a")
 	var sky := Color("badeda")
@@ -125,6 +173,7 @@ func open(start:=0):
 	select(start)
 
 func close():
+	end_text()
 	hide()
 	records.clear()
 	reserved.clear()
@@ -184,6 +233,7 @@ func turn(dir: int):
 	refresh()
 
 func perform(i: int):
+	if prompt.visible: return
 	var k := offset*PAGE+i
 	if k<0 or k>=records.size(): return
 	var cb: Callable = records[k][4]

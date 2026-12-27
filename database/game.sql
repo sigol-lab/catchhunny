@@ -263,7 +263,7 @@ begin
   insert into hunny.wallets(town) values(t.id) on conflict(town) do nothing;
   select * into w from hunny.wallets where town=t.id;
   if p_existing<>'' then return jsonb_build_object('town',t.id,'resumed',true); end if;
-  return jsonb_build_object('town',t.id,'edition',15,'revision',t.revision,'state',t.state,
+  return jsonb_build_object('town',t.id,'edition',16,'revision',t.revision,'state',t.state,
     'cash',w.coins,'count',w.entries,'rows',hunny.history(t.id,a,w.entries+1));
 end $$;
 
@@ -394,6 +394,33 @@ begin
 exception when data_exception then return false;
 end $$;
 
+create or replace function hunny.pet_family(old0 jsonb, doc jsonb)
+returns boolean language plpgsql immutable set search_path='' as $$
+declare i int; row0 jsonb; prev jsonb; n int;
+begin
+  if doc is null then return old0 is null; end if;
+  if doc=old0 then return true; end if;
+  if jsonb_typeof(doc)<>'object' or not doc?&array['r','v'] or doc-array['r','v']::text[]<>'{}'
+      or (doc->'v')::text !~ '^[1-9][0-9]{0,6}$'
+      or (doc->'v')::int<=coalesce((old0->'v')::int,0)
+      or jsonb_typeof(doc->'r')<>'array' or jsonb_array_length(doc->'r')<>5 then return false; end if;
+  for i in 0..4 loop
+    row0:=doc->'r'->i;
+    prev:=old0->'r'->i;
+    if row0='[]' and coalesce(prev,'[]')='[]' then continue; end if;
+    if jsonb_typeof(row0)<>'array' or jsonb_array_length(row0)<>4
+        or (row0->0)::text !~ '^([0-9]|1[0-6])$'
+        or jsonb_typeof(row0->1)<>'string' or (row0->>1)<>btrim(row0->>1)
+        or (row0->>1) collate "C" !~ '^[가-힣A-Za-z0-9 ]{1,10}$'
+        or (row0->2)::text !~ '^[0-7]$' or (row0->3)::text !~ '^[0-3]$'
+        or (prev->0 is not null and prev->0<>row0->0) then return false; end if;
+    n:=(row0->0)::int;
+    if (case when n<15 then n%3 else n-12 end)<>i then return false; end if;
+  end loop;
+  return true;
+exception when data_exception then return false;
+end $$;
+
 create or replace function hunny.town_life(before0 jsonb, after0 jsonb, op text, k int)
 returns boolean language plpgsql set search_path='' as $$
 declare z jsonb:='[0,0,0,0,0,0,0,0,0,0]'; expected jsonb; last0 int;
@@ -406,6 +433,7 @@ begin
     or coalesce((after0->'seen')::int,0)&coalesce((before0->'seen')::int,0)<>coalesce((before0->'seen')::int,0)
     then return false; end if;
   if not hunny.leisure(before0,after0) then return false; end if;
+  if not hunny.pet_family(before0->'pets',after0->'pets') then return false; end if;
   expected:=coalesce(before0->'aids',z);
   last0:=coalesce((before0->'last')::int,-1);
   if op='help' then

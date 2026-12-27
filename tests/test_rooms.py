@@ -52,6 +52,10 @@ class Invitations(unittest.TestCase):
         self.assertFalse(valid_game(b"Y" + bytes(244), False))
         self.assertFalse(valid_game(b"Y" + bytes(243), True))
         self.assertFalse(valid_game(b"Y" + bytes(245), True))
+        self.assertTrue(valid_game(b"Z" + bytes(17 * 12), True))
+        for n in (15 * 12, 203, 205):
+            self.assertFalse(valid_game(b"Z" + bytes(n), True))
+        self.assertFalse(valid_game(b"Z" + bytes(204), False))
         self.assertTrue(valid_game(b"T" + bytes(860), True))
         self.assertFalse(valid_game(b"T" + bytes(860), False))
         self.assertFalse(valid_game(b"T" + bytes(861), True))

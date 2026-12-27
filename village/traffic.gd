@@ -417,12 +417,16 @@ func draw(s,dt: float):
 			return
 		elapsed = minf(elapsed+dt,.36)
 	var viewer: Vector2 = s.pets.point(s,g.my)
+	var pref = s.pets.settings
+	var car_view: float = pref.CARS[pref.distance] if pref else 220.
+	var walker_view: float = pref.PEOPLE[pref.distance] if pref else 80.
+	var wheel: float = [43.,70.,96.][pref.detail] if pref else 70.
 	var t: float = g.calendar.seconds
 	var night: bool = g.calendar.darkness()>.33
 	for i in N:
 		var gap := viewer.distance_squared_to(centre[i])
 		var car := i<CARS
-		if gap>(48400. if car else 6400.):
+		if gap>(car_view*car_view if car else walker_view*walker_view):
 			if visuals[i] and visuals[i].root.visible:
 				visuals[i].root.hide()
 			continue
@@ -464,7 +468,7 @@ func draw(s,dt: float):
 		node.transform = pose if car else pose.scaled_local(Vector3.ONE*Models.walker_scale(i-CARS))
 		if car:
 			var bend: float = model.bend
-			art.running(g,model,at,pace[i],bend,pace[i]<Routes.cruise[i]*.69,t,night,gap<4900)
+			art.running(g,model,at,pace[i],bend,pace[i]<Routes.cruise[i]*.69,t,night,gap<wheel*wheel)
 			var tilt: Vector2 = b.lean.rotated(node.rotation.y)
 			model.cabin.rotation.z -= tilt.x*.105
 			model.cabin.rotation.x = tilt.y*.086

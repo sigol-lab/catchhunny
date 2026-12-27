@@ -147,5 +147,6 @@ func _initialize():
 		if arg.begins_with("--scenario=chapter"): g.check_name = arg.get_slice("=",1)
 	if g.check_name=="chapter14": g.extension = preload("res://tests/live_gear.gd").new()
 	if g.check_name=="chapter15": g.extension = preload("res://tests/live_dates.gd").new()
+	if g.check_name=="chapter16": g.extension = preload("res://tests/live_pets.gd").new()
 	g.lag_rng.seed = 7101 if "--host" in args else 8231
 	root.add_child.call_deferred(g)

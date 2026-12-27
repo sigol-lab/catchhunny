@@ -35,15 +35,17 @@ func step():
 			var a: Dictionary = pets.animals[i]
 			check(peer.animals[i].pos.distance_to(a.pos)<0.008,"map packet")
 			check(pets.clear_at(g.site,a.pos),"clear path")
-			check(a.node.species==i%3,"species")
+			check(a.node.species==(i%3 if i<15 else i-12),"species")
 	frame += 1
 	if frame==360:
 		out = true
+		print("Animal AI advances ",pets.ticks_done," saved ",pets.ticks_saved)
+		check(pets.ticks_saved>720 and pets.ticks_done+pets.ticks_saved>=360*17,"two player activity budget")
 		check(peak>0.045 and drift>0.015,"landing and weight shift")
 		check(rig.flex.length()<0.01,"spring settled")
 		for i in starts.size():
 			check(starts[i].distance_to(pets.animals[i].pos)>0.2,"roaming %s"%i)
 		g.sound.stop_all()
 		if not errors:
-			print("PASS landing, hip shift, settling and 15 roaming animals with position sync")
+			print("PASS landing, hip shift, settling and 17 roaming animals with position sync")
 		quit(mini(errors,1))

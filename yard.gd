@@ -799,6 +799,11 @@ func _input(e: InputEvent) -> void:
 		life.annex.editor.input(e)
 		return
 	if life.journal.visible:
+		if life.journal.prompt.visible:
+			if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:
+				life.journal.end_text()
+				get_viewport().set_input_as_handled()
+			return
 		if e is InputEventKey:
 			life.journal.key(e)
 			get_viewport().set_input_as_handled()
@@ -870,6 +875,7 @@ func _notification(what: int) -> void:
 		cam.release_cursor()
 
 func _unhandled_key_input(e: InputEvent) -> void:
+	if life.journal.visible: return
 	if not e is InputEventKey:
 		return
 	if wardrobe.visible():
