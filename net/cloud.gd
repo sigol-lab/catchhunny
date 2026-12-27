@@ -310,12 +310,12 @@ func acknowledge(d: Dictionary,event: Dictionary) -> bool:
 	var index := ledger.size()-confirmed-1
 	if index< -1: return false
 	if actual.is_empty():
-		if op not in ["save","begin","rescue"]: return false
+		if op not in ["save","begin","rescue","motor","register"]: return false
 		var settled: int = ledger[index+1][4] if confirmed else (ledger[index][4]-ledger[index][3] if index>=0 else game.book.data.cash)
 		if settled!=int(d.cash): return false
 		revision += 1
 		return true
-	if index<0 or op in ["save","begin","rescue"]: return false
+	if index<0 or op in ["save","begin","rescue","register"]: return false
 	for row in actual:
 		if not row is Array or row.size()!=5 or not row[0] is String or not row[2] is String: return false
 		if not units(row[1]) or int(row[1]) not in [0,1] or not units(row[3]) or not units(row[4]) or row[4]<0: return false

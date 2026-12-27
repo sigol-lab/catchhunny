@@ -38,7 +38,13 @@ func setup(game):
 	g.label_at(menu,"공동 차고    /    둘이 함께 쓰는 차 24종",185,29,15,"6c5849")
 	balance = g.label_at(menu,"",700,23,19,"206e64")
 	g.btn(menu,"닫기   Esc",932,19,138,close).size.y = 40
-	g.label_at(menu,"어떤 차가 필요하세요?  한 대씩 둘러보세요.",28,77,18,"87563b")
+	g.label_at(menu,"어떤 차가 필요하세요?",28,77,18,"87563b")
+	var used: Button = g.btn(menu,"중고차 · 정비",343,68,137,g.life.workshop.open)
+	used.add_theme_font_size_override("font_size",15)
+	used.size.y = 35
+	var fit: Button = g.btn(menu,"내 차 꾸미기",488,68,137,open_tuning)
+	fit.add_theme_font_size_override("font_size",15)
+	fit.size.y = 35
 	for n in ORDER.size():
 		var k: int = ORDER[n]
 		var b: Button = g.btn(menu,"",27+(n%4)*154,114+(n/4)*70,146,select.bind(k))
@@ -76,6 +82,9 @@ func setup(game):
 	price = g.btn(menu,"",661,534,406,submit)
 	price.size.y = 49
 	g.village.reply.connect(answer)
+
+func open_tuning():
+	g.life.tuning.open(pick)
 
 func choose_finish(id: int):
 	if pending or id<0 or id>=swatches.size():
@@ -170,6 +179,7 @@ func display():
 	showroom.add_child(showroom.land)
 	var r := showroom.spawn(pick,Vector3.ZERO,0.0)
 	preview_car = r
+	r.tuning.adjust(r,g.life.tuning.spec(pick))
 	r.mode_light.hide()
 	shadow_at(Vector3.DOWN*0.005,Vector3(r.spec[0]*1.18,0.022,r.spec[1]*1.16))
 	if pick==Rig.TRACTOR:

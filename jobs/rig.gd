@@ -49,6 +49,7 @@ var forecast: Transform3D
 var has_forecast := false
 var body_roll := 0.0
 var springs := []
+var tuning := preload("res://jobs/tune_kit.gd").new()
 var sample_time := 0.
 var travel_pose := Transform3D.IDENTITY
 
@@ -78,7 +79,7 @@ func suspend(dt: float):
 			row[4] = 0.
 		if is_equal_approx(row[3],aim) and absf(row[4])<.0001 and is_equal_approx(axle.position.y,rest.y+aim): continue
 		for i in count:
-			row[4] += ((aim-row[3])*330.-row[4]*24.)*h
+			row[4] += ((aim-row[3])*330.*tuning.stiffness-row[4]*24.*sqrt(tuning.stiffness))*h
 			row[3] += row[4]*h
 		axle.position.y = rest.y+clampf(row[3],-.25,.18)
 
@@ -483,14 +484,20 @@ func steer(dt: float,stick: Vector2):
 	if dynamics.load_id>=0:
 		inertia = 1.+minf(2.,dynamics.load_kg/dynamics.KG[kind]*1.45)
 	var factor: float = site.traction(self)
-	var limit: float = spec[2]*factor
+	var surface_grip := 1.
+	if tuning.spec[1]:
+		var wet: bool = (site.game.hub.calendar if site.game.hub else site.game.calendar).grip()<.94
+		surface_grip = tuning.grip(site.road_surface(position)==0 if site.code=="village" else not (site.winter_site or site.sea_site),wet)
+	inertia += tuning.equipment/645.
+	var reserve := controls_cab.fuel<=8.
+	var limit: float = spec[2]*factor*(tuning.top if not operating and not reserve else 1.)
 	var boost: bool = pilot>=0 and stick.y<0 and site.game.sprinting[pilot] and can_boost()
 	if boost:
 		limit *= 2.0
 	var skid := kind==BOAT
 	var desired: float = clampf(-stick.y,-0.68,1.0)*limit
 	var stopping := absf(stick.y)<0.04
-	var acceleration: float = spec[3] if not stopping else 1.46 if skid else 8.9
+	var acceleration: float = spec[3]*(1. if reserve else tuning.power)*surface_grip if not stopping else 1.46 if skid else 8.9*surface_grip
 	if kind==TROLLEY:
 		if pusher>=0:
 			desired = stick.length()*3.8
@@ -529,9 +536,10 @@ func steer(dt: float,stick: Vector2):
 	var rate := turn_rate()+dynamics.tow_turn
 	if kind==TROLLEY:
 		rate += sin(site.game.elapsed*17.0)*speed*0.045
+	rate *= tuning.handling
 	var roll := rate*speed
 	var shift := dynamics.weight_shift(self,roll)
-	body_roll = lerpf(body_roll,clampf(roll*.022+shift*.061,-.265,.265),dt*6)
+	body_roll = lerpf(body_roll,clampf((roll*.022+shift*.061)*tuning.shock,-.265,.265),dt*6)
 	if absf(shift)>.84 and absf(speed)>3.1 and not operating and not pinned:
 		# Loss of front grip under a top-heavy load. Steer more gently to
 		# recover. The fork cargo can still come free at high acceleration.
@@ -557,7 +565,7 @@ func steer(dt: float,stick: Vector2):
 	var slide := -rate*speed*0.13 if skid or site.code=="snow" else 0.0
 	if not skid and absf(speed)>14.:
 		slide -= rate*speed*smoothstep(14.,29.,absf(speed))*.085
-	lateral = lerpf(lateral,slide,dt*2.8)
+	lateral = lerpf(lateral,slide/surface_grip,dt*2.8)
 	var prior := position
 	var vector := (-basis.z*speed+basis.x*lateral+dynamics.grip_break(self,dt))*dt
 	var clear := false
@@ -570,15 +578,15 @@ func steer(dt: float,stick: Vector2):
 			lateral = 0.
 		elif bump and bump.get_collider() is Vehicle:
 			var closing := dynamics.collide(self,bump.get_collider(),bump.get_normal(),bump.get_position())
-			controls_cab.impact(closing)
-			if closing>5.2 and (glass.size()>=4 or pickup): broken |= 4 if speed>=0 else 8
+			controls_cab.impact(closing*tuning.guard)
+			if closing*tuning.guard>5.2 and (glass.size()>=4 or pickup): broken |= 4 if speed>=0 else 8
 			bounce = minf(.29,closing*.047)
 			lateral = 0.
 		elif bump:
 			dynamics.kick = dynamics.kick.slide(bump.get_normal())*.55
 			var impact := other.closing_speed(bump,vector/dt) if other else absf(speed)
-			controls_cab.impact(impact*signf(speed))
-			if impact>5.2 and (glass.size()>=4 or (pickup and speed>0)):
+			controls_cab.impact(impact*signf(speed)*tuning.guard)
+			if impact*tuning.guard>5.2 and (glass.size()>=4 or (pickup and speed>0)):
 				broken |= 4 if speed>0 else 8
 			bounce = minf(0.29,impact*0.051)
 			var follow := other.follow_speed(vector/dt) if other else 0.
@@ -616,7 +624,7 @@ func bumper():
 func body_response(dt: float):
 	var roll := -body_roll*(1.45 if kind==SKATE else 0.59)
 	dynamics.suspension(self,dt)
-	var rise := bounce-dynamics.compression
+	var rise := bounce-dynamics.compression+tuning.height
 	roll += dynamics.list
 	if kind==BOAT:
 		roll += tilt+sin(site.game.elapsed*2.32)*0.046
@@ -627,6 +635,8 @@ func body_response(dt: float):
 	shell.position.y = rise
 	shell.rotation.x = lerpf(shell.rotation.x,clampf(surge*0.0029,-0.043,0.043)+dynamics.trim,1.0-exp(-dt*8))
 	sync_roof()
+	if pickup: pickup.sync(self)
+	if not tuning.solids.is_empty(): tuning.sync(shell.transform)
 
 var idle := 0.
 var idle_pose := Transform3D.IDENTITY
@@ -683,7 +693,6 @@ func tick(dt: float):
 		steer(dt,controls)
 	if pickup:
 		tail.rotation.x = move_toward(tail.rotation.x,PI*0.49 if open else 0.0,dt*3.4)
-		pickup.sync(self)
 	body_response(dt)
 	if kind==CRANE:
 		var old_hook := hoist.global_position
@@ -870,6 +879,7 @@ func at_rest(dt: float) -> bool:
 	return parked_time>=1.5
 
 func animate(dt: float):
+	if not tuning.spots.is_empty(): tuning.illuminate(self,dt)
 	if spray_trail or absf(speed)>6: road_spray()
 	var local_drive := has_forecast and can_forecast()
 	var goal := forecast if local_drive else target_pose

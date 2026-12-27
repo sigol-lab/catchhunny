@@ -19,7 +19,11 @@ func fail(note: String):
 func wait_until(condition: Callable,why: String,ms:=35000):
 	until = Time.get_ticks_msec()+ms
 	while not condition.call():
+		if why in ["both customizations","guest confirmed free color","saved all three","stored drivetrain on recall"] and (not g.online or (host and not g.book.writable)):
+			fail("unexpected disconnect "+why)
+			return
 		if Time.get_ticks_msec()>until:
+			if "--dealer" in args and g.site: print("FAIL dealer ",g.my," ",g.village.vehicle_colors," ",g.book.data.cash," ",g.site.rigs[8].finish_id," ",g.site.rigs[9].finish_id," ",g.site.rigs[8].kind)
 			if why=="street yield" or why=="guest saw stop":
 				var sim = g.site.traffic
 				print("FAIL traffic ",g.my," seq ",sim.serial," car ",sim.centre[0]," speed ",sim.pace[0]," ped ",sim.centre[28]," player ",g.players[1].position)
@@ -333,12 +337,21 @@ func furniture(k: int,dye: int) -> bool:
 func dealer():
 	var desk = g.motor_desk
 	var last := "--check-colors" in args
+	var modern := "life" in g and "tuning" in g.life and "--old-pair" not in args
+	var tune = g.life.tuning if modern else null
 	if last or swap:
 		var digger := 7 if last else 6
 		await wait_until(func():return g.village.color_for(4)==digger and g.village.color_for(1)==5 and g.village.color_for(10)==8 and g.book.data.cash==1125 and g.site.rigs[9].finish_id==8,"load purchased colors")
 		if g.book.data.rows.size()!=3 or int(g.book.data.rows[0][1])!=int(not swap) or int(g.book.data.rows[1][1])!=int(not swap):
 			fail("paint receipts or payer")
 			return
+		if modern:
+			await wait_until(func():return tune.rev()==2 and tune.spec(1)[11]=="골목17" and tune.spec(4)[4]==3,"Korean plate and powertrain restored")
+			if not last:
+				# Repaint only after the joining guest inspected the old paint.
+				# A fast host may legally submit before the first client frame.
+				if host: await wait_until(func():return g.life.cursor[1]==Vector2(7,5),"guest confirmed previous paint")
+				else: g.life.ask("pin/route/28/20")
 		if last:
 			await wait_until(func():return g.site.rigs[8].finish_id==7,"check free repaint")
 			print("PASS third login retained free repaint and the two unchanged purchase receipts")
@@ -357,7 +370,10 @@ func dealer():
 			desk.submit()
 			desk.close()
 			await wait_until(func():return g.cloud.queue.is_empty(),"free repaint saved")
-		await wait_until(func():return g.site.rigs[8].finish_id==7 and g.village.color_for(4)==7,"guest confirmed free color")
+		await wait_until(func():return g.site and g.site.rigs[8].finish_id==7 and g.village.color_for(4)==7,"guest confirmed free color")
+		if modern:
+			await wait_until(func():return g.site.rigs[8].tuning.spec[4]==3,"stored drivetrain on recall")
+			print("PASS tuned digger and Korean pickup plate with flipped seats")
 		print("PASS stored blue digger recovered on host swap, repaint shared without charge")
 		return
 	if host:
@@ -379,6 +395,13 @@ func dealer():
 			await create_timer(0.48).timeout
 		desk.close()
 	await wait_until(func():return g.site.rigs[8].finish_id==5 and g.site.rigs[9].finish_id==8 and g.village.color_for(4)==6 and g.book.data.rows.size()==3,"both pads and stored blue")
+	if modern:
+		if not host:
+			tune.edit("골목17",1,0)
+			tune.edit("중복",1,0)
+			await wait_until(func():return tune.rev()==1,"2P fitted pickup")
+			g.life.ask("tune/set/4/1/4/3")
+		await wait_until(func():return tune.rev()==2 and g.site.rigs[8].tuning.spec[11]=="골목17" and tune.spec(4)[4]==3,"both customizations")
 	if host:
 		await wait_until(func():return g.cloud.queue.is_empty(),"saved all three")
 	print("PASS 2P bought a blue excavator and a pink cart, then recalled mint pickup without another debit")

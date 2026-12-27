@@ -6,7 +6,7 @@ var library := {}
 var music: Array[AudioStreamPlayer] = []
 var screen_position := PackedFloat32Array()
 var roll_cooldown := 0.0
-var motor: AudioStreamPlayer
+var drive := preload("res://village/road_mix.gd").new()
 var water: AudioStreamPlayer
 var crackle: AudioStreamPlayer
 var steam: AudioStreamPlayer
@@ -19,18 +19,17 @@ var last_glass := 0
 var last_latch := 0
 
 func setup() -> void:
-	for key in SOUNDS+THEMES:
+	for key in SOUNDS+THEMES+drive.LOOPS:
 		var wav := AudioStreamWAV.load_from_file("res://sounds/"+key+".wav")
 		if not wav:
 			continue
-		if key in THEMES or key in ["motor","spray","hearth","quench"]:
+		if key in THEMES or key in drive.LOOPS or key in ["motor","spray","hearth","quench"]:
 			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			wav.loop_begin = 0
 			wav.loop_end = int(wav.get_length()*wav.mix_rate)
 		library[key] = wav
 	for theme in THEMES:
 		music.append(ambient(theme,-24 if theme=="morning" else -80))
-	motor = ambient("motor",-80)
 	water = ambient("spray",-80)
 	crackle = ambient("hearth",-80)
 	steam = ambient("quench",-80)
@@ -57,6 +56,7 @@ func cue(key: String, volume := -18.0) -> void:
 func cycle() -> String:
 	state = (state+1)%3
 	if state==2:
+		drive.clear()
 		for voice in voices: voice.stop()
 	for track in music:
 		track.stream_paused = state!=0
@@ -143,8 +143,7 @@ func hear(g) -> void:
 	var close: bool = g.players[me].position.distance_squared_to(g.players[1-me].position)<24*24
 	var street: bool = g.parked_town!=null and g.on_road(me)
 	var nearby_work: bool = not street or close
-	motor.volume_db = -30 if audible and (car.running() if car else g.driver>=0 and close) else -80
-	motor.pitch_scale = 0.81+minf(absf(car.speed_now(g) if car else g.speed),9)*0.11
+	if DisplayServer.get_name()!="headless": drive.step(self,g,dt,audible)
 	water.volume_db = -26 if audible and not street and g.job in [1,4] and (g.acting[me] or (close and g.acting[1-me])) else -80
 	var scene = g.parked_town if street else g.site
 	if audible and scene:
@@ -194,6 +193,7 @@ func hear(g) -> void:
 	last_clean = g.work_done
 
 func stop_all() -> void:
+	drive.clear()
 	state = 2
 	for channel in get_children():
 		if channel is AudioStreamPlayer or channel is AudioStreamPlayer3D:

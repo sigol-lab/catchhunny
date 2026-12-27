@@ -4,7 +4,7 @@ const FIRST := 12
 const YARD := 40
 const VILLAGE := 41
 const MACHINES := 42
-const SITES := [3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,43,44,45,46,47,48,49,50,51,52,53,54,55,56]
+const SITES := [3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58]
 const NEW_TRADES := {
 	50:"aquarium",
 	51:"piano",
@@ -12,7 +12,9 @@ const NEW_TRADES := {
 	53:"studio",
 	54:"patisserie",
 	55:"refuge",
-	56:"flood"
+	56:"flood",
+	57:"parade",
+	58:"clifftow"
 }
 const EDITIONS := {
 	50:14,
@@ -21,7 +23,9 @@ const EDITIONS := {
 	53:15,
 	54:15,
 	55:16,
-	56:16
+	56:16,
+	57:17,
+	58:17
 }
 static func available(id: int,edition: int) -> bool:
 	return int(EDITIONS.get(id,12))<=edition
@@ -55,7 +59,9 @@ const TITLE := [
 	"달빛 극장 촬영팀",
 	"네 번의 생일 파티",
 	"바람뜰 동물 구조대",
-	"느티골 침수 복구"]
+	"느티골 침수 복구",
+	"달빛 수레 행진",
+	"벼랑 끝 구조반"]
 const NOTE := [
 	"잠긴 경차 · 진흙길과 견인차", "경사진 길 · 고장 난 승합차",
 	"흔들리는 지붕 · 목재 회수", "유리문과 칸막이 · 간판 보존",
@@ -83,7 +89,9 @@ const NOTE := [
 	"세 가지 세트를 맞춰 놓고 효과가 살아 있는 순간에 촬영",
 	"기울지 않게 옮긴 시트에 생크림과 토핑을 얹어요",
 	"길 잃은 동물들의 마음을 열고 안전하게 보호소로 데려와요",
-	"수로를 틔우고 대피소를 차린 뒤 고립된 이웃을 구해요"]
+	"수로를 틔우고 대피소를 차린 뒤 고립된 이웃을 구해요",
+	"꽃수레들을 꾸미고 함께 밀어 불 켜진 무대를 한 바퀴 돌아와요",
+	"흔들리는 차와 떨어진 짐을 끌어올리고 산길을 안전하게 만들어요"]
 const REWARD := [
 	360,300,320,2100,1950,2000,0,2150,2450,2500,2750,2900,
 	2450, 2850,
@@ -112,7 +120,9 @@ const REWARD := [
 	3900,
 	3750,
 	3950,
-	4500]
+	4500,
+	4230,
+	4980]
 
 # Only time spent on the property counts. All targets below are seconds.
 # Each additional band lasts half the target time. The base rate never expires.
@@ -128,7 +138,9 @@ const TARGETS := {
 	53:760,
 	54:720,
 	55:720,
-	56:820
+	56:820,
+	57:795,
+	58:840
 }
 
 static func target_seconds(id: int) -> int:

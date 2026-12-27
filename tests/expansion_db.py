@@ -88,6 +88,60 @@ def exercise(server, stage):
     world.update(rev=18, pets={"v": 2, "r": [[3,"밤톨",2,0], *pets[1:]]})
     submit(g, {})
     print("PASS 5 pet identities, UTF-8 names, outfits, beds and stale updates", flush=True)
+    assert g["edition"] >= 17
+    stock = [0]*8
+    market = dict(v=0, n=0, w=[], s=stock, sold=0)
+    world["market"] = market
+    submit(g, {}, fail="market")
+    def transaction(cmd, code, amount=0, both=False):
+        market["v"] += 1
+        world["rev"] += 1
+        evt = dict(kind="register" if cmd=="keep" else "motor", id=code, by=market["v"] % 2, cmd=cmd, amount=999999)
+        before = g["cash"]
+        submit(g, {}, fail="market")
+        receipt = submit(g, evt, duplicate=both)
+        assert receipt["cash"] == before+amount, (evt, receipt, before, amount)
+        if amount:
+            assert receipt["rows"][0][3:] == [amount, before+amount]
+        else:
+            assert receipt["rows"] == []
+        submit(g, evt, fail="market")
+    market.update(n=1, w=[0,158,85,0])
+    submit(g, dict(kind="motor",cmd="buy",id=1),fail="market")
+    transaction("buy",0,-158,True)
+    market.update(w=[])
+    stock[:] = [0,1,0,1,0,1,0,1]
+    transaction("strip",0)
+    market.update(n=2, w=[3,376,181,0])
+    transaction("buy",3,-376)
+    market["w"][3] = 1
+    transaction("peek",0)
+    for j, fee in ((0,41),(2,23),(4,27),(5,0),(7,0)):
+        market["w"][2] &= ~(1<<j)
+        if not fee:
+            stock[j] -= 1
+        transaction("fix",j,-fee)
+    market.update(w=[],sold=1)
+    transaction("sell",0,793,True)
+    market.update(n=3,w=[6,436,125,0])
+    transaction("buy",6,-436)
+    market["w"][3]=1
+    transaction("peek",0)
+    for j, fee in ((0,41),(2,23),(3,0),(4,27),(5,12),(6,36)):
+        market["w"][2] &= ~(1<<j)
+        if not fee:
+            stock[j] -= 1
+        transaction("fix",j,-fee)
+    market.update(w=[])
+    s["garage"][0] |= (1<<16)
+    transaction("keep",16,0,True)
+    row = [3,2,2,1,3,2,1,1,3,2,0,"바다17"]
+    for wrong in ({"17": row}, {"16":row[:-1]}, {"16":row[:-1]+["!!"]}, {"16":row[:10]+[1,""]}):
+        submit(g, {}, state=dict(s,life=dict(world,trims=wrong,tune_v=1)),fail="inventory")
+    world.update(tune_v=1,trims={"16":row})
+    submit(g, {})
+    submit(g, {}, state=dict(s,life=dict(world,trims={})),fail="inventory")
+    print("PASS lot reserve, donor parts transfer, repeated sale receipt, ownership and fittings", flush=True)
     submit(g, {}, close=True)
     back = api["connect"](b, a)
     assert back["state"] == s and back["cash"] == g["cash"] and back["count"] == g["count"]

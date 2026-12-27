@@ -58,6 +58,11 @@ func start():
 		maximum = maxf(maximum,q.goal)
 		check(q.goal>q.metres*Fuel.RATE and q.goal<=q.metres*Fuel.RATE*1.07+0.281,"bounded reserve")
 	for s in Fuel.list(g):
+		# Leave enough space for both lanes and the turn from the main road.
+		var x: float = Fuel.curb(s[0])
+		var zone := Rect2(Vector2(minf(s[0].x-5.4,x-2.),s[0].y-12.8),Vector2(23.4,25.6))
+		for id in D.R.NEW_STOPS:
+			check(not D.R.plot(id).intersects(zone),"new worksite %d blocks %s"%[id,s[2]])
 		var pos := Fuel.approach(s,s[0]+Vector2.RIGHT*10)
 		var q := Fuel.nearest(g,pos)
 		check(q.here and q.name==s[2],"each pad is usable "+str(s[0]))

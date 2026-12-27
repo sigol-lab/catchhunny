@@ -49,6 +49,10 @@ func restore(value: Variant) -> bool:
 		value.garage = Fleet.clean(value.garage)
 		if value.garage.is_empty():
 			return false
+	if value.get("life",{}).has("trims"):
+		var rules = preload("res://village/motor_book.gd")
+		if not rules.valid_trim(value.life.trims,value.get("garage",Fleet.INITIAL)[0]): return false
+	if value.has("life"): preload("res://village/life.gd").restore_numbers(value.life)
 	if value.has("vehicle_colors"):
 		if not Fleet.valid_colors(value.vehicle_colors,value.get("garage",Fleet.INITIAL)[0]):
 			return false

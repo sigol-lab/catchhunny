@@ -91,9 +91,9 @@ func addresses():
 		s.path.update(s,0)
 		check(s.path.on_foot and s.path.route==route,"resume walking on dismount "+str(id))
 		count += 1
-	check(count==46 and avoid>=12,"all addresses and actual detours "+str(avoid))
+	check(count==46+R.M.NEW_TRADES.size() and avoid>=12,"all addresses and actual detours "+str(avoid))
 	samples.sort()
-	print("NPC routes ",count," changed ",avoid," median/p95 us ",samples[23],"/",samples[43])
+	print("NPC routes ",count," changed ",avoid," median/p95 us ",samples[count/2],"/",samples[int(count*.95)])
 
 func road_lookup():
 	var samples := [Vector2(-2150,1240),Vector2(-192,-192),Vector2(0,0),Vector2(54,30),Vector2(71,-224)]
@@ -169,5 +169,5 @@ func run():
 	guide(Vector2(1,1.55),Vector2(1,3.3))
 	guide(Vector2(1,2.2),Vector2(1,3.3))
 	check(s.path.step.y>3.,"never point back to a passed corner")
-	if not failures: print("PASS 46 walking and driving routes, kiosk, bridge, fence, flowerbed rotation and move, parking, rebase and layout resync")
+	if not failures: print("PASS ",46+R.M.NEW_TRADES.size()," walking and driving routes, kiosk, bridge, fence, flowerbed rotation and move, parking, rebase and layout resync")
 	quit(int(failures>0))

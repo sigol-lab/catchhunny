@@ -94,12 +94,14 @@ func hand_task(p: int,k: int) -> Vector3:
 func road_pose(next: Transform3D,wheelbase:=1.6) -> Transform3D:
 	var tools = hub.life.rigging if hub else life.rigging
 	var result := super.road_pose(next,wheelbase)
+	if site is Field and not site.grade_profile.is_empty(): result = site.over_grade(result,wheelbase)
 	if tools.devices.is_empty(): return result
 	return tools.grade(self,result,wheelbase)
 
 func floor_at(at: Vector3) -> float:
 	var tools = hub.life.rigging if hub else life.rigging
 	var h := super.floor_at(at)
+	if site is Field and not site.grade_profile.is_empty(): h = maxf(h,site.deck_height(at))
 	if tools.devices.is_empty(): return h
 	return tools.floor_level(self,at,h)
 

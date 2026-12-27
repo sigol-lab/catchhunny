@@ -263,7 +263,7 @@ begin
   insert into hunny.wallets(town) values(t.id) on conflict(town) do nothing;
   select * into w from hunny.wallets where town=t.id;
   if p_existing<>'' then return jsonb_build_object('town',t.id,'resumed',true); end if;
-  return jsonb_build_object('town',t.id,'edition',16,'revision',t.revision,'state',t.state,
+  return jsonb_build_object('town',t.id,'edition',17,'revision',t.revision,'state',t.state,
     'cash',w.coins,'count',w.entries,'rows',hunny.history(t.id,a,w.entries+1));
 end $$;
 
@@ -421,6 +421,101 @@ begin
 exception when data_exception then return false;
 end $$;
 
+-- Market lots use independently recomputed prices and damage. The state
+-- is compared with the entire expected result of exactly one operation.
+create or replace function hunny.used_motor(prev jsonb, doc jsonb, cmd text, k int)
+returns jsonb language plpgsql stable set search_path='' as $$
+declare expected jsonb:=coalesce(prev,'{"v":0,"n":0,"w":[],"s":[0,0,0,0,0,0,0,0],"sold":0}'::jsonb);
+  n int:=(expected->'n')::int; v int:=(expected->'v')::int; car jsonb:=expected->'w'; spares jsonb:=expected->'s';
+  val int:=0; note0 text:=''; faults int; i int; lot int; sample int; model int; rec hunny.prices; subtitle text;
+begin
+  if k is null or v>=9999999 or n>999999 or doc is null then return null; end if;
+  if cmd in ('buy','skip') then
+    if car<>'[]' then return null; end if;
+    if cmd='buy' then
+      if k<n*3 or k>=n*3+3 then return null; end if;
+      lot:=k;
+    end if;
+    expected:=jsonb_set(expected,'{n}',to_jsonb(n+1));
+  else
+    if car='[]' then return null; end if;
+    lot:=(car->0)::int;
+    faults:=(car->2)::int;
+  end if;
+  if lot is not null then
+    model:=(array[0,6,16,2,14,13,17,19,18,24])[(lot*7+lot/30)%10+1];
+    select * into rec from hunny.prices where category='vehicle' and code=model;
+    if not found then return null; end if;
+    subtitle:=split_part(rec.title,' · ',2);
+  end if;
+  case cmd
+    when 'buy' then
+      sample:=k%7919;
+      faults:=(array[85,170,151,46,201,53,231,121,156,232,38,217,117,57,176,142,99,125,149,193,143,60,181,108,247,226,141,27,67])[(sample*sample*13+sample*7+sample/19)%29+1];
+      val:=-(rec.cost*31/100+10*(1+(k*7+k/5)%4));
+      car:=jsonb_build_array(k,-val,faults,0);
+      note0:='경매 낙찰 · '||subtitle;
+    when 'peek' then
+      if car->3<>'0' then return null; end if;
+      car:=jsonb_set(car,'{3}','1');
+    when 'fix' then
+      if k<0 or k>7 or car->3<>'1' or faults & (1<<k)=0 then return null; end if;
+      car:=jsonb_set(car,'{2}',to_jsonb(faults & ~(1<<k)));
+      if (spares->k)::int>0 then
+        spares:=jsonb_set(spares,array[k::text],to_jsonb((spares->k)::int-1));
+      else
+        val:=-(array[41,19,23,16,27,12,36,26])[k+1];
+        note0:='중고차 정비 · '||(array['엔진','타이어','배터리','차체','앞유리','녹','문','침수'])[k+1];
+      end if;
+    when 'strip' then
+      for i in 0..7 loop
+        if faults & (1<<i)=0 then
+          spares:=jsonb_set(spares,array[i::text],to_jsonb(least(5,(spares->i)::int+1)));
+        end if;
+      end loop;
+      car:='[]';
+    when 'sell' then
+      val:=case when faults=0 then rec.cost*69/100 else (car->1)::int*2/5 end;
+      note0:='중고차 판매 · '||subtitle;
+      car:='[]';
+      expected:=jsonb_set(expected,'{sold}',to_jsonb((expected->'sold')::int+1));
+    when 'keep' then
+      if faults<>0 or k<>model then return null; end if;
+      car:='[]';
+    when 'skip' then null;
+    else return null;
+  end case;
+  expected:=expected||jsonb_build_object('w',car,'v',v+1,'s',spares);
+  if doc is distinct from expected then return null; end if;
+  return jsonb_build_array(val,note0);
+exception when data_exception then return null;
+end $$;
+
+create or replace function hunny.motor_trim(doc jsonb, ids int)
+returns boolean language plpgsql immutable set search_path='' as $$
+declare rec record; m int; j int; k int;
+begin
+  if doc is null then return true; end if;
+  if jsonb_typeof(doc)<>'object' then return false; end if;
+  for rec in select key,value from jsonb_each(doc) loop
+    if rec.key !~ '^([0-9]|1[0-9]|2[0-4])$' then return false; end if;
+    m:=rec.key::int;
+    if m=12 or ids & (1<<m)=0 or jsonb_typeof(rec.value)<>'array' or jsonb_array_length(rec.value)<>12 then return false; end if;
+    for j in 0..10 loop
+      if (rec.value->j)::text !~ '^[0-3]$' then return false; end if;
+      k:=(rec.value->j)::int;
+      if k=0 then continue; end if;
+      if (k=3 and j not in (0,1,4,8)) or (j=10 and m<>8) or (j=9 and m not in (1,2,8,16))
+        or (j=0 and m in (4,21,9,10)) or (j in (1,2,3,4) and m in (9,10))
+        or (j in (5,6,7) and m not in (0,1,2,6,7,8,13,14,16,17,18,19,22,23,24)) then return false; end if;
+    end loop;
+    if jsonb_typeof(rec.value->11)<>'string' or (rec.value->>11)<>btrim(rec.value->>11)
+      or (rec.value->>11) collate "C" !~ '^[가-힣A-Za-z0-9 ]{0,7}$' then return false; end if;
+  end loop;
+  return true;
+exception when data_exception then return false;
+end $$;
+
 create or replace function hunny.town_life(before0 jsonb, after0 jsonb, op text, k int)
 returns boolean language plpgsql set search_path='' as $$
 declare z jsonb:='[0,0,0,0,0,0,0,0,0,0]'; expected jsonb; last0 int;
@@ -469,11 +564,17 @@ begin
   if (next0->'owned') is distinct from expected then return false; end if;
   oldkeys:=(old0#>'{garage,0}')::int;
   newkeys:=(next0#>'{garage,0}')::int;
-  if op='vehicle' then
+  if op in ('vehicle','register') then
+    if k is null or k not between 0 and 24 or k=12 then return false; end if;
     if oldkeys & (1<<k)<>0 then return false; end if;
     oldkeys:=oldkeys|(1<<k);
   end if;
   if newkeys is distinct from oldkeys or (next0#>'{garage,0}') is distinct from to_jsonb(oldkeys) then return false; end if;
+  if not hunny.motor_trim(next0#>'{life,trims}',newkeys) then return false; end if;
+  if coalesce(next0#>'{life,tune_v}','0')::text !~ '^[0-9]{1,7}$'
+    or coalesce((next0#>'{life,tune_v}')::int,0)<coalesce((old0#>'{life,tune_v}')::int,0)
+    or ((old0#>'{life,trims}') is distinct from (next0#>'{life,trims}')
+         and coalesce((next0#>'{life,tune_v}')::int,0)<=coalesce((old0#>'{life,tune_v}')::int,0)) then return false; end if;
   if not hunny.valid_colors(newkeys,coalesce(next0->'vehicle_colors','{}')) then return false; end if;
   for i in 1..2 loop
     item0:=(next0->'garage'->i)::int;
@@ -560,7 +661,7 @@ declare
   lock0 bytea:=hunny.hash(p_lease); r bigint; receipt jsonb; rate hunny.prices;
   op text:=coalesce(p_event->>'kind','save'); k int:=(p_event->'id')::int;
   by0 int:=coalesce((p_event->'by')::int,0); sec int; pct int; bonus int; amount int;
-  memo text; extra0 jsonb:='{}'; start0 timestamptz; n bigint; today date:=(now() at time zone 'Asia/Seoul')::date;
+  deal jsonb; memo text; extra0 jsonb:='{}'; start0 timestamptz; n bigint; today date:=(now() at time zone 'Asia/Seoul')::date;
 begin
   if a is null then return '{"error":"session"}'; end if;
   if p_request is null or p_close is null or lock0 is null or p_revision is null or by0 not in (0,1)
@@ -580,10 +681,16 @@ begin
     update hunny.towns set expires=now()+interval '110 seconds' where id=t.id;
     return jsonb_build_object('revision',t.revision);
   end if;
-  if op not in ('save','begin','job','fair','item','piece','wing','town','vehicle','fuel','rescue','help') then return '{"error":"invalid"}'; end if;
-  if op not in ('save','help') then
+  if op not in ('save','begin','job','fair','item','piece','wing','town','vehicle','fuel','rescue','help','motor','register') then return '{"error":"invalid"}'; end if;
+  if op not in ('save','help','motor','register') then
     select * into rate from hunny.prices where category=(case when op='begin' then 'job' when op='rescue' then 'fuel' else op end) and code=k;
     if not found then return '{"error":"price"}'; end if;
+  end if;
+  if op in ('motor','register') then
+    if (op='register') is distinct from (p_event->>'cmd'='keep') then return '{"error":"market"}'; end if;
+    deal:=hunny.used_motor(t.state#>'{life,market}',p_state#>'{life,market}',p_event->>'cmd',k);
+    if deal is null then return '{"error":"market"}'; end if;
+  elsif (t.state#>'{life,market}') is distinct from (p_state#>'{life,market}') then return '{"error":"market"}';
   end if;
   if not hunny.inventory(t.state,p_state,op,k) then return '{"error":"inventory"}'; end if;
   if not hunny.tanks(t.state->'tanks',p_state->'tanks',p_event) then return '{"error":"fuel"}'; end if;
@@ -620,6 +727,8 @@ begin
     memo:=(array['비바람에 쓰러진 나무','진창에 빠진 여행객','길에 쏟아진 택배','산책줄을 놓친 강아지',
       '멈춘 마을버스','떠내려가는 나룻배','살구 언덕 정전','와르르 수박 수레','장터의 거센 바람','순환로 접촉 사고'])[k+1];
     perform hunny.charge(t.id,r,who,'이웃 돕기 · '||memo,90+10*k);
+  elsif op in ('motor','register') then
+    if (deal->0)::int<>0 then perform hunny.charge(t.id,r,who,deal->>1,(deal->0)::int); end if;
   elsif op='fuel' then
     amount:=(p_event->'units')::int;
     if amount is null or amount not between 1 and 100 then return '{"error":"fuel"}'; end if;

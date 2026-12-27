@@ -47,7 +47,7 @@ var strain := 0.
 var overload := 0.
 
 func mass(r) -> float:
-	return KG[r.kind]+load_kg+float(int(r.pilot>=0)+int(r.rider>=0))*WORKER_KG
+	return KG[r.kind]+load_kg+r.tuning.equipment+float(int(r.pilot>=0)+int(r.rider>=0))*WORKER_KG
 
 func roof(r) -> float:
 	if r.kind in [V.SKATE,V.TROLLEY,V.MOWER]: return 1.06
@@ -274,7 +274,7 @@ func prime(r):
 	# The world-space load already includes suspension displacement. Rebuild
 	# the carrier before measuring its socket or each resume will sink it.
 	if load_kg<=0.: return
-	var ratio := spring_load(r)
+	var ratio: float = spring_load(r)/r.tuning.stiffness
 	var center := moment/maxf(load_kg,1.)
 	compression = ratio*.21
 	list = clampf(-center.x*ratio*.18,-.19,.19)
@@ -518,7 +518,7 @@ func spring_load(r) -> float:
 
 func suspension(r,dt: float):
 	if load_kg==0. and absf(compression)+absf(list)+absf(trim)<.00001: return
-	var ratio := spring_load(r)
+	var ratio: float = spring_load(r)/r.tuning.stiffness
 	var center := moment/maxf(load_kg,1.)
 	var response := 1.-exp(-minf(dt,.1)*10.)
 	compression = lerpf(compression,ratio*.21,response)
@@ -530,7 +530,7 @@ func suspension(r,dt: float):
 func weight_shift(r,turn_force: float) -> float:
 	if load_kg<=0. or r.kind==V.BOAT: return 0.
 	var total := mass(r)
-	var center_height := maxf(.22,(KG[r.kind]*roof(r)*.36+moment.y)/total)
+	var center_height := maxf(.22,(KG[r.kind]*roof(r)*.36+moment.y)/total+r.tuning.height)
 	var track: float = maxf(.32,r.spec[0]*.44)
 	return clampf((moment.x/total+center_height*turn_force/9.81)/track,-1.8,1.8)
 

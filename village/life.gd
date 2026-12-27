@@ -15,6 +15,8 @@ var together := preload("res://village/together.gd").new()
 var annex := preload("res://home/annex.gd").new()
 var companions := preload("res://village/companions.gd").new()
 var preferences := preload("res://village/preferences.gd").new()
+var tuning := preload("res://village/tuning.gd").new()
+var workshop := preload("res://village/workshop.gd").new()
 var modules := []
 var registry := {}
 var focus := -1
@@ -22,7 +24,7 @@ var serial := 0
 var accepted := -1
 var request_id := 0
 var last_request := [-1,-1]
-var edition := 16
+var edition := 17
 var bound := false
 var stage_id := 0
 var notice_line: Label
@@ -47,6 +49,8 @@ func setup(game):
 	register(annex,"annex","별채 설계도")
 	register(companions,"pets","반려동물")
 	register(preferences,"view","화면과 물리 효과")
+	register(workshop,"shop","중고차와 정비")
+	register(tuning,"tune","내 차 꾸미기")
 	notice_line = banner(65,"263a3bf5","fff6cc")
 	action_cue = banner(540,"173635dc","fff9e0")
 	journal = Notebook.new()
@@ -120,7 +124,7 @@ func end():
 		action_cue.hide()
 	notice_time = 0.
 	bound = false
-	edition = 16
+	edition = 17
 	serial = 0
 	accepted = -1
 	request_id = 0
@@ -167,7 +171,7 @@ func hud(dt: float):
 	if not g: return
 	journal.step(dt)
 	notice_time -= dt
-	notice_line.visible = notice_time>0. and g.online and g.hud.visible and not g.album.screen.visible and not journal.visible and not g.wardrobe.visible()
+	notice_line.visible = notice_time>0. and g.online and g.hud.visible and not g.album.screen.visible and not journal.visible and not g.wardrobe.visible() and not (g.motor_desk and g.motor_desk.menu and g.motor_desk.menu.visible)
 	if not g.online or not g.hand_available() or g.minimap.enlarged:
 		action_cue.hide()
 		return
@@ -192,7 +196,7 @@ func state() -> Dictionary:
 func snapshot() -> Dictionary:
 	return {"edition":edition,"life":state(),"pings":ping_rows()}
 
-func commit(p: int,data: Dictionary,event: Dictionary={},title: String="",coins:=0) -> bool:
+func commit(p: int,data: Dictionary,event: Dictionary={},title: String="",coins:=0,register_car:=-1) -> bool:
 	if (not g.solo and g.my!=0) or not g.online or not g.book.writable: return false
 	if edition<13:
 		notice(p,"이 기능은 새 마을 서버에서 이용할 수 있어요.")
@@ -203,6 +207,13 @@ func commit(p: int,data: Dictionary,event: Dictionary={},title: String="",coins:
 	var next: Dictionary = g.book.data.duplicate()
 	data.rev = int(state().get("rev",0))+1
 	next.life = data
+	if register_car>=0:
+		var fleet = preload("res://village/fleet.gd")
+		if not fleet.legal(register_car) or event.get("kind")!="register": return false
+		var garage: Array = next.get("garage",fleet.INITIAL).duplicate()
+		if int(garage[0])&(1<<register_car): return false
+		garage[0] = int(garage[0])|(1<<register_car)
+		next.garage = garage
 	if coins!=0:
 		next.cash += coins
 		next.rows = next.rows.duplicate()
@@ -210,6 +221,7 @@ func commit(p: int,data: Dictionary,event: Dictionary={},title: String="",coins:
 	if not g.book.save(next,event):
 		notice(p,"저장할 수 없어요. 잠시 뒤 다시 시도하세요.")
 		return false
+	if register_car>=0 and g.street(): g.street().purchases = next.garage[0]
 	if coins!=0: g.sync_book(1)
 	send("state",snapshot())
 	return true
@@ -240,6 +252,7 @@ func receive(d: Dictionary):
 			if not Chapter.number(a.get("edition"),0,100) or not a.get("life") is Dictionary: return
 			if not valid(a.life): return
 			edition = int(a.edition)
+			restore_numbers(a.life)
 			g.book.data.life = a.life
 			read_pings(a.get("pings"))
 		"pin": read_pings(a.get("pings"))
@@ -250,12 +263,27 @@ func receive(d: Dictionary):
 			registry[d.k].read(a)
 	accepted = int(d.n)
 
+# JSON.parse_string restores every number as a float. The persistence
+# contract for the notebook uses canonical integer counters and grid
+# coordinates, including nested inventory rows. Keep the decimal parts of
+# the external clock, tank and physics packets untouched.
+static func restore_numbers(doc,depth:=0):
+	if depth>12: return
+	for k in (doc.keys() if doc is Dictionary else range(doc.size())):
+		var a = doc[k]
+		if a is float:
+			if absf(a)<=9007199254740991. and a==int(a): doc[k] = int(a)
+		elif a is Dictionary or a is Array: restore_numbers(a,depth+1)
+
 static func valid(v: Variant) -> bool:
 	if not v is Dictionary: return false
 	if not Chapter.number(v.get("rev",0),0,2147483647): return false
 	if not Chapter.number(v.get("seen",0),0,7) or not Chapter.number(v.get("last",-1),-1,2147483647): return false
 	if not preload("res://village/datebook.gd").clean(v): return false
 	if v.has("house") and not preload("res://home/blueprint.gd").clean(v.house): return false
+	if v.has("market") and not preload("res://village/motor_book.gd").clean(v.market): return false
+	if not Chapter.number(v.get("tune_v",0),0,9999999): return false
+	if v.has("trims") and not preload("res://village/motor_book.gd").valid_trim(v.trims): return false
 	if v.has("pets") and not preload("res://village/family_pet.gd").clean(v.pets): return false
 	if v.has("aids") and not Chapter.ints(v.aids,10,0,99999999): return false
 	return true

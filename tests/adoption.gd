@@ -137,7 +137,7 @@ func start():
 	check(family.owners==[-1,-1] and family.rev()==int(state.v),"release without forgetting family")
 	switch(0)
 	var restored := preload("res://wallet.gd").new()
-	check(restored.restore(JSON.parse_string(JSON.stringify(g.book.data))) and restored.data.life.pets==JSON.parse_string(JSON.stringify(state)),"restore home "+str(restored.data.get("life",{})))
+	check(restored.restore(JSON.parse_string(JSON.stringify(g.book.data))) and restored.data.life.pets==state and JSON.stringify(restored.data.life.pets)==JSON.stringify(state),"restore home "+str(restored.data.get("life",{})))
 	check(g.book.data.cash==start_money,"free family")
 	g.configure_work(6,false)
 	await frames(18)

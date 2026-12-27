@@ -87,7 +87,10 @@ func advance(speed: float,dt: float):
 	if absf(speed)>1.21:
 		hinge = 0
 	if ignition and absf(speed)>0.001:
-		fuel = maxf(0.0,fuel-dt*absf(speed)*Fuel.RATE)
+		# Emergency fuel is quoted in road metres at the base rate.
+		# All powertrains fall back to the reserve map in the last 8%.
+		var ratio: float = rig.tuning.economical if rig and fuel>8. else 1.
+		fuel = maxf(0.0,fuel-dt*absf(speed)*Fuel.RATE*ratio)
 		Fuel.track(self)
 		if fuel<=0:
 			ignition = false

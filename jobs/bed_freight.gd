@@ -181,7 +181,7 @@ func advance(s,r,list: Array,dt: float):
 	var floating: bool = r.dynamics.mode in [r.dynamics.FLIGHT,r.dynamics.AIR]
 	if floating: gravity = Vector3.ZERO
 	var slide := Vector2(gravity.x-accel.x,gravity.z-accel.z)
-	var friction := clampf(-gravity.y*.24,0.,3.)
+	var friction: float = clampf(-gravity.y*.24,0.,3.)*r.tuning.floor_grip
 	var tail := gate_open(r)
 	var bases := {}
 	var sizes := {}

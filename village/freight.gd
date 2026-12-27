@@ -540,6 +540,17 @@ func recover(pn: int):
 			return
 	super.recover(pn)
 
+func road_surface(pos: Vector3) -> int:
+	var p := map_point(pos)
+	if Roads.Coast.Country.in_country(p):
+		return 1 if Roads.Coast.Country.gravel(p)>.32 else 2
+	if art.surfaces.on_asphalt(p,.05): return 0
+	for x in Roads.MERIDIANS+Roads.CENTRAL:
+		if absf(p.x-x)<5.31 and Roads.connects(x,roundi(p.y)): return 0
+	for z in Roads.CROSSINGS:
+		if absf(p.y-z)<5.27 and (z not in Roads.LINKS or absf(p.x)<=196): return 0
+	return 2
+
 func traction(r: Rig) -> float:
 	# Transport gearing on wide roads. Off road or using hydraulics the
 	# vehicle keeps its lower work gear and the original steering model.

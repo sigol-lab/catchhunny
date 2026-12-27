@@ -26,6 +26,30 @@ var exit_until := [0,0]
 var exit_vehicle := [-1,-1]
 var recent := 0.0
 var reading_model := -1
+# Profiles use local z coordinates. The overlap during a work visit uses
+# the same basis for the street vehicle, the driver, and a lifted load.
+var grade_profile := PackedVector2Array()
+var grade_width := 0.
+
+func deck_height(pos: Vector3) -> float:
+	if grade_profile.is_empty() or absf(pos.x)>grade_width or pos.z<grade_profile[0].x: return 0.
+	for k in range(1,grade_profile.size()):
+		var b := grade_profile[k]
+		if pos.z>b.x: continue
+		var a := grade_profile[k-1]
+		return lerpf(a.y,b.y,(pos.z-a.x)/(b.x-a.x))
+	return 0.
+
+func over_grade(t: Transform3D,span: float) -> Transform3D:
+	if absf(t.origin.x)>grade_width or t.origin.z<grade_profile[0].x-span-1. or t.origin.z>grade_profile[-1].x+span+1.: return t
+	var axis := Basis(Vector3.UP,atan2(t.basis.z.x,t.basis.z.z))
+	var reach := maxf(.68,absf(axis.z.z)*(span+.27)+absf(axis.x.z)*.89)
+	var high := deck_height(t.origin+Vector3.BACK*reach)
+	var low := deck_height(t.origin-Vector3.BACK*reach)
+	t.origin.y = maxf(t.origin.y,(low+high)*.5)
+	t.origin.y = maxf(t.origin.y,deck_height(t.origin)-.061)
+	t.basis = Basis(Vector3.RIGHT,-atan2(high-low,reach*2.))*axis
+	return t
 
 func enter(g,id: int,preparing:=false,progressive:=false):
 	game = g

@@ -81,10 +81,10 @@ func build(r):
 	return true
 
 func sync(r):
-	gate.transform = r.tail.transform.translated_local(Vector3.UP*0.342)
-	hood_shape.transform = r.controls_cab.hood.transform.translated_local(Vector3.FORWARD*0.53)
+	gate.transform = r.shell.transform*r.tail.transform.translated_local(Vector3.UP*0.342)
+	hood_shape.transform = r.shell.transform*r.controls_cab.hood.transform.translated_local(Vector3.FORWARD*0.53)
 	for k in 2:
-		door_shapes[k].transform = r.controls_cab.doors[k].transform.translated_local(Vector3(0,0.397,0.629))
+		door_shapes[k].transform = r.shell.transform*r.controls_cab.doors[k].transform.translated_local(Vector3(0,0.397,0.629))
 
 func slot_at(r,idx: int,size: Vector3) -> Transform3D:
 	var center: Vector3 = sockets[idx].position
