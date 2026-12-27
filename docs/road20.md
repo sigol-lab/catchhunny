@@ -85,6 +85,8 @@
 
 **출렁다리와 현장의 직진 보행**에서 2P가 계속 같은 방향으로 걷는데도 위치 보고 몇 개가 사라지면 앞섰다가 뒤로 밀리던 점을 고쳤다. 이미 걸은 구간을 화면에서 두 번 더하지 않게 했다. 걷던 자리에 새 장애물이 생기면 매번 충돌을 다시 검사한다. 멈춤, 방향 전환, 피격이나 실제 밀림에는 직진 보정을 적용하지 않는다.
 
+**손님이 보는 동료와 짐**　위치 정보가 몰려오더라도 길을 걷는 방장의 이동을 여러 화면에 나눠 보여 준다. 한 짐의 두 손잡이를 같이 들었을 때는 두 사람과 짐이 같은 속도로 따라잡는다. 긴 통신 끊김으로 짐이 한 번에 이동하면 사람도 그 위치를 따라간다. 한 사람이라도 놓으면 공동 운반 보정은 해제된다.
+
 **빠르게 집에 들어갔다 나올 때**　정차한 차와 짐은 마을에 보관하면서 가게와 길가 이벤트를 그리는 작업만 중단한다. 관람차에 탔거나 길에서 통나무를 끌던 사람도 실내에서 바로 움직일 수 있다. 집에서 받은 위치 표시는 유효 시간 안에 돌아오면 다시 보인다.
 
 ## 재현하기
@@ -97,7 +99,7 @@ python -B -X utf8 tools/walk_shifts.py $g --workers 2 --from-square
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --pickup
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --reload
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --in-transit
-python -B -X utf8 tools/verify.py $g cliff_stride bridge_stride --inspect-art
+python -B -X utf8 tools/verify.py $g cliff_stride bridge_stride pair_stride --inspect-art
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --mirror
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --one-stick
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --follower

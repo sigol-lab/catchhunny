@@ -42,9 +42,14 @@ func bridge_walk(g,last_point: Vector3):
 	offset = preview_walk(g,delta)
 	g.players[1].position = g.target[1].origin+offset
 
+func shared_load(s) -> bool:
+	return s and s.hand[0]>=0 and s.hand[0]==s.hand[1]
+
 func longer_approach(g) -> bool:
 	if g.seat[1]: return false
-	if g.job==g.Job.MOVE or g.job==g.Job.VILLAGE or (g.street_plot and g.on_road(1)): return true
+	if g.job==g.Job.VILLAGE or (g.street_plot and g.on_road(1)):
+		return not shared_load(g.street())
+	if g.job==g.Job.MOVE: return true
 	if g.job in [g.Job.SCRAP,g.Job.RESTORE,g.Job.REMODEL]: return true
 	# A free walk across a yard can have as many unconfirmed steps as
 	# crossing the road. Leave hands, shared platforms and grabs host-led.
@@ -214,6 +219,16 @@ func preview_drive(g) -> Transform3D:
 		pose = g.road_pose(pose,1.705)
 	return pose
 
+# Pace only normal foot traffic on this field. Attached seats, roof
+# contacts, hits and scripted rides move in their own reference frames.
+func walk_site(g,p: int):
+	if g.moving_job() or g.seat[p] or g.hit[p]>0. or g.pulling.has(true): return null
+	var s = g.site if g.field_job() else null
+	if g.parked_town and g.on_road(p): s = g.parked_town
+	if not s or g.footing[p].display_tag or s.fixed_view(p) or s.pushing[p]>=0: return null
+	if g.playtime.kind[p] or g.playtime.seated(g,p): return null
+	return s
+
 func render(g, dt: float) -> void:
 	if g.target.is_empty():
 		return
@@ -229,7 +244,7 @@ func render(g, dt: float) -> void:
 		elif i==2 and driving:
 			pose = wheel_pose
 		# A burst of missing snapshots must not become a one-frame sprint
-		# when the host resumes sending. Only smooth the guest's own walk.
+		# when the host resumes sending. Prediction belongs to the local actor.
 		var smooth: bool = i==1 and not g.moving_job() and longer_approach(g) and g.hit[1]<=0. and not g.pulling.has(true)
 		# The walk preview can disappear on a slope and return with the
 		# next snapshot. Even a small host step plus that preview may cross
@@ -240,7 +255,16 @@ func render(g, dt: float) -> void:
 			var base: Vector3 = g.target[i].origin
 			continued = smooth and walk_base.is_finite() and walk_base.distance_squared_to(base)<=4.
 			walk_base = base if smooth else Vector3.INF
-		tracks[i].advance(nodes[i],pose,dt,(i==1 and not g.seat[1]) or (i==2 and driving),13. if smooth else 0.,continued)
+		var rate := 13. if smooth else 0.
+		var reach := INF
+		if i<2 and not smooth:
+			var s = walk_site(g,i)
+			if shared_load(s):
+				rate = Track.TEAM_PACE
+				reach = s.display_loads.team_range(s.hand[i])
+			elif s and i==0:
+				rate = 9.
+		tracks[i].advance(nodes[i],pose,dt,(i==1 and not g.seat[1]) or (i==2 and driving),rate,continued,reach)
 	if g.moving_job():
 		for i in 2:
 			if g.in_cab(i):

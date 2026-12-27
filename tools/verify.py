@@ -44,6 +44,7 @@ SUITE = {
     "lag_walk": (),
     "cliff_stride": (),
     "bridge_stride": (),
+    "pair_stride": (),
     "lag_walk_b": ("--at-gate",),
     "rebuild": ("--tour",),
     "dual_resume": (),

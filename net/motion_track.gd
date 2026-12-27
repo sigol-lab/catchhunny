@@ -1,6 +1,8 @@
 extends RefCounted
 ## Average the last packet period by duration, not render frame count.
 ## No extrapolation through walls when the connection stalls.
+# Both hands and the carried model should catch up at one pace.
+const TEAM_PACE := 6.6
 var samples := []
 var span := 0.0
 var last := Transform3D.IDENTITY
@@ -10,11 +12,12 @@ func clear():
 	samples.clear()
 	span = 0.0
 
-func advance(body: Node3D, goal: Transform3D, dt: float, predicted:=false,walk_limit:=0.,continued_walk:=false):
+func advance(body: Node3D, goal: Transform3D, dt: float, predicted:=false,walk_limit:=0.,continued_walk:=false,reach:=INF):
 	var current := body.transform
 	var next := sample(current,goal,dt,predicted)
 	if walk_limit>0. and dt>0. and dt<.2 and (continued_walk or current.origin.distance_squared_to(goal.origin)<=16.):
 		next.origin = current.origin.move_toward(next.origin,dt*walk_limit)
+		if is_finite(reach): next.origin = goal.origin.move_toward(next.origin,reach)
 	if next!=current: body.transform = next
 
 func sample(current: Transform3D,goal: Transform3D,dt: float,predicted:=false) -> Transform3D:
