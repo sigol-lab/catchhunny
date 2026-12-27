@@ -179,6 +179,7 @@ SUITE = {
     "controls": (),
     "wardrobe": ("--tour",),
     "neighbours": ("--tour",),
+    "early_home": ("--tour",),
     "noticebook": ("--tour",),
     "offers": ("--tour",),
     "find_job": ("--tour",),

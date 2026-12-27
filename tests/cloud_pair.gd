@@ -23,6 +23,9 @@ func wait_until(condition: Callable,why: String,ms:=35000):
 			fail("unexpected disconnect "+why)
 			return
 		if Time.get_ticks_msec()>until:
+			if "--island" in args:
+				var v = g.life.voyage
+				print("FAIL cottage state ",g.my," rev ",v.revision()," meshes ",v.house.bodies.size() if v.house else 0," plan ",v.info())
 			if "--dealer" in args and g.site: print("FAIL dealer ",g.my," ",g.village.vehicle_colors," ",g.book.data.cash," ",g.site.rigs[8].finish_id," ",g.site.rigs[9].finish_id," ",g.site.rigs[8].kind)
 			if why=="street yield" or why=="guest saw stop":
 				var sim = g.site.traffic
@@ -71,6 +74,12 @@ func start():
 		return
 	var expected_job := 3 if swap and "--parallel" in args else int(g.Job.VILLAGE)
 	await wait_until(func():return g.online and g.job==expected_job,"pair")
+	# A connected guest can still be in the temporary village. Keep the
+	# regular physics loop alive until Yard consumes the first real frame
+	# and enables the HUD. The scripted drivers later replace that loop.
+	var staged: bool = g.awaiting_scene or not g.hud.visible
+	await wait_until(func():return g.online and g.job==expected_job and g.hud.visible and not g.awaiting_scene and (host or not g.target.is_empty()),"first playable frame")
+	print("PASS playable frame ",g.my," waited for scene ",staged)
 	g.field_ui(0.016)
 	if g.hint.visible and "저장 오류" in g.hint.text:
 		fail("incorrect guest save error")
@@ -480,8 +489,11 @@ func delivery():
 		await physics_frame
 		g.link.poll()
 		if not g.online:
-			fail("driver disconnected during delivery "+g.info.text)
+			fail("driver disconnected during delivery at "+str([g.my,pilot.phase,pilot.age,g.job,g.board.visible,g.dialogue.friend,g.dialogue.job,g.votes,g.players[g.my].position]))
 			return
+		if pilot.phase in [1,2,3] and (pilot.age<.001 or int(pilot.age*60)%300==299):
+			var person: int = g.street().nearby_resident(g.my)
+			print("Driver trace ",g.my," phase ",pilot.phase," t ",snappedf(pilot.age,.01)," worker ",g.players[g.my].position," near ",person," menu ",g.board.visible," friend ",g.dialogue.friend," task ",g.dialogue.job," votes ",g.votes," hud ",g.hud.visible," staged ",g.awaiting_scene)
 		pilot.step(g,g.my,1.0/60,g.request)
 		g.simulate(1.0/60)
 	g.set_physics_process(true)
@@ -887,15 +899,36 @@ func island():
 			g.life.ask("isle/sample/1")
 			g.life.ask("isle/sample/1")
 			g.life.ask("isle/erase/1/3")
-		await wait_until(func():return v.revision()==2 and v.house.bodies.size()==12,"one template")
+		# A single link.poll() can apply two revisions. The host sees
+		# revision 2 before painting. The guest needs the exact same
+		# furniture at revision 3, whether or not frame 2 was drawn.
+		await wait_until(func():return v.revision()>=2,"at least one placement")
+		var first_seen: int = v.revision()
+		var template_rev := 2 if host else 3
+		await wait_until(func():return v.revision()==template_rev and v.house.bodies.size()==12,"template and roof")
+		var colors: Array = plan.BASE.duplicate()
+		if not host: colors[0] = 5
+		if v.info().r!=plan.SAMPLE or v.info().skin!=colors:
+			fail("wrong cottage template or roof")
+			return
+		for row in plan.SAMPLE:
+			if not v.house.bodies.has(row[0]):
+				fail("missing cottage mesh")
+				return
+		print("PASS exact template 12 positions, revision ",v.revision()," roof ",colors[0]," first observed ",first_seen)
 		if host:
 			g.life.ask("isle/paint/2/0/5")
 			g.life.ask("isle/erase/2/3")
 		else:
-			await wait_until(func():return v.revision()==3,"roof from host")
 			g.life.ask("isle/erase/3/7")
 			g.life.ask("isle/undo/3")
 		await wait_until(func():return v.revision()==4 and v.house.bodies.size()==11,"erase exactly one")
+		var remaining: Array = plan.SAMPLE.duplicate(true)
+		remaining.remove_at(plan.index_of(remaining,7))
+		colors[0] = 5
+		if v.info().r!=remaining or v.info().skin!=colors or v.house.bodies.has(7) or not v.house.bodies.has(3):
+			fail("stale erase or undo affected cottage")
+			return
 		if host:
 			for p in 2:
 				var beach: Vector2 = coast.SHELLS[5*p]

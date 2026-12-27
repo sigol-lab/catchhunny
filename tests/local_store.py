@@ -285,7 +285,7 @@ def main():
                 report = subprocess.run(cmd, env=env, cwd=stage, timeout=680, capture_output=True,
                                         encoding="utf-8", errors="replace", creationflags=HIDDEN)
                 for line in (report.stdout + "\n" + report.stderr).splitlines():
-                    if line.startswith(("PASS ", "FAIL ", "ERROR:", "SCRIPT ERROR:", "RuntimeError:")):
+                    if line.startswith(("PASS ", "FAIL ", "ERROR:", "SCRIPT ERROR:", "RuntimeError:", "Driver trace ", "QA stack ")):
                         print(line[:280], flush=True)
                 report.check_returncode()
                 if report.stdout.count("PASS cloud client clean shutdown") < 4:

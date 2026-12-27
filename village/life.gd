@@ -140,6 +140,12 @@ func end():
 	last_request.fill(-1)
 
 func clear_land():
+	# A parked street can still be in the tree while everyone is indoors.
+	# Invalidate the chapter roots immediately, including between physics
+	# steps in one frame. Keep account, inventory and household logic alive.
+	for item in modules:
+		if is_instance_valid(item.area): item.area.queue_free()
+		item.area = null
 	for n in flags:
 		if is_instance_valid(n): n.queue_free()
 	flags.fill(null)
@@ -149,14 +155,17 @@ func mount():
 	var s = g.street()
 	if not is_instance_valid(s) or not s.is_inside_tree() or not s.scenery.is_inside_tree():
 		if stage_id:
+			if g.solo or g.my==0:
+				for p in 2: outings.leave(p)
+				if help.moving!=[-1,-1]:
+					help.moving.fill(-1)
+					help.send()
 			clear_land()
 		return
 	if stage_id==s.get_instance_id(): return
 	clear_land()
 	stage_id = s.get_instance_id()
-	for item in modules:
-		if is_instance_valid(item.area): item.area.queue_free()
-		item.mount(s)
+	for item in modules: item.mount(s)
 	for p in 2: display_ping(p)
 
 func tick(dt: float):
@@ -384,6 +393,7 @@ func display_ping(p: int):
 	if is_instance_valid(flags[p]): flags[p].queue_free()
 	if not stage_id or not bounded(cursor[p]) or pulse-ping_at[p]>16.: return
 	var s = g.street()
+	if not is_instance_valid(s) or s.get_instance_id()!=stage_id: return
 	var y: float = L.B.level(cursor[p])+2.6 if not L.B.inner(cursor[p]) else 2.6
 	var tip = s.group(Chapter.point(cursor[p],y),s.scenery)
 	s.box(tip,Vector3.ZERO,Vector3(.53,.53,.16),g.COATS[p]).rotation.z = PI*.25

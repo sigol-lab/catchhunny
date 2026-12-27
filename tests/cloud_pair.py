@@ -65,9 +65,16 @@ def pair(godot,handles,password,swap,create=False,internet=False,extra=()):
                     or (need_closet and 'PASS personal wardrobe and peer meshes' not in s)
                     or (need_rejoin and 'PASS wardrobe reconnect' not in s)):
                     failed=True
+                    # Keep engine locations when the local DB runner filters
+                    # the logs. Never print environment variables or tickets.
+                    for row in s.splitlines():
+                        location = row.strip()
+                        if (location.startswith(("at: ", "[", "GDScript backtrace"))
+                                and ("res://" in location or "tests/cloud_pair.gd" in location)):
+                            print("QA stack", location[:230], flush=True)
                     print(s[-1600:],flush=True)
                 else:
-                    print(*(x for x in s.splitlines() if x.startswith("PASS")),sep='\n',flush=True)
+                    print(*(x for x in s.splitlines() if x.startswith(("PASS","Driver trace "))),sep='\n',flush=True)
             if failed:
                 raise RuntimeError('cloud test failed')
 
