@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform int quarter = 2;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D tracks : repeat_disable, filter_linear_mipmap_anisotropic;
 varying vec3 world;
@@ -31,6 +32,14 @@ void fragment() {
 	field = mix(field,rock,1.-smoothstep(.821,.935,slope+grass*.127));
 	field = mix(field,vec3(.912,.945,.907),smoothstep(66.,75.,h+valley*14.+grass*3.)*smoothstep(.84,.973,slope));
 	field = mix(vec3(.882,.748,.516),field,smoothstep(.01,1.79,h+grass*.43));
+	float soil = smoothstep(.48,2.4,h)*smoothstep(.78,.91,slope);
+	if (quarter==0) {
+		field = mix(field,vec3(.86,.91,.946),soil*smoothstep(-.44,.35,valley+.22+grass*.33)*.83);
+	} else if (quarter==1) {
+		field = mix(field,vec3(.709,.832,.35),soil*(.22+.15*valley));
+	} else if (quarter==3) {
+		field = mix(field,vec3(.809,.521,.212),soil*(.45+.19*valley));
+	}
 	field *= 1.+grass*.166+pebbles*.11+grit*.104;
 	float t = 1.-distance_road;
 	float edge = smoothstep(.426,.548,t+grass*.068+grit*.062);

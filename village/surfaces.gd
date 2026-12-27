@@ -7,6 +7,12 @@ static var shader: Shader
 static var finishes := {}
 static var wet := 0.
 static var snow := 0.
+static var quarter := 2
+
+static func calendar(n: int):
+	if n==quarter: return
+	quarter = n
+	for mat in finishes.values(): mat.set_shader_parameter("quarter",n)
 
 static func weather(rain: float,frost: float):
 	if is_equal_approx(rain,wet) and is_equal_approx(frost,snow): return
@@ -27,6 +33,7 @@ uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform int surface;
 uniform float wet;
 uniform float snow;
+uniform int quarter = 2;
 uniform vec4 base : source_color;
 float noise_at(vec2 p) {
 	return texture(grain,p).r-0.5;
@@ -236,6 +243,16 @@ void fragment() {
 	} else {
 		col *= 1.0+0.17*field+0.135*detail+0.21*grit;
 	}
+	if (quarter!=2 && (surface==0 || surface==5 || surface==9 || surface==10)) {
+		float cover = smoothstep(-.37,.34,.747*field+grit*.47+detail*.618);
+		if (quarter==0) {
+			col = mix(col,vec3(.835,.91,.924)*(1.+grit*.137+field*.114),.197+cover*.445);
+		} else if (quarter==1) {
+			col = mix(col,vec3(.636,.783,.336)*(.961+grit*.143),.11+cover*.254);
+		} else {
+			col = mix(col,vec3(.875,.561,.243)*(.85+detail*.132),.186+cover*.444);
+		}
+	}
 	// Existing forecast drives the finish, no second clock or extra geometry.
 	if (wet>.003 && (surface==3 || surface==6 || surface==12 || surface==4)) {
 		float low = smoothstep(-.045,.232,detail+.31*field+.14*grit);
@@ -299,6 +316,7 @@ func material(mode: int) -> ShaderMaterial:
 	mat.set_shader_parameter("grain",noise_texture())
 	mat.set_shader_parameter("surface",mode)
 	mat.set_shader_parameter("snow",snow)
+	mat.set_shader_parameter("quarter",quarter)
 	mat.set_shader_parameter("wet",wet)
 	finishes[mode] = mat
 	mat.set_shader_parameter("base",Color("ffefce" if mode==PLAZA else TINT[WATER] if mode==TIDE else Coast.FIELD_TINT[mode-WHEAT] if mode>=WHEAT else TINT[mode]))

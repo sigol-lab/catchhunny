@@ -40,7 +40,10 @@ const FIELDS := {
 	"refuge":preload("res://jobs/refuge.gd"),
 	"flood":preload("res://jobs/flood.gd"),
 	"parade":preload("res://jobs/parade.gd"),
-	"clifftow":preload("res://jobs/clifftow.gd")
+	"clifftow":preload("res://jobs/clifftow.gd"),
+	"lumber":preload("res://jobs/lumber.gd"),
+	"inflatable":preload("res://jobs/inflatable.gd"),
+	"balloon":preload("res://jobs/balloon.gd")
 }
 
 func configure_work(next: int, view_only: bool) -> void:

@@ -174,6 +174,8 @@ SUITE = {
     "annex": ("--tour",),
     "rescues": ("--tour",),
     "motors": ("--tour",),
+    "outdoors": ("--tour",),
+    "seasons": ("--tour",),
     "grade_pass": ("--tour",),
     "auction": ("--tour",),
     "tuning": ("--tour",),

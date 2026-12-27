@@ -161,6 +161,7 @@ const SEASONS := ["겨울","봄","여름","가을"]
 const INTERVAL := 480
 var flakes: CPUParticles3D
 var effect_kind := -1
+var effect_season := -1
 
 func season() -> int:
 	var day := floori(seconds/PERIOD)%365
@@ -191,6 +192,12 @@ func atmosphere(g,env: Environment,sun: DirectionalLight3D,sky: ProceduralSkyMat
 	preload("res://village/paving.gd").weather(moisture)
 	preload("res://village/surfaces.gd").weather(moisture,frost)
 	preload("res://village/field_art.gd").climate(moisture,frost)
+	var time_of_year := season() if outside else 2
+	preload("res://village/collection.gd").calendar(time_of_year)
+	preload("res://village/surfaces.gd").calendar(time_of_year)
+	var land: ShaderMaterial = preload("res://village/highlands.gd").landscape
+	if land and land.get_shader_parameter(&"quarter")!=time_of_year:
+		land.set_shader_parameter(&"quarter",time_of_year)
 	preload("res://village/collection.gd").weather(maxf(darkness(),.6 if outside and g.village.layout.night else 0.),moisture,frost)
 	env.fog_density += (.014 if kind==MIST else .003)*power
 	sun.light_energy *= 1.-power*.38
@@ -199,7 +206,15 @@ func atmosphere(g,env: Environment,sun: DirectionalLight3D,sky: ProceduralSkyMat
 		var tint: Color = [Color("c0dfff"),Color("ffe1e7"),Color("fff7d2"),Color("ffcb90")][season()]
 		sun.light_color = sun.light_color.lerp(tint,.2)
 	if DisplayServer.get_name()=="headless": return
-	if kind!=effect_kind or (flakes and not is_instance_valid(flakes)):
+	# Dry days get a light scatter of petals or leaves. Precipitation
+	# and strong wind still take priority and use the original budget.
+	var scattered := kind==CLEAR and time_of_year in [1,3]
+	if scattered:
+		kind = WIND
+		power = .32
+	var season_key := time_of_year+int(scattered)*4
+	if kind!=effect_kind or season_key!=effect_season or (flakes and not is_instance_valid(flakes)):
+		effect_season = season_key
 		if is_instance_valid(flakes): flakes.queue_free()
 		flakes = null
 		effect_kind = kind
@@ -207,7 +222,7 @@ func atmosphere(g,env: Environment,sun: DirectionalLight3D,sky: ProceduralSkyMat
 			var rain := kind==RAIN
 			var snow := kind==SNOW
 			flakes = CPUParticles3D.new()
-			flakes.amount = 380 if rain else 210 if snow else 58
+			flakes.amount = 380 if rain else 210 if snow else 34 if scattered else 58
 			flakes.lifetime = 1.1 if rain else 4.9
 			flakes.local_coords = false
 			flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -218,11 +233,14 @@ func atmosphere(g,env: Environment,sun: DirectionalLight3D,sky: ProceduralSkyMat
 			flakes.initial_velocity_min = 15 if rain else 1.9
 			flakes.initial_velocity_max = 18 if rain else 2.7
 			var mesh := BoxMesh.new()
-			mesh.size = Vector3(.012,.29,.012) if rain else Vector3.ONE*.047 if snow else Vector3(.105,.026,.068)
+			mesh.size = Vector3(.012,.29,.012) if rain else Vector3.ONE*.047 if snow else Vector3(.088,.033,.056) if time_of_year==1 else Vector3(.105,.026,.068)
 			var material := StandardMaterial3D.new()
-			material.albedo_color = Color("a0c6df") if rain else Color("fffeff") if snow else Color("dca052")
+			material.albedo_color = Color("a0c6df") if rain else Color("fffeff") if snow else Color(["ded7ab","ffbecd","90bd61","d18534"][time_of_year])
 			mesh.material = material
 			flakes.mesh = mesh
+			if kind==WIND:
+				flakes.angular_velocity_min = -157.
+				flakes.angular_velocity_max = 178.
 			flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			g.add_child(flakes)
 	if is_instance_valid(flakes):
@@ -230,4 +248,6 @@ func atmosphere(g,env: Environment,sun: DirectionalLight3D,sky: ProceduralSkyMat
 		var front: Vector3 = -g.cam.global_basis.z if "cam" in g else Vector3.FORWARD
 		front.y = 0
 		flakes.global_position = u.players[g.my].global_position+Vector3.UP*9+front*5
-		flakes.emitting = power>.05
+		var sheltered: bool = g.get("life") and g.life.roadtrip.shelter(g.my)
+		flakes.emitting = power>.05 and not sheltered
+		flakes.visible = not sheltered

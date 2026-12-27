@@ -26,7 +26,7 @@ def exercise(server, stage):
     a, b = [api["session"]("town_" + secrets.token_hex(5), secrets.token_hex(12), True)
             for _ in range(2)]
     g = api["connect"](a, b)
-    assert g["edition"] >= 13 and not g["cash"] and "life" not in g["state"]
+    assert g["edition"] >= 18 and not g["cash"] and "life" not in g["state"]
     s = g["state"]
     seed = {"seen": 1, "rev": 1}
     s.update(life=seed)
@@ -142,6 +142,13 @@ def exercise(server, stage):
     submit(g, {})
     submit(g, {}, state=dict(s,life=dict(world,trims={})),fail="inventory")
     print("PASS lot reserve, donor parts transfer, repeated sale receipt, ownership and fittings", flush=True)
+    world["travel"] = (1 << 6) | (1 << 20)
+    submit(g, {})
+    for mask in (0,1,-1,1 << 21,"64",False,[1],None,104.6):
+        submit(g, {}, state=dict(s,life=dict(world,travel=mask)), fail="inventory")
+    world["travel"] = (1 << 21)-1
+    submit(g, {})
+    print("PASS 21 shared passport stamps, monotonic restoration", flush=True)
     submit(g, {}, close=True)
     back = api["connect"](b, a)
     assert back["state"] == s and back["cash"] == g["cash"] and back["count"] == g["count"]

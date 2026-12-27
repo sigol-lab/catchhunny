@@ -263,7 +263,7 @@ begin
   insert into hunny.wallets(town) values(t.id) on conflict(town) do nothing;
   select * into w from hunny.wallets where town=t.id;
   if p_existing<>'' then return jsonb_build_object('town',t.id,'resumed',true); end if;
-  return jsonb_build_object('town',t.id,'edition',17,'revision',t.revision,'state',t.state,
+  return jsonb_build_object('town',t.id,'edition',18,'revision',t.revision,'state',t.state,
     'cash',w.coins,'count',w.entries,'rows',hunny.history(t.id,a,w.entries+1));
 end $$;
 
@@ -352,10 +352,10 @@ returns boolean language plpgsql immutable set search_path='' as $$
 declare col text; new0 int; old0 int; b jsonb; a jsonb; k int; x int; z int;
   rot int; grade int; tag int; piece int; seen_keys int[]:='{}';
 begin
-  foreach col in array array['fish','dishes','datebook'] loop
+  foreach col in array array['fish','dishes','datebook','travel'] loop
     old0:=coalesce((prev->col)::int,0);
     new0:=coalesce((doc->col)::int,0);
-    if new0 not between 0 and (case col when 'fish' then 4095 when 'dishes' then 63 else 1048575 end)
+    if new0 not between 0 and (case col when 'fish' then 4095 when 'dishes' then 63 when 'travel' then 2097151 else 1048575 end)
         or new0 & old0 <> old0 or coalesce(doc->col,'0')::text !~ '^[0-9]+$' then return false; end if;
   end loop;
   if doc?'camp' then

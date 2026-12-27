@@ -12,6 +12,13 @@ static var dyes := {}
 static var night := 0.
 static var wet := 0.
 static var snow := 0.
+static var quarter := 2
+
+static func calendar(n: int):
+	if quarter==n: return
+	quarter = n
+	if finish: finish.set_shader_parameter("quarter",n)
+	for mat in dyes.values(): mat.set_shader_parameter("quarter",n)
 
 static func weather(light: float,rain: float,frost: float):
 	if is_equal_approx(light,night) and is_equal_approx(rain,wet) and is_equal_approx(frost,snow): return
@@ -51,6 +58,7 @@ static func material() -> ShaderMaterial:
 		finish.set_shader_parameter("night",night)
 		finish.set_shader_parameter("wet",wet)
 		finish.set_shader_parameter("snow",snow)
+		finish.set_shader_parameter("quarter",quarter)
 		finish.set_shader_parameter("grain",Surfaces.noise_texture())
 	return finish
 

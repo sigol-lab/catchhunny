@@ -149,5 +149,6 @@ func _initialize():
 	if g.check_name=="chapter15": g.extension = preload("res://tests/live_dates.gd").new()
 	if g.check_name=="chapter16": g.extension = preload("res://tests/live_pets.gd").new()
 	if g.check_name=="chapter17": g.extension = preload("res://tests/live_motor.gd").new()
+	if g.check_name=="chapter18": g.extension = preload("res://tests/live_festival.gd").new()
 	g.lag_rng.seed = 7101 if "--host" in args else 8231
 	root.add_child.call_deferred(g)

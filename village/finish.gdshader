@@ -8,6 +8,7 @@ uniform bool coach = false;
 // 1 = all customisable surfaces, 2 = sofa seat covers only.
 uniform int fabric = 0;
 uniform vec4 accent : source_color = vec4(0.);
+uniform int quarter = 2;
 uniform float night : hint_range(0, 1) = 0.;
 uniform float wet : hint_range(0, 1) = 0.;
 uniform float snow : hint_range(0, 1) = 0.;
@@ -89,6 +90,21 @@ void fragment() {
 		if (type==6) {
 			float veining = texture(grain,p*vec2(.395,1.784)).r-.5;
 			col *= 1.+veining*.211;
+		}
+		// Seasonal pigment affects only foliage. Keep the contrast in
+		// the baked vertex lighting and leave dyed indoor furniture alone.
+		if (quarter!=2 && fabric==0 && accent.a==0.) {
+			float visible = smoothstep(.01,.13,col.g-col.b) * smoothstep(.0,.08,col.g-col.r+.05);
+			float deciduous = smoothstep(.41,.78,col.r/max(.03,col.g));
+			float bright = .38+.71*col.g+.17*broad;
+			if (quarter==0) {
+				col = mix(col,vec3(.53,.69,.68)*bright,.43*visible);
+				col = mix(col,vec3(.881,.928,.955)*bright,.73*smoothstep(.41,.89,local_normal.y+broad*.41));
+			} else if (quarter==1) {
+				col = mix(col,vec3(1.05,.688,.745)*bright,visible*deciduous*smoothstep(-.23,.26,broad+.15));
+			} else {
+				col = mix(col,mix(vec3(.954,.302,.108),vec3(1.044,.727,.186),smoothstep(-.194,.197,broad))*bright,visible*(.19+.81*deciduous));
+			}
 		}
 		rough = .837;
 		EMISSION = col*.053;
