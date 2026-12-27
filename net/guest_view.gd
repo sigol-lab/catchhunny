@@ -11,6 +11,7 @@ var ack_seen := 0
 var history := []
 var pending_walk := Vector2.ZERO
 var offset := Vector3.ZERO
+var walk_base := Vector3.INF
 var wheel_pose := Transform3D.IDENTITY
 var driving := false
 var cargo := {}
@@ -22,6 +23,7 @@ func new_session() -> void:
 	restart()
 
 func restart(continued:=false) -> void:
+	walk_base = Vector3.INF
 	road.reset()
 	for track in tracks:
 		track.clear()
@@ -46,6 +48,7 @@ func longer_approach(g) -> bool:
 	return g.field_job() and g.site and g.site.hand[1]<0 and not g.footing[1].display_tag and not g.site.fixed_view(1)
 
 func reset() -> void:
+	walk_base = Vector3.INF
 	history.clear()
 	pending_walk = Vector2.ZERO
 	offset = Vector3.ZERO
@@ -107,11 +110,30 @@ func preview_walk(g, delta: Vector3) -> Vector3:
 	var player: CharacterBody3D = g.players[1]
 	var base: Transform3D = g.target[1]
 	base.origin.y += 0.04
-	delta.y = g.floor_at(base.origin+delta)-g.floor_at(base.origin)
 	var pose := base
 	# Sweeping the capsule also stops prediction at glass, rolling partitions
 	# and the truck. Keep the tangential component while rounding a corner.
 	player.collision_mask = (11 if g.carried[1] else 15) | (0 if g.carrying_heavy(1) else 32) | g.RoadUser.SOFT | g.ToolContacts.TOOL_LAYER
+	# A chord over a crest cuts through the road. Sweep along the real
+	# grade on each side of a joint instead. The normal collision mask
+	# applies to every piece including a wall/vehicle just past the crest.
+	var portion := 0.
+	if g.field_job() and g.site and not g.site.grade_profile.is_empty() and absf(delta.z)>.001 and maxf(absf(base.origin.x),absf(base.origin.x+delta.x))<=g.site.grade_width:
+		var grade: PackedVector2Array = g.site.grade_profile
+		for i in grade.size():
+			var joint := grade[i if delta.z>0. else -i-1]
+			var at := (joint.x-base.origin.z)/delta.z
+			if at<=portion or at>=1.: continue
+			pose = sweep_walk(g,player,pose,delta*(at-portion))
+			portion = at
+	pose = sweep_walk(g,player,pose,delta*(1.-portion))
+	var limits: Rect2 = g.bounds.grow(-0.42)
+	pose.origin.x = clampf(pose.origin.x,limits.position.x,limits.end.x)
+	pose.origin.z = clampf(pose.origin.z,limits.position.y,limits.end.y)
+	return (pose.origin-base.origin).limit_length(MAX_LEAD)
+
+func sweep_walk(g,player: CharacterBody3D,pose: Transform3D,delta: Vector3) -> Transform3D:
+	delta.y = g.floor_at(pose.origin+delta)-g.floor_at(pose.origin)
 	for n in 2:
 		if not player.test_move(g.global_transform*pose,delta,touch,0.002):
 			pose.origin += delta
@@ -121,10 +143,7 @@ func preview_walk(g, delta: Vector3) -> Vector3:
 		delta.y = 0
 		if delta.is_zero_approx():
 			break
-	var limits: Rect2 = g.bounds.grow(-0.42)
-	pose.origin.x = clampf(pose.origin.x,limits.position.x,limits.end.x)
-	pose.origin.z = clampf(pose.origin.z,limits.position.y,limits.end.y)
-	return (pose.origin-base.origin).limit_length(MAX_LEAD)
+	return pose
 
 # Keep both tied and loose cargo in the frame of the rendered bed. Relative
 # slip and ejections still come entirely from the latest host snapshot.
@@ -182,7 +201,16 @@ func render(g, dt: float) -> void:
 		# A burst of missing snapshots must not become a one-frame sprint
 		# when the host resumes sending. Only smooth the guest's own walk.
 		var smooth: bool = i==1 and not g.moving_job() and longer_approach(g) and g.hit[1]<=0. and not g.pulling.has(true)
-		tracks[i].advance(nodes[i],pose,dt,(i==1 and not g.seat[1]) or (i==2 and driving),13. if smooth else 0.)
+		# The walk preview can disappear on a slope and return with the
+		# next snapshot. Even a small host step plus that preview may cross
+		# the 4 m teleport threshold. Check continuity on the unmodified
+		# host position, so a real reset still takes effect immediately.
+		var continued := false
+		if i==1:
+			var base: Vector3 = g.target[i].origin
+			continued = smooth and walk_base.is_finite() and walk_base.distance_squared_to(base)<=4.
+			walk_base = base if smooth else Vector3.INF
+		tracks[i].advance(nodes[i],pose,dt,(i==1 and not g.seat[1]) or (i==2 and driving),13. if smooth else 0.,continued)
 	if g.moving_job():
 		for i in 2:
 			if g.in_cab(i):

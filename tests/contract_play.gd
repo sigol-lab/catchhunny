@@ -12,6 +12,8 @@ var start_entries := 0
 var active_id := -1
 var both_at_gate := false
 var full_walk := "--full-walk" in OS.get_cmdline_user_args()
+var in_transit := "--in-transit" in OS.get_cmdline_user_args()
+var restored_items := {}
 var images := "--pictures" in OS.get_cmdline_user_args()
 var echo = preload("res://tests/trade_echo.gd").new() if "--mirror" in OS.get_cmdline_user_args() else null
 
@@ -141,6 +143,9 @@ func walk_leg(j: int,dest: Vector2,patience:=4550) -> bool:
 	var pair: bool = s.heavy(j)
 	var best := INF
 	var lag := 0
+	var origin: Vector2 = s.flat(s.goods[j].position)
+	var route: float = origin.distance_to(dest)
+	var cut := minf(route-1.15,route*(.34+.07*((active_id+j)%6)))
 	for i in patience:
 		var body := s.goods[j] as RigidBody3D
 		if s.hand[0]!=j or (pair and s.hand[1]!=j): break
@@ -156,6 +161,16 @@ func walk_leg(j: int,dest: Vector2,patience:=4550) -> bool:
 			await step(axis*throttle+spread,axis*throttle-spread)
 		else:
 			await step(axis*throttle)
+		# Never stop the stick or settle the load before this save. Match
+		# the requested grip and motion, then resume in a fresh session.
+		if in_transit and not restored_items.has(j) and route>=3.4:
+			var point: Vector2 = s.flat(body.position)
+			var travelled := origin.distance_to(point)
+			var delta := gap-point.distance_to(dest)
+			if travelled>=maxf(2.,cut) and delta>.012 and point.distance_to(dest)>1.:
+				print("Transit ",active_id," object ",j," moved ",travelled," remaining ",point.distance_to(dest)," progress ",delta)
+				if not await preload("res://tests/reload_trade.gd").reopen(self,"motion",j): return false
+				restored_items[j] = true
 		if gap<best-.048:
 			best = gap
 			lag = 0

@@ -10,10 +10,10 @@ func clear():
 	samples.clear()
 	span = 0.0
 
-func advance(body: Node3D, goal: Transform3D, dt: float, predicted:=false,walk_limit:=0.):
+func advance(body: Node3D, goal: Transform3D, dt: float, predicted:=false,walk_limit:=0.,continued_walk:=false):
 	var current := body.transform
 	var next := sample(current,goal,dt,predicted)
-	if walk_limit>0. and dt>0. and dt<.2 and current.origin.distance_squared_to(goal.origin)<=16.:
+	if walk_limit>0. and dt>0. and dt<.2 and (continued_walk or current.origin.distance_squared_to(goal.origin)<=16.):
 		next.origin = current.origin.move_toward(next.origin,dt*walk_limit)
 	if next!=current: body.transform = next
 

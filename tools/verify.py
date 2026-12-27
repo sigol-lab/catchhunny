@@ -42,6 +42,7 @@ SUITE = {
     "roadmap": (),
     "walk_routes": (),
     "lag_walk": (),
+    "cliff_stride": (),
     "lag_walk_b": ("--at-gate",),
     "rebuild": ("--tour",),
     "dual_resume": (),

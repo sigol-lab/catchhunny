@@ -11,6 +11,7 @@ them during the job. --from-square also walks from spawn to the NPC and site.
 --full-route also walks back to the resident to rebook with the other worker.
 --round-trip walks out, rebooks and cancels the same contract after earning it.
 --reload rebuilds the game from serialized state in mid-grip and after eight trips.
+--in-transit rebuilds the game once for *each* delivery during active motion.
 Demand distinct loads, a movement audit and a single
 receipt. A preview or short placement-only run cannot pass.
 """
@@ -31,7 +32,7 @@ TREKS = (["through_move"] * 2 + ["through_events"] * 3 + ["through_rescue"] * 2
          + ["through_sky"] * 2 + ["pier_shift"])
 
 
-def validate(job: int, text: str, continuous=False, from_square=False, pickup=False, reload=False, mirror=False, one_stick=False, follower=False, post=False, round_trip=False):
+def validate(job: int, text: str, continuous=False, from_square=False, pickup=False, reload=False, mirror=False, one_stick=False, follower=False, post=False, round_trip=False, in_transit=False):
     if re.search(r"^(?:FAIL|PASS rendered|WARNING:)|ERROR:", text, re.M):
         raise ValueError("unexpected message or preview")
     if not re.search(r"^PASS .+", text, re.M):
@@ -49,6 +50,20 @@ def validate(job: int, text: str, continuous=False, from_square=False, pickup=Fa
         if (len(marks) != 2 or marks[0][0] != "lift" or int(marks[0][1]) < 0
                 or marks[1] != ("placed", "-1", "-1")):
             raise ValueError("missing fresh wallet or carried object after reload")
+    if in_transit:
+        continuous = True
+        loads = re.findall(rf"^Transit {job} object (\d+) moved ([\d.]+) remaining ([\d.]+) progress ([\d.]+)$", text, re.M)
+        marks = re.findall(rf"^Rebuilt {job} motion item (\d+) hands \[(\d+), (-?\d+)\] tally \d+ rows 0 "
+                           r"shift ([\d.]+) drift ([\d.]+) load ([\d.]+)$", text, re.M)
+        ids = [int(n) for n, *_ in loads]
+        times = [float(t) for _, _, _, t, _, _ in marks]
+        if (sorted(ids) != list(range(COUNTS[job-50])) or ids != [int(n) for n, *_ in marks]
+                or not all(float(d) >= 2 and float(r) > 1 and float(v) > .012 for _, d, r, v in loads)
+                or text.count("Transit ") != len(loads) or text.count(f"Rebuilt {job} motion ") != len(marks)
+                or not all(t > prev for t, prev in zip(times, [0.0] + times))
+                or not all(a == n and b in ("-1", n) and float(d) <= .052 and float(m) <= .267
+                           for n, a, b, _, d, m in marks)):
+            raise ValueError("missing unique mid-motion saves or changed grips")
     if pickup:
         if text.count(f"Search by street {job+1} resident ") != 1:
             raise ValueError("missing resident lookup")
@@ -138,7 +153,7 @@ def validate(job: int, text: str, continuous=False, from_square=False, pickup=Fa
     return len(legs), ticks, coins
 
 
-def run(godot: Path, job: int, folder: Path, continuous: bool, from_square: bool, pickup: bool, reload=False, mirror=False, one_stick=False, follower=False, post=False, round_trip=False, full_route=False):
+def run(godot: Path, job: int, folder: Path, continuous: bool, from_square: bool, pickup: bool, reload=False, mirror=False, one_stick=False, follower=False, post=False, round_trip=False, full_route=False, in_transit=False):
     log = folder / f"shift{job}.log"
     script = (TREKS if continuous else SCRIPTS)[job-50]
     if one_stick and job == 64:
@@ -164,6 +179,8 @@ def run(godot: Path, job: int, folder: Path, continuous: bool, from_square: bool
         command.append("--mirror")
     if reload:
         command.append("--reload")
+    if in_transit:
+        command.append("--in-transit")
     if pickup:
         command.append("--pickup")
     if not continuous and job < 52:
@@ -179,7 +196,7 @@ def run(godot: Path, job: int, folder: Path, continuous: bool, from_square: bool
         if full_route and (len(re.findall(rf"^GREETED {job} return via {1 - first_actor} npc ", evidence, re.M)) != 1
                            or len(re.findall(rf"^Neighbour \d+ by {first_actor} path ", evidence, re.M)) != 1):
             raise ValueError("missing meeting or return to the resident")
-        count, ticks, coins = validate(job, evidence, continuous, from_square, pickup, reload, mirror, one_stick, follower, post, round_trip)
+        count, ticks, coins = validate(job, evidence, continuous, from_square, pickup, reload, mirror, one_stick, follower, post, round_trip, in_transit)
         print(f"PASS {job}  {count} legs  {ticks:5} ticks  {ticks / 60:5.1f}s sim  "
               f"{coins:4} coins  {time.monotonic() - start:5.1f}s elapsed", flush=True)
         return count, ticks, coins
@@ -198,6 +215,7 @@ def main():
     p.add_argument("--from-square", action="store_true", help="walk from fresh spawn through the NPC offer, village and entire shift")
     p.add_argument("--mirror", action="store_true", help="receive delayed host updates in a second world and reconnect in mid-carry")
     p.add_argument("--reload", action="store_true", help="recreate the entire session twice per job, once while carrying")
+    p.add_argument("--in-transit", action="store_true", help="restore a moving load once on every trip")
     p.add_argument("--post", action="store_true", help="follow and hand off foot switches, no F2 at all")
     p.add_argument("--follower", action="store_true", help="also use F3 for all shared return paths")
     p.add_argument("--one-stick", action="store_true", help="select a solo practice site, F2 switching and F4 joint carry")
@@ -208,9 +226,11 @@ def main():
     args.from_square |= args.pickup or args.round_trip
     args.follower |= args.post
     args.one_stick |= args.follower
+    if args.in_transit and (args.mirror or args.one_stick):
+        p.error("use --in-transit with a local two-stick simulation")
     if args.one_stick and (args.from_square or args.reload or args.mirror):
         p.error("--one-stick begins at a solo practice site, without village or guest")
-    args.continuous |= args.from_square or args.reload or args.mirror or args.one_stick
+    args.continuous |= args.from_square or args.reload or args.mirror or args.one_stick or args.in_transit
     jobs = list(dict.fromkeys(args.jobs)) or ALL
     if not set(jobs).issubset(ALL):
         p.error("job numbers must be 50 to 64")
@@ -219,7 +239,7 @@ def main():
     start = "From spawn" if args.from_square else "Continuous from gate" if args.continuous else "Staged approaches"
     print("One stick from practice" if args.one_stick else "Pickup from spawn" if args.pickup else start, "logging to", folder, flush=True)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        results = list(pool.map(lambda j: run(args.godot.resolve(), j, folder, args.continuous, args.from_square, args.pickup, args.reload, args.mirror, args.one_stick, args.follower, args.post, args.round_trip, args.full_route), jobs))
+        results = list(pool.map(lambda j: run(args.godot.resolve(), j, folder, args.continuous, args.from_square, args.pickup, args.reload, args.mirror, args.one_stick, args.follower, args.post, args.round_trip, args.full_route, args.in_transit), jobs))
     ok = [r for r in results if r]
     print(f"Passed {len(ok)}/{len(jobs)} paid shifts, {sum(r[0] for r in ok)} legs, "
           f"{sum(r[1] for r in ok)} physics ticks")

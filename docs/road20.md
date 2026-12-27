@@ -81,6 +81,8 @@
 
 **항해 화면**에서는 방장과 싱글 플레이어의 차량, 갑판, 짐과 트레일러가 같은 물리 시점에서 그려진다. 배가 선착장에 닿으면 갑판과 내린 짐에 적용하던 설정을 되돌린다. 손님 화면은 받은 차량 위치에서 갑판을 맞춘다.
 
+**고갯길을 걷는 2P**　오르막과 평지, 출렁다리의 경계에서는 각 구간의 경사를 따라 이동할 자리를 예측한다. 화면에 보이는 위치가 크게 달라질 때는 방장이 보낸 실제 이동량도 함께 본다. 경사로에서 멈췄다가 한 프레임에 4m 넘게 건너뛰는 현상을 수정했다. 같은 길을 계속 걷는 중에는 보정을 나눠 적용하고 재접속이나 실제 위치 전환은 즉시 반영한다.
+
 ## 재현하기
 
 Windows 프로젝트 루트에서 Godot 4.5.1 콘솔 실행 파일의 전체 경로를 `$g`로 지정한다. 데이터베이스 검사는 로컬 Docker의 PostgreSQL 17 임시 인스턴스를 사용한다. 로컬 초대 방을 쓰는 검사는 한 번에 하나씩 실행한다.
@@ -90,6 +92,8 @@ python -B -X utf8 tools/verify.py $g --workers 3 --inspect-art
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --from-square
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --pickup
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --reload
+python -B -X utf8 tools/walk_shifts.py $g --workers 2 --in-transit
+python -B -X utf8 tools/verify.py $g cliff_stride --inspect-art
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --mirror
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --one-stick
 python -B -X utf8 tools/walk_shifts.py $g --workers 2 --follower
@@ -116,7 +120,7 @@ python -B -X utf8 tools/room_matrix.py .tests/road20/Catch-hunny-2.0-Windows --c
 
 **의뢰 안내창**에서는 첫 수락, 동행 신청과 이어 하기 184개 조합을 검사한다. 63개 주소에서 실제 한국어 폰트의 줄 수, 보너스·장비 대여·시간과 선택 버튼의 여백을 확인하고 수첩과 싱글 장소 보기가 열리면 아래의 다른 의뢰 버튼을 숨긴다.
 
-**의뢰별로 검사하려면** 마지막에 의뢰 번호를 붙인다. 예를 들어 `tools/walk_shifts.py $g --pickup 50 64`는 수족관과 달조개섬을 선택한다. 기본 검사는 NPC와 현장 입구, 매번 처음 짐을 집으러 갈 곳에 캐릭터를 미리 놓는다. `--continuous`는 입구부터 모든 왕복을 직접 움직인다. `--from-square`는 첫 광장에서 주민까지 찾아가 수락하고 둘이 현장으로 걷는다. `--pickup`은 번지로 주민을 검색한 후 두 사람이 광장의 공용 픽업에 타고 운전해 현장에서 내리게 한다. `--reload`는 공동 운반 중에 한 번, 여덟 번째 운반을 마친 다음 한 번 더 새 월드에서 세이브를 읽는다. `--mirror`는 두 번째 월드에서 방장의 상태를 받아 중간에 손님 월드를 새로 만든다. `--one-stick`은 싱글 연습장에 있는 한 사람씩 조작한다. `--follower`로 공유하는 동선에서 따라오기를 추가로 시험한다. 물건을 내려놓고 Shift+F3로 동료에게 발판을 맡길 수 있다. ‘자리 지키는 중’은 두 발이 실제로 도달했을 때 표시된다. `--post` 검사는 F2로 전환하면 실패한다. 어느 모드든 잘못된 물품, 누락이나 중복 운반, 정산 누락과 이중 지급을 실패로 처리한다.
+**의뢰별로 검사하려면** 마지막에 의뢰 번호를 붙인다. 예를 들어 `tools/walk_shifts.py $g --pickup 50 64`는 수족관과 달조개섬을 선택한다. 기본 검사는 NPC와 현장 입구, 매번 처음 짐을 집으러 갈 곳에 캐릭터를 미리 놓는다. `--continuous`는 입구부터 모든 왕복을 직접 움직인다. `--from-square`는 첫 광장에서 주민까지 찾아가 수락하고 둘이 현장으로 걷는다. `--pickup`은 번지로 주민을 검색한 후 두 사람이 광장의 공용 픽업에 타고 운전해 현장에서 내리게 한다. `--reload`는 공동 운반 중에 한 번, 여덟 번째 운반을 마친 다음 한 번 더 새 월드에서 세이브를 읽는다. `--in-transit`은 짐마다 이동하는 도중에 월드를 비우고 두 캐릭터와 짐을 저장 데이터로 복구해 마저 옮긴다. `--mirror`는 두 번째 월드에서 방장의 상태를 받아 중간에 손님 월드를 새로 만든다. `--one-stick`은 싱글 연습장에 있는 한 사람씩 조작한다. `--follower`로 공유하는 동선에서 따라오기를 추가로 시험한다. 물건을 내려놓고 Shift+F3로 동료에게 발판을 맡길 수 있다. ‘자리 지키는 중’은 두 발이 실제로 도달했을 때 표시된다. `--post` 검사는 F2로 전환하면 실패한다. 어느 모드든 잘못된 물품, 누락이나 중복 운반, 정산 누락과 이중 지급을 실패로 처리한다.
 
 **의뢰 왕복**에서 `--round-trip`은 정산 후 거리까지 나가 다시 수락하고 취소한다. `--full-route`는 주민에게 가는 길과 그곳에 돌아가는 길까지 실제 이동한다. 처음 의뢰를 맡은 사람의 동료가 재방문한다. 세차 뒤 분리수거는 같은 마을에서 이어서 한다. `tools/check_rounds.py .tests 경로 --full-route`의 경로에는 `walk_shifts`가 출력한 폴더를 넣는다. `tools/check_pairs.py 경로`의 경로에는 `room_matrix --contracts`의 결과 폴더를 넣는다. 두 검사 모두 `--csv 파일명`으로 숫자와 판정을 저장할 수 있다.
 
