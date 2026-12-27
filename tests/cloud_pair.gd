@@ -39,6 +39,7 @@ func start():
 	acc.ident.text = OS.get_environment("CH_TEST_HANDLE")
 	acc.secret.text = OS.get_environment("CH_TEST_PASSWORD")
 	acc.again.text = acc.secret.text
+	var relogin: String = acc.secret.text if rejoin and not host and "--wardrobe" in args else ""
 	OS.unset_environment("CH_TEST_PASSWORD")
 	await acc.submit()
 	if not g.menu.visible or acc.box.visible or acc.secret.text!="" or g.cloud.token.length()!=64:
@@ -62,8 +63,9 @@ func start():
 		return
 	print("PASS cloud pair ",g.my)
 	if "--wardrobe" in args:
-		await wardrobe()
-	elif "--props" in args:
+		await wardrobe(relogin)
+		relogin = ""
+	elif "--props" in args or "--preferences-only" in args:
 		await props()
 	elif "--living" in args:
 		await living()
@@ -531,6 +533,8 @@ func props():
 		fail("preferences followed wrong player")
 		return
 	print("PASS private capture key ",b.label("photo"),", theme ",g.album.frame_style," swapped=",swap)
+	if "--preferences-only" in args:
+		return
 	# Use the non-destructive gesture toggle to acknowledge each input edge
 	# through a normal state snapshot. The guest always holds the key until
 	# the host has seen it, regardless of relay latency.
@@ -619,10 +623,12 @@ func props():
 	await wait_until(func():return g.home.seated==[-1,-1],"stand")
 	print("PASS both players on new bench")
 
+# Load clothing only in wardrobe scenarios. This same driver opens 1.1
+# packages without an outfit script to test pre-upgrade preferences.
 # Explicit opt-in on disposable accounts. Cross the room roles, sign out
 # completely between launches, and verify the same private appearance.
-func wardrobe():
-	const O = preload("res://home/outfit.gd")
+func wardrobe(relogin: String):
+	var O = load("res://home/outfit.gd")
 	var legacy := "--legacy-closet" in args
 	await wait_until(func():return g.hand_available() and g.album.remote.ready and not g.outfits.saving,"outfit index")
 	var outfits := [O.SETS[1].duplicate(),O.SETS[7].duplicate()]
@@ -632,7 +638,7 @@ func wardrobe():
 	outfits[1][10] = 2
 	if swap: outfits.reverse()
 	var w = g.wardrobe
-	if legacy or not swap:
+	if legacy or not (swap or "--check-outfits" in args):
 		if g.outfits.mine!=O.PLAIN or g.outfits.version!=(g.outfits.SESSION if legacy else 0):
 			fail("unexpected initial outfit")
 			return
@@ -653,10 +659,8 @@ func wardrobe():
 			fail("outfit was not confirmed "+w.status.text)
 			return
 	await wait_until(func():return g.outfits.worn==outfits,"two personal outfits")
-	for p in 2:
-		if g.dolls[p].look!=outfits[p] or not g.dolls[p].pieces[O.BOOT][0].visible:
-			fail("equipped mesh")
-			return
+	if not check_outfits(outfits):
+		return
 	var fresh: Dictionary = await g.album.remote.query({"p_action":"index"})
 	if legacy:
 		if fresh.has("outfit"):
@@ -674,3 +678,74 @@ func wardrobe():
 		fail("outfit affected wallet")
 		return
 	print("PASS personal wardrobe and peer meshes swap=",swap," legacy=",legacy)
+	if rejoin and not legacy:
+		await rejoin_with_outfits(outfits,relogin)
+
+func check_outfits(expected: Array) -> bool:
+	var O = load("res://home/outfit.gd")
+	if g.my!=int(not host) or g.outfits.worn!=expected or g.outfits.mine!=expected[g.my]:
+		fail("account / seat mismatch")
+		return false
+	for p in 2:
+		var d: Dictionary = g.dolls[p]
+		if d.look!=expected[p] or d.hood[0].material_override!=g.paint(O.ink(g,p,expected[p],O.BASE)):
+			fail("equipped hood and clothes")
+			return false
+		for slot in 5:
+			var item: int = expected[p][slot]
+			if item<O.FIRST[slot]: continue
+			var parts: Array = d.pieces.get(slot,[])
+			if parts.size()!=(2 if slot==O.BOOT else 1):
+				fail("missing fitted pieces")
+				return false
+			for piece in parts:
+				if not piece.visible or piece.mesh!=O.model(slot,item) or piece.material_override!=O.fabric(O.ink(g,p,expected[p],slot)):
+					fail("equipped mesh / dye")
+					return false
+	return true
+
+# Keep the host alive while the guest clears the client, signs out and
+# gets a fresh game session. Neither client opens the closet a second time.
+func rejoin_with_outfits(expected: Array,relogin: String):
+	var O = load("res://home/outfit.gd")
+	if host:
+		var prior := [g.cloud.town,g.cloud.lease,g.room_code]
+		await wait_until(func():return not g.online,"wardrobe guest left")
+		await wait_until(func():return g.online,"wardrobe guest joined",65000)
+		if prior!=[g.cloud.town,g.cloud.lease,g.room_code] or not g.started:
+			fail("wardrobe rejoin changed host room")
+			return
+	else:
+		var acc = g.account
+		var code := FileAccess.get_file_as_string(ticket)
+		var who: String = g.cloud.handle
+		await create_timer(1.5).timeout
+		g.leave_room()
+		await wait_until(func():return not g.cloud.finishing and not g.album.remote.jobs and not g.album.busy,"wardrobe sign-out")
+		await acc.sign_out()
+		if not acc.box.visible or g.cloud.token or g.outfits.mine!=O.PLAIN or g.outfits.worn!=[O.PLAIN,O.PLAIN] or g.outfits.version!=g.outfits.LOADING:
+			fail("wardrobe logout reset")
+			return
+		acc.ident.text = who
+		acc.secret.text = relogin
+		await acc.submit()
+		if g.cloud.handle!=who or not g.menu.visible or not acc.secret.text.is_empty():
+			fail("wardrobe login")
+			return
+		await wait_until(func():return g.album.remote.ready,"wardrobe fresh index")
+		if g.outfits.mine!=expected[1] or g.outfits.version!=1:
+			fail("missing wardrobe on relogin")
+			return
+		if code!=FileAccess.get_file_as_string(ticket):
+			fail("invitation changed")
+			return
+		g.code_field.text = code
+		g.join_game()
+		await wait_until(func():return g.online,"same room after wardrobe login",65000)
+	await wait_until(func():return g.hand_available() and g.outfits.worn==expected,"wardrobe republished")
+	if not check_outfits(expected):
+		return
+	if g.book.data.cash!=0 or not g.book.data.rows.is_empty() or g.outfits.version!=1:
+		fail("wardrobe reconnect changed ledger or version")
+		return
+	print("PASS wardrobe reconnect, personal dyes, both rigs, same invitation, no duplicate save, seat ",g.my)

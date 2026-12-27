@@ -24,6 +24,38 @@ def together(jobs):
         return list(pool.map(run, jobs))
 
 
+def wardrobe_race(request, a, b):
+    def read(token):
+        return request("album", token=token, action="index")
+
+    blank = [0] * 11
+    first = [1, 2, 11, 1, 2, 0, 11, 0, 0, 0, 7]
+    second = [8, 4, 8, 3, 4, 0, 6, 0, 0, 0, 2]
+    plain = read(a)
+    assert plain["outfit"] == blank and plain["outfit_revision"] == 0
+
+    def save(token, look):
+        return request("album", token=token, action="outfit", info=look, version=0)
+
+    # Two windows changing one profile plus an edit by its partner. A
+    # concurrent key change must not overwrite either player's clothing.
+    x, y, other, keys = together([
+        lambda: save(a, first), lambda: save(a, second), lambda: save(b, second),
+        lambda: request("album", token=a, action="controls", info={"photo": 77}),
+    ])
+    assert keys == {"ok": True}
+    assert other == {"ok": True, "outfit": second, "outfit_revision": 1}
+    assert sum(reply.get("ok") is True for reply in (x, y)) == 1
+    winner, stale = (x, y) if x.get("ok") else (y, x)
+    expected = first if x.get("ok") else second
+    assert winner == {"ok": True, "outfit": expected, "outfit_revision": 1}
+    assert stale == {"error": "conflict", "outfit": expected, "outfit_revision": 1}
+    assert read(a) == dict(plain, outfit=expected, outfit_revision=1, controls={"photo": 77})
+    assert read(b) == dict(plain, outfit=second, outfit_revision=1)
+    print("PASS two competing outfits, partner save and hotkey update, no lost edits")
+    return read(a), read(b)
+
+
 def exercise(server, stage):
     url = configure(stage, server)
     folder = stage / "tests"
@@ -37,6 +69,8 @@ def exercise(server, stage):
             for _ in range(2)]
     town = api["connect"](a, b)
     assert town["cash"] == town["count"] == 0
+
+    looks = wardrobe_race(request, a, b)
 
     def entry(event, state=None, close=False):
         return dict(token=town["token"], lease=town["lease"], town=town["town"],
@@ -100,6 +134,7 @@ def exercise(server, stage):
     assert len(reverse["rows"]) == town["count"]
     for x, y in zip(reverse["rows"], town["rows"]):
         assert x[1] != y[1] and x[2:] == y[2:]
+    assert tuple(request("album", token=t, action="index") for t in (a, b)) == looks
     submit(reverse, {}, close=True)
     history = sql(server.container, "select count(*),count(distinct revision) from hunny.backups;")
     assert history == "12|12", history

@@ -229,7 +229,7 @@ def gallery(stage, server, name, password):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", choices=["api", "rejoin", "basic", "parallel", "delivery",
-                                            "dealer", "living", "props", "album"])
+                                            "dealer", "living", "props", "album", "wardrobe"])
     parser.add_argument("--package", type=Path)
     parser.add_argument("--internet", action="store_true", help="Use Iroh for the room. SQL stays local.")
     parser.add_argument("--lost-receipt", action="store_true")
@@ -269,6 +269,11 @@ def main():
                 gallery(stage, server, names[0], password)
             else:
                 opts = [] if args.scenario == "basic" else ["--" + args.scenario]
+                if args.scenario == "wardrobe":
+                    result = sql(db, (BASE / "tests" / "outfit_account.sql").read_text("utf-8"))
+                    assert result.startswith("PASS outfit validation")
+                    print(result, flush=True)
+                    opts.append("--rejoin")
                 if args.internet:
                     opts.append("--internet")
                 env = dict(os.environ, CH_TEST_CREW=",".join(names[:2]), CH_TEST_PASSWORD=password,
@@ -283,6 +288,15 @@ def main():
                 report.check_returncode()
                 if report.stdout.count("PASS cloud client clean shutdown") < 4:
                     raise RuntimeError("Missing guest or host result after switching accounts")
+                if args.scenario == "wardrobe":
+                    assert report.stdout.count("PASS cloud client clean shutdown") == 6
+                    assert report.stdout.count("PASS wardrobe reconnect") == 4
+                    assert report.stdout.count("PASS personal wardrobe and peer meshes") == 6
+                    assert sql(db, "select count(*), count(distinct outfit), min(outfit_revision), "
+                               "max(outfit_revision) from hunny.preferences;") == "2|2|1|1"
+                    assert sql(db, "select count(*), sum(coins), sum(entries) from hunny.wallets;") == "1|0|0"
+                    assert sql(db, "select count(*) from hunny.sessions;") == "0"
+                    print("PASS two distinct looks, one write each, no transactions or active sessions")
         audit(db)
     print("PASS isolated", args.scenario, "clean shutdown", flush=True)
 

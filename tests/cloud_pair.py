@@ -53,7 +53,12 @@ def pair(godot,handles,password,swap,create=False,internet=False,extra=()):
             for log in logs:
                 if not log.exists(): continue
                 s=log.read_text('utf8',errors='replace')
-                if 'ERROR:' in s or 'FAIL' in s or 'PASS cloud client clean shutdown' not in s:
+                need_closet = "--wardrobe" in extra
+                need_rejoin = need_closet and "--rejoin" in extra and "--legacy-closet" not in extra
+                if ('ERROR:' in s or 'FAIL' in s or 'PASS cloud client clean shutdown' not in s
+                    or ('--preferences-only' in extra and 'PASS private capture key' not in s)
+                    or (need_closet and 'PASS personal wardrobe and peer meshes' not in s)
+                    or (need_rejoin and 'PASS wardrobe reconnect' not in s)):
                     failed=True
                     print(s[-1600:],flush=True)
                 else:
@@ -69,5 +74,8 @@ if __name__=="__main__":
     for reverse in [False,True]:
         pair(sys.argv[1],crew,password,reverse,"--create" in sys.argv and not reverse,
              "--internet" in sys.argv,[a for a in sys.argv[2:] if a not in ("--create","--internet")])
+    if "--wardrobe" in sys.argv and "--rejoin" in sys.argv and "--legacy-closet" not in sys.argv:
+        # Re-open the original seats in new processes, with no dressing action.
+        pair(sys.argv[1],crew,password,False,False,"--internet" in sys.argv,["--wardrobe","--check-outfits"])
     if "--dealer" in sys.argv:
         pair(sys.argv[1],crew,password,False,False,"--internet" in sys.argv,["--dealer","--check-colors"])

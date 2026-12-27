@@ -1,6 +1,6 @@
-# Catch hunny 0.21 온라인 데이터 운영
+# Catch hunny 1.2 온라인 데이터 운영
 
-마을은 **함께 들어온 두 게임 계정** 단위로, 앨범은 **개인 계정** 단위로 보관한다. 게임 서버는 Supabase 프로젝트 내 PostgreSQL 함수로 동작한다. 운동, 충돌, 작업 완료 판단은 방장 PC에서 계산하고 DB에서 결제와 기록을 확정한다. 게임 전용 로그인은 프로젝트 관리자 계정 및 Supabase Auth 사용자 목록과 별개다.
+마을은 **함께 들어온 두 게임 계정** 단위로 보관한다. 옷차림과 색상, 키 설정, 앨범은 **개인 계정**에 저장한다. 게임 서버는 Supabase 프로젝트 내 PostgreSQL 함수로 동작한다. 운동, 충돌, 작업 완료 판단은 방장 PC에서 계산하고 DB에서 결제와 기록을 확정한다. 게임 전용 로그인은 프로젝트 관리자 계정 및 Supabase Auth 사용자 목록과 별개다.
 
 ## 잔액과 가계부 확인
 
@@ -44,11 +44,12 @@ godot --headless --path . --script res://tools/prices.gd -- --check
 
 ## 개인 옷장
 
-1.1에서 옷장 기능을 추가하는 경우에는 [album.sql](album.sql)만 한 트랜잭션으로 적용합니다. 기존 프로젝트에 `game.sql`과 `prices.sql`을 다시 실행할 필요가 없습니다. 기존 앨범과 키 설정을 유지합니다. 1.1 클라이언트는 응답에 추가된 두 필드를 무시합니다.
+1.1 서버를 1.2로 업데이트할 때는 [album.sql](album.sql)만 한 트랜잭션으로 적용합니다. 기존 프로젝트에 `game.sql`과 `prices.sql`을 다시 실행할 필요가 없습니다. 기존 앨범과 키 설정을 유지합니다. 1.1 클라이언트는 응답에 추가된 두 필드를 무시합니다.
 
 - `hunny.preferences`에 `outfit`과 `outfit_revision`을 추가합니다. 새 필드의 기본값은 기본 차림과 0입니다. 후드 색과 옷차림은 계정 소유자를 따릅니다. 마을 및 가계부에는 쓰지 않습니다.
 - `ch_album`의 `index`에서 현재 모습을 받습니다. `outfit` 요청의 `p_info`는 아이템 5개, 색 5개, 캐릭터 색 1개의 번호 배열입니다. `p_version`이 현재 버전과 다르면 최신 값을 반환합니다. 새 옷으로 덮어쓰려면 다시 확인해야 합니다.
-- 이전 서버에서는 같은 로그인 동안만 옷과 옷장 키 변경이 유지됩니다. 싱글 연습 데이터는 서버로 보내지 않습니다.
+- 기본 온라인 서버에서는 옷차림과 옷장 키가 계정마다 저장됩니다. 개발용 1.1 서버처럼 옷장 필드가 없는 경우에는 해당 로그인 동안만 유지합니다. 싱글은 옷차림을 메모리에 보관하며 서버로 보내지 않습니다.
+- 확인할 때는 Supabase의 Table Editor에서 `hunny` 스키마와 `preferences` 테이블을 선택합니다. 첫 착용 전에는 11개 값이 모두 0이며 저장 버전도 0입니다. 새 옷을 확정할 때만 버전이 올라갑니다. 로그인과 단순 재접속으로는 올라가지 않습니다.
 - 개발용 DB에서 [개인 저장 테스트](../tests/outfit_account.sql)로 소유자 분리와 잘못된 요청 거부를 확인할 수 있습니다. 이 테스트는 모의 계정을 만들고 끝에서 롤백합니다.
 
 ## 로그인과 쓰기 순서
@@ -63,8 +64,28 @@ godot --headless --path . --script res://tools/prices.gd -- --check
 
 ## 테스트
 
-[검증 기록](../docs/qa-0.21.md)을 참고한다. `tools/verify.py`의 시뮬레이션과 `tests/two_pcs.py`는 실제 계정과 독립된 테스트 데이터를 쓴다. 실데이터 연동 검사는 별도 테스트 프로젝트와 임시 계정에서만 실행한다.
+[검증 기록](../docs/qa-0.21.md)을 참고한다. `tools/verify.py`의 시뮬레이션과 `tests/two_pcs.py`는 실제 계정과 독립된 테스트 데이터를 쓴다. 개발 중에는 별도 프로젝트와 임시 계정을 사용한다. [1.2 운영 배포 검사](../docs/qa-1.2.md)에는 새로 만든 일회용 계정 두 개와 빈 마을을 사용하고 검사 후 정리했다.
 
 - [tests/cloud_api.py](../tests/cloud_api.py)의 `exercise(handles,password,create)`는 빈 마을을 가진 테스트 계정 3개로 가격, 중복 지급, 권한과 복구를 검사한다.
 - [tests/cloud_pair.py](../tests/cloud_pair.py)는 `CH_TEST_CREW`에 쉼표로 나눈 테스트 아이디 2개, `CH_TEST_PASSWORD`에 일회용 비밀번호를 받아 두 게임을 띄운다. `CH_TEST_PROJECT`로 소스 대신 별도 Windows 패키지를 선택할 수 있다. `--create --internet --delivery`는 소파 배송과 주유, `--create --internet --rejoin`은 세 번째 계정 거절과 기존 파트너 재참가를 검사한다. `--create --internet --parallel`은 이사와 세차를 동시에 진행하며 양쪽 현장과 미지급 상태가 복원되는지 검사한다. `--create --internet --dealer`는 두 사람이 고른 차종과 도장, 추가 도색과 결제 내역을 검사한다. `--create --internet --living`은 두 사람이 새 가구 10종씩을 구입해 배치하고, 수족관을 다시 칠하고, 그네에 함께 앉는 과정과 양쪽 도로 통행을 확인한다. 다섯 시나리오 모두 방장 교대를 확인한다. 각각 별도 계정 쌍을 준비한다.
 - [tests/online_album.gd](../tests/online_album.gd)는 별도 테스트 자격 증명으로 사진 업로드, 날짜와 메모 수정, 액자, 재로그인 및 삭제를 검사한다. 테스트 전용 계정과 마을은 검사 종료 후 소유자가 대상 계정을 확인하여 정리한다.
+
+### 옷장 재접속 검사
+
+Windows에서 두 게임을 로컬로 실행하는 검사는 `postgres:17-alpine` 이미지가 준비된 Docker 환경을 사용합니다. 아래 경로에는 각각 압축을 푼 게임의 `Godot.exe`가 있어야 합니다. 각 검사마다 격리된 임시 DB를 만들고 종료 시 지웁니다. 두 게임은 복사본에서만 로컬 서버에 연결합니다. 직접 연결 포트를 함께 쓰므로 한 번에 한 검사만 실행하세요.
+
+```powershell
+python tests/local_store.py wardrobe --package .\Catch-hunny-1.2-Windows
+python tests/upgrade_pair.py .\Catch-hunny-1.1-Windows .\Catch-hunny-1.2-Windows wardrobe
+python tests/store_race.py
+```
+
+첫 검사는 새 계정 둘의 저장과 재접속, 두 번째 검사는 1.1의 키와 앨범 테마가 1.2의 옷차림과 함께 유지되는지 확인합니다. 마지막 검사는 두 창에서 동시에 저장하며 상대방도 옷을 갈아입고 단축키가 갱신되는 상황을 만듭니다.
+
+실제 Supabase와 통신하는 검사에는 개발용 프로젝트에서 빈 테스트 계정 두 개를 준비하고 `CH_TEST_CREW`, `CH_TEST_PASSWORD`를 위와 같이 설정합니다. 처음 등록할 때만 `--create`를 붙입니다. 로그인 정보는 명령줄이나 파일에 기록하지 마세요.
+
+```powershell
+python tests/cloud_pair.py godot.exe --create --internet --wardrobe --rejoin
+```
+
+서로 다른 차림을 확정한 뒤 손님이 로그아웃하고 같은 방에 다시 들어옵니다. 두 게임을 모두 종료하고 방장을 바꿔 다시 실행한 다음 처음의 역할로 돌아옵니다. 옷, 색상, 이전 버전 저장 거부, 가계부와 지갑을 확인합니다. 기존 계정에 덮어쓰지 않도록 신규 기본 상태를 검사합니다. 1.1 구조를 따로 테스트할 때만 `--legacy-closet`을 사용합니다.

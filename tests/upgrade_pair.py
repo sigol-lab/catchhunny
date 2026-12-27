@@ -1,8 +1,8 @@
-"""Open a populated RC5 or 1.0 town with a newer build on disposable local PostgreSQL.
+"""Open an earlier town or profile on disposable local PostgreSQL.
 
-Use unpacked Windows packages. This is a save upgrade across two separate
-sessions, never a mixed-version room. Both project copies share only a loopback
-test endpoint. No online credentials or pre-existing town are needed.
+Use unpacked Windows packages. Each session runs the same build on both
+peers. The two project copies share only a loopback test endpoint. No
+online credentials or pre-existing town are needed.
 """
 from __future__ import annotations
 
@@ -38,8 +38,11 @@ def prepare(source: Path, folder: Path, server, expected: str) -> Path:
 def check(old: Path, current: Path, scenario: str, internet: bool) -> None:
     versions = tuple(re.search(r'(?m)^config/version="([^"]+)"', (p / "project.godot").read_text("utf8"))[1]
                      for p in (old, current))
-    if versions not in {("1.0.0-rc5", "1.0.0"), ("1.0.0", "1.1.0"), ("1.0.0-rc5", "1.1.0")}:
+    if versions not in {("1.0.0-rc5", "1.0.0"), ("1.0.0", "1.1.0"), ("1.0.0-rc5", "1.1.0"),
+                        ("1.1.0", "1.2.0")}:
         raise ValueError(f"Unexpected upgrade pair {versions}")
+    if scenario == "wardrobe" and versions != ("1.1.0", "1.2.0"):
+        raise ValueError("Wardrobe upgrade requires 1.1 followed by 1.2")
     handles = ["qa_" + secrets.token_hex(5) for _ in range(2)]
     password = secrets.token_hex(14)
     with tempfile.TemporaryDirectory(prefix="ch-upgrade-") as tmp, postgres() as db:
@@ -51,6 +54,13 @@ def check(old: Path, current: Path, scenario: str, internet: bool) -> None:
                 raise ValueError("Endpoint mismatch")
             extra = [] if scenario == "basic" else ["--" + scenario]
             steps = [(before, False, True, extra), (after, True, False, extra)]
+            if scenario == "wardrobe":
+                # First set different private keys and frames in the old game.
+                # Reopen 1.1 after a 1.2 save, then check looks with seats swapped.
+                keys, looks = ["--preferences-only"], ["--wardrobe"]
+                steps = [(before, False, True, keys), (after, False, False, looks),
+                         (before, True, False, keys), (after, True, False, looks),
+                         (after, True, False, keys)]
             if scenario == "dealer":
                 steps.append((after, False, False, [*extra, "--check-colors"]))
             for stage, swap, create, flags in steps:
@@ -66,7 +76,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("previous", type=Path)
     parser.add_argument("current", type=Path)
-    parser.add_argument("scenario", choices=("basic", "parallel", "delivery", "dealer", "living", "props"))
+    parser.add_argument("scenario", choices=("basic", "parallel", "delivery", "dealer", "living", "props", "wardrobe"))
     parser.add_argument("--internet", action="store_true", help="Iroh invitations only. SQL remains local.")
     args = parser.parse_args()
     if not __debug__:
