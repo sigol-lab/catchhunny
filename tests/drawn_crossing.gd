@@ -32,6 +32,7 @@ class Watch:
 		super._process(dt)
 
 	func drawn():
+		if closing: return
 		if not online or not hud.visible or (my==1 and target.is_empty()):
 			previous = 0
 			sailing = 0

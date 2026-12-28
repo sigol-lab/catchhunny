@@ -109,6 +109,7 @@ func watch():
 	RenderingServer.frame_post_draw.connect(sample_models)
 
 func sample_models():
+	if closing: return
 	if not online or not hud.visible or (my and target.is_empty()):
 		show_at.fill(Vector3.INF)
 		previous_stamp = 0

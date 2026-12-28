@@ -34,7 +34,16 @@ class Pair:
 	func ok(what: String):
 		test_phase = 12
 		print("PASS 2PC ",check_name," ",what," role=",my," cash=",book.data.cash," sent_W_bytes=",life.packed_at)
-		get_tree().quit()
+		if DisplayServer.get_name()=="headless":
+			get_tree().quit()
+			return
+		# End sampling now. As in yard.close_game, allow the audio mixer to
+		# retire any active WAVs before exiting the rendered test process.
+		closing = true
+		set_physics_process(false)
+		set_process(false)
+		sound.stop_all()
+		get_tree().create_timer(.16).timeout.connect(get_tree().quit)
 
 	func set_actor(p: int,pos: Vector2):
 		var u = current(p)
