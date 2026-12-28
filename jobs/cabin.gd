@@ -35,6 +35,17 @@ var book
 var fuel := 100.0
 var timer := 0.0
 var motorized := true
+# Three exact fraction bits in the existing cabin word survive compact,
+# long, legacy, tractor and town-to-site paths without stealing fuel bits.
+var dent := 0
+var finish := preload("res://jobs/panel_wear.gd").new()
+
+func word() -> float:
+	return float(bits())+float(dent)*.125
+
+func restore_word(n: float,tenths: int):
+	unpack(int(n),tenths)
+	if tenths: dent = clampi(roundi((n-floorf(n))*8.),0,7)
 
 func reset():
 	tag = ""
@@ -50,6 +61,7 @@ func unpack(n: int,tenths: int):
 		# Pre-dashboard saved shifts have no fuel field or accessory bits.
 		reset()
 		return
+	dent = 0
 	gear = clampi(n&7,AUTO,DRIVE)
 	ignition = (n&8)==0
 	brake = (n&16)!=0
@@ -115,7 +127,9 @@ func rollover():
 	var book0 = diary()
 	if book0: book0.add(book0.ROLL)
 
-func impact(speed: float):
+func impact(speed: float,hit:=Vector3.INF):
+	if motorized and absf(speed)>=4.4 and is_instance_valid(vehicle):
+		dent = finish.strike(vehicle,rig,hit,speed)
 	if absf(speed)>=5.2:
 		var book0 = diary()
 		if book0: book0.impact(rig.kind if rig else 1,speed)
@@ -197,7 +211,7 @@ func allow(g,i: int,op: String) -> bool:
 			var q := pump.quote(g,self)
 			return (q.here and q.units>0) if op=="refill" else q.more
 		"repair":
-			return free and damage(g)!=0
+			return free and (damage(g)!=0 or dent!=0)
 		"jack":
 			return free and jack!=null
 		"wheel":
@@ -241,6 +255,7 @@ func command(g,i: int,op: String) -> bool:
 		"jack": raised = not raised
 		"wheel": flat = false
 		"repair":
+			dent = 0
 			if rig:
 				rig.broken = 0
 			else:
@@ -313,7 +328,10 @@ func door(g,root: Node3D,s: int,width: float,depth: float,mid: float,h: float,to
 	g.box(pivot,Vector3(0,0.587,depth*0.5),Vector3(0.081,0.051,depth-0.054),"503746")
 	return pivot
 
+var tail_signal := 0
+
 func lamps(g,front,back,lit: bool,reverse: bool,stopping: bool):
+	tail_signal = 3 if reverse else 2 if stopping else 1 if lit else 0
 	for lamp in front:
 		lamp.material_override = g.lens("fff5d6",1.05) if lit else g.paint("efead7")
 	for lamp in back:
@@ -330,6 +348,7 @@ func animate(dt: float,occupied: bool,on: bool,horn: float):
 	if not motorized or not beam:
 		return
 	timer += dt
+	if finish.current!=dent: finish.refresh(self)
 	beam.visible = lights and on and occupied
 	if beam.visible:
 		var dark: float = calendar.darkness() if calendar else 0.0

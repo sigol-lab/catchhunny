@@ -474,7 +474,7 @@ func sync_fleet(g):
 func handoff(g,car,dest):
 	dest.transform = car.transform
 	if dest==g.truck:
-		g.controls_cab.unpack(car.controls_cab.bits(),car.controls_cab.reserve())
+		g.controls_cab.restore_word(car.controls_cab.word(),car.controls_cab.reserve())
 		g.controls_cab.Fuel.copy(car.controls_cab,g.controls_cab)
 		g.cab_damage = car.broken
 		g.last_truck_z = dest.position.z
@@ -542,7 +542,7 @@ func copy_free_gear(a,b):
 			b.pendulum = a.pendulum
 
 func copy_cab(a,b):
-	b.controls_cab.unpack(a.controls_cab.bits(),a.controls_cab.reserve())
+	b.controls_cab.restore_word(a.controls_cab.word(),a.controls_cab.reserve())
 	b.controls_cab.Fuel.copy(a.controls_cab,b.controls_cab)
 	b.broken = a.broken
 	b.light = a.light
@@ -564,7 +564,7 @@ func collect(g):
 		var rider: int = (1-pilot if pilot>=0 and g.in_cab(1-pilot) else -1) if main else work.rider
 		var speed: float = g.speed if main else work.speed
 		if main:
-			ride.controls_cab.unpack(g.controls_cab.bits(),g.controls_cab.reserve())
+			ride.controls_cab.restore_word(g.controls_cab.word(),g.controls_cab.reserve())
 			ride.controls_cab.Fuel.copy(g.controls_cab,ride.controls_cab)
 			ride.broken = g.cab_damage
 		else:

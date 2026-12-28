@@ -18,10 +18,73 @@ var evening := false
 var night_factor := -1.0
 var next_check := -1.0
 
+# The renderer still considers thousands of already out-of-range instances
+# every frame. Only gate fixed meshes directly on the permanent land. A
+# facade, a player edit, a label or a vehicle has its own visibility rules.
+const DETAIL_RANGE := 120.
+const BLOCK := 96.
+const STEP := 24.
+class Backdrop:
+	var center: Vector2
+	var wake := 0.
+	var sleep := 0.
+	var live := true
+	var parts: Array[GeometryInstance3D] = []
+
+var background: Array[Backdrop] = []
+var last_eye := Vector2.INF
+
+func index_background():
+	var bins := {}
+	for part in scene.land.get_children():
+		if not (part is MultiMeshInstance3D or part is MeshInstance3D): continue
+		if not part.visible or part.get_child_count() or part.get_script(): continue
+		var end: float = part.visibility_range_end
+		# Reactivating an instance can reset the engine's hysteresis.
+		# Keep long views, road spans and tree lines on their original path.
+		if end<=0. or end>=DETAIL_RANGE: continue
+		var box: AABB = part.transform*part.get_aabb()
+		var mid := box.get_center()
+		var pos := Vector2(mid.x,mid.z)
+		var reach: float = end+part.visibility_range_end_margin+box.size.length()*.5
+		var key := Vector3i(floori(mid.x/BLOCK),ceili(reach/BLOCK),floori(mid.z/BLOCK))
+		var group: Backdrop = bins.get(key)
+		if not group:
+			group = Backdrop.new()
+			group.center = Vector2(key.x+.5,key.z+.5)*BLOCK
+			background.append(group)
+			bins[key] = group
+		# Include the full batch bounds, Godot's margin, the next camera
+		# step and a spare step. Do not change the renderer's own LOD.
+		var radius := reach+pos.distance_to(group.center)+STEP*2.
+		group.wake = maxf(group.wake,radius*radius)
+		group.sleep = maxf(group.sleep,(radius+STEP)*(radius+STEP))
+		group.parts.append(part)
+	# Follow the final player, editor or viewfinder camera for this frame.
+	process_priority = 100
+	set_process(not background.is_empty())
+
+func _process(_dt: float):
+	if background.is_empty() or not is_visible_in_tree(): return
+	var camera := get_viewport().get_camera_3d()
+	if camera: show_nearby(scene.land.to_local(camera.global_position))
+
+func show_nearby(eye: Vector3):
+	var at := Vector2(eye.x,eye.z)
+	if not at.is_finite() or at.distance_squared_to(last_eye)<STEP*STEP: return
+	last_eye = at
+	for group in background:
+		var live := at.distance_squared_to(group.center)<=(group.sleep if group.live else group.wake)
+		if live==group.live: continue
+		group.live = live
+		for part in group.parts: part.visible = live
+
 func setup(s,source: Art):
 	scene = s
 	game = scene.game
 	art = source
+	if art.collection.enabled: index_background()
+	else: set_process(false)
 	spinning[&"fixed"] = []
 	light_points[&"fixed"] = art.lights
 	for rotor in art.rotors:
@@ -120,8 +183,8 @@ func grow(dirty: Dictionary):
 				if not game.village.index.covered(patch[0],0.948):
 					if not art.planted(batch,patch[0],patch[2]):
 						art.verge(patch[0],patch[1],patch[2])
-			elif not game.village.index.covered(patch[0]):
-				art.sprout(patch[0],patch[1])
+			elif not game.village.index.covered(patch[0],.787):
+				art.sprout(batch,patch[0],patch[1])
 		art.collection.flush()
 		art.compile(batch,false,null,art.TILE,true)
 		for child in batch.get_children():

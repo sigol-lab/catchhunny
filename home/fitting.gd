@@ -105,6 +105,7 @@ func pose(dt: float):
 	frame(Vector3.UP*view_mid,2.34/view_zoom)
 	var d := mannequin
 	var rig = d.rig
+	if rig.finish.dress: rig.finish.apply(d)
 	var bob := .011*sin(2.85*clock)
 	var phase := clock*7.4
 	var stride := sin(phase) if walking else 0.

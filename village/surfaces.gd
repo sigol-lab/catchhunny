@@ -1,5 +1,6 @@
 extends RefCounted
 ## Surfaces are anchored to the island, even while the origin is rebased.
+const Maps = preload("res://village/surface_maps.gd")
 const Coast = preload("res://village/coast.gd")
 enum { GRASS, SAND, WATER, ASPHALT, SHOULDER, FIELDS, LANE, WHEAT, LAVENDER, LEAVES, FURROWS, TIDE, PLAZA }
 static var grain: ImageTexture
@@ -7,6 +8,7 @@ static var shader: Shader
 static var finishes := {}
 static var wet := 0.
 static var snow := 0.
+static var night := 0.
 static var quarter := 2
 
 static func calendar(n: int):
@@ -14,13 +16,15 @@ static func calendar(n: int):
 	quarter = n
 	for mat in finishes.values(): mat.set_shader_parameter("quarter",n)
 
-static func weather(rain: float,frost: float):
-	if is_equal_approx(rain,wet) and is_equal_approx(frost,snow): return
+static func weather(rain: float,frost: float,dark: float):
+	if is_equal_approx(rain,wet) and is_equal_approx(frost,snow) and is_equal_approx(dark,night): return
+	night = dark
 	wet = rain
 	snow = frost
 	for mat in finishes.values():
 		mat.set_shader_parameter("wet",rain)
 		mat.set_shader_parameter("snow",frost)
+		mat.set_shader_parameter("night",dark)
 
 static var chart: ImageTexture
 const TINT := ["78a566","efd099","449fad","666e72","c6ac86","9dc678","656c72"]
@@ -29,12 +33,17 @@ var buffers := {}
 const PROGRAM := """
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://village/horizon.gdshaderinc"
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D crushed : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D mineral : repeat_enable, filter_linear_mipmap;
+uniform sampler2D turf : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform int surface;
 uniform float wet;
 uniform float snow;
 uniform int quarter = 2;
 uniform vec4 base : source_color;
+uniform vec4 grass_base : source_color;
 float noise_at(vec2 p) {
 	return texture(grain,p).r-0.5;
 }
@@ -51,9 +60,10 @@ vec3 blocks(vec2 p,float grain0,float coarse,vec3 base_col,float variation) {
 	vec2 dist = min(fract(uv),1.-fract(uv))*block;
 	float s = min(dist.x,dist.y);
 	float fade = 1.-smoothstep(.012,.079,max(fwidth(p.x),fwidth(p.y)));
-	float mortar = (1.-smoothstep(.003,.009,s+grain0*.002))*fade;
+	float px = clamp(.5*max(fwidth(p.x),fwidth(p.y)),.001,.08);
+	float mortar = (1.-smoothstep(.006-px,.006+px,s+grain0*.003))*fade;
 	float glint = (1.-smoothstep(.005,.013,s))*fade*(1.-mortar);
-	float shade = tile(uv);
+	float shade = mix(.51,tile(uv),fade);
 	vec3 bricks = mix(vec3(.925,.796,.714),vec3(1.,1.047,1.02),shade);
 	vec3 tint = mix(base_col,base_col*bricks,variation*(.28+.72*fade));
 	return tint*(1.-mortar*.364+glint*.117+grain0*.16+coarse*.096);
@@ -115,16 +125,34 @@ vec3 square_tiles(vec2 p,float grit,float detail) {
 	}
 	return color;
 }
-vec3 meadow(vec2 p,vec3 col,float detail,float field,float grit) {
+vec3 meadow(vec2 p,vec3 col,float detail,float field,float grit,out vec2 slope) {
 	float soil = smoothstep(-0.33,0.23,field+detail*0.34);
 	vec3 sunlit = vec3(1.125,1.052,0.87);
 	col *= mix(vec3(0.74,0.923,1.025),sunlit,soil);
 	float tuft = noise_at(p*vec2(3.6,1.815)+.079*grit);
 	float path = smoothstep(.231,.395,detail+grit*.414);
-	col *= 1.+.184*field+.193*detail+.178*grit+.226*tuft;
+	col *= 1.+.176*field+.121*detail+.131*grit+.091*tuft;
 	col = mix(col,vec3(.791,.754,.381),path*.23);
-	float blades = noise_at(p*vec2(1.69,0.536)+detail*0.022);
-	col += vec3(0.091,0.092,0.019)*smoothstep(0.24,0.42,blades+0.151*field);
+	float sprigs = noise_at(p*vec2(1.69,0.536)+detail*0.022);
+	col += vec3(0.091,0.092,0.019)*smoothstep(0.24,0.42,sprigs+0.151*field);
+	vec4 blades = texture(turf,p*.346);
+	vec4 clump = texture(turf,vec2(p.y,-p.x)*.189+vec2(.21,.367));
+	float mix0 = smoothstep(-.267,.239,detail+grit*.29);
+	float leaves = mix(blades.b,clump.b,.28+.43*mix0)-.451;
+	col *= vec3(.921,.965,.916)*(1.+.562*leaves+.098*(blades.a-.5));
+	col += vec3(.11,.075,.014)*smoothstep(.664,.978,blades.a)*mix0;
+	slope = (blades.rg-.5)*.728+vec2(.5-clump.g,clump.r-.5)*.388;
+	return col;
+}
+vec3 seasonal(vec3 col,float detail,float field,float grit) {
+	float cover = smoothstep(-.37,.34,.747*field+grit*.47+detail*.618);
+	if (quarter==0) {
+		col = mix(col,vec3(.835,.91,.924)*(1.+grit*.137+field*.114),.197+cover*.445);
+	} else if (quarter==1) {
+		col = mix(col,vec3(.636,.783,.336)*(.961+grit*.143),.11+cover*.254);
+	} else {
+		col = mix(col,vec3(.875,.561,.243)*(.85+detail*.132),.186+cover*.444);
+	}
 	return col;
 }
 void fragment() {
@@ -133,24 +161,67 @@ void fragment() {
 	float field = noise_at(p * 0.0071);
 	float grit = noise_at(p * 0.493);
 	vec3 col = base.rgb;
+	float runoff = 0.;
+	float verge = 0.;
+	vec2 slope = vec2(0.);
 	ROUGHNESS = 0.91;
 	if (surface==12) {
 		col = square_tiles(p,grit,detail);
+		vec4 clay = texture(mineral,p*.47);
+		vec2 q = p/vec2(.428,.231);
+		q.x += mod(floor(q.y),2.)*.5;
+		vec2 edge = (fract(q)-.5)*vec2(.428,.231);
+		float fade = 1.-smoothstep(.009,.059,max(fwidth(p.x),fwidth(p.y)));
+		vec2 lip = smoothstep(vec2(.189,.091),vec2(.211,.114),abs(edge));
+		float paving = smoothstep(6.52,6.62,length(p-vec2(0.,.54)));
+		slope = .71*(clay.rg-.5)+.322*lip*sign(edge)*fade*paving;
+		col *= vec3(.996,.973,.955)*(.982+.548*(clay.b-.5)+.121*(clay.a-.5)+.098*field);
+		ROUGHNESS = .804+.12*clay.a;
 	} else if (surface==4 && COLOR.r<.5) {
 		// The pavement clipper owns coverage. Blend the outer few inches
 		// of paths back into the same meadow without another ground plane.
 		float rut = 1.-smoothstep(.079,.172,abs(abs(UV2.x)-.446)+grit*.061);
-		float pebbles = noise_at(p*2.726);
+		vec4 gravel = texture(crushed,p*.205);
+		float pebbles = noise_at(p*2.726)*.61+(gravel.b-.5);
+		slope = (gravel.rg-.5)*1.11;
 		float sand = smoothstep(.112,.341,grit*.294+pebbles);
 		col *= 1.+field*.148+detail*.218+grit*.176+pebbles*.161-rut*.087;
 		col += vec3(.094,.096,.072)*sand;
-		float outside = abs(UV2.x)+.131*detail+.148*grit+.096*pebbles;
-		if (COLOR.g<.5) outside += .963*(1.-smoothstep(0.,.049,UV2.y));
-		if (COLOR.b<.5) outside += .852*smoothstep(.946,1.,UV2.y);
-		vec3 green = vec3(.470588,.647059,.4);
-		if (!OUTPUT_IS_SRGB) green = vec3(.18782,.376262,.132868);
-		col = mix(col,meadow(p,green,detail,field,grit),smoothstep(.709,.965,outside));
-		ROUGHNESS = .936;
+		// Fade only free ends. Taper the noise to zero at the true edge,
+		// including corners, so gravel never cuts a square out of the grass.
+		float border = abs(UV2.x);
+		if (COLOR.g<.5) border = max(border,1.-smoothstep(0.,.067,UV2.y));
+		if (COLOR.b<.5) border = max(border,smoothstep(.933,1.,UV2.y));
+		float fray = .21*detail+.186*grit+.134*pebbles;
+		verge = smoothstep(.63,.958,border+fray*(1.-smoothstep(.71,.96,border)));
+		vec2 turf_slope;
+		vec3 green = meadow(p,grass_base.rgb,detail,field,grit,turf_slope);
+		if (quarter!=2) green = seasonal(green,detail,field,grit);
+		col = mix(col,green,verge);
+		slope = mix(slope,turf_slope,verge);
+		ROUGHNESS = mix(.936,.91,verge);
+	} else if (surface==4 && COLOR.g<.5) {
+		// Slabs at the pavement boundary use the existing clipped shoulder.
+		// UV2.x runs away from the curb even where a trail cuts the strip.
+		float width = UV2.x;
+		float z = UV2.y;
+		vec4 aggregate = texture(mineral,p*.472);
+		float aa = clamp(fwidth(z)*.51,.0019,.15);
+		float side = clamp(fwidth(width)*.57,.002,.21);
+		float groove = edge_aa(mod(z,1.18)-.59,.012,aa);
+		float lip = edge_aa(width-.148,.011,side);
+		float trim = smoothstep(.13-side,.13+side,width);
+		vec3 chalk = mix(vec3(.81,.772,.674),vec3(.658,.594,.522),trim);
+		chalk *= (.966+.117*detail+.47*(aggregate.b-.5)+.091*grit);
+		chalk *= 1.-.319*groove-.382*lip-.183*edge_aa(width,.041,side);
+		vec2 along = vec2(z,width);
+		vec3 border = blocks(along,grit,detail,vec3(.763,.596,.462),1.);
+		float urban = 1.-smoothstep(178.,198.,max(abs(p.x),abs(p.y)*1.11));
+		col = mix(chalk,border,trim*urban*.926);
+		col *= 1.-.26*lip;
+		float weeds = smoothstep(.51,.761,width+.21*grit+.164*detail+.076*(aggregate.a-.5));
+		col = mix(col,vec3(.442,.539,.271)*(.946+.139*field+.238*grit),weeds*.783);
+		slope = (aggregate.rg-.5)*.86;
 	} else if (surface==11) {
 		// The same continuous shore as the physical barriers. A thin
 		// shallow-water band covers the 10 m height grid at sea level.
@@ -174,7 +245,7 @@ void fragment() {
 		col = mix(stem,col,0.15+0.85*light);
 		col *= 1.0+0.16*field+0.13*detail+0.29*grit;
 	} else if(surface==0 || surface==5) {
-		col = meadow(p,col,detail,field,grit);
+		col = meadow(p,col,detail,field,grit,slope);
 		if (surface==5) {
 			col *= 1.0+0.087*sin(p.x*2.0+p.y*0.61);
 		}
@@ -190,12 +261,15 @@ void fragment() {
 		float view_angle = pow(1.-clamp(dot(NORMAL,VIEW),.0,1.),3.);
 		vec3 depth = mix(base.rgb*vec3(.75,.894,.974),vec3(.432,.764,.66),shallow);
 		depth *= 1.+.094*field+water*.179;
-		vec3 reflected = mix(vec3(.355,.529,.478),vec3(.758,.902,.975),smoothstep(-.3,.3,water));
-		col = mix(depth,reflected,view_angle*.569);
+		vec3 crest = mat3(VIEW_MATRIX)*vec3(wave1*.186+ripple*.061,0.,wave2*.128);
+		NORMAL = normalize(NORMAL+crest);
+		vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+		vec3 reflected = skyline(ray,1.927+wet*1.051);
+		col = mix(depth,reflected*vec3(.817,.931,.973),.054+view_angle*.478);
+		EMISSION = reflected*(.041+.082*view_angle);
 		col += vec3(.173,.234,.219)*smoothstep(.438,.653,water+ripple*.33);
 		col += vec3(.353,.39,.345)*foam*smoothstep(-.062,.434,ripple+water);
 		ROUGHNESS = .287+water*.12;
-		NORMAL = normalize(NORMAL+vec3(wave1*.198,ripple*.084,wave2*.108));
 	} else if(surface==3 || surface==6) {
 		float off = abs(UV2.x);
 		bool city = surface==6 && COLOR.b<.5;
@@ -203,79 +277,111 @@ void fragment() {
 		float road = city ? (COLOR.g<.5?4.75:5.75) : 5.6;
 		float aa = clamp(fwidth(UV2.x)*.63,.004,.17);
 		float dl = clamp(fwidth(UV2.y)*.61,.008,.34);
-		float worn = 1.-smoothstep(.038,.524,abs(abs(off-road*.49)-.816)+.07*grit);
-		float edge = smoothstep(road-1.16,road,off+detail*.68);
-		float grainy = noise_at(p*4.033);
-		float tar = noise_at(p*.455+.031*detail);
-		float crack = (1.-smoothstep(.0,.062,abs(tar+.096*sin(p.x*.285)+detail*.23)))*smoothstep(.151,.318,field+detail*.38);
-		float fade = 1.-smoothstep(.019,.157,aa);
-		float dry = noise_at(p*vec2(.524,.176));
-		float pepper = smoothstep(.092,.324,grainy);
-		col *= 1.+detail*.154+field*.115+grit*.153+grainy*.314+dry*.13-worn*.109+pepper*.146-.155*crack*fade;
-		float clearance = city?junction(p,east):15.;
-		col = mix(col,col*vec3(1.28,1.146,.984),edge*smoothstep(5.74,6.23,clearance));
+		vec4 chips = texture(crushed,p*.265);
+		vec4 patch = texture(crushed,p.yx*.059+vec2(.196,.73));
+		float grainy = chips.b-.5;
+		float clearance = city?junction(p,east):24.;
+		float free = smoothstep(5.91,8.57,clearance);
+		float line_side = off-road*.495+.116*noise_at(vec2(UV2.y*.014,2.8));
+		float tyre = abs(abs(line_side)-.843);
+		float worn = (1.-smoothstep(.028,.339,tyre+.097*grit))*(.61+.39*free);
+		float wash = smoothstep(road-1.18,road,off+detail*.313+grit*.151)*free;
+		float fade = 1.-smoothstep(.019,.16,max(aa,dl));
+		float dry = noise_at(vec2(UV2.x*.813,UV2.y*.146));
+		float crack = smoothstep(.115,.647,patch.a)*(.21+.79*smoothstep(-.169,.243,detail+.48*field+.174*wash))*fade;
+		// A darker strip where hot asphalt was laid, lighter exposed fines
+		// at the edges. No overlays, even at a junction or under the paint.
+		float repair = smoothstep(.116,.172,detail+grit*.064-.148*field+.043*grainy);
+		float grit_light = smoothstep(.104,.345,grainy);
+		col = mix(col,vec3(.33,.367,.383),city?.627:.527);
+		col *= 1.+detail*.087+field*.134+grit*.162+grainy*.813+dry*.148;
+		col *= 1.-(.103+.084*dry)*worn+.123*grit_light-.097*repair-.31*crack;
+		col = mix(col,col*vec3(1.292,1.16,1.017),wash);
+		col += vec3(.073,.064,.048)*grit_light*wash;
 		float open = smoothstep(5.93,6.14,clearance);
-		float outside = edge_aa(off-road+.584,.065,aa)*open;
-		float dash = edge_aa(mod(UV2.y,5.2)-2.6,1.489,dl);
-		float spine = edge_aa(off,.082,aa)*dash*smoothstep(8.96,9.038+dl,clearance);
-		float chalk = .812+grit*.194+grainy*.294-.211*crack;
+		float abrasion = .023*grainy+.03*grit;
+		float outside = edge_aa(off-road+.584+abrasion,.067,aa)*open;
+		float dash = edge_aa(mod(UV2.y,5.2)-2.6+abrasion,1.489,dl);
+		float spine = edge_aa(off+abrasion,.088,aa)*dash*smoothstep(8.96,9.038+dl,clearance);
+		float chipped = smoothstep(.124,.339,.81*grainy-.52*grit+.184*detail);
+		float chalk = clamp(.86+grit*.184+grainy*.288-.49*crack-.66*chipped-.109*worn,.14,1.);
+		float channel = 0.;
+		float ink = 0.;
 		if (city || surface==3) {
 			float limit = city ? smoothstep(10.,11.,abs(p.x-62.)) : 1.;
 			float stop = 0.;
 			float crossing = 0.;
 			if (city) {
-				stop = edge_aa(clearance-8.98,.146,dl)*smoothstep(.072,.179,east?UV2.x:-UV2.x)*(1.-smoothstep(road-.79,road-.55,off));
+				// Choose only the lane approaching the intersection. Positive
+				// cross distance is on the left of the increasing road axis.
+				float sense = junction(p+(east?vec2(1.,0.):vec2(0.,1.)),east)-clearance;
+				float approach = smoothstep(.018,.148,sense*UV2.x);
+				stop = edge_aa(clearance-8.98+abrasion,.146,dl)*approach*(1.-smoothstep(road-.79,road-.55,off));
 				if (abs(p.x)<187. && abs(p.y)<154.) {
-					float zebra = edge_aa(mod(UV2.x+.571,1.142)-.571,.319,aa);
+					float zebra = edge_aa(mod(UV2.x+.571,1.142)-.571+abrasion,.319,aa);
 					crossing = edge_aa(clearance-7.35,.925,dl)*zebra*(1.-smoothstep(road-.82,road-.606,off));
+					// A tapered diamond in advance of the pedestrian crossing.
+					// End the mark before the shortest filling-station apron at 12.375 m.
+					float diamond = abs(off-2.24)+abs(clearance-10.947)*.58;
+					stop = max(stop,edge_aa(diamond-.654+abrasion,.088,max(aa,.58*dl))*approach);
 				}
-				float channel = smoothstep(road-.402-aa,road-.391+aa,off)*smoothstep(5.74,6.,clearance);
-				vec3 concrete = vec3(.685,.656,.592)*(1.+grit*.14+grainy*.184+dry*.11);
-				concrete *= 1.-.267*edge_aa(mod(UV2.y,1.22)-.61,.012,dl)*fade;
-				concrete *= 1.-.326*edge_aa(off-road+.366,.018,aa)*fade;
+				channel = smoothstep(road-.405-aa,road-.394+aa,off)*smoothstep(5.74,6.,clearance);
+				float joint = edge_aa(mod(UV2.y,1.18)-.59,.012,dl);
+				vec3 concrete = vec3(.608,.592,.544)*(1.+grit*.111+grainy*.329+dry*.077);
+				concrete *= 1.-.337*joint*fade-.437*edge_aa(off-road+.366,.021,aa)*fade;
+				concrete *= 1.-.198*edge_aa(off-road+.029,.039,aa)-.133*repair;
 				col = mix(col,concrete,channel);
 			}
 			float paint = max(max(stop,crossing),outside);
-			col = mix(col,vec3(.96,.93,.836),clamp(1.03*chalk*paint*limit,0.,1.));
-			col = mix(col,vec3(1.,.724,.257),clamp(chalk*spine*limit,0.,1.));
+			ink = max(paint,spine)*chalk*limit;
+			col = mix(col,vec3(.968,.944,.871),chalk*paint*limit);
+			col = mix(col,vec3(1.,.683,.179),clamp(chalk*spine*limit*1.151,0.,1.));
 		}
-		ROUGHNESS = .762+grit*.14+grainy*.176-worn*.064;
+		runoff = .123*wash+.047*worn-.131*ink-.184*channel;
+		ROUGHNESS = clamp(.801+grit*.14+grainy*.26-worn*.102-.094*ink-.14*crack,.42,.942);
+		slope = (chips.rg-.5)*(.973-.539*ink-.337*channel)*(1.-.729*wet);
 	} else {
 		col *= 1.0+0.17*field+0.135*detail+0.21*grit;
 	}
 	if (quarter!=2 && (surface==0 || surface==5 || surface==9 || surface==10)) {
-		float cover = smoothstep(-.37,.34,.747*field+grit*.47+detail*.618);
-		if (quarter==0) {
-			col = mix(col,vec3(.835,.91,.924)*(1.+grit*.137+field*.114),.197+cover*.445);
-		} else if (quarter==1) {
-			col = mix(col,vec3(.636,.783,.336)*(.961+grit*.143),.11+cover*.254);
-		} else {
-			col = mix(col,vec3(.875,.561,.243)*(.85+detail*.132),.186+cover*.444);
-		}
+		col = seasonal(col,detail,field,grit);
 	}
 	// Existing forecast drives the finish, no second clock or extra geometry.
 	if (wet>.003 && (surface==3 || surface==6 || surface==12 || surface==4)) {
 		float low = smoothstep(-.045,.232,detail+.31*field+.14*grit);
-		float puddle = smoothstep(.132,.376,detail+.081*grit-.21*field)*wet;
+		float basin = noise_at(p*.038);
+		float pool = .672*basin+.532*detail+.078*grit-.156*field+runoff;
+		float rain = wet*(1.-verge);
+		float puddle = smoothstep(.096,.314,pool)*rain;
 		vec2 drift = vec2(.082,-.063)*TIME;
 		float ripple = noise_at(p*.974+drift)+noise_at(p*1.29-drift);
-		float rake = pow(1.-max(dot(NORMAL,VIEW),0.),3.);
-		vec3 sky = mix(vec3(.319,.427,.473),vec3(.625,.719,.744),field+.5);
-		col *= 1.-wet*(.186+low*.138);
-		col = mix(col,sky*(1.+ripple*.122),puddle*(.091+.283*rake));
-		ROUGHNESS = mix(ROUGHNESS,.163+.065*ripple,(.233*wet+.768*puddle));
+		float rake = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
+		float footprint = max(fwidth(p.x),fwidth(p.y));
+		vec2 drop = rain_ripple(p,TIME,footprint);
+		slope = mix(slope, drop+vec2(.018,-.015)*ripple,puddle);
+		vec3 top = normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(slope.x,0.,slope.y));
+		vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,top);
+		vec3 sky = rain_sky(ray,puddle);
+		col *= 1.-rain*(.218+low*.178);
+		float reflection = puddle*(.114+.394*rake);
+		col = mix(col,sky*(.937+ripple*.113),reflection);
+		EMISSION = sky*reflection*.327;
+		ROUGHNESS = mix(ROUGHNESS,.151+.057*ripple,.232*rain+.768*puddle);
 	} else if (snow>.003 && surface!=2 && surface!=11) {
 		float cover = smoothstep(-.327,.175,.876*detail+grit*.459+field*.441);
 		if (surface==3 || surface==6) {
 			float edge = smoothstep(3.3,5.29,abs(UV2.x)+.514*detail);
 			cover *= .128+.842*edge;
 		} else if (surface==12 || surface==4) {
-			cover *= .326;
+			cover *= mix(.326,1.,verge);
 		} else if (surface==1) {
 			cover *= .134;
 		}
 		vec3 dusting = vec3(.881,.934,.923)*(1.+grit*.097+detail*.041);
 		col = mix(col,dusting,cover*snow*.877);
+	}
+	if (surface==0 || surface==3 || surface==4 || surface==5 || surface==6 || surface==12) {
+		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(slope.x,0.,slope.y)*(1.-.46*snow));
 	}
 	ALBEDO = col;
 }
@@ -314,6 +420,11 @@ func material(mode: int) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.set_shader_parameter("grain",noise_texture())
+	Maps.pavement(mat)
+	Maps.sky(mat)
+	mat.set_shader_parameter("night",night)
+	mat.set_shader_parameter("turf",Maps.tile("meadow"))
+	mat.set_shader_parameter("grass_base",Color(TINT[GRASS]))
 	mat.set_shader_parameter("surface",mode)
 	mat.set_shader_parameter("snow",snow)
 	mat.set_shader_parameter("quarter",quarter)
@@ -373,7 +484,7 @@ func ribbon(path: PackedVector2Array,half_width: float,y: float,mode: int):
 const GRADE := -0.0025
 var city_masks := []
 var streets: Array[Rect2] = []
-var verges: Array[Rect2] = []
+var verges: Array[Array] = []
 
 func uncovered(outline: PackedVector2Array) -> Array[PackedVector2Array]:
 	var bounds := Rect2(outline[0],Vector2.ZERO)
@@ -407,8 +518,8 @@ func lane(a: Vector2,b: Vector2,width: float,edge: float):
 			point(st,part[i],GRADE,Vector2(delta.dot(normal),delta.dot(axis)),section)
 	# Two narrow rims only. No dirt slab beneath the whole carriageway.
 	var size := b-a+side*edge
-	verges.append(Rect2(region.position-side*edge,size))
-	verges.append(Rect2(a+half_span,size))
+	verges.append([Rect2(region.position-side*edge,size),region.position,-side,axis])
+	verges.append([Rect2(a+half_span,size),a+half_span,side,axis])
 
 func trail(a: Vector2,b: Vector2,width: float):
 	var axis := a.direction_to(b)
@@ -487,8 +598,11 @@ static func rectangle(rect: Rect2) -> PackedVector2Array:
 func finish():
 	polygon(rectangle(Rect2(-14.5,-7.1445,29.,14.489)),PLAZA,.006)
 	for strip in verges:
-		for part in uncovered(rectangle(strip)):
-			polygon(part,SHOULDER,GRADE)
+		var st := buffer(SHOULDER)
+		for part in uncovered(rectangle(strip[0])):
+			for i in Geometry2D.triangulate_polygon(part):
+				var delta: Vector2 = part[i]-strip[1]
+				point(st,part[i],GRADE,Vector2(delta.dot(strip[2]),delta.dot(strip[3])),Color(1,0,1))
 	city_masks.clear()
 	streets.clear()
 	verges.clear()

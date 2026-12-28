@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D crushed : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D mineral : repeat_enable, filter_linear_mipmap;
+#include "res://village/horizon.gdshaderinc"
 uniform float wet;
 
 float tone(vec2 cell) {
@@ -30,7 +33,9 @@ void fragment() {
 	vec2 size = fuel?vec2(2.18,6.16):(garage?vec2(3.32,6.18):vec2(3.061,6.08));
 	float aa = clamp(max(fwidth(p.x),fwidth(p.y))*.59,.0018,.37);
 	float fade = 1.-smoothstep(.014,.172,aa);
-	float fine = texture(grain,p*4.21).r-.5;
+	vec4 chips = texture(crushed,p*.265);
+	vec4 porous = texture(mineral,p*.452);
+	float fine = chips.b-.5;
 	float dust = texture(grain,p*.466).r-.5;
 	float cloud = texture(grain,p*.101).r-.5;
 	float streak = texture(grain,p*vec2(.493,.136)).r-.5;
@@ -43,11 +48,11 @@ void fragment() {
 	float rim = line(seam-.022,.011,aa);
 	float slab = .976+.112*(tone(tile)-.41)*fade+.125*cloud+.106*dust+.218*fine;
 	vec3 concrete = (fuel?vec3(.648,.585,.487):vec3(.796,.659,.477))*slab;
-	concrete *= 1.-.343*gap*fade+.098*rim*fade;
+	concrete *= 1.-.343*gap*fade+.098*rim*fade+.52*(porous.b-.5)+.125*(porous.a-.5);
 	float cracked = line(dust+.31*streak,.036,.028)*smoothstep(.164,.413,cloud+fine*.28)*fade;
 	concrete *= 1.-.296*cracked;
-	float tarmac = .926+fine*.292+dust*.144+streak*.163+cloud*.162;
-	vec3 asphalt = vec3(.235,.274,.292)*tarmac;
+	float tarmac = .926+fine*.883+dust*.144+streak*.163+cloud*.162;
+	vec3 asphalt = vec3(.277,.309,.321)*tarmac;
 	asphalt += vec3(.039,.042,.038)*smoothstep(.092,.328,fine);
 	vec3 ink = vec3(.963,.901,.736);
 	vec3 amber = vec3(.981,.575,.119);
@@ -96,7 +101,28 @@ void fragment() {
 	float grate = box(drain,vec2(.124,.426),aa)*line(mod(drain.y,.084)-.042,.023,aa);
 	col = mix(col,vec3(.183,.142,.124)*(.911+dust*.227+fine*.148),iron*fade);
 	col *= 1.-.73*grate*fade;
-	float damp = wet*smoothstep(-.334,.24,cloud+streak*.413+fine*.116);
+	// The shared canopy covers 13.11 x 10.51 m. Leave tyre moisture,
+	// soften the windward edge and collect runoff outside the eaves.
+	vec2 roof = abs(p) - vec2(6.55,5.25);
+	float shelter = fuel ? 1.-smoothstep(-1.61,.306,max(roof.x,roof.y)+.331*dust) : 0.;
+	float lip = fuel ? line(max(roof.x,roof.y)-.113,.156,.133) : 0.;
+	float basin = texture(grain,p*.048).r-.5;
+	float damp = wet*smoothstep(-.37,.362,basin*.632+cloud*.587+streak*.202+fine*.086+lip*.134);
+	damp *= 1.-shelter*.847;
+	vec2 bump = mix(porous.rg,chips.rg,road)-.5;
+	bump *= (.924-.49*max(paint,yellow))*(1.-.7*damp)*(1.-iron);
+	if (wet>.003) {
+		float puddle = smoothstep(.613,.954,damp)*(1.-iron)*(1.-.633*max(paint,yellow));
+		float rake = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
+		vec2 ring = rain_ripple(p,TIME,max(fwidth(p.x),fwidth(p.y)));
+		bump = mix(bump,ring,puddle);
+		vec3 top = normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(bump.x,0.,bump.y));
+		vec3 sky = rain_sky(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,top),puddle);
+		float amount = puddle*(.095+.387*rake);
+		col = mix(col,sky,amount);
+		EMISSION = sky*amount*.356;
+	}
+	NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(bump.x,0.,bump.y));
 	ALBEDO = col*(1.-.266*damp);
 	ROUGHNESS = clamp(.862+.124*fine-.104*rubber-.32*oil-.526*damp,.155,.986);
 }

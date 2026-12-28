@@ -752,6 +752,22 @@ func wardrobe(relogin: String):
 	if rejoin and not legacy:
 		await rejoin_with_outfits(outfits,relogin)
 
+# The fitting room and old builds share the source material. Once dressed,
+# each 3.0 actor owns a shader layer so the other player's rain and mud
+# cannot bleed into this outfit. Validate ownership, shader AND dye.
+func correct_dye(d: Dictionary,p: int,piece: MeshInstance3D,slot: int,spec: Array) -> bool:
+	var O = load("res://home/outfit.gd")
+	var colour: String = O.ink(g,p,spec,slot)
+	var actual := piece.material_override
+	var source = g.paint(colour) if slot==O.BASE else O.fabric(colour)
+	if not "finish" in d.rig or d.rig.finish.dress or slot==O.FRAME:
+		return actual==source
+	if not actual is ShaderMaterial or actual.shader!=O.CLOTH: return false
+	var dye = actual.get_shader_parameter("dye")
+	if not dye is Color or not dye.is_equal_approx(Color(colour)): return false
+	if not d.rig.finish.layers.values().has(actual): return false
+	return not g.dolls[1-p].rig.finish.layers.values().has(actual)
+
 func check_outfits(expected: Array) -> bool:
 	var O = load("res://home/outfit.gd")
 	if g.my!=int(not host) or g.outfits.worn!=expected or g.outfits.mine!=expected[g.my]:
@@ -759,7 +775,7 @@ func check_outfits(expected: Array) -> bool:
 		return false
 	for p in 2:
 		var d: Dictionary = g.dolls[p]
-		if d.look!=expected[p] or d.hood[0].material_override!=g.paint(O.ink(g,p,expected[p],O.BASE)):
+		if d.look!=expected[p] or not correct_dye(d,p,d.hood[0],O.BASE,expected[p]):
 			fail("equipped hood and clothes")
 			return false
 		for slot in 5:
@@ -770,7 +786,7 @@ func check_outfits(expected: Array) -> bool:
 				fail("missing fitted pieces")
 				return false
 			for piece in parts:
-				if not piece.visible or piece.mesh!=O.model(slot,item) or piece.material_override!=O.fabric(O.ink(g,p,expected[p],slot)):
+				if not piece.visible or piece.mesh!=O.model(slot,item) or not correct_dye(d,p,piece,slot,expected[p]):
 					fail("equipped mesh / dye")
 					return false
 	return true

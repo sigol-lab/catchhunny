@@ -47,8 +47,9 @@ func catalog():
 	if not manifest is Dictionary:
 		check(false,"missing catalogue")
 		return
-	check(manifest.count==manifest.models.size() and manifest.count>=201,"unique model count")
+	check(manifest.count==manifest.models.size() and manifest.count>=210,"unique model count")
 	var shapes := {}
+	var panes := 0
 	var groups := {}
 	for row in manifest.models:
 		var key: String = row.key
@@ -59,8 +60,21 @@ func catalog():
 		var mesh := Collection.shape(row.group,key)
 		check(mesh!=null,"pack "+key)
 		if not mesh: continue
-		check(mesh.get_surface_count()==1 and mesh.surface_get_material(0)==Collection.material(),"single draw surface "+key)
+		var expected_mat := Collection.shelter() if Collection.tall(row.group,key) else Collection.material()
+		check(mesh.get_surface_count()==1 and mesh.surface_get_material(0)==expected_mat,"single draw surface "+key)
 		check(mesh.surface_get_array_len(0)==row.vertices and mesh.surface_get_array_index_len(0)==3*row.triangles,"size "+key)
+		if row.group=="houses" or key=="wind_house":
+			var data := mesh.surface_get_arrays(0)
+			var uv: PackedVector2Array = data[Mesh.ARRAY_TEX_UV]
+			var room: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
+			check(uv.size()==room.size(),"room UV count "+key)
+			var points := 0
+			for i in mini(uv.size(),room.size()):
+				if uv[i].x<15.5 or uv[i].x>19.5: continue
+				check(room[i].is_finite() and room[i].x>.009 and room[i].x<.991 and room[i].y>.009 and room[i].y<.991,"room UV "+key)
+				points += 1
+			check(points>=16 and points%4==0,"rectangular window panes "+key)
+			panes += points/4
 		var box := mesh.get_aabb()
 		var extent := Vector3(row.extent[0],row.extent[1],row.extent[2])
 		check(box.size.is_finite() and (box.size-extent).length()<.004 and box.size.length()<28.,"bounds "+key)
@@ -68,19 +82,69 @@ func catalog():
 		if row.group not in ["commons","avenue","fair"]:
 			check(visible_types.has(key),"missing from regular village "+key)
 		surfaces += mesh.get_surface_count()
+	# Clothes, commuters and furniture share the cache but own their own
+	# catalogues. Check the exact owner and identity of every cached shape.
+	var owners := {}
+	for key in expected: owners[key] = expected[key].group
+	for pack in ["moving","homestead","outfits","neighbours","living"]:
+		var directory = JSON.parse_string(FileAccess.get_file_as_string("res://assets/"+pack+"/catalog.json"))
+		check(directory is Dictionary and directory.count==directory.models.size(),"valid "+pack+" catalogue")
+		for row in directory.models:
+			check(row.group==pack and not owners.has(row.key),"unambiguous model "+row.key)
+			owners[row.key] = pack
 	var in_town := 0
 	for key in Collection.cache:
-		if Collection.source[key] not in ["moving","homestead"]: in_town += 1
-	check(in_town==expected.size(),"no orphan village models")
+		check(owners.has(key) and Collection.source[key]==owners[key],"unlisted or misplaced model "+key)
+		if expected.has(key): in_town += 1
+	check(in_town==expected.size(),"every village entry loaded")
+	print("Catalogues ",in_town," village models, ",Collection.cache.size()-in_town," separate assets loaded, ",owners.size()," distinct names")
 	check(groups.size()==12,"all asset groups")
-	print("Model groups ",groups)
+	check(panes>=322,"missing window or roof lights")
+	print("Model groups ",groups," with ",panes," pane quads")
 	print("World and palette ",found.size(),"/",expected.size()," regular world ",visible_types.size()," types max batch ",biggest)
 	print("Counts ",JSON.stringify(found))
 	if DisplayServer.get_name()!="headless": print("Witness ",JSON.stringify(witness))
 
+func check_maps():
+	const Maps = preload("res://village/surface_maps.gd")
+	const Terrain = preload("res://village/surfaces.gd")
+	const Floors = preload("res://village/paving.gd")
+	var finish := Collection.material()
+	var high := Collection.shelter()
+	check(high!=finish and high.shader!=finish.shader,"opaque and sightline effects separate")
+	for item in [["trees","mandarin"],["houses","honeysuckle"],["garden","trailing_ivy"]]:
+		check(Collection.shape(item[0],item[1]).surface_get_material(0)==high,"foreground occluder "+item[1])
+	check(Collection.shape("public","park_bench").surface_get_material(0)==finish,"low furniture remains opaque")
+	check(Collection.dyed("abcde1",true).shader==high.shader and Collection.dyed("abcde1").shader==finish.shader,"same paint on a tree and furniture")
+
+	var frosted := Collection.dyed(Collection.FROSTED)
+	check(frosted.get_shader_parameter("alpine")==true and frosted!=finish,"independent mountain snow")
+	check(finish.get_shader_parameter("alpine")!=true,"seasonal tree pigments")
+	for key in ["rooms","macadam","meadow","timber","trunk","render","crown"]:
+		var tex := Maps.tile(key)
+		var dim := Vector2i(2048,1024) if key=="rooms" else Vector2i(1024,1024) if key=="macadam" else Vector2i(512,512)
+		check(tex!=null and tex==Maps.tile(key) and Vector2i(tex.get_size())==dim,"shared texture "+key)
+		if tex!=null and DisplayServer.get_name()!="headless":
+			var img := tex.get_image()
+			check(img!=null and img.has_mipmaps() and img.get_format()==Image.FORMAT_RGBA8,"four channels and mips "+key)
+		if key in ["rooms","timber","trunk","render","crown"]:
+			check(finish.get_shader_parameter("rooms" if key=="rooms" else "tile_"+key)==tex,"mesh finish "+key)
+	var meadow: ShaderMaterial = Terrain.finishes[Terrain.GRASS]
+	var paths: ShaderMaterial = Terrain.finishes[Terrain.SHOULDER]
+	check(meadow.get_shader_parameter("base")==paths.get_shader_parameter("grass_base"),"trail edge matches the grass palette")
+	for surface in [meadow,paths]:
+		check(surface.get_shader_parameter("turf")==Maps.tile("meadow"),"continuous turf on the verge")
+	for mat in Terrain.finishes.values()+[Floors.shared]:
+		check(mat.get_shader_parameter("mineral")==Maps.tile("render"),"masonry map reused")
+		check(mat.get_shader_parameter("crushed")==Maps.tile("macadam"),"road aggregate reused")
+		for sky in ["sky_day","sky_night"]:
+			check(mat.get_shader_parameter(sky)!=null and mat.get_shader_parameter(sky)==finish.get_shader_parameter(sky),"shared sky "+sky)
+	print("Surface fields shared across ",Terrain.finishes.size()," ground types, buildings and forecourts")
+
 func check_weather():
 	const Terrain = preload("res://village/surfaces.gd")
 	const Floors = preload("res://village/paving.gd")
+	check_maps()
 	var cal = g.calendar
 	var then: float = cal.seconds
 	var shower := -1.0
@@ -104,8 +168,13 @@ func check_weather():
 		check(Floors.wet==sample[1] and Floors.shared.get_shader_parameter("wet")==sample[1],"forecourt"+desc)
 		for m in mats+Terrain.finishes.values():
 			check(m.get_shader_parameter("wet")==sample[1] and m.get_shader_parameter("snow")==sample[2],"surfaces"+desc)
-		for m in mats:
+		for m in mats+Terrain.finishes.values()+[Floors.shared]:
 			check(m.get_shader_parameter("night")==sample[3],"light cycle"+desc)
+	for day in [0,64,152,245]:
+		cal.restore(day*cal.PERIOD+846.)
+		cal.light(g)
+		for surface in [Terrain.GRASS,Terrain.SHOULDER]:
+			check(Terrain.finishes[surface].get_shader_parameter("quarter")==cal.season(),"season at path edges day "+str(day))
 	cal.restore(then)
 	cal.light(g)
 	print("Changing weather on ",mats.size()," shared finishes and ",Terrain.finishes.size()," terrain shaders")
@@ -202,12 +271,37 @@ func start():
 	catalog()
 	check_weather()
 	check(counts.size()>=170 and not art.collection.skipped,"palette integrity")
+	for model in ["gate_pier","plot_board"]:
+		check(counts.get(model,0)==2*Roads.LOTS.size(),"paired markers "+model)
+	var loft_count := 0
+	var rails := 0
 	for id in Roads.LOTS:
 		var door: Node3D = art.belt.fronts[id]
+		var floor0 := door.get_node_or_null("PlotFloor") as MeshInstance3D
+		var dims := Roads.plot(id).size
+		var runs := 0
+		var storeys := 0
+		for item in door.get_children():
+			if item is MultiMeshInstance3D and item.multimesh.mesh.resource_name=="paddock":
+				runs += item.multimesh.instance_count
+			if item is MeshInstance3D and item.mesh.resource_name.ends_with("_loft"):
+				storeys += 1
+				check(item.scale.y<1.3,"residential door height "+str(id))
+		loft_count += storeys
+		rails += runs
+		var upper: bool = id in [9,19,21,36,37,38,39]
+		var expected_storeys := (2 if dims.x>=31 else 1) if upper else 0
+		check(storeys==expected_storeys,"storeys "+str(id))
+		check(runs==2*(ceili(dims.x/4.48)+ceili(dims.y/4.48)),"perimeter "+str(id))
+		check(floor0!=null and floor0.mesh is BoxMesh,"plot terrain "+str(id))
+		if floor0:
+			check(floor0.mesh.size.is_equal_approx(Vector3(dims.x,.142,dims.y)),"ground footprint "+str(id))
+			check(absf(floor0.position.y+floor0.mesh.size.y*.5)<.0001,"flush ground "+str(id))
 		art.belt.interior(id,true)
-		check(not door.visible,"remove closed site "+str(id))
+		check(not door.visible and floor0 and not floor0.is_visible_in_tree() and art.belt.closures[id].disabled,"remove closed site "+str(id))
 		art.belt.interior(id,false)
-		check(door.visible,"restore site "+str(id))
+		check(door.visible and not art.belt.closures[id].disabled,"restore site "+str(id))
+	print("Plot checks ",loft_count," two-storey buildings, ",rails," fence sections, ",Roads.LOTS.size()," floors")
 	var datum: Vector3 = scene.datum
 	scene.rebase(Vector3(335.,0,-437.))
 	check(scene.scenery.position==Vector3(-335.,0,437.),"origin shift")

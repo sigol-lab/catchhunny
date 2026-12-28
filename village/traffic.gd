@@ -11,6 +11,7 @@ const STREETS := R.MERIDIANS+R.CENTRAL
 const N := Routes.COUNT
 const CARS := Routes.CARS
 const STEP := .2
+const RAIN_WALK := 1.12
 const BYTES := 4+5*N
 var paths: Array[Routes.Lane] = []
 var phase := PackedFloat64Array()
@@ -19,6 +20,9 @@ var centre := PackedVector2Array()
 var forward := PackedVector2Array()
 var visuals := []
 var shown := PackedFloat64Array()
+var sampled_at := PackedFloat64Array()
+var pose_cache: Array[Transform3D] = []
+var heading := PackedVector2Array()
 var art: Models
 var elapsed := 0.
 var serial := 0
@@ -28,6 +32,7 @@ var received := false
 var brake_stamp := {}
 var blockers := PackedVector3Array()
 var shoo := PackedVector2Array()
+var parallel := PackedVector2Array()
 var vehicles := PackedVector2Array()
 var shoulder := PackedVector2Array()
 var parked := {}
@@ -36,14 +41,21 @@ func build():
 	Routes.prepare()
 	phase.resize(N)
 	shown.resize(N)
+	sampled_at.resize(N)
+	sampled_at.fill(-INF)
+	pose_cache.resize(N)
+	heading.resize(N)
 	centre.resize(N)
 	forward.resize(N)
 	shoulder.resize(N)
 	pace = Routes.cruise.duplicate()
 	visuals.resize(N)
 	for i in N:
-		paths.append(Routes.lanes[Routes.order[i]])
+		paths.append(Routes.commutes.get(i,Routes.lanes[Routes.order[i]]))
 		phase[i] = Routes.start[i]
+		if paths[i].bay>=0.:
+			phase[i] = paths[i].bay
+			pace[i] = 0.
 		shown[i] = phase[i]
 		locate(i)
 
@@ -120,12 +132,15 @@ func player_blocks(s):
 		shoulder[i] = right*width
 	for resident in s.residents:
 		blockers.append(Vector3(resident.position.x,resident.position.z,.55))
+	parallel.resize(s.pets.animals.size())
+	parallel.fill(Vector2.ZERO)
 	shoo.resize(s.pets.animals.size())
 	shoo.fill(Vector2.ZERO)
 	for k in s.pets.animals.size():
 		if k in s.pets.carried:
 			continue
 		var p: Vector2 = s.pets.animals[k].pos
+		var dog: bool = s.pets.species(k)==0
 		blockers.append(Vector3(p.x,p.y,.43))
 		for i in CARS:
 			var d := p-centre[i]
@@ -133,10 +148,36 @@ func player_blocks(s):
 				continue
 			var along := d.dot(forward[i])
 			var side := d.dot(forward[i].orthogonal())
+			# Dogs follow a passing car from the verge. No movement toward
+			# the lane, and the original vehicle avoidance always takes priority.
+			if dog and pace[i]>3.6 and along<-.6 and absf(side)>3.42 and absf(side)<6.72 and forward[i].dot(paths[i].direction(phase[i]+10.))>.98:
+				parallel[k] = forward[i]
 			if along>-.4 and absf(side)<2.4:
 				# An animal beside a fence needs a forward escape route as
 				# well as the normal pointing away from the road.
 				shoo[k] = forward[i].orthogonal()*(1. if side>=0 else -1.)+forward[i]*.36
+
+# The host alone schedules departures. Only lane metres and the existing
+# quantized speed go over the wire. Guests deduce parked lamps from both.
+var off_duty := 0
+
+static func schedule(clock: float) -> int:
+	var mask := 0
+	var delta := 0.
+	for i in Routes.STOPS:
+		var t := clock-delta
+		if not ((t>=180. and t<420.) or (t>=1470. and t<1710.)): mask |= 1<<i
+		delta += 4.
+	return mask
+
+func in_bay(i: int) -> bool:
+	return paths[i].bay>=0. and pace[i]<.01 and absf(phase[i]-paths[i].bay)<.09
+
+func circulating() -> int:
+	var count := CARS
+	for i in Routes.STOPS:
+		if in_bay(i): count -= 1
+	return count
 
 var road_factor := 1.
 var foot_factor := 1.
@@ -151,8 +192,9 @@ func advance(s,dt: float):
 		elapsed = maxf(0.,elapsed-STEP)
 		serial = (serial+1)&0xffffffff
 		var cal = s.game.calendar
+		off_duty = schedule(cal.offset())
 		road_factor = pace_factor(cal.offset(),cal.grip())
-		foot_factor = .74 if cal.night() else 1.12 if cal.grip()<.95 else 1.
+		foot_factor = .74 if cal.night() else RAIN_WALK if cal.grip()<.95 else 1.
 		player_blocks(s)
 		step()
 
@@ -177,6 +219,9 @@ func reserve_turns(next: PackedFloat32Array):
 		for j in range(i+1,CARS):
 			if paths[i]==paths[j] or centre[i].distance_squared_to(centre[j])>34.*34.:
 				continue
+			# A car parked clear of the through lane can't reserve its
+			# departure in advance. Check both swept paths when it sets off.
+			if ((off_duty&(1<<i)) and in_bay(i)) or ((off_duty&(1<<j)) and in_bay(j)): continue
 			for slot in [i,j]:
 				if slot not in approach:
 					var line := PackedVector2Array()
@@ -229,6 +274,14 @@ func walk_past(i: int,delta: Vector2,extent: Vector2,along: float) -> bool:
 func limit(i: int) -> float:
 	var cap := Routes.cruise[i]*(road_factor if i<CARS else foot_factor)
 	var car := i<CARS
+	var dock := paths[i].bay
+	if dock>=0.:
+		var to_stop := dock-phase[i]
+		if off_duty&(1<<i):
+			if absf(to_stop)<.06: return 0.
+			if to_stop>0. and to_stop<26.:
+				cap = minf(cap,minf(sqrt(5.74*to_stop),to_stop/STEP))
+		if absf(to_stop)<18.: cap = minf(cap,5.25)
 	var facing := forward[i]
 	var place := centre[i]
 	var nose := 2.29 if car else .52
@@ -376,7 +429,10 @@ func receive(data: PackedByteArray) -> bool:
 		return false
 	# Validate all records before modifying any state.
 	for i in N:
-		if data.decode_u32(4+5*i)>=paths[i].length*1000. or data[8+5*i]>roundi(Routes.cruise[i]*20.):
+		# Rain speeds up pedestrians. A single brisk walker must never
+		# freeze all 48 travellers on guests with a slightly older clock.
+		var factor := 1. if i<CARS else RAIN_WALK
+		if data.decode_u32(4+5*i)>=paths[i].length*1000. or data[8+5*i]>roundi(Routes.cruise[i]*20.*factor):
 			return false
 	var held := not brake_stamp.is_empty()
 	for i in N:
@@ -417,16 +473,45 @@ func skirt(index: L,p: Vector2,axis: Vector2) -> Vector2:
 			return p-normal*signf(gap)*maxf(0.,absf(gap)-safe)*amount
 	return p
 
+# Host contacts and rendering usually ask for the exact same lane pose.
+# Only share the road transform. Drift and guest corrections are per frame.
+# A walker can have new scenery to skirt even when stopped on the spot.
 func road_pose(s,i: int,at: float) -> Transform3D:
+	if sampled_at[i]==at and (i<CARS or s.game.village.index.cells.is_empty()):
+		return pose_cache[i]
 	var path := paths[i]
 	var p := path.sample(at)
 	var axis := path.direction(at)
 	var yaw := atan2(axis.x,axis.y)
 	if i>=CARS:
 		p = skirt(s.game.village.index,p,axis)
+	heading[i] = axis
+	sampled_at[i] = at if i<CARS or s.game.village.index.cells.is_empty() else -INF
 	if path.rural:
-		return B.ground_pose(p,yaw).translated(Vector3.UP*.033)
-	return Transform3D(Basis(Vector3.UP,yaw),Vector3(p.x,.025,p.y))
+		pose_cache[i] = B.ground_pose(p,yaw).translated(Vector3.UP*.033)
+	else:
+		pose_cache[i] = Transform3D(Basis(Vector3.UP,yaw),Vector3(p.x,.025,p.y))
+	return pose_cache[i]
+
+func make_visual(s,i: int):
+	if not art:
+		art = Models.new()
+		art.init(s.game)
+	visuals[i] = art.roadster(s.game,s.scenery,i) if i<CARS else {"root":art.pedestrian(s,i-CARS)}
+
+# A guest reconnecting at home does not get traffic until walking outside.
+# Prepare the nearby meshes behind the connection panel. Don't advance the
+# clock, expose guessed positions or create a second set of contact bodies.
+func prepare_return(s):
+	if not s.art.collection.enabled or received or paths.size()!=N: return
+	var viewer: Vector2 = s.pets.point(s,s.game.my)
+	var pref = s.pets.settings
+	var cars: float = pref.CARS[pref.distance] if pref else 220.
+	var people: float = pref.PEOPLE[pref.distance] if pref else 80.
+	for i in N:
+		if visuals[i] or viewer.distance_squared_to(centre[i])>(cars*cars if i<CARS else people*people): continue
+		make_visual(s,i)
+		visuals[i].root.hide()
 
 func draw(s,dt: float):
 	var g = s.game
@@ -451,11 +536,8 @@ func draw(s,dt: float):
 			continue
 		var path := paths[i]
 		var at := fposmod(phase[i]+elapsed*pace[i],path.length)
-		if not art:
-			art = Models.new()
-			art.init(g)
 		if not visuals[i]:
-			visuals[i] = art.roadster(g,s.scenery,i) if car else {"root":art.pedestrian(s,i-CARS)}
+			make_visual(s,i)
 			shown[i] = at
 		var model: Dictionary = visuals[i]
 		var node: Node3D = model.root
@@ -467,13 +549,10 @@ func draw(s,dt: float):
 				at = fposmod(predicted+error*(1.-exp(-13.*dt)),path.length)
 		shown[i] = at
 		var b = s.contacts.users[i]
-		# Reuse the lane sample across render frames and while stopped.
-		# Contact offsets can change independently of lane distance.
-		if not car or model.get("lane_at",-1.0)!=at:
+		var pose := road_pose(s,i,at)
+		if car and model.get("lane_at",-1.)!=at:
 			model.lane_at = at
-			model.lane_pose = road_pose(s,i,at)
-			model.bend = -path.direction(at).cross(path.direction(at+6.4)) if car else 0.0
-		var pose: Transform3D = model.lane_pose
+			model.bend = -heading[i].cross(path.direction(at+6.4))
 		var shift: Vector2 = b.offset
 		if guest and not car:
 			# The 5 Hz path is already smoothed along the street. Ease the
@@ -483,14 +562,14 @@ func draw(s,dt: float):
 				shift = prior.lerp(shift,1.-exp(-23.*dt))
 			model.side_step = shift
 		pose.origin += Vector3(shift.x,0,shift.y)
-		node.show()
-		node.transform = pose if car else pose.scaled_local(Vector3.ONE*Models.walker_scale(i-CARS))
+		if not node.visible: node.show()
+		if not car: pose = pose.scaled_local(Vector3.ONE*Models.walker_scale(i-CARS))
+		if node.transform!=pose: node.transform = pose
 		if car:
 			var bend: float = model.bend
-			art.running(g,model,at,pace[i],bend,pace[i]<Routes.cruise[i]*.69,t,night,gap<wheel*wheel)
-			var tilt: Vector2 = b.lean.rotated(node.rotation.y)
-			model.cabin.rotation.z -= tilt.x*.105
-			model.cabin.rotation.x = tilt.y*.086
+			var parked_here := in_bay(i)
+			var tilt: Vector2 = b.lean.rotated(node.rotation.y) if b.lean!=Vector2.ZERO else Vector2.ZERO
+			art.running(g,model,at,pace[i],.0 if parked_here else bend,not parked_here and pace[i]<Routes.cruise[i]*.69,t,night and not parked_here,gap<wheel*wheel,tilt)
 		else:
 			node.stroll_by(t,dt,pace[i],sqrt(gap),at)
 			node.sway(b.lean)

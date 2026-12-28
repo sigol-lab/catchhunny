@@ -29,6 +29,7 @@ var load_kg := 0.
 var standing := 0
 var moment := Vector3.ZERO
 var compression := 0.
+var sag_rate := 0.
 var list := 0.
 var trim := 0.
 var road_pull := Vector3.ZERO
@@ -274,14 +275,17 @@ func prime(r):
 	# The world-space load already includes suspension displacement. Rebuild
 	# the carrier before measuring its socket or each resume will sink it.
 	if load_kg<=0.: return
-	var ratio: float = spring_load(r)/r.tuning.stiffness
 	var center := moment/maxf(load_kg,1.)
+	var ratio := spring_ratio(r,center,true)
 	compression = ratio*.21
+	sag_rate = 0.
 	list = clampf(-center.x*ratio*.18,-.19,.19)
 	trim = clampf(center.z*ratio*.079,-.13,.13)
 	r.body_roll = weight_shift(r,0.)*.061
 	r.shell.position.y = -compression
 	r.shell.rotation.z = list-r.body_roll*.59
+	r.brake_pitch = 0.
+	r.pitch_rate = 0.
 	r.shell.rotation.x = trim
 	r.sync_roof()
 	r.update_gear()
@@ -328,7 +332,10 @@ func ride_load(r,dt: float):
 		if absf(socket.origin.x)>.89 or socket.origin.z< -1.7:
 			fall(r,loose_velocity,signf(-slide.x)*1.12)
 			return
-		if where.origin.y-ground.origin.y<.139 and (where*socket).origin.y<=ground.origin.y+.052:
+		var clearance: float = (where*socket).origin.y-ground.origin.y
+		# At the bottom stop the chassis can unload before the tyre
+		# reaches the ground. Never detach a load hanging over a drop.
+		if (carrier.height<=.117 and clearance<.19) or (where.origin.y-ground.origin.y<.139 and clearance<=.052):
 			unlink(r)
 			settle(r,ground)
 			return
@@ -476,7 +483,13 @@ func airborne(r,dt: float):
 				# A flat obstruction has no downhill direction.
 				loose_velocity += Vector3.BACK.rotated(Vector3.UP,heading)*1.5
 		else:
-			loose_velocity = loose_velocity.slide(n)*.65
+			# An oblique impact dissipates energy once. Reapplying that
+			# impulse at 60 Hz can pin a tilted truck to a second cab.
+			# During sustained contact keep gravity along the sliding edge.
+			var drag := .65
+			if not touching and n.y>.2 and bump.get_collider() is V and absf(loose_velocity.dot(n))<.4:
+				drag = exp(-dt*3.35)
+			loose_velocity = loose_velocity.slide(n)*drag
 	if not touching and absf(spin)>.001 and r.test_move(Transform3D(rot,r.global_position),Vector3.ZERO,null,.001,true):
 		lean = previous
 		spin *= -.24
@@ -546,12 +559,26 @@ func spring_load(r) -> float:
 	if r.kind==V.TOW and r.attached: share = 1.-r.height*.81
 	return share*load_kg/(KG[r.kind]*.32+load_kg)
 
-func suspension(r,dt: float):
-	if load_kg==0. and absf(compression)+absf(list)+absf(trim)<.00001: return
+func spring_ratio(r,center: Vector3,reloading:=false) -> float:
 	var ratio: float = spring_load(r)/r.tuning.stiffness
+	if r.kind==V.FORK and (load_id>=0 or reloading) and center.z<-.68:
+		# Until the load clears the ground its wheels take some weight.
+		# Limit heave plus pitch at its centre to the available fork travel.
+		# The nominal payload (mass, steering and overload checks) is unchanged.
+		var drop := .21+.079*center.z*center.z
+		ratio = minf(ratio,r.height*.85/drop)
+	return ratio
+
+func suspension(r,dt: float):
+	if load_kg==0. and absf(sag_rate)+absf(compression)+absf(list)+absf(trim)<.00001: return
 	var center := moment/maxf(load_kg,1.)
+	var ratio := spring_ratio(r,center)
 	var response := 1.-exp(-minf(dt,.1)*10.)
-	compression = lerpf(compression,ratio*.21,response)
+	var steps := maxi(1,ceili(dt*120.))
+	var h := minf(dt,.084)/steps
+	for j in steps:
+		sag_rate += ((ratio*.21-compression)*260.*r.tuning.stiffness-sag_rate*19.5*sqrt(r.tuning.stiffness))*h
+		compression = clampf(compression+sag_rate*h,-.021,.255)
 	list = lerpf(list,clampf(-center.x*ratio*.18,-.19,.19),response)
 	trim = lerpf(trim,clampf(center.z*ratio*.079,-.13,.13),response)
 
@@ -605,7 +632,7 @@ func collide(r,other,normal: Vector3,point: Vector3) -> float:
 	kick = (next+r.basis.z*r.speed).limit_length(14.)
 	other.dynamics.kick = (other.dynamics.kick+shove).limit_length(16.)
 	other.bounce = maxf(other.bounce,minf(.21,closing*.015))
-	other.controls_cab.impact(shove.length())
+	other.controls_cab.impact(shove.length(),point)
 	if shove.length()>6. and other.glass.size()>=4: other.broken = other.controls_cab.pane(other.broken,4)
 	if shove.length()>11.:
 		other.dynamics.tip(other,shove,point,shove.length()*.33)
@@ -652,6 +679,6 @@ func tip(r,force: Vector3,point: Vector3,strength: float) -> bool:
 	if energy<3.1: return false
 	var turn := signf(torque)
 	fall(r,(force*.56+Vector3.UP*minf(2.75,energy*.38)).limit_length(12.),turn*minf(5.8,energy))
-	r.controls_cab.impact(energy*1.7)
+	r.controls_cab.impact(energy*1.7,point)
 	r.site.latch()
 	return true

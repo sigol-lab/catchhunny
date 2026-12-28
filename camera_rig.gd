@@ -16,12 +16,61 @@ var seated := false
 var vehicle_yaw := 0.0
 var obstruction := 0.0
 var cursor := Vector2.ZERO
+var outline := preload("res://village/actor_outline.gd").new()
+var reverse_view := 0.
+var velocity := 0.
+var recoil := 0.
+var ahead := 0.
+var speed_pull := 0.
+var actor_id := 0
+var last_hit := 0.
+var mode := "walk"
+
+func soften(g,person: Node3D,dt: float):
+	var index: int = g.my
+	var seated_now: bool = g.seat[index]
+	var target: Node3D = g.mounted_body(index) if seated_now else person
+	var tool: bool = seated_now and target!=g.truck and target.operating
+	var speed: float = (g.speed if target==g.truck else target.speed) if seated_now else 0.
+	var force := 0.
+	if g.get("life"):
+		var host = g.hub if g.hub else g
+		force = host.life.preferences.shake*.5
+	var jumped := target.get_instance_id()!=actor_id or fresh or dt>.17
+	if jumped:
+		velocity = speed
+		actor_id = target.get_instance_id()
+		last_hit = g.hit[index]
+		recoil = 0.
+		ahead = 0.
+		speed_pull = 0.
+		reverse_view = 0.
+	var available := not elevated and not tool and not looking
+	var run: float = g.stride_gain[index] if g.sprinting[index] and not seated_now else 0.
+	var fast := smoothstep(4.1,18.,absf(speed)) if available else 0.
+	var blend := 1.-exp(-minf(dt,.2)*6.3)
+	var reversing := 1.-smoothstep(-3.8,-.35,speed) if seated_now and available else 0.
+	reverse_view = lerpf(reverse_view,reversing,blend)
+	speed_pull = lerpf(speed_pull,fast*2.33,blend)
+	fov = lerpf(fov,53.+4.38*run+fast*4.1,blend)
+	var stop := maxf(0.,absf(velocity)-absf(speed))
+	recoil *= exp(-dt*10.)
+	if force>0. and available:
+		recoil += minf(.116,maxf(0.,g.hit[index]-last_hit)*.12+maxf(.0,stop-.4)*.013)
+		recoil = minf(.138,recoil)
+	else: recoil = 0.
+	last_hit = g.hit[index]
+	ahead = lerpf(ahead,clampf((velocity-speed)*.32,-.146,.282)*force if available else 0.,blend)
+	velocity = lerpf(velocity,speed,1.-exp(-18.*dt))
+	mode = "work" if tool else "reverse" if reverse_view>.28 else "drive" if seated_now else "run" if run>.2 else "walk"
+	return force
 
 func menu_pose() -> void:
 	release_cursor()
 	projection = PROJECTION_PERSPECTIVE
 	keep_aspect = KEEP_HEIGHT
 	fov = 44
+	outline.hide()
 	position = Vector3(-3.75,2.93,9.45)
 	look_at(Vector3(-2.12,1.43,2.86))
 	fresh = true
@@ -94,6 +143,7 @@ func follow(game, dt: float) -> void:
 	var me: int = game.my
 	var rider: bool = game.seat[me]
 	var body: Node3D = game.players[me]
+	var shake: float = soften(game,body,dt)
 	var anchor := body.get_global_transform_interpolated() if me==0 and dt<0.2 else body.global_transform
 	var aim := anchor.origin + Vector3.UP*1.13
 	var arm := distance
@@ -120,7 +170,9 @@ func follow(game, dt: float) -> void:
 			relative_yaw = lerp_angle(relative_yaw,0.0,1-exp(-7.5*dt))
 		vehicle_yaw = lerp_angle(vehicle_yaw,pose.basis.get_euler().y,1-exp(-16*dt))
 		angle = vehicle_yaw+relative_yaw
-		arm += 3.7
+		arm += 3.7+speed_pull+reverse_view*1.19
+		aim += pose.basis.z*(reverse_view*2.42-ahead)
+		tilt = maxf(tilt,.235+reverse_view*.235)
 		tilt = maxf(tilt,0.235)
 		if game.field_job() or mount!=game.truck:
 			tilt = maxf(tilt,0.25 if game.on_road(me) else 0.32)
@@ -187,6 +239,20 @@ func follow(game, dt: float) -> void:
 					elif mount.kind in [mount.DIGGER,mount.FORK,mount.LOGGER,mount.LOADER,mount.AUGER,mount.TIPPER,mount.REFUSE]:
 						tilt = maxf(pitch,0.574)
 						work_angle = 1.059
+						if mount.kind==mount.FORK:
+							mode = "fork"
+							var prongs: Vector3 = mount.plate.to_global(Vector3(0.,.089,-.79))
+							aim = pose.origin.lerp(prongs,.68)+Vector3.UP*.565
+							arm = clampf(distance+2.17,6.4,12.5)
+							tilt = maxf(pitch,.341)
+							work_angle = 1.129
+						elif mount.kind in [mount.DIGGER,mount.LOADER]:
+							mode = "bucket"
+							var tooth: Vector3 = mount.site.to_global(mount.tool.tip_position())
+							aim = pose.origin.lerp(tooth,.608)+Vector3.UP*.85
+							work_distance = maxf(.0,pose.origin.distance_to(tooth)*.675-2.4)
+							work_angle = wrapf(1.014+mount.yaw_arm,-PI,PI)
+							tilt = maxf(pitch,.397)
 						if mount.kind==mount.TIPPER:
 							aim = pose.origin+Vector3.UP*1.31+pose.basis.z*1.0
 	elif game.job==6:
@@ -233,7 +299,7 @@ func follow(game, dt: float) -> void:
 		tilt = maxf(tilt,0.48)
 	elif body.global_position.distance_to(game.sofa.global_position)<3 and not game.belted:
 		aim = aim.lerp(game.sofa.global_position,0.24)
-	work_orbit = lerpf(work_orbit,work_angle,1-exp(-7.1*dt))
+	work_orbit = lerp_angle(work_orbit,work_angle,1-exp(-7.1*dt))
 	work_zoom = lerpf(work_zoom,work_distance,1-exp(-6.4*dt))
 	if rider:
 		angle += work_orbit
@@ -273,6 +339,13 @@ func follow(game, dt: float) -> void:
 					break
 				want += 0.135
 			want = minf(1.43,want+0.08)
+	elif game.on_road(me) and not elevated and not (rider and work_angle!=0.):
+		var town = game.street()
+		if town and is_instance_valid(town.land):
+			var weight: float = town.neighbourhood.close_eave(town.land.to_local(projection_pos))
+			if weight>0.:
+				var above := asin(minf(.92,4.68/arm))
+				want = lerpf(tilt,maxf(tilt,above),weight)
 	var zone: Rect2 = game.bounds.grow(0.4)
 	zone.position += Vector2(game.global_position.x,game.global_position.z)
 	var edge := zone.get_center()
@@ -282,7 +355,11 @@ func follow(game, dt: float) -> void:
 	obstruction = lerpf(obstruction,maxf(0,want-tilt),1-exp(-12*dt))
 	tilt = minf(1.43,tilt+obstruction)
 	position = focus + (back*cos(tilt)+Vector3.UP*sin(tilt))*arm
+	if shake>0. and recoil>.0002:
+		position += Vector3(sin(game.clock_time*42.),cos(game.clock_time*34.),0.)*recoil*shake
 	look_at(focus)
+	preload("res://village/collection.gd").sightline(global_position,focus)
+	outline.update(game,self,dt)
 	if game.street():
 		var street = game.hub.street() if game.hub else game.street()
 		street.art.belt.sightline(global_position,focus)

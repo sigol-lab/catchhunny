@@ -31,15 +31,24 @@ func run():
 	var errors := 0
 	distance.resize(sim.N)
 	stopped.resize(sim.N)
+	var rush_checks := {120:24,248:28,1380:24,1550:28,2330:24}
 	for tick in 144000:
 		if tick%12000==0:
 			for p in 2:
 				var at: Vector2 = POINTS[(tick/12000+p*3)%POINTS.size()]
 				var world := Vector3(at.x,g.floor_at(Vector3(at.x,0,at.y)),at.y)
 				D.stand(g,p,world)
+		# This probe calls tick directly, bypassing Session.simulate and
+		# Calendar.run. Advance exactly once, without writing an account.
+		g.calendar.advance(DT)
 		g.tick(DT)
 		await physics_frame
 		if tick%6: continue
+		if tick%60==0 and rush_checks.has(tick/60):
+			print("Fleet ",tick/60," ",sim.circulating())
+			if sim.circulating()!=rush_checks[tick/60]:
+				print("FAIL unexpected commuter count ",sim.circulating())
+				errors += 1
 		var active := 0
 		for b in s.contacts.users:
 			if not b.active: continue
@@ -50,7 +59,10 @@ func run():
 		peak = maxi(peak,active)
 		for i in sim.N:
 			distance[i] += .1*sim.pace[i]
-			stopped[i] = stopped[i]+1 if sim.pace[i]<.07 else 0
+			# Only an intentional rest in the actual bay is exempt. Waiting
+			# for the lane at departure still counts against the 30s guard.
+			var rest: bool = sim.in_bay(i) and (sim.off_duty&(1<<i))!=0
+			stopped[i] = stopped[i]+1 if sim.pace[i]<.07 and not rest else 0
 			longest = maxi(longest,stopped[i])
 			if stopped[i]==300:
 				print("FAIL stalled 30s at ",tick/60,"s, road user ",i," at ",sim.centre[i])
@@ -63,6 +75,9 @@ func run():
 			if r.position.distance_to(r.origin)>2.098:
 				if errors<5: print("FAIL resident far from desk ",r.origin," ",r.position)
 				errors += 1
+	if not is_equal_approx(g.calendar.seconds,float(g.calendar.PERIOD)):
+		print("FAIL farm clock ",g.calendar.seconds)
+		errors += 1
 	var km := 0.
 	for trip in distance:
 		if trip<1000. or not is_finite(trip):

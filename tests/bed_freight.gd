@@ -53,6 +53,9 @@ func acceleration():
 	check(yard.tie_down.free_count(pickup)==2 and not yard.lines[0].visible,"passenger releases both once")
 	await drive(Vector2.UP,57)
 	var go := offset(0)
+	var gauge = preload("res://village/cargo_note.gd").new()
+	gauge.sample(g,pickup,.05)
+	check(gauge.total==2 and gauge.loose==2 and "뒤" in gauge.line(),"live bed shift warning")
 	check(go.y>.61,"accelerate toward gate")
 	lever("secure",0)
 	check(not yard.lines[0].visible,"cannot tighten in motion")
@@ -65,6 +68,8 @@ func acceleration():
 	lever("secure")
 	await advance(40)
 	check(yard.tie_down.motion.is_empty() and yard.lines[0].visible and yard.lines[1].visible,"both strapped")
+	gauge.sample(g,pickup,.05)
+	check(gauge.line().is_empty(),"no stale alert")
 	compare("secured")
 
 func drop_and_recover():

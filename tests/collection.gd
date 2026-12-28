@@ -83,9 +83,9 @@ func start():
 	g.sound.stop_all()
 	g.online = false
 	g.started = false
-	if gallery:
+	if DisplayServer.get_name()!="headless":
 		# Allow the audio mixer to release the loop playbacks in fixed-fps runs.
-		OS.delay_msec(100)
+		OS.delay_msec(175)
 	g.queue_free()
 	await process_frame
 	await process_frame
@@ -152,6 +152,12 @@ func envelope(part: Node3D,k: int):
 		for i in mm.instance_count:
 			bounds = bounds.merge(rel*mm.get_instance_transform(i)*mm.mesh.get_aabb())
 	var size := L.extent(k)
+	# The new kit has one continuous LOD mesh and, on some pieces, a
+	# second rotating group. Measure both, ignoring fire particle proxies.
+	for node in part.find_children("*","MeshInstance3D",true,false):
+		if not node.mesh or not (node.mesh.resource_name.begins_with("room_") or node.name=="Glass"): continue
+		var rel: Transform3D = part.global_transform.affine_inverse()*node.global_transform
+		bounds = bounds.merge(rel*node.mesh.get_aabb())
 	var room := AABB(Vector3(-size.x*.5,0,-size.z*.5),size).grow(.084)
 	if not room.encloses(bounds):
 		print("bounds ",k," ",bounds," vs ",size)

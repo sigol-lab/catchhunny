@@ -1,7 +1,7 @@
 extends SceneTree
 ## Delay delivery inside two real clients, after the ordinary room transport.
 ## Invitations, login, session changes and the production Python helper are
-## untouched. Only disposable headless smoke sessions can run this driver.
+## untouched. Only disposable smoke sessions can run this driver.
 class Observer:
 	extends "res://yard.gd"
 	const REPORTS := ["M","F","B","T","S","Y","Z"]
@@ -61,6 +61,7 @@ class Observer:
 		super.smoke(dt)
 
 	var lag_rng := RandomNumberGenerator.new()
+	var simulate_delay := true
 	var lag_ms := 0
 	var jitter_ms := 0
 	var loss_percent := 0
@@ -94,6 +95,9 @@ class Observer:
 			exit_dist = maxf(exit_dist,exit_from.distance_to(players[my].position))
 
 	func on_packet(kind: String, body: PackedByteArray) -> void:
+		if not simulate_delay:
+			super.on_packet(kind,body)
+			return
 		if kind in ["+","-"]: queues.clear()
 		var report := kind in REPORTS
 		if not report and kind not in ["A","L","W"] and not (kind=="U" and online):
@@ -113,6 +117,9 @@ class Observer:
 		fifo.append([due,now,kind,body])
 
 	func _physics_process(dt: float) -> void:
+		if not simulate_delay:
+			super._physics_process(dt)
+			return
 		var now := Time.get_ticks_msec()
 		if foot_check or split_check: track_walk(now)
 		for lane in queues.keys():
@@ -128,6 +135,9 @@ class Observer:
 		super._physics_process(dt)
 
 	func _exit_tree():
+		if not simulate_delay:
+			super._exit_tree()
+			return
 		if split_check:
 			print("Split clock role=",my," ",",".join(milestones)," stop ",snappedf(test_age,.01)," longest ms ",max_frame_ms," at ",stall_at)
 		if foot_check:
@@ -137,6 +147,17 @@ class Observer:
 		print("Delayed pair role=",my," target_ms=",lag_ms," actual_mean_ms=",snappedf(float(wait_sum)/maxi(1,delayed_frames),.1)," peak_ms=",wait_peak," frames=",delayed_frames," reports=",handled_reports," dropped=",discarded_reports)
 		super._exit_tree()
 
+	func configure_delay(params: PackedStringArray) -> bool:
+		for arg in params:
+			if arg.begins_with("--rtt="): lag_ms = int(arg.get_slice("=",1))/2
+			if arg.begins_with("--jitter="): jitter_ms = int(arg.get_slice("=",1))
+			if arg.begins_with("--loss="): loss_percent = int(arg.get_slice("=",1))
+		if lag_ms<(0 if dressing else 1) or lag_ms>500 or jitter_ms<0 or jitter_ms>lag_ms or loss_percent<0 or loss_percent>20:
+			printerr("Bad delay profile")
+			return false
+		lag_rng.seed = 1311 if "--host" in params else 3559
+		return true
+
 func _initialize():
 	var args := OS.get_cmdline_user_args()
 	if not "--smoke" in args or not OS.get_environment("CH_TEST_INVITE").is_absolute_path() or DisplayServer.get_name()!="headless":
@@ -144,14 +165,8 @@ func _initialize():
 		quit(1)
 		return
 	var g := Observer.new()
-	for arg in args:
-		if arg.begins_with("--rtt="): g.lag_ms = int(arg.get_slice("=",1))/2
-		if arg.begins_with("--jitter="): g.jitter_ms = int(arg.get_slice("=",1))
-		if arg.begins_with("--loss="): g.loss_percent = int(arg.get_slice("=",1))
-	if g.lag_ms<(0 if g.dressing else 1) or g.lag_ms>500 or g.jitter_ms<0 or g.jitter_ms>g.lag_ms or g.loss_percent<0 or g.loss_percent>20:
-		printerr("Bad delay profile")
+	if not g.configure_delay(args):
 		g.free()
 		quit(1)
 		return
-	g.lag_rng.seed = 1311 if "--host" in args else 3559
 	root.add_child.call_deferred(g)

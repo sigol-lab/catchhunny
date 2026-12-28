@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform int quarter = 2;
+uniform float rain = 0.;
+uniform float frost = 0.;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D tracks : repeat_disable, filter_linear_mipmap_anisotropic;
 varying vec3 world;
@@ -48,7 +50,16 @@ void fragment() {
 	gravel *= (1.+grit*.237+pebbles*.15+grass*.082-track*.129);
 	gravel += vec3(.162,.159,.148)*smoothstep(.305,.396,grit+pebbles*.25);
 	gravel = mix(gravel,field,smoothstep(.23,.41,grass)*.41*(1.-track));
+	// Long strata break up bare cuts, fine grit stays on the banks.
+	float cliff = 1.-smoothstep(.794,.923,slope+.064*grass);
+	float band = sin(h*1.74+pebbles*2.5+valley*4.);
+	float scree = smoothstep(.06,.42,grit+pebbles*.39);
+	field *= 1.+cliff*(band*.062-.045+.09*scree);
 	vec3 tint = mix(gravel,field,edge);
+	float puddles = rain*smoothstep(.07,.31,pebbles-.28*grass)*smoothstep(.91,.998,slope);
+	float blanket = frost*soil*(.44+.41*edge)*(1.-track*.43);
+	tint *= 1.-.137*rain-.144*puddles;
+	tint = mix(tint,vec3(.862,.91,.975),blanket);
 	ALBEDO = OUTPUT_IS_SRGB ? tint : pow(tint,vec3(2.2));
-	ROUGHNESS = .957;
+	ROUGHNESS = .957-.224*rain-.49*puddles;
 }

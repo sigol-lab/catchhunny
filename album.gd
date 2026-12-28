@@ -10,6 +10,10 @@ const PHOTO_FILTER := "user://capture_filter.cfg"
 const LOOKOUTS = preload("res://village/coast.gd").STOPS + preload("res://village/backroads.gd").STOPS
 var triggers := 7
 var filters: MenuButton
+const Cards = preload("res://village/postcards.gd")
+var cards := Cards.new()
+const Finder = preload("res://village/viewfinder.gd")
+var finder: Finder
 
 static func date_spot(a: Vector2,b: Vector2) -> String:
 	if a.distance_squared_to(b)>16: return ""
@@ -132,7 +136,9 @@ func setup(g) -> void:
 	time_field = entry(g,251,"09:30:00",8)
 	g.label_at(screen,"메모   ·   최대 40자",715,312,15)
 	memo_field = entry(g,338,"이 순간을 기억할 한마디",40)
-	g.label_at(screen,"입력한 내용은 사진에 미리 보여요.\n저장해도 원본은 그대로 남아요.",715,406,15,"786459")
+	cards.setup(g,self)
+	finder = Finder.new()
+	finder.setup(g)
 	undo_button = g.btn(screen,"변경 취소",715,484,106,load_details)
 	save_button = g.btn(screen,"수정 저장",833,484,146,save_edit)
 	caption = g.label_at(screen,"",28,547,16,"276b63")
@@ -165,6 +171,7 @@ func entry(g,y: int,placeholder: String,limit: int) -> LineEdit:
 	return field
 
 func allow_edits(on: bool):
+	cards.enable(on)
 	for field in [date_field,time_field,memo_field]:
 		field.editable = on
 	restore_button.disabled = not on
@@ -174,7 +181,7 @@ func allow_edits(on: bool):
 func has_draft() -> bool:
 	if details.is_empty():
 		return false
-	return date_field.text!=details.date.left(10) or time_field.text!=details.date.substr(11,8) or memo_field.text!=str(details.get("memo",details.get("title",""))).left(40)
+	return cards.changed() or date_field.text!=details.date.left(10) or time_field.text!=details.date.substr(11,8) or memo_field.text!=str(details.get("memo",details.get("title",""))).left(40)
 
 func editing() -> bool:
 	if busy:
@@ -214,6 +221,7 @@ func preview_edit(_text: String):
 	draft.when = display_stamp(stamp)
 	draft.style = maxi(0,THEMES.find(details.get("frame","")))
 	draft.desc = memo_field.text.strip_edges()
+	Cards.apply(draft,details,cards.icon)
 	draft.show()
 	draft.queue_redraw()
 	caption.text = "미리보기   ·   저장 전"
@@ -252,6 +260,7 @@ func load_details():
 			caption.text = "촬영 기록을 읽을 수 없어요"
 			return
 		details = json.data
+	cards.load_card(details)
 	date_field.text = details.date.left(10)
 	time_field.text = details.date.substr(11,8)
 	memo_field.text = str(details.get("memo",details.get("title","")))
@@ -302,6 +311,8 @@ func save_edit():
 	data.date = stamp
 	data.unix = Time.get_unix_time_from_datetime_string(stamp)-int(data.get("offset_minutes",0))*60
 	data.memo = memo_field.text.strip_edges()
+	data.favorite = cards.loved
+	data.sticker = cards.icon
 	busy = true
 	allow_edits(false)
 	caption.text = "프레임을 다시 만들고 있어요…"
@@ -324,13 +335,14 @@ func save_edit():
 		caption.text = "저장하지 못했어요. 연결을 확인하고 앨범을 다시 열어 주세요."
 		return
 	var g = get_parent()
+	var indexed := cards.remember(path,data)
 	if remote and remote.display_id==path:
 		g.home.display(decorated)
 	elif g.home.space and g.home.image_path==path:
 		g.home.space.photo(path)
 	slide.texture = ImageTexture.create_from_image(decorated)
 	load_details()
-	caption.text = "저장했어요   ·   "+stamp
+	caption.text = "저장했어요   ·   "+stamp if indexed else "사진을 저장했지만 이 기기의 즐겨찾기 색인을 갱신하지 못했어요."
 
 # The path stays fixed so an existing home frame keeps pointing at this photo.
 # Stage both files, restoring the old pair on a failed rename.
@@ -589,6 +601,8 @@ func capture(title: String,strip: Image=null) -> void:
 	var slot: int = g.my
 	var theme := frame_style
 	var place: String = g.Wallet.JOBS[g.current(slot).job]
+	var save_info := {"job":place}
+	cards.capture(save_info,g,g.current(slot))
 	var unix_time := Time.get_unix_time_from_system()
 	var zone := Time.get_time_zone_from_system()
 	var account: int = remote.epoch if remote else -1
@@ -597,9 +611,14 @@ func capture(title: String,strip: Image=null) -> void:
 		await get_tree().process_frame
 		if remote and account!=remote.epoch: return
 		var restore_ui: bool = g.ui.visible
+		var finder_mark: int = finder.mark
+		var old_mask: int = g.cam.cull_mask
+		g.cam.cull_mask = old_mask & ~Finder.GUIDES
 		g.ui.hide()
 		await RenderingServer.frame_post_draw
-		g.ui.visible = restore_ui
+		if finder.mark==finder_mark:
+			g.cam.cull_mask = old_mask
+			g.ui.visible = restore_ui
 		if remote and account!=remote.epoch: return
 		picture = get_viewport().get_texture().get_image()
 	if not picture or picture.is_empty() or (not remote and DirAccess.make_dir_recursive_absolute(path)!=OK):
@@ -609,6 +628,7 @@ func capture(title: String,strip: Image=null) -> void:
 	var record := {"date":now,"unix":unix_time,"offset_minutes":zone.bias,"camera":slot+1,
 		"captured_at":now,"captured_unix":unix_time,
 		"job":place,"title":title,"memo":title,"frame":THEMES[theme]}
+	record.merge(save_info)
 	if remote:
 		await remote.upload(picture,record)
 		return
@@ -641,6 +661,7 @@ func render_frame(picture: Image,data: Dictionary) -> Image:
 	design.style = maxi(0,THEMES.find(data.get("frame","")))
 	design.desc = data.get("memo",data.get("title",""))
 	design.font = font
+	Cards.apply(design,data,Cards.decode(data.get("sticker")))
 	target.add_child(design)
 	await RenderingServer.frame_post_draw
 	var decorated := target.get_texture().get_image()
@@ -660,6 +681,9 @@ class PhotoFrame:
 	var texture: Texture2D
 	var when: String
 	var style := 0
+	var quarter := -1
+	var pin := 0
+	var place := ""
 	var desc: String
 	var font: Font
 
@@ -740,3 +764,46 @@ class PhotoFrame:
 				for i in 27:
 					var x := 57+i*53
 					star(Vector2(x,19+4*sin(i*1.83)),5+(i%3)*1.83,Color("b6e8e6"))
+
+		if quarter>=0:
+			var tint := Color(["7faac9","ef8396","368877","cd7841"][quarter])
+			for x in [27.,1509.]:
+				for y in range(128,818,62):
+					match quarter:
+						0:
+							for a in 3:
+								var v := Vector2.from_angle(a*PI/3.)*10.
+								draw_line(Vector2(x,y)-v,Vector2(x,y)+v,tint,3.,true)
+						1: flower(Vector2(x,y),8.)
+						2: draw_arc(Vector2(x,y),9.,-.72,PI+.72,24,tint,3.,true)
+						3:
+							var leaf := PackedVector2Array()
+							for step in 14:
+								var a := float(step)*PI/7.
+								leaf.append(Vector2(x,y)+Vector2(6.*sin(a),11.*cos(a)).rotated(.57))
+							draw_colored_polygon(leaf,tint)
+			if not place.is_empty():
+				var message: String = Cards.SEASONS[quarter]+"   /   "+place
+				var width := font.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x+74.
+				var slip := StyleBoxFlat.new()
+				slip.bg_color = Color("fff9ed")
+				slip.set_corner_radius_all(19)
+				slip.border_color = tint
+				slip.set_border_width_all(4)
+				draw_style_box(slip,Rect2(87,771,width,59))
+				draw_circle(Vector2(113,800),7.5,tint)
+				draw_string(font,Vector2(137,811),message,HORIZONTAL_ALIGNMENT_LEFT,width-62,28,INK)
+		if pin>0:
+			var anchor := Vector2(1385.,187.)
+			draw_circle(anchor+Vector2(1,6),65.,Color(.11,.032,.08,.29))
+			draw_circle(anchor,65.,Color("fff9ed"))
+			draw_arc(anchor,58.,0.,TAU,48,Color("f0bc62"),3.5,true)
+			match pin:
+				1: heart(anchor+Vector2(0,4),2.46,Color("f25365"))
+				2:
+					draw_circle(anchor+Vector2(0,14),23.,INK)
+					for k in 4:
+						var angle := (k-1.5)*.64
+						draw_circle(anchor+Vector2(sin(angle)*37.,-cos(angle)*36.),10.,INK)
+				3: bee(anchor+Vector2(0,5),-.45)
+				4: star(anchor,44.,Color("fdbc28"))

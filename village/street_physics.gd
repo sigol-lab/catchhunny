@@ -47,12 +47,12 @@ func step(s,dt: float):
 		var b := users[i]
 		if nearby(s.traffic.centre[i],b):
 			drive(s,b,i,dt)
-		else:
+		elif b.active:
 			b.retire()
 	for i in s.pets.animals.size():
 		var b := users[N+i]
 		if i in s.pets.carried or not nearby(s.pets.animals[i].pos,b):
-			b.retire()
+			if b.active: b.retire()
 		else:
 			paws(s,b,i,dt)
 	for i in s.residents.size()+1:
@@ -60,7 +60,7 @@ func step(s,dt: float):
 		var b := users[residents+i]
 		if nearby(s.flat(person.position),b):
 			porch(s,b,person,dt)
-		else:
+		elif b.active:
 			b.retire()
 		if person.visible:
 			person.sway(b.lean)
@@ -153,16 +153,17 @@ func contact(s,b: Body,hit: KinematicCollision3D,axis: Vector3,speed: float):
 func paws(s,b: Body,i: int,dt: float):
 	var a: Dictionary = s.pets.animals[i]
 	var p: Vector2 = a.pos
-	var target := Vector3(p.x,B.elevation(p)+.043,p.y)
+	var extra: Vector3 = s.pets.jump(a.get("rise",0.))
+	var target := Vector3(p.x,B.elevation(p)+.043,p.y)+extra
 	if not b.active or target.distance_squared_to(b.position)>1.:
 		b.retire()
 		b.put(Transform3D(Basis.IDENTITY,target))
 		return
 	var pushed := p+b.drift*dt
 	if not b.drift.is_zero_approx() and s.pets.clear_at(s,pushed):
-		target = Vector3(pushed.x,B.elevation(pushed)+.043,pushed.y)
+		target = Vector3(pushed.x,B.elevation(pushed)+.043,pushed.y)+extra
 	var hit := b.slide_to(Transform3D(Basis.IDENTITY,target))
-	a.pos = s.flat(b.position)
+	a.pos = s.flat(b.position-extra)
 	if b.drift.length_squared()>.35:
 		a.dir = b.drift.normalized()
 		a.left = .76

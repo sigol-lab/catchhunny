@@ -1,0 +1,231 @@
+{
+  "format": 1,
+  "count": 15,
+  "models": [
+    {
+      "key": "rain_parasol_0",
+      "label": "딸기 줄무늬 우산",
+      "group": "neighbours",
+      "vertices": 3258,
+      "triangles": 3048,
+      "mid": 2528,
+      "far": 448,
+      "extent": [
+        2.2875,
+        2.1343,
+        2.2152
+      ],
+      "shape": "09ad8fea5e841361914491334505a0cafdf93d9572e0c5e9bf824f80b41e14f2"
+    },
+    {
+      "key": "rain_parasol_1",
+      "label": "소나기 우산",
+      "group": "neighbours",
+      "vertices": 3862,
+      "triangles": 3588,
+      "mid": 2964,
+      "far": 512,
+      "extent": [
+        2.4275,
+        2.1343,
+        2.4287
+      ],
+      "shape": "a9b0b8a45fa13c4d6a3e9c8ab7f28ff413cf4082719807c7afba1c832611efd2"
+    },
+    {
+      "key": "rain_parasol_2",
+      "label": "나뭇잎 우산",
+      "group": "neighbours",
+      "vertices": 2654,
+      "triangles": 2508,
+      "mid": 2092,
+      "far": 384,
+      "extent": [
+        2.3275,
+        2.1343,
+        2.3287
+      ],
+      "shape": "8df79bef9b3af1fad73ab9303a74754fc04916505e1cb1420a507e54fea0b758"
+    },
+    {
+      "key": "day_bag_0",
+      "label": "출근 서류 가방",
+      "group": "neighbours",
+      "vertices": 760,
+      "triangles": 688,
+      "mid": 424,
+      "far": 248,
+      "extent": [
+        0.441,
+        0.467,
+        0.2865
+      ],
+      "shape": "ded9e8d1c757b08a78f92f7c958767c459eb76d5461c825571d473f6ff139bca"
+    },
+    {
+      "key": "day_bag_1",
+      "label": "과일 장바구니",
+      "group": "neighbours",
+      "vertices": 1084,
+      "triangles": 1952,
+      "mid": 1868,
+      "far": 500,
+      "extent": [
+        0.482,
+        0.431,
+        0.482
+      ],
+      "shape": "e36d38228839a4e9f6b142f9178ee883b5a944b0f67c46f08b95cc72e7332429"
+    },
+    {
+      "key": "day_bag_2",
+      "label": "보온 도시락",
+      "group": "neighbours",
+      "vertices": 232,
+      "triangles": 424,
+      "mid": 336,
+      "far": 248,
+      "extent": [
+        0.517,
+        0.4265,
+        0.2515
+      ],
+      "shape": "1df61c8e78d952553c6585672ac650eee1c476cbbb6c29ee7b4a886a7c801474"
+    },
+    {
+      "key": "stone_perch",
+      "label": "고양이 낮잠 담장",
+      "group": "neighbours",
+      "vertices": 238,
+      "triangles": 436,
+      "mid": 352,
+      "far": 176,
+      "extent": [
+        1.53,
+        0.458,
+        0.707
+      ],
+      "shape": "f2342ac131624d1d5cc0b5587acbfeba5784b62d40b7d52ca381ea42a1fc5dd5"
+    },
+    {
+      "key": "yard_linen_0",
+      "label": "연둣빛 빨래",
+      "group": "neighbours",
+      "vertices": 544,
+      "triangles": 352,
+      "mid": 312,
+      "far": 224,
+      "extent": [
+        0.68,
+        0.7411,
+        0.2517
+      ],
+      "shape": "1afb9cf1f6fc6e475b6e068c8fddf2ac356d0b14a3a895b6f6404fc4fcaef953"
+    },
+    {
+      "key": "yard_linen_1",
+      "label": "목욕 수건",
+      "group": "neighbours",
+      "vertices": 544,
+      "triangles": 352,
+      "mid": 312,
+      "far": 224,
+      "extent": [
+        0.449,
+        0.8891,
+        0.2517
+      ],
+      "shape": "ff612b36ac280a6d8fbb34170bde853d55f5a82e1954b27d5fbc6be2741c2c9b"
+    },
+    {
+      "key": "yard_linen_2",
+      "label": "꽃무늬 보자기",
+      "group": "neighbours",
+      "vertices": 544,
+      "triangles": 352,
+      "mid": 312,
+      "far": 224,
+      "extent": [
+        0.726,
+        0.8271,
+        0.2517
+      ],
+      "shape": "1fae657e09c22111e67841c59d93d3aecb9fded13f35bebdbe5b3527c9986abc"
+    },
+    {
+      "key": "porch_bracket",
+      "label": "가게 앞 점등 간판",
+      "group": "neighbours",
+      "vertices": 420,
+      "triangles": 732,
+      "mid": 276,
+      "far": 188,
+      "extent": [
+        0.967,
+        0.648,
+        0.507
+      ],
+      "shape": "ce2aabfc1bbd1631075b55218090b7d26538dd8b3627db5a1f1daf7a7cc3776a"
+    },
+    {
+      "key": "sky_dancer_0",
+      "label": "강변 제비",
+      "group": "neighbours",
+      "vertices": 243,
+      "triangles": 270,
+      "mid": 270,
+      "far": 126,
+      "extent": [
+        1.28,
+        0.173,
+        0.7221
+      ],
+      "shape": "ef4f7398dd75faa0b0fb4ca1247f736012ad214ae4a4cd00e63282845754b59e"
+    },
+    {
+      "key": "sky_dancer_1",
+      "label": "유채밭 나비",
+      "group": "neighbours",
+      "vertices": 216,
+      "triangles": 142,
+      "mid": 142,
+      "far": 102,
+      "extent": [
+        0.252,
+        0.0773,
+        0.219
+      ],
+      "shape": "622ce6644f2d153f0260abde6df240a7f9bc7206520d81898c581696466a9d79"
+    },
+    {
+      "key": "ribbon_wreath",
+      "label": "겨울 현관 리스",
+      "group": "neighbours",
+      "vertices": 1140,
+      "triangles": 2128,
+      "mid": 1666,
+      "far": 568,
+      "extent": [
+        0.8653,
+        0.9531,
+        0.2599
+      ],
+      "shape": "da5288988788f39faea0c51b685ef2a5e4117406f552bc5f97b0311903a22030"
+    },
+    {
+      "key": "paper_lantern",
+      "label": "저녁 장터 등갓",
+      "group": "neighbours",
+      "vertices": 760,
+      "triangles": 1312,
+      "mid": 1296,
+      "far": 276,
+      "extent": [
+        0.394,
+        0.8807,
+        0.394
+      ],
+      "shape": "a48b4b0d9ee2b53e4bbb2bf52967762812dbbdcff74143834a3dcd0365c61659"
+    }
+  ]
+}

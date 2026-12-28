@@ -25,8 +25,11 @@ func run():
 	await wait_frames(10)
 	var g = current_scene
 	check(g.account.box.visible and g.cloud!=null,"login")
-	var entry = g.account.box.get_child(-1)
-	check(entry is Button and entry.text.contains("싱글"),"button")
+	var entry = g.account.box.get_node_or_null("Practice")
+	check(entry is Button and entry.text.contains("싱글") and entry.text.contains("저장 안 함"),"visible practice and isolation label")
+	if not entry is Button:
+		quit(1)
+		return
 	press(entry)
 	await wait_frames(20)
 	g = current_scene
@@ -46,6 +49,8 @@ func run():
 	g.solo.key(g,KEY_F5)
 	check(g.solo.chooser.visible,"open chooser")
 	for child in g.solo.chooser.get_children():
+		if child is Label and child.text.begins_with("차량 연습"):
+			check(child.position.x>=420 and child.position.x+child.get_minimum_size().x<=733,"vehicle label clears icon and panel edge")
 		if child is Button and child.text.contains("사다리차"):
 			press(child)
 			break

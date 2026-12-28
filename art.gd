@@ -59,6 +59,10 @@ func ball(parent: Node, pos: Vector3, size: Vector3, color: String,segments:=28)
 		meshes[key] = orb
 	var n := piece(parent, meshes[key], pos, color)
 	n.scale = size
+	# Buttons, eyelights and tiny stitches receive light but do not need
+	# their own draw in each of the directional shadow cascades.
+	if size.length_squared()<.0729:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
 # Range-limit tiny street details and individual machine parts. Physics,
@@ -187,9 +191,14 @@ func doll(body: Node3D, index: int) -> Dictionary:
 	var bag := []
 	var flap := []
 	var head := group(root,Vector3(0,1.23,0))
-	var hood := [ball(head,Vector3.ZERO,Vector3(1.06,0.95,0.93),color)]
+	var hood := [ball(head,Vector3.ZERO,Vector3(1.06,0.95,0.93),color,48)]
 	var pads := []
-	ball(head,Vector3(0,-0.06,0.21),Vector3(0.91,0.75,0.65),face)
+	var skin := ball(head,Vector3(0,-0.06,0.21),Vector3(0.91,0.75,0.65),face,64)
+	if not mats.has("plush_face"):
+		var plush := ShaderMaterial.new()
+		plush.shader = preload("res://jobs/porcelain.gdshader")
+		mats["plush_face"] = plush
+	skin.material_override = mats["plush_face"]
 	var hands := []
 	var sleeves := []
 	var boots := []

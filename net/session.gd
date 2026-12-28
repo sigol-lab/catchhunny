@@ -18,10 +18,46 @@ var life := preload("res://village/life.gd").new()
 var outfits := preload("res://net/outfits.gd").new()
 var my := 0
 var calendar := preload("res://village/calendar.gd").new()
+var ground_light := preload("res://village/light_stage.gd").new()
+var footprints := preload("res://village/traces.gd").new()
+var upholstery := preload("res://jobs/upholstery.gd").new()
 var started := false
 var online := false
 var room_code := ""
 var quality := ""
+var rtt := -1
+var variation := 0.
+var path_kind := ""
+var ping_at := 0
+var ping_prev := -1
+
+func fresh_reading():
+	rtt = -1
+	ping_prev = -1
+	ping_at = 0
+	path_kind = ""
+	variation = 0.
+
+func latency_report(payload: PackedByteArray):
+	if payload.size()>32: return
+	var pair := payload.get_string_from_ascii().split(" ",false)
+	if pair.size()!=2 or pair[0] not in ["direct","relay"] or not pair[1].is_valid_float(): return
+	var ms := float(pair[1])
+	if not is_finite(ms) or ms<0. or ms>60000.: return
+	var number := roundi(ms)
+	var now := Time.get_ticks_msec()
+	# A relay/direct switch or a long gap starts a fresh reading. The
+	# previous room's latency must never describe a new player.
+	if path_kind!=pair[0] or now-ping_at>4500 or ping_prev<0:
+		variation = 0.
+	else:
+		variation = lerpf(variation,absf(number-ping_prev),.31)
+	ping_prev = number
+	ping_at = now
+	rtt = number
+	path_kind = pair[0]
+	quality = ("중계" if path_kind=="relay" else "직접")+"  "+str(number)+" ms"
+
 var target := []
 var last_move := 0
 var last_frame := 0
@@ -148,6 +184,7 @@ func tick(dt: float) -> void:
 		town.contacts.step(town,dt)
 	if not braking_exit.is_empty(): finish_stop(dt)
 	if not pending_pet.is_empty(): finish_pet(dt)
+	if porch.key: porch.advance(self,dt)
 
 var strain := [0.0,0.0]
 
@@ -230,6 +267,9 @@ func animate(dt: float) -> void:
 	super.animate(dt)
 	if job==Job.HOME:
 		home.animate()
+	elif home.pending_row>=0:
+		home.prepare_items()
+	upholstery.update(self,dt)
 	for d in dolls:
 		d.rig.animate(self,d,dt)
 	if not hub:
@@ -237,6 +277,8 @@ func animate(dt: float) -> void:
 		if street():
 			street().pets.cuddle(street())
 		calendar.light(self)
+		ground_light.update(self)
+		footprints.update(self,dt)
 
 func init_link() -> void:
 	link.problem.connect(leave_room)
@@ -319,6 +361,7 @@ func open_room(is_host: bool, text: String) -> void:
 
 func leave_room(reason := "") -> void:
 	life.end()
+	porch.clear()
 	pending_pet.clear()
 	braking_exit.clear()
 	if not cloud or (cloud.town and book.writable):
@@ -339,6 +382,7 @@ func leave_room(reason := "") -> void:
 	started = false
 	my = 0
 	quality = ""
+	fresh_reading()
 	room_code = ""
 	target.clear()
 	motion = [Vector2.ZERO,Vector2.ZERO]
@@ -353,6 +397,7 @@ func _exit_tree() -> void:
 	link.close()
 
 func start_play():
+	porch.clear()
 	pending_pet.clear()
 	braking_exit.clear()
 	home.begin_session()
@@ -424,6 +469,7 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 			elif cloud:
 				cloud.receive(body)
 		"-":
+			porch.clear()
 			pending_pet.clear()
 			braking_exit.clear()
 			if my==0: life.disconnect_peer()
@@ -449,10 +495,10 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 				for obj in items:
 					obj.freeze = true
 				quality = ""
+				fresh_reading()
 				waiting_again.emit()
 		"P":
-			var parts := body.get_string_from_ascii().split(" ")
-			quality = ("중계" if parts[0]=="relay" else "직접")+"  "+parts[1]+" ms"
+			latency_report(body)
 		"M":
 			if my == 0 and online and body.size() in [16,20]:
 				var dir := Vector2(body.decode_float(0),body.decode_float(4))
@@ -894,6 +940,7 @@ func guest_jump(key: String):
 
 # The contact can cross the input packet by a few physics ticks. Retain
 # only the same guest gesture for at most half a second, never across rooms.
+var porch := preload("res://net/porch.gd").new()
 var pending_pet := {}
 
 func finish_pet(dt: float):
@@ -910,6 +957,7 @@ func finish_pet(dt: float):
 		pending_pet.clear()
 
 func decide(i: int,key: String) -> void:
+	if porch.wait(self,i,key): return
 	if i==1 and not pending_pet.is_empty():
 		if pending_pet.key==key: return
 		pending_pet.clear()
@@ -1029,7 +1077,7 @@ func encode_state() -> PackedByteArray:
 	fields.append_array([carried[0],carried[1],int(seat[0]),int(seat[1]),driver,
 		int(belted),int(finished),speed,motion[0].x,motion[0].y,hit[0],hit[1],
 		punch[0],punch[1],worker_state(0),worker_state(1),int(save_error)|(0 if legacy_batch else SHORT_BATCH)|(int(second_fleet)<<18)|(Visit.STREET_BIT if street_plot else 0)|(controls_cab.reserve()<<1)|((controls_cab.bits()>>14)<<11),
-		int(parked)|(cab_damage<<1)|((controls_cab.bits()&16383)<<5)])
+		float(int(parked)|(cab_damage<<1)|((controls_cab.bits()&16383)<<5))+controls_cab.dent*.125])
 	fields.append_array([job,round_id,votes[0],votes[1],int(acting[0]),int(acting[1]),work_done,horn,elapsed])
 	if site:
 		site.pack(fields)
@@ -1091,6 +1139,11 @@ func receive_state(payload: PackedByteArray) -> bool:
 	if f[32] not in [-1.,0.,1.] or f[54]<0.: return false
 	for k in [30,31,33,34,50,51]:
 		if f[k]!=0. and f[k]!=1.: return false
+	if new_job==Job.HOME:
+		for p in 2:
+			if not home.Layout.number(f[55+p],-1,home.Layout.CAPACITY) or f[55+p]==0. or f[57+p] not in [-1.,0.,1.]: return false
+			if f[55+p]>0. and f[30+p]!=0.: return false
+		if f[55]>0. and f[55]==f[56] and f[57]==f[58]: return false
 	var poses := []
 	for k in range(0,28,7):
 		var q := Quaternion(f[k+3],f[k+4],f[k+5],f[k+6])
@@ -1119,6 +1172,12 @@ func receive_state(payload: PackedByteArray) -> bool:
 		if new_job==Job.HOME and job==Job.MOVE and my==1 and started and not hub and not legacy_test and target.is_empty():
 			configure_work(Job.VILLAGE,true)
 			preload("res://village/paint_start.gd").prepare_return(self)
+		# The first accepted snapshot can already be indoors. Give the
+		# guest's prebuilt street its venues before Visit parks it. Waiting
+		# for the next life.tick would mount them on the first walk out.
+		if my==1 and new_job==Job.HOME and job==Job.VILLAGE and target.is_empty() and not hub and life.bound and not life.stage_id:
+			life.mount()
+			if site: site.traffic.prepare_return(site)
 		round_id = int(f[47])
 		legacy_batch = not bool(int(f[44])&SHORT_BATCH)
 		second_fleet = bool(int(f[44])&(1<<18))
@@ -1219,7 +1278,8 @@ func receive_state(payload: PackedByteArray) -> bool:
 		unpack_sweep(payload.slice(240))
 	elif new_job==Job.HOME:
 		for i in 2:
-			home.seated[i] = clampi(int(f[55+i]),-1,home.Layout.CAPACITY)
+			var chair := int(f[55+i])
+			home.seated[i] = chair if chair>0 and chair<=home.Layout.CAPACITY else -1
 			home.seat_side[i] = clampi(int(f[57+i]),-1,1)
 	if target.is_empty():
 		view.restart(continued_at.is_finite())
@@ -1240,7 +1300,7 @@ func receive_state(payload: PackedByteArray) -> bool:
 	for i in 2:
 		playtime.unpack(i,int(f[42+i]))
 	save_error = bool(int(f[44])&1)
-	controls_cab.unpack((int(f[45])>>5)|(((int(f[44])>>11)&31)<<14),(int(f[44])>>1)&1023)
+	controls_cab.restore_word(float((int(f[45])>>5)|(((int(f[44])>>11)&31)<<14))+fposmod(f[45],1.),(int(f[44])>>1)&1023)
 	parked = bool(int(f[45])&1)
 	cab_damage = (int(f[45])>>1)&15
 	if continued_at.is_finite(): view.bridge_walk(self,continued_at)
@@ -1296,6 +1356,7 @@ func simulate(dt: float) -> void:
 				link.send("T",visit.live_packet(self))
 			roster.transmit(self)
 	else:
+		if home.awaiting_full: home.ask_reload(now)
 		var active = current(1)
 		if active!=self:
 			active.motion[1] = motion[1]

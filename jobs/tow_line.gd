@@ -6,6 +6,8 @@ var last_local := Vector3.INF
 var last_guide := Vector3.INF
 var last_pose := Transform3D.IDENTITY
 var last_length := -1.
+var wave := 0.
+var middle := Vector3.ZERO
 
 func setup(r):
 	name = "WinchLine"
@@ -22,7 +24,9 @@ func shape(r,start: Vector3,end: Vector3,excess: float):
 	var local: Transform3D = r.transform.affine_inverse()
 	var guide := local*start
 	var hook := local*end
-	if hook.is_equal_approx(last_local) and guide.is_equal_approx(last_guide) and last_pose==r.transform and is_equal_approx(last_length,excess): return
+	var strain: float = r.dynamics.strain
+	wave = smoothstep(.019,.97,strain)*.039 if r.dynamics.tow_id>=0 else 0.
+	if wave==0. and hook.is_equal_approx(last_local) and guide.is_equal_approx(last_guide) and last_pose==r.transform and is_equal_approx(last_length,excess): return
 	last_local = hook
 	last_guide = guide
 	last_pose = r.transform
@@ -38,6 +42,10 @@ func shape(r,start: Vector3,end: Vector3,excess: float):
 			var weight := 4.*t*(1.-t)
 			point.y = maxf(r.site.game.floor_at(point)+.046,point.y-sag*weight)
 			point += sideways*weight*minf(.38,excess*.16)*sin(t*TAU)
+		if wave>0. and i<N:
+			var phase: float = r.site.game.clock_time*32.+t*TAU*2.
+			point += (sideways*sin(phase)+Vector3.UP*cos(phase)*.46)*wave*sin(PI*t)
+		if i==N/2: middle = point
 		var at := local*point
 		var step := at-previous
 		var rot := Basis(Quaternion(Vector3.BACK,step.normalized())) if step.length_squared()>.00000001 else Basis.IDENTITY

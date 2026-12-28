@@ -15,13 +15,21 @@ const ROOF := [1.56,1.53,1.96,2.255,1.72,2.06]
 
 const COACHES := ["pollen","cab","florist","bus","estate","caravan"]
 var collection := preload("res://village/collection.gd").new()
-var glass := StandardMaterial3D.new()
+static var glass: StandardMaterial3D
+static var hub_mesh: ArrayMesh
 
-func init(game):
-	super.init(game)
+# The windscreens all use one colour. Keep the startup sample and
+# passing vehicles on the same transparent instancing program.
+static func windscreen() -> StandardMaterial3D:
+	if glass: return glass
+	glass = StandardMaterial3D.new()
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.albedo_color = Color("9bcdec",.21)
 	glass.roughness = .25
+	return glass
+
+func init(game):
+	super.init(game)
 	shapes[ROUND] = game.rounded(Vector3.ONE,.08,2)
 	shapes[SOFT] = game.rounded(Vector3.ONE,.209,3)
 	shapes[BALL].radial_segments = 20
@@ -45,6 +53,7 @@ func pedestrian(s,i: int) -> Node3D:
 # Split the front glass from the dark rear windows to leave a real cabin
 # under the roof. A little driver, dash and steering wheel sit behind the glass.
 func driver(g,cabin: Node3D,i: int,front: float,roof: float,tint: String):
+	var enclosed := pieces.is_empty()
 	var space := roof-1.
 	var at := Vector3(.362,1.051+space*.41,front-.529)
 	var scale := clampf(space*1.15,.64,1.)
@@ -69,7 +78,14 @@ func driver(g,cabin: Node3D,i: int,front: float,roof: float,tint: String):
 	var steering := at+Vector3(0,-.238*scale,.304)
 	part(RING,steering,Vector3(.376,.356,.376),INK,X*.88)
 	bar(steering,steering+Z*.125-Y*.068,.047,IRON)
+	var first := cabin.get_child_count()
 	compile(cabin)
+	# When the car body is present its closed roof and doors already cast
+	# the cabin shadow. Never apply this to the procedural body fallback.
+	if enclosed:
+		for j in range(first,cabin.get_child_count()):
+			var detail := cabin.get_child(j) as GeometryInstance3D
+			detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The inside of the cabin is open. Use a single layer on the outside
 	# surfaces so an angled view through two windows stays legible.
 	var wind := g.group(cabin) as Node3D
@@ -77,9 +93,46 @@ func driver(g,cabin: Node3D,i: int,front: float,roof: float,tint: String):
 	b(Vector3(0,1.0+space*.49,front-.063),1.59,space,.023,"b2e2ef",X*-r,CUBE)
 	for s in [-1.,1.]:
 		b(Vector3(s*.827,1.0+space*.497,front-.536),.018,space,.769,"acd4e6",Vector3.ZERO,CUBE)
-	compile(wind,false,glass)
+	compile(wind,false,windscreen())
 	for child in wind.get_children():
 		child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# Five chrome spokes form one rigid hub. Bake the same rounded faces
+# once, then turn the four hubs about their own axles in a single batch.
+func hubs(model: Node3D,centres: PackedVector3Array) -> MultiMeshInstance3D:
+	if not hub_mesh:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var source: Array = shapes[ROUND].surface_get_arrays(0)
+		var points: PackedVector3Array = source[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = source[Mesh.ARRAY_NORMAL]
+		var indices: PackedInt32Array = source[Mesh.ARRAY_INDEX]
+		for j in 5:
+			var angle := TAU*j/5.
+			var base0 := Vector3(0,.138*sin(angle),.138*cos(angle))
+			var basis := Basis(X,-angle).scaled_local(Vector3(.022,.041,.103))
+			var normal := basis.inverse().transposed()
+			for i in points.size():
+				tool.set_normal((normal*normals[i]).normalized())
+				tool.add_vertex(base0+basis*points[i])
+			for idx in indices: tool.add_index(j*points.size()+idx)
+		hub_mesh = tool.commit()
+	var batch := MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = hub_mesh
+	mm.instance_count = centres.size()
+	for i in centres.size():
+		mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,centres[i]))
+		mm.set_instance_color(i,tone(CHROME))
+	# Traffic is already interpolated along its lane at render time.
+	# A second physics interpolation here would lag behind the tyre.
+	batch.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	batch.multimesh = mm
+	batch.material_override = plain
+	model.add_child(batch)
+	return batch
 
 func roadster(g,holder: Node3D,i: int) -> Dictionary:
 	var k := style(i)
@@ -178,15 +231,11 @@ func roadster(g,holder: Node3D,i: int) -> Dictionary:
 				b(Vector3(x,roof+.114,mid),.076,.103,span*.791,IRON)
 			b(Vector3(0,roof+.226,mid),1.053,.293,span*.746,CREAM,Vector3.ZERO,SOFT)
 	driver(g,cabin,i,front,roof,tint)
-	var wheels := []
+	var wheels := PackedVector3Array()
 	for side in [-1.,1.]:
 		for end in [-1.,1.]:
-			var wheel: Node3D = g.group(model,Vector3(side*1.029,.345,end*axle))
-			for j in 5:
-				var a := TAU*.2*j
-				b(Vector3(0,.138*sin(a),.138*cos(a)),.022,.041,.103,CHROME,X*-a)
-			compile(wheel)
-			wheels.append(wheel)
+			wheels.append(Vector3(side*1.029,.345,end*axle))
+	var rims := hubs(model,wheels)
 	var lights := []
 	for j in 4:
 		var group: Node3D = g.group(cabin)
@@ -202,15 +251,23 @@ func roadster(g,holder: Node3D,i: int) -> Dictionary:
 		compile(group)
 		lights.append(group.get_child(0))
 		lights[-1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return {"root":model,"cabin":cabin,"spokes":wheels,"lights":lights,"beam":null,"nose":nose}
+	return {"root":model,"cabin":cabin,"spokes":wheels,"rims":rims,"lights":lights,"headlights":false,"stopping":false,"nose":nose}
 
-func running(g,car: Dictionary,meters: float,velocity: float,bend: float,brake: bool,t: float,night: bool,near: bool):
-	car.cabin.rotation.z = clampf(-bend*velocity*.011,-.042,.042)
-	car.cabin.position.y = .008*sin(meters*2.4)*minf(velocity*.2,1.)
-	for n in car.spokes:
-		n.visible = near
-		if near:
-			n.rotation.x = fmod(meters/.345,TAU)
+func running(g,car: Dictionary,meters: float,velocity: float,bend: float,brake: bool,t: float,night: bool,near: bool,tilt:=Vector2.ZERO):
+	var cabin: Node3D = car.cabin
+	var roll := clampf(-bend*velocity*.011,-.042,.042)-tilt.x*.105
+	var turn := Vector3(tilt.y*.086,0,roll)
+	if cabin.rotation!=turn: cabin.rotation = turn
+	var bounce := .008*sin(meters*2.4)*minf(velocity*.2,1.)
+	if cabin.position.y!=bounce: cabin.position.y = bounce
+	var rims: MultiMeshInstance3D = car.rims
+	if rims.visible!=near: rims.visible = near
+	if near and car.get("wheel_at",-1.)!=meters:
+		car.wheel_at = meters
+		var turn_hub := Basis(X,fmod(meters/.345,TAU))
+		var hubs_at: PackedVector3Array = car.spokes
+		var mm := rims.multimesh
+		for i in hubs_at.size(): mm.set_instance_transform(i,Transform3D(turn_hub,hubs_at[i]))
 	var blink := (1 if bend>0 else -1) if absf(bend)>.122 and fposmod(t,.83)<.422 else 0
 	var state := (4 if night else 0)+(8 if brake else 0)+blink
 	if car.get("lamp_state",99)!=state:
@@ -220,16 +277,6 @@ func running(g,car: Dictionary,meters: float,velocity: float,bend: float,brake: 
 		for j in 2:
 			var active := blink==2*j-1
 			car.lights[j+2].material_override = g.lens("ffae28",1.72) if active else g.paint("e5953f")
-	if night and near and not car.beam:
-		var spot := SpotLight3D.new()
-		spot.light_color = Color("ffe1a4")
-		spot.light_energy = 2.47
-		spot.spot_range = 12.5
-		spot.spot_angle = 31
-		spot.spot_attenuation = .756
-		spot.position = Vector3(0,.731,car.nose+.179)
-		spot.rotation = Vector3(-.179,PI,0)
-		car.cabin.add_child(spot)
-		car.beam = spot
-	if car.beam:
-		car.beam.visible = night and near
+	# The active street owns one reflected-light batch for all passers.
+	car.headlights = night and near
+	car.stopping = brake and near

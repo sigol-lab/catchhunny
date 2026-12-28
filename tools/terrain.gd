@@ -17,6 +17,7 @@ const PEAKS := [
 var levels := PackedFloat32Array()
 var shore := PackedFloat32Array()
 var grades := PackedFloat32Array()
+var road_gap := PackedFloat32Array()
 var field := PackedByteArray()
 var map := PackedByteArray()
 var noise := FastNoiseLite.new()
@@ -41,6 +42,7 @@ func _initialize():
 	for k in 6:
 		limit_slope()
 		forecourts()
+	sculpt()
 	shaded_map()
 	if "--check" in OS.get_cmdline_user_args():
 		B.read_data()
@@ -108,6 +110,7 @@ func relief():
 			var b := n-side*WIDTH
 			nearest[n] = minf(nearest[n],minf(nearest[n-side],nearest[b])+B.STEP)
 			nearest[n] = minf(nearest[n],minf(nearest[b+1],nearest[b-1])+B.STEP*1.4142)
+	road_gap = nearest
 	for i in COUNT:
 		if shore[i]<=0:
 			continue
@@ -155,6 +158,55 @@ func forecourts():
 		for y in range(p.y-3,p.y+4):
 			for x in range(p.x-3,p.x+4):
 				levels[x+y*WIDTH] = level
+
+# Refine the land between the roads offline. A broad, warped fold follows
+# the grain of the valley. The gentler lowlands have a shorter roll and the
+# high cuts have broken crests, without adding vertices or runtime noise.
+# Do this after grading to keep the actual road mesh, shore and level pads
+# unchanged. The cartographic shading is then made from the final heights.
+func sculpt():
+	var raw := levels.duplicate()
+	var pads := PackedVector2Array()
+	for station in B.STATIONS+B.STOPS:
+		pads.append(station[0]-Vector2(8,0) if station[0] is Vector2 else station[1])
+	var count := 0
+	var delta := 0.
+	for i in range(WIDTH*2+2,COUNT-WIDTH*2-2):
+		var h := raw[i]
+		if h<1.9 or road_gap[i]<=36. or shore[i]<76.: continue
+		var p := pos(i)
+		var fade := smoothstep(36.,108.,road_gap[i])*smoothstep(76.,187.,shore[i])
+		for pad in pads:
+			var dd := pad.distance_squared_to(p)
+			if dd<120.*120.: fade *= smoothstep(65.,120.,sqrt(dd))
+		if fade<=.001: continue
+		var wind := noise.get_noise_2dv(p*.51)
+		var rolling := sin(p.dot(Vector2(.022,.015))+wind*3.8)
+		var grain := noise.get_noise_2dv(p*1.6+Vector2(82.,394.))
+		var fold := 1.-absf(sin(p.dot(Vector2(-.016,.027))+wind*5.7+grain*.61))
+		var ridge := 4.24*fold*fold+1.31*grain-.75
+		var shoulder := (raw[i-1]+raw[i+1]+raw[i-WIDTH]+raw[i+WIDTH])*.25
+		var mountain := smoothstep(12.,51.,h+wind*5.)
+		var roll := rolling*.77+grain*1.42
+		var natural := lerpf(roll,ridge+.57*roll,mountain)+clampf((shoulder-h)*.22,-.57,.57)
+		var change := natural*fade*smoothstep(1.9,6.,h)
+		# Respect the same slope envelope as the main pass. A downhill
+		# neighbour may be unrefined or already final, never clip the rim.
+		var low := -3.
+		var high := 4.
+		for offset in [-1,1,-WIDTH,WIDTH,-WIDTH-1,-WIDTH+1,WIDTH-1,WIDTH+1]:
+			var j: int = i+offset
+			var grade := minf(grades[i],grades[j])
+			var bound := B.STEP*grade*(1. if absi(offset) in [1,WIDTH] else 1.4142)
+			bound = maxf(bound,absf(raw[i]-raw[j]))
+			low = maxf(low,levels[j]-bound-h)
+			high = minf(high,levels[j]+bound-h)
+		levels[i] = h+clampf(change,low,high)
+		if absf(levels[i]-h)>.003:
+			count += 1
+			delta = maxf(delta,absf(levels[i]-h))
+	assert(count>3000 and delta>.9)
+	print("Rural relief ",count," samples, largest change %.3f m"%delta)
 
 func shaded_map():
 	for i in COUNT:

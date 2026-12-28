@@ -1,441 +1,501 @@
 {
   "format": 1,
-  "count": 201,
+  "count": 210,
   "models": [
     {
       "key": "honeysuckle",
       "label": "인동꽃 우리집",
       "group": "houses",
-      "vertices": 15743,
-      "triangles": 21492,
-      "mid": 12220,
-      "far": 2994,
+      "vertices": 27526,
+      "triangles": 35731,
+      "mid": 17793,
+      "far": 2783,
       "extent": [
         8.0429,
-        5.7887,
-        6.5925
+        6.2697,
+        6.743
       ],
-      "shape": "86de109a813f7b538db500c2e2afdee2303c7da9518170d3c71f97b62e015394"
+      "shape": "87c1c03247cf23be823440b6c9846db6f1d96a4b92e560372960827e6ef3fbd1"
     },
     {
       "key": "suds",
       "label": "구름 세차소",
       "group": "houses",
-      "vertices": 8781,
-      "triangles": 15180,
-      "mid": 10852,
-      "far": 2926,
+      "vertices": 13097,
+      "triangles": 21420,
+      "mid": 13980,
+      "far": 2942,
       "extent": [
         8.6859,
-        5.0395,
-        6.6285
+        5.5664,
+        6.735
       ],
-      "shape": "0ad5ba55df983fa86d53080681a9e0ebe74f27703c6ccc1138eec50d8fceb07c"
+      "shape": "0bd40b9f924922dc1b027849149d8d8324d9a0fc8aa4efef467fe3e174079c35"
     },
     {
       "key": "linen",
       "label": "라벤더 세탁소",
       "group": "houses",
-      "vertices": 14212,
-      "triangles": 20958,
-      "mid": 13418,
-      "far": 3146,
+      "vertices": 26940,
+      "triangles": 35270,
+      "mid": 16580,
+      "far": 2344,
       "extent": [
         8.0266,
-        5.1731,
-        6.5925
+        5.2542,
+        6.743
       ],
-      "shape": "25ca6354c46fd5382db8831e053fc1b4cfd7f4d50cd000906fe901b15fa9462d"
+      "shape": "36cf1c2938cc1e763304ff9567bb8666860cd3d1a6af25f06bf9f40bb4745758"
     },
     {
       "key": "spares",
       "label": "철이 부품상",
       "group": "houses",
-      "vertices": 8997,
-      "triangles": 14832,
-      "mid": 10640,
-      "far": 2882,
+      "vertices": 12861,
+      "triangles": 20450,
+      "mid": 13202,
+      "far": 3040,
       "extent": [
         8.6788,
-        5.2167,
-        6.6285
+        5.4455,
+        6.735
       ],
-      "shape": "8160c057dd495b029c5d87d3be46af32be304d48e528ead25584377ce7373ddb"
+      "shape": "c3b8f039a998dd7957b40ddde32f7680b344e0da1e3e7c4402527e58584a9c46"
     },
     {
       "key": "guesthouse",
       "label": "나리 별채 여관",
       "group": "houses",
-      "vertices": 16140,
-      "triangles": 22202,
-      "mid": 12930,
-      "far": 2882,
+      "vertices": 36347,
+      "triangles": 45483,
+      "mid": 21913,
+      "far": 2819,
       "extent": [
         8.0427,
-        6.5743,
-        6.5925
+        7.1378,
+        6.9883
       ],
-      "shape": "92cdc988e4e8adb116d4afc3783f7199f06288a970380e312880af6dc76219ab"
+      "shape": "2fb2c99afcdc59e8d0a5839203b72a640684e9b59face3ceba926ee012f5ab68"
     },
     {
       "key": "recovery",
       "label": "백구 견인소",
       "group": "houses",
-      "vertices": 8325,
-      "triangles": 14344,
-      "mid": 10368,
-      "far": 2706,
+      "vertices": 12093,
+      "triangles": 19786,
+      "mid": 12754,
+      "far": 2864,
       "extent": [
         8.6914,
-        5.1374,
-        6.6285
+        5.6616,
+        6.735
       ],
-      "shape": "92073db7b16bc4c52ec9f40ed318b3beb35c5689e6a80aee8c06ecb2a2fef69a"
+      "shape": "470d177bc7ebc81d8c5ba943a019faa8edd67ef2687298eeedfe4a3c18b1b163"
     },
     {
       "key": "granary",
       "label": "곡물 창고",
       "group": "houses",
-      "vertices": 12587,
-      "triangles": 17912,
-      "mid": 11836,
-      "far": 2222,
+      "vertices": 16709,
+      "triangles": 24338,
+      "mid": 15554,
+      "far": 2280,
       "extent": [
         8.0437,
-        5.5075,
-        6.303
+        7.929,
+        6.516
       ],
-      "shape": "83650deee9cc98e7627733d6f85c3727bee23dc34b13528761fcda33c626ffca"
+      "shape": "5d742629bc63d21f229344f35b642ecc52ec37ef8c5b95ca13d279a7ba0f3a3f"
     },
     {
       "key": "posthouse",
       "label": "제비 우체국",
       "group": "houses",
-      "vertices": 15207,
-      "triangles": 21520,
-      "mid": 13248,
-      "far": 3278,
+      "vertices": 24516,
+      "triangles": 32438,
+      "mid": 15270,
+      "far": 3052,
       "extent": [
         7.2417,
-        5.5646,
-        6.5925
+        5.6996,
+        6.84
       ],
-      "shape": "59812b633a46d10cc428315f8d44b59318997f999bf663a4cd037784205f0e92"
+      "shape": "77b107ffc872b78bffd93c439e04bbcd3ad46098884e986525a871537e053fc2"
     },
     {
       "key": "cabinetry",
       "label": "한솔 목공소",
       "group": "houses",
-      "vertices": 12947,
-      "triangles": 18272,
-      "mid": 12196,
-      "far": 2398,
+      "vertices": 17069,
+      "triangles": 24698,
+      "mid": 15914,
+      "far": 2456,
       "extent": [
         8.0266,
-        5.4716,
-        6.303
+        7.5947,
+        6.516
       ],
-      "shape": "ead9bc2e754ca3bc32a85338fa8871a31d433cd1477537b7cea3582a01b22ae7"
+      "shape": "5263253a6edfee7bc11e9630ff17d2e42a2d51912d968de1d07ad4695e0647ea"
     },
     {
       "key": "netloft",
       "label": "산호 그물집",
       "group": "houses",
-      "vertices": 11315,
-      "triangles": 19551,
-      "mid": 15047,
-      "far": 3147,
+      "vertices": 15586,
+      "triangles": 24601,
+      "mid": 13455,
+      "far": 2345,
       "extent": [
         8.0347,
-        5.3247,
-        6.5925
+        5.4063,
+        6.743
       ],
-      "shape": "3f00f4c41b9571bea4232aebae4c6700cb66dc3cd3ca6839a9a1a92a4dbb3f89"
+      "shape": "c15ca743100aa84509ea4a28b07957e1460f1a6477c7c9e4b097d894fa04d180"
     },
     {
       "key": "snowbell",
       "label": "눈꽃 산장",
       "group": "houses",
-      "vertices": 17968,
-      "triangles": 25546,
-      "mid": 16274,
-      "far": 2794,
+      "vertices": 25072,
+      "triangles": 32926,
+      "mid": 14760,
+      "far": 2272,
       "extent": [
         8.31,
-        6.1782,
-        6.5925
+        6.3845,
+        6.743
       ],
-      "shape": "a16716e2bf1459126840b5de3a15701a27630813b2a3ce173403fbfa62e8e88c"
+      "shape": "aa3ce5d116463c8236e4fc3c03aca57ccf8ef7a44fb8bcc454cf55a3fb533fba"
     },
     {
       "key": "sailmaker",
       "label": "파도 돛 공방",
       "group": "houses",
-      "vertices": 11335,
-      "triangles": 18559,
-      "mid": 13319,
-      "far": 2531,
+      "vertices": 15298,
+      "triangles": 23497,
+      "mid": 13295,
+      "far": 2009,
       "extent": [
         8.0225,
-        5.1011,
-        6.5925
+        5.1841,
+        6.743
       ],
-      "shape": "be338688dda0abfa9b46bd3477780bfbf7b381168b9b07a8f49ce17bf0a7b4f0"
+      "shape": "68c45071774d03ba7e3404f2f7c91d660e53638795d5f0b3ee8ee0f46cdd0265"
     },
     {
       "key": "bath",
       "label": "살구 온천",
       "group": "houses",
-      "vertices": 13874,
-      "triangles": 19526,
-      "mid": 10996,
-      "far": 2410,
+      "vertices": 23969,
+      "triangles": 31062,
+      "mid": 14044,
+      "far": 2032,
       "extent": [
         8.0255,
-        5.4515,
-        6.33
+        5.6679,
+        6.516
       ],
-      "shape": "113edef43e54ecc7a5f5487603e5b002727d50ef971621cf8872cccdc30dc134"
+      "shape": "f537a831a05a8f80c11e6a088d3d2a5f873f13923cba0e8fe33a559ca6534045"
     },
     {
       "key": "works",
       "label": "바퀴 장비 정비소",
       "group": "houses",
-      "vertices": 9261,
-      "triangles": 16060,
-      "mid": 11732,
-      "far": 3278,
+      "vertices": 13265,
+      "triangles": 21696,
+      "mid": 14256,
+      "far": 3482,
       "extent": [
         8.6813,
-        4.9597,
-        6.6285
+        5.4724,
+        6.735
       ],
-      "shape": "c1a103a629c5fa280c8902bbdcdc6999345c4633ea187cfc4c46353fbda845f2"
+      "shape": "ba674d1273ee7429083d79522bad120d754e35db79562a0b64b76b9e6bb913a8"
     },
     {
       "key": "glasshouse",
       "label": "유리 온실",
       "group": "houses",
-      "vertices": 11562,
-      "triangles": 16210,
-      "mid": 10010,
-      "far": 2134,
+      "vertices": 14162,
+      "triangles": 19972,
+      "mid": 16216,
+      "far": 4188,
       "extent": [
-        8.0266,
-        5.1731,
-        6.33
+        7.7268,
+        6.0086,
+        6.1708
       ],
-      "shape": "1c18e5b094d7a90e2fd81735abd1ead726db5eab1adcdafbc0cc1bb76a9cc7bb"
+      "shape": "2b50b379a9d45bc1aa584d46a7e786f02477e6e33db0e9321fa23c02abc43764"
     },
     {
       "key": "orchard_barn",
       "label": "과수원 헛간",
       "group": "houses",
-      "vertices": 12587,
-      "triangles": 17912,
-      "mid": 11836,
-      "far": 2222,
+      "vertices": 18329,
+      "triangles": 25874,
+      "mid": 15626,
+      "far": 2280,
       "extent": [
         8.0604,
-        5.9084,
-        6.303
+        8.328,
+        6.516
       ],
-      "shape": "374476bf5ca7bc6bf417f6c1d21dfc83c0d0887e39c3489fa10847bcfcd5df76"
+      "shape": "0bd81361299993142530dda37506f6527cfbc406b699e9634edb57dac60e9a58"
+    },
+    {
+      "key": "linen_loft",
+      "label": "재봉사의 다락집",
+      "group": "houses",
+      "vertices": 35174,
+      "triangles": 46802,
+      "mid": 22296,
+      "far": 3684,
+      "extent": [
+        8.0266,
+        8.3532,
+        6.743
+      ],
+      "shape": "06ebebc4a41f80fe61f5260c8b309f270fd5cc7f89a37f1dfb9b4da9fad6396e"
+    },
+    {
+      "key": "guesthouse_loft",
+      "label": "여관가 하숙집",
+      "group": "houses",
+      "vertices": 40731,
+      "triangles": 52203,
+      "mid": 25537,
+      "far": 4067,
+      "extent": [
+        8.0427,
+        9.4468,
+        7.1263
+      ],
+      "shape": "445400ef62d4cfe685230d9f9a8b22e17a567161585863d135e81fbfc7d2cf95"
+    },
+    {
+      "key": "posthouse_loft",
+      "label": "우체국 별관",
+      "group": "houses",
+      "vertices": 29628,
+      "triangles": 40218,
+      "mid": 19954,
+      "far": 4392,
+      "extent": [
+        7.2417,
+        8.7986,
+        6.84
+      ],
+      "shape": "6fee3ef29183103667bd38de6ca492bbea8fd89adb59fe459c970243760c021e"
+    },
+    {
+      "key": "snowbell_loft",
+      "label": "목재 여관",
+      "group": "houses",
+      "vertices": 33348,
+      "triangles": 42418,
+      "mid": 18212,
+      "far": 3524,
+      "extent": [
+        8.0594,
+        9.4835,
+        6.743
+      ],
+      "shape": "478a6948065bb51f92893b0b73b838866da01c8f4c75481d58e96d5dc5911427"
     },
     {
       "key": "sakura",
       "label": "겹벚나무",
       "group": "trees",
-      "vertices": 19581,
-      "triangles": 21310,
-      "mid": 4672,
-      "far": 782,
+      "vertices": 63254,
+      "triangles": 59652,
+      "mid": 6328,
+      "far": 832,
       "extent": [
-        4.2422,
-        5.3466,
-        4.457
+        4.3341,
+        5.6509,
+        4.6889
       ],
-      "shape": "fc002ac778827e719d6672d5251b7e0537f7d06934b6bef7455d444cdda1a6c9"
+      "shape": "12a9c23f812aa7ea7f88361f225fe09f180590857640357a60e4cd5e0d760b87"
     },
     {
       "key": "mandarin",
       "label": "온주 귤나무",
       "group": "trees",
-      "vertices": 12981,
-      "triangles": 15022,
-      "mid": 7072,
-      "far": 782,
+      "vertices": 16964,
+      "triangles": 19272,
+      "mid": 8128,
+      "far": 832,
       "extent": [
-        3.6324,
-        4.2785,
-        4.0733
+        3.9402,
+        4.3505,
+        4.0988
       ],
-      "shape": "52628ff85baae971d59b120299ae0a30a51ce2888006b2d1e49d469dd211e64b"
+      "shape": "c8206137f6888542df0846982e92036465adae9b270b9798f3412b063138eba1"
     },
     {
       "key": "spruce",
       "label": "청가문비나무",
       "group": "trees",
-      "vertices": 4199,
-      "triangles": 4232,
-      "mid": 1730,
-      "far": 380,
+      "vertices": 25669,
+      "triangles": 21952,
+      "mid": 7524,
+      "far": 876,
       "extent": [
-        4.1949,
-        5.6095,
-        4.023
+        3.8523,
+        5.6453,
+        3.7227
       ],
-      "shape": "4d7778915b26009bd6c90aac7c6f29a010acdda4499a108b1c0d3affae992fbd"
+      "shape": "a7c25fbcab4a4ea936954b38fd51dc51962d823782e117ebf536944508a2435c"
     },
     {
       "key": "cedar",
       "label": "삼나무",
       "group": "trees",
-      "vertices": 5153,
-      "triangles": 5176,
-      "mid": 2080,
-      "far": 466,
+      "vertices": 28519,
+      "triangles": 24336,
+      "mid": 8252,
+      "far": 948,
       "extent": [
-        5.5869,
-        9.1629,
-        5.358
+        5.1752,
+        8.9016,
+        4.7875
       ],
-      "shape": "a0f460b5446658bfd07165d3c70a6ce8c873b23116d7c05bfc18391bcdee8be7"
+      "shape": "943e2c47511f0b9b1a56fd97ad24fada94e7e4dbc63c9715bfc3ad62134d353e"
     },
     {
       "key": "maple",
       "label": "홍단풍",
       "group": "trees",
-      "vertices": 11085,
-      "triangles": 12094,
-      "mid": 4672,
-      "far": 782,
+      "vertices": 21734,
+      "triangles": 23292,
+      "mid": 6328,
+      "far": 832,
       "extent": [
-        5.9275,
-        8.0772,
-        6.0687
+        5.9011,
+        8.4104,
+        6.5113
       ],
-      "shape": "51d8cb9e7a5b45b9e32194ef8af9ce682b60b9e085892c369a8c528a9eb5ca7e"
+      "shape": "2fc869fc3b358391822d767f149f32dd88a2fd988baa525d0fc820be9211d9a4"
     },
     {
       "key": "aspen",
       "label": "백양나무",
       "group": "trees",
-      "vertices": 11463,
-      "triangles": 12742,
-      "mid": 4672,
-      "far": 782,
+      "vertices": 14884,
+      "triangles": 16692,
+      "mid": 5608,
+      "far": 832,
       "extent": [
-        5.0042,
-        8.5924,
-        5.4622
+        5.2015,
+        8.3252,
+        5.5027
       ],
-      "shape": "75d5e8e01d50f463327bf2883a6fd5d7ff23c3e1893c41a3b43174f940dca448"
+      "shape": "5f2e959200b747d97a9808ab5808f21449b1f42095205ccfbdc47cf5ee253524"
     },
     {
       "key": "willow",
       "label": "수양버들",
       "group": "trees",
-      "vertices": 16927,
-      "triangles": 17402,
-      "mid": 8828,
-      "far": 902,
+      "vertices": 22078,
+      "triangles": 24320,
+      "mid": 10804,
+      "far": 960,
       "extent": [
-        5.796,
-        6.1096,
-        5.3758
+        6.1197,
+        6.1731,
+        5.8927
       ],
-      "shape": "34282f8b60d75bd342c16642d8d686185c2652818e1273a318a60b0d207b75fe"
+      "shape": "0276d6983f82c52be9215f4481298d48d04d976e9a9ae9f5853da41b4c910683"
     },
     {
       "key": "apple",
       "label": "사과나무",
       "group": "trees",
-      "vertices": 10915,
-      "triangles": 12658,
-      "mid": 5948,
-      "far": 662,
+      "vertices": 14295,
+      "triangles": 16274,
+      "mid": 6832,
+      "far": 704,
       "extent": [
-        4.2687,
-        4.9818,
-        4.7637
+        4.6975,
+        5.2232,
+        4.7538
       ],
-      "shape": "115d95a3329637ba3cd5c9dc9fbf7750b3a0abf30c44d34d518afc92cc426b26"
+      "shape": "1cbd8fe5e7ea53ea337f71c924f9f57cd82aa86da552fb5cd61bbe2a40ce0683"
     },
     {
       "key": "pear",
       "label": "돌배나무",
       "group": "trees",
-      "vertices": 14935,
-      "triangles": 16266,
-      "mid": 7076,
-      "far": 902,
+      "vertices": 19983,
+      "triangles": 21850,
+      "mid": 9004,
+      "far": 960,
       "extent": [
-        3.9483,
-        5.4576,
-        3.6323
+        3.9684,
+        5.4471,
+        3.7501
       ],
-      "shape": "60a802d0ba4f310a9a52baa5fb28c3c29d6f918ad5d499695bb4755857f63ba4"
+      "shape": "ae062ecf18be41bd5f02e804e10e2d849ab3a5a738443e01e1da02941e20aaec"
     },
     {
       "key": "gingko",
       "label": "황금 은행나무",
       "group": "trees",
-      "vertices": 11085,
-      "triangles": 12094,
-      "mid": 4672,
-      "far": 782,
+      "vertices": 14534,
+      "triangles": 16092,
+      "mid": 5608,
+      "far": 832,
       "extent": [
-        4.1534,
-        6.4247,
-        4.2566
+        4.399,
+        6.5999,
+        4.5723
       ],
-      "shape": "8a1374531584f4113fcb8c8fb38d658c15a12533cba2c3fee81037b94876bf57"
+      "shape": "d6aa388f51318c9a14163f15140ece49a14c3e6d34d1ea8c275a5fce33ce7a0a"
     },
     {
       "key": "oak",
       "label": "참나무",
       "group": "trees",
-      "vertices": 12835,
-      "triangles": 13970,
-      "mid": 5396,
-      "far": 902,
+      "vertices": 16798,
+      "triangles": 18560,
+      "mid": 6484,
+      "far": 960,
       "extent": [
-        6.5912,
-        7.288,
-        6.5524
+        6.9566,
+        7.2065,
+        6.6135
       ],
-      "shape": "e2a928a024da3485cbd3e4e261b4281b02563db7d2e5c8185260d6417aaa1d65"
+      "shape": "ab46dd33a2e190c86720dfcda227a95511600b47c973640855af191f5cb3e427"
     },
     {
       "key": "cypress",
       "label": "사이프러스",
       "group": "trees",
-      "vertices": 6107,
-      "triangles": 6120,
-      "mid": 2430,
-      "far": 552,
+      "vertices": 28239,
+      "triangles": 24120,
+      "mid": 8220,
+      "far": 940,
       "extent": [
-        2.245,
-        5.574,
-        2.153
+        2.043,
+        5.3851,
+        1.9642
       ],
-      "shape": "ba615f72685e6fdbd88a154399535872135ce90b0728dfa46772f234ce2caa89"
+      "shape": "986dd4c7b5711643a9093e6c5a306eb86441e94459e67bf87dd722b615efcab4"
     },
     {
       "key": "palm",
       "label": "야자나무",
       "group": "trees",
-      "vertices": 3777,
-      "triangles": 4574,
-      "mid": 4574,
-      "far": 2954,
+      "vertices": 7876,
+      "triangles": 8880,
+      "mid": 7472,
+      "far": 1568,
       "extent": [
-        5.2975,
-        5.333,
-        5.2627
+        5.3717,
+        5.3182,
+        5.3418
       ],
-      "shape": "9c267a9fedfc734c4d600f4f94ed53e98b396286bb26e51cf386887a8de83624"
+      "shape": "62907d461455982c91b2ec5ff981ee7e78e082a3a252e3942c1ce0674b6292c4"
     },
     {
       "key": "rail_bed",
@@ -738,49 +798,79 @@
       "shape": "9cde93de403434e6b3ee89a9004a03588e9cb4bbb742e5db17bd519777a1fa41"
     },
     {
+      "key": "wood_sorrel",
+      "label": "괭이밥과 데이지",
+      "group": "garden",
+      "vertices": 1218,
+      "triangles": 1020,
+      "mid": 552,
+      "far": 36,
+      "extent": [
+        1.1459,
+        0.3188,
+        1.1355
+      ],
+      "shape": "adb2991d1f20e5de3677560eadd576af7efc8e0466233f7486bc78945241f7c1"
+    },
+    {
+      "key": "meadow_fescue",
+      "label": "이삭이 핀 들풀",
+      "group": "garden",
+      "vertices": 657,
+      "triangles": 564,
+      "mid": 180,
+      "far": 36,
+      "extent": [
+        1.2463,
+        0.379,
+        1.2034
+      ],
+      "shape": "159278f5157dd81a47dc383abdad3908549bc26ab25b95b73f0f25c87e626a05"
+    },
+    {
       "key": "post_light",
       "label": "팔각 가로등",
       "group": "public",
-      "vertices": 1033,
-      "triangles": 1654,
-      "mid": 1654,
+      "vertices": 1777,
+      "triangles": 2598,
+      "mid": 2050,
       "far": 566,
       "extent": [
         0.5062,
         3.7882,
         0.5062
       ],
-      "shape": "c86c219d9e238ed3a43744bf35533b7312cd256a777cabcae86389535b7e3767"
+      "shape": "e551e6fef8a63c22989a06f1668990f87ce4e932c78153fa8b6bef8fa4d23e55"
     },
     {
       "key": "twin_light",
       "label": "쌍등 가로등",
       "group": "public",
-      "vertices": 1802,
-      "triangles": 2836,
-      "mid": 2836,
+      "vertices": 2810,
+      "triangles": 4164,
+      "mid": 3392,
       "far": 1044,
       "extent": [
         1.604,
         4.2096,
         0.4
       ],
-      "shape": "e61b3f16068f40dcea458fb0efce73a6da9fe677bdf0be7d449a833eb04d63af"
+      "shape": "b4d5cae2db02f0ef259c851fffc9c474e7bac4137ad68ae1e6db8405333ee2d2"
     },
     {
       "key": "lantern",
       "label": "청동 정원등",
       "group": "public",
-      "vertices": 557,
-      "triangles": 726,
-      "mid": 726,
+      "vertices": 821,
+      "triangles": 1110,
+      "mid": 886,
       "far": 406,
       "extent": [
         0.4475,
         1.7144,
         0.4475
       ],
-      "shape": "65505825036802ce7cc8a67625776df824a3658652b7ebfdcd5a859d17a3997c"
+      "shape": "bdb196dee0996a043c8fa7dabc7a5eb1c30eb32bb4363d2171bc7cda72e5e2a3"
     },
     {
       "key": "park_bench",
@@ -801,31 +891,31 @@
       "key": "honey_fountain",
       "label": "세 겹 벌꿀 분수",
       "group": "public",
-      "vertices": 5707,
-      "triangles": 9892,
-      "mid": 9892,
+      "vertices": 7927,
+      "triangles": 13996,
+      "mid": 10972,
       "far": 3288,
       "extent": [
         3.992,
         3.1663,
         3.992
       ],
-      "shape": "142e51a0267315b79a46aaae69132f5c4f312b590dc53cfd5c1a9e1510c39b2b"
+      "shape": "286a9d11d2a5d7b694a867d11b68d11b032e6c81f108cf39ca1936310fbe9688"
     },
     {
       "key": "beacon",
       "label": "해안 벽돌 등대",
       "group": "public",
-      "vertices": 3639,
-      "triangles": 4590,
-      "mid": 4590,
+      "vertices": 7793,
+      "triangles": 10710,
+      "mid": 9594,
       "far": 1544,
       "extent": [
         2.674,
-        6.2855,
-        2.7438
+        6.286,
+        2.8343
       ],
-      "shape": "abaebb9bad429a13aca654c579e4abdd0a7cc66c6471c7fa899d635545f191a3"
+      "shape": "37f5b32c10279a876c268e55318888596812eacb87099d2f83c3ecd3949348b7"
     },
     {
       "key": "picket",
@@ -1701,16 +1791,16 @@
       "key": "bridge_plank",
       "label": "낙엽송 교량 상판",
       "group": "lanes",
-      "vertices": 552,
-      "triangles": 620,
-      "mid": 332,
+      "vertices": 776,
+      "triangles": 844,
+      "mid": 420,
       "far": 44,
       "extent": [
         0.844,
-        0.0335,
+        0.054,
         10.36
       ],
-      "shape": "382dd2a5df88d15cba455ae48523ffa0f9ebb96205d492be0458273e8c891063"
+      "shape": "939a322a091d516f28f5a8d707d2d516186db108aaf73b13479dec970d5dead5"
     },
     {
       "key": "bridge_post",
@@ -1731,31 +1821,31 @@
       "key": "bridge_rail",
       "label": "교량 꽃살 난간",
       "group": "lanes",
-      "vertices": 240,
-      "triangles": 392,
-      "mid": 352,
+      "vertices": 600,
+      "triangles": 796,
+      "mid": 572,
       "far": 132,
       "extent": [
-        1.886,
-        0.6345,
-        0.186
+        1.889,
+        0.6675,
+        0.189
       ],
-      "shape": "028dd5ebe01506c819ad202290251a5a218f5a4ac7df630d0a9faf57fa42bd35"
+      "shape": "b39bc27d4a68236d6d86969367098ba2197abf510a8a8e2bf1ce3ca0171bd0ff"
     },
     {
       "key": "pump",
       "label": "복고풍 양면 주유기",
       "group": "lanes",
-      "vertices": 3202,
-      "triangles": 4236,
-      "mid": 1588,
+      "vertices": 3946,
+      "triangles": 5228,
+      "mid": 1764,
       "far": 800,
       "extent": [
         1.512,
         2.1155,
         1.6619
       ],
-      "shape": "9819428bab3fdb218e932197f97bb8eec286158b1c527f1481c3e5f856519bda"
+      "shape": "7d5f80f4f2a6480803878f20f512d030bb0e921d84356e3a1af61104403c372c"
     },
     {
       "key": "crash_post",
@@ -1791,31 +1881,31 @@
       "key": "service_strut",
       "label": "주유소 비상 호출기둥",
       "group": "lanes",
-      "vertices": 848,
-      "triangles": 1212,
-      "mid": 1012,
+      "vertices": 1448,
+      "triangles": 1704,
+      "mid": 1280,
       "far": 352,
       "extent": [
-        0.969,
+        1.339,
         5.54,
-        0.771
+        1.104
       ],
-      "shape": "faae35f397e2105be2fa5b6b05ac86f75c1c10d4753eac6811630fa01056ad72"
+      "shape": "7826ce571950d217988413bde9d63a8fe4f6c67c1ae05151a181ec2717e66ce6"
     },
     {
       "key": "island_canopy",
       "label": "주유소 조명 캐노피",
       "group": "lanes",
-      "vertices": 1344,
-      "triangles": 2464,
-      "mid": 1584,
+      "vertices": 5184,
+      "triangles": 5828,
+      "mid": 3540,
       "far": 440,
       "extent": [
-        13.155,
-        1.3195,
+        13.163,
+        1.699,
         10.862
       ],
-      "shape": "5bc4c444d4e1e32b230c28e235567740ca2466b8043e3cd0f6481f5e88788270"
+      "shape": "beeb30f44f53cca6f978105cc9fcabada6e8d2998659db34bc5fecb1e664cde2"
     },
     {
       "key": "whale_tail",
@@ -1831,6 +1921,51 @@
         0.0625
       ],
       "shape": "e3b9289f199886cc6a13e6c2f159b04075015457c8439b869bc7340a4037df4e"
+    },
+    {
+      "key": "plot_board",
+      "label": "마을 번지 안내판",
+      "group": "lanes",
+      "vertices": 612,
+      "triangles": 796,
+      "mid": 684,
+      "far": 168,
+      "extent": [
+        3.752,
+        2.8885,
+        0.458
+      ],
+      "shape": "0bd118c83fee58cfb098a48b80eeb0f2a93db12e6de562017b48ed97f1898ebf"
+    },
+    {
+      "key": "gate_pier",
+      "label": "유백 유리 현관등 기둥",
+      "group": "lanes",
+      "vertices": 1077,
+      "triangles": 1822,
+      "mid": 1518,
+      "far": 396,
+      "extent": [
+        0.706,
+        4.8925,
+        0.703
+      ],
+      "shape": "56eaf103acbddfdddd17076d1666e9cc267f9f216ee9723584fe871a80d64390"
+    },
+    {
+      "key": "paddock",
+      "label": "한 칸짜리 울타리",
+      "group": "lanes",
+      "vertices": 384,
+      "triangles": 544,
+      "mid": 396,
+      "far": 132,
+      "extent": [
+        4.072,
+        1.407,
+        0.358
+      ],
+      "shape": "d5b49bd3430f3df3e9804ce99916b04598e451e734a7b87313d66167f65f019b"
     },
     {
       "key": "rope_bay",
@@ -1986,31 +2121,31 @@
       "key": "wind_house",
       "label": "들판 풍차 탑",
       "group": "shore",
-      "vertices": 2019,
-      "triangles": 3014,
-      "mid": 3014,
-      "far": 1456,
+      "vertices": 6571,
+      "triangles": 10754,
+      "mid": 7110,
+      "far": 1288,
       "extent": [
-        4.548,
+        4.566,
         7.966,
-        4.8104
+        4.8194
       ],
-      "shape": "dfe679713f5a5847e41b0e645e1333045d6ab914904acb3deacc768676f69cf8"
+      "shape": "e84319eb295a4ea3e89bd6375c44a0bdd55e72937e58656d2e389706ad68c1f2"
     },
     {
       "key": "wind_sails",
       "label": "풍차 격자 날개",
       "group": "shore",
-      "vertices": 1936,
-      "triangles": 2680,
-      "mid": 2008,
-      "far": 600,
+      "vertices": 2908,
+      "triangles": 3328,
+      "mid": 2336,
+      "far": 616,
       "extent": [
         7.352,
         7.352,
         0.373
       ],
-      "shape": "f38974adba1432166e4ed8006c48235912366d17a130d1855d9e87407898d0bd"
+      "shape": "62a17e9729843ff5b0233bd8b2ae3f476a5710dedee5e27c293b9f9cb5dceaaf"
     },
     {
       "key": "basalt",

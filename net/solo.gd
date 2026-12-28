@@ -11,6 +11,7 @@ var coupled := false
 var seeking := -2
 var span := Vector3.ZERO
 var banner: Label
+var banner_until := 0.
 var strip: Panel
 var shown_mode := -1
 var shown_hint := ""
@@ -38,18 +39,28 @@ func setup(g):
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner = g.label_at(strip,"",12,6,15)
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var backdrop := ColorRect.new()
+	backdrop.color = Color("30273557")
+	backdrop.size = Vector2(1280,720)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.ui.add_child(backdrop)
 	chooser = g.panel(265,55,750,610)
-	g.label_at(chooser,"싱글 테스트",28,18,25)
+	chooser.visibility_changed.connect(func(): backdrop.visible = chooser.visible)
+	g.foyer.sheet(chooser)
+	g.foyer.emblem(chooser,1,28,97,31)
+	g.foyer.emblem(chooser,2,386,97,31)
+	brand(chooser)
+	g.label_at(chooser,"싱글 연습장",28,18,25)
 	g.label_at(chooser,"새 연습을 고르면 현재 연습은 끝나요. 온라인 마을은 바뀌지 않아요.",29,59,16)
-	g.label_at(chooser,"장소 선택   ·   10만 코인",29,104,17,"936044")
-	g.label_at(chooser,"차량 연습   ·   두 사람 모두 차 옆에서 시작",386,104,17,"936044")
+	g.label_at(chooser,"장소 선택   ·   10만 코인",69,103,17,"936044")
+	g.label_at(chooser,"차량 연습   ·   둘이 차 옆에서 시작",427,103,17,"936044")
 	var options := [
 		[g.Job.VILLAGE,"마을 산책과 의뢰"],[g.Job.MOVE,"소파 한 개 운반"],
 		[g.Job.BIG_MOVE,"가구 20개 이사"],[g.Job.TEST_YARD,"굴삭기 · 지게차 시승장"],
 		[g.Job.MACHINES,"사다리차 · 특수차 시승장"],[44,"야적장 공동 작업"]
 	]
 	for i in options.size():
-		g.btn(chooser,options[i][1],28,139+i*50,334,g.open_practice.bind(options[i][0]))
+		paint(g,g.btn(chooser,options[i][1],28,139+i*50,334,g.open_practice.bind(options[i][0])),3)
 	var layouts := [
 		[g.Job.TEST_YARD,Layout.FORK,"지게차로 경차 들어 올리기"],
 		[g.Job.TEST_YARD,Layout.SWING,"굴삭기로 경차 밀기"],
@@ -62,19 +73,36 @@ func setup(g):
 	]
 	for i in layouts.size():
 		var item = layouts[i]
-		g.btn(chooser,item[2],386,139+i*50,336,g.open_practice.bind(item[0],item[1]))
-	g.btn(chooser,"새 직업 15곳 연습하기",28,442,334,show_trades.bind(g))
+		paint(g,g.btn(chooser,item[2],386,139+i*50,336,g.open_practice.bind(item[0],item[1])),1)
+	paint(g,g.btn(chooser,"새 직업 15곳 연습하기",28,442,334,show_trades.bind(g)),2)
 	g.label_at(chooser,"F2로 바꿔도 운전자는 자리에 남아요.",30,494,14)
 	g.label_at(chooser,"차량 연습에서는 따라오기가 꺼져 있어요.",30,516,14)
-	g.btn(chooser,"계속하기   F5",28,546,694,chooser.hide)
+	paint(g,g.btn(chooser,"계속하기   F5",28,546,694,chooser.hide),0)
 	chooser.hide()
 	refresh(g)
+
+func paint(g,b: Button,kind: int,h:=45):
+	g.foyer.action(b,kind,h)
+	b.focus_mode = Control.FOCUS_NONE
+
+func brand(parent: Panel):
+	if DisplayServer.get_name()=="headless": return
+	var logo := TextureRect.new()
+	logo.texture = preload("res://village/lettering.gd").title()
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.size = Vector2(142,38)
+	logo.position = Vector2(582,13)
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(logo)
 
 func show_trades(g):
 	const Jobs = preload("res://jobs/manifest.gd")
 	if not trades:
 		trades = g.panel(0,0,750,610)
 		trades.reparent(chooser,false)
+		g.foyer.sheet(trades)
+		brand(trades)
 		trades.mouse_filter = Control.MOUSE_FILTER_STOP
 		g.label_at(trades,"새 직업 연습장",28,18,25)
 		g.label_at(trades,"현장부터 시작해요. 선택하면 지금 연습이 끝나고 10만 코인으로 새로 시작해요.",29,56,16)
@@ -83,11 +111,10 @@ func show_trades(g):
 		for id in Jobs.NEW_TRADES:
 			var caption := "%s\n%d코인  ·  %s"%[Jobs.TITLE[id],Jobs.REWARD[id],Jobs.time_text(Jobs.target_seconds(id))]
 			var choice: Button = g.btn(trades,caption,28+234*(i%3),126+80*(i/3),226,g.open_practice.bind(id))
-			choice.size.y = 69
-			choice.add_theme_font_size_override("font_size",16)
+			paint(g,choice,3 if i%2==0 else 1,69)
 			choice.set_meta("practice_trade",id)
 			i += 1
-		g.btn(trades,"장소 선택으로   Esc",28,546,694,back_to_places)
+		paint(g,g.btn(trades,"장소 선택으로   Esc",28,546,694,back_to_places),0)
 	for child in chooser.get_children(): child.visible = child==trades
 
 func back_to_places():
@@ -102,7 +129,10 @@ func refresh(g):
 	if hint.is_empty() and room.field_job() and room.job!=room.Job.VILLAGE and not room.finished and not room.on_road(g.my) and not room.seat.has(true):
 		hint = "Shift+F3 자리 맡기기"
 	var mode: int = g.my+int(follow)*2+int(assist)*4
-	if shown_mode==mode and shown_hint==hint: return
+	if shown_mode==mode and shown_hint==hint:
+		if g.compact and hint=="" and g.life.pulse>banner_until: strip.hide()
+		return
+	banner_until = g.life.pulse+7.
 	shown_mode = mode
 	shown_hint = hint
 	banner.text = "싱글  %s  ·  F2 전환   F3 동행 %s   F4 운반 %s   F5 장소   %s"%[g.CREW[g.my],"켬" if follow else "끔","켬" if assist else "끔",hint]

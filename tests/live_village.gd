@@ -63,10 +63,16 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				g.sync_book()
 			advance(1)
 		1:
-			if g.book.data.cash==2100:
-				if p==1:
-					send.call("pose/14")
-				advance(2)
+			if g.book.data.cash!=2100 or not g.life.bound: return false
+			var radio = g.life.radio
+			if not sent and (p==1 or radio.active(1)):
+				g.life.ask("call/"+str(0 if p==1 else 1))
+				sent = true
+			if not radio.active(1-p) or not radio.active(p): return false
+			if radio.calls[1-p].kind!=p: return false
+			print("PASS 2PC team radio both directions ",p)
+			if p==1: send.call("pose/14")
+			advance(2)
 		2:
 			if g.playtime.kind==[14,14]:
 				seen_pose = true

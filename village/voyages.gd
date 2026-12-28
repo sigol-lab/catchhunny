@@ -26,6 +26,11 @@ func mount(s):
 	house.mount(game,s,area)
 	coast_origin = game.road_origin()
 
+func resume():
+	day.keep = 0.
+	ferry.resume()
+	coast_origin = game.road_origin()
+
 func stop():
 	editor.close()
 	day.stop()

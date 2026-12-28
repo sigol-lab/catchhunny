@@ -10,6 +10,7 @@ var used := 0
 var eye := Vector3.ZERO
 var remap := Transform3D.IDENTITY
 var stationary := {}
+var windows := []
 
 func layer(parent: Node3D,amount: int) -> MultiMesh:
 	if not plane:
@@ -53,14 +54,14 @@ func setup(s):
 	mobile = layer(s.scenery,LIMIT)
 	mobile.visible_instance_count = 0
 
-func on_ground(body: Node3D,w: float,d: float,strength: float,square:=false):
+func on_ground(body: Node3D,w: float,d: float,strength: float,square:=false,rise:=.0):
 	if used>=LIMIT or not is_instance_valid(body) or not body.visible or not body.is_inside_tree(): return
 	var draw := remap*body.global_transform
 	var p := draw.origin
 	if p.distance_squared_to(eye)>44.*44.: return
 	if not body.is_visible_in_tree(): return
 	var v := Vector2(p.x,p.z)
-	var h := B.elevation(v)
+	var h := B.elevation(v)+rise
 	var fade := 1.-smoothstep(.36,2.,absf(p.y-h))
 	if fade<=.015: return
 	var up := Vector3.UP
@@ -102,5 +103,6 @@ func update(s):
 	if s.pets.ready:
 		for i in s.pets.animals.size():
 			if i not in s.pets.carried:
-				on_ground(s.pets.animals[i].node,.933,1.261,.378)
+				var high: bool = i==1 and s.pets.animals[i].get("rise",.0)>.93
+				on_ground(s.pets.animals[i].node,.933,.73 if high else 1.261,.437 if high else .378,false,1.285 if high else .0)
 	mobile.visible_instance_count = used

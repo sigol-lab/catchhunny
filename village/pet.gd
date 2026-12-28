@@ -115,6 +115,14 @@ func build(g,k: int):
 	heart.hide()
 	maker = null
 
+func nap(t: float):
+	body.position.y = .224+.013*cos(t*2.9)
+	body.rotation.x = -.079
+	head.rotation = Vector3(.41,.89,.19)
+	tail.rotation.y = .773+.133*cos(t)
+	for eye in eyes: eye.scale.y = .071
+	for leg in feet: leg.rotation.x = 1.255
+
 func pose(dt: float,t: float,pace: float,look: float):
 	var run := minf(1.0,pace)
 	phase += dt*pace*8.3

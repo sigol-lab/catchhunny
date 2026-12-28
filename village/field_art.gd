@@ -2,13 +2,12 @@ extends "res://village/collection.gd"
 ## Decorations in the portable work sites. Never add a collider, consume
 ## simulation randomness, write a job field or move the transform of a prop.
 const Soil = preload("res://village/field_finish.gdshader")
-enum { BRICK, SLAB, TAR, MEADOW, DIRT, LAGOON, DRIFT, ICE, BLADE, TURF, RIDGE, BOARDS }
+enum { BRICK, SLAB, TAR, MEADOW, DIRT, LAGOON, DRIFT, ICE, BLADE, TURF, RIDGE, BOARDS, JETTY }
 const GROVE := ["apple","pear","sakura","gingko","mandarin","cypress","maple","oak","aspen"]
 const ROAD := ["honeysuckle","linen","netloft","cabinetry","guesthouse","orchard_barn","posthouse","bath"]
 const BEDS := ["rose","lavender","lupine","poppy","aster","iris"]
 static var terrains := {}
 static var patches := {}
-static var winter: ShaderMaterial
 
 static func climate(rain: float,frost: float):
 	if is_equal_approx(rain,wet) and is_equal_approx(frost,snow): return
@@ -22,6 +21,9 @@ static func ground(kind: int,tone: String) -> ShaderMaterial:
 		var mat := ShaderMaterial.new()
 		mat.shader = Soil
 		mat.set_shader_parameter("grain",Surfaces.noise_texture())
+		Surfaces.Maps.pavement(mat)
+		mat.set_shader_parameter("turf",Surfaces.Maps.tile("meadow"))
+		mat.set_shader_parameter("timber",Surfaces.Maps.tile("timber"))
 		mat.set_shader_parameter("soil",kind)
 		mat.set_shader_parameter("base",Color(tone))
 		mat.set_shader_parameter("snow",snow)
@@ -58,13 +60,7 @@ func plant(parent: Node3D,at: Vector3,variety: String) -> bool:
 	var size := tree.get_aabb().size
 	var factor := minf(4.25/maxf(size.x,size.z),(4.45+.081*(idx%13))/size.y)
 	var basis := pose(at,(idx%51)*.123,Vector3.ONE*factor)
-	if not stamp(parent,"trees",key,basis,171.): return false
-	if cold:
-		if not winter:
-			winter = material().duplicate()
-			winter.set_shader_parameter("snow",1.)
-		parent.get_child(-1).material_override = winter
-	return true
+	return stamp(parent,"trees",key,basis,171.,true,false,FROSTED if cold else "")
 
 func home(n: Node3D,roof: String,win: bool,coast: bool,cold: bool) -> bool:
 	if not enabled: return false
@@ -84,11 +80,7 @@ func bush(parent: Node3D,p: Vector3,index: int,cold: bool):
 	var idx := pick(p)
 	if index==0:
 		var key: String = ["privet","azalea","hydrangea","fern"][idx%4]
-		if stamp(parent,"garden",key,pose(p,idx*.017,Vector3.ONE*.75),94.,false) and cold:
-			if not winter:
-				winter = material().duplicate()
-				winter.set_shader_parameter("snow",1.)
-			parent.get_child(-1).material_override = winter
+		stamp(parent,"garden",key,pose(p,idx*.017,Vector3.ONE*.75),94.,false,false,FROSTED if cold else "")
 	elif index==2 and not cold:
 		stamp(parent,"garden",BEDS[idx%BEDS.size()],pose(p,idx*.029,Vector3.ONE*.81),52.,false)
 

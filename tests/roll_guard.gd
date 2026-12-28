@@ -6,8 +6,8 @@ func start():
 	g.book.memory_only = true
 	peer.book.memory_only = true
 	g.started = true
-	for checkpoint in [1,2]:
+	for checkpoint in [1,2,3]:
 		await restore_case(true,false,true,true,checkpoint)
 		if errors: break
-	if not errors: print("PASS old stationary pickup, both boom faces, two loose crates, crew, support and exit")
+	if not errors: print("PASS old stationary pickup, both boom faces, grazing cab, two loose crates, crew, support and exit")
 	quit(int(errors>0))

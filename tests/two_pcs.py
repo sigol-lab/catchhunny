@@ -49,7 +49,7 @@ def private_room():
                 time.sleep(.2)
 
 
-def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False, inspect_art=False, wardrobe=False, loopback_port=0, capture_crossing=False, capture_shift=False, resolution="1280x720", background=False):
+def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False, inspect_art=False, wardrobe=False, loopback_port=0, capture_crossing=False, capture_shift=False, resolution="1280x720", background=False, stall_carry=False):
     # The walk is a complete sofa delivery too. Its normal 23 s
     # per-phase watchdog stays active. Allow the same startup, restart
     # and crossing budget as the truck delivery before killing the room.
@@ -83,6 +83,8 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
         raise ValueError("Only an isolated two-view ferry crossing can be recorded")
     if capture_shift and not (watch_shift and job==58 and not capture_crossing):
         raise ValueError("Only a packaged local two-view cliff recovery can be recorded")
+    if stall_carry and not (watch_shift and job == 58 and not capture_shift and not capture_crossing):
+        raise ValueError("Carry stalls need an isolated, unrecorded chapterjob58 with --caps")
     recording = capture_crossing or capture_shift
     with private_room() as temp:
         ticket = Path(temp) / "invite"
@@ -170,6 +172,8 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 cmd.append("--deliver")
             if returning:
                 cmd.append("--returning")
+                if stall_carry:
+                    cmd.append("--stall-carry")
             startup = None
             if (watch or watch_shift or background) and os.name == "nt":
                 startup = subprocess.STARTUPINFO()
@@ -349,6 +353,8 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                             if ([int(p) for p in re.findall(rf"^Rendered pace {who} part ([012]) ", text, re.M)] != [0, 1, 2]
                                     or [int(p) for p in re.findall(rf"^Simulated pace {who} part ([01]) ", text, re.M)] != [0, 1]):
                                 raise RuntimeError("Missing paired movement samples")
+                            if stall_carry and who == 1 and not re.search(r"^Resume replay 1 pauses_us .* recovered 3 steps ", text, re.M):
+                                raise RuntimeError("Did not observe the three injected pauses")
                             if job in (58, 62) and f"Rendered walk {who} frames " not in text:
                                 raise RuntimeError("Missing rendered strides over a crest")
                             if job == 62 and f"Rendered bridge {who} planks 1023 " not in text:
@@ -446,7 +452,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             for path in logs:
                 if path.exists():
                     data = path.read_text(encoding="utf-8", errors="replace").splitlines()
-                    lines = [s for s in data if s.startswith(("Wardrobe both looks received","Crossing ","Rural ","Verified remote relief ","walker yielded on ","Pet out of reach, ","pet contact and lift on ","pet released on ","car brake and player reaction on ","Rendered pair","Delayed pair","Walk clock","Split clock","Retry bridge approach","WARNING:","SCRIPT ERROR:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
+                    lines = [s for s in data if s.startswith(("Wardrobe both looks received","Crossing ","Rural ","Verified remote relief ","walker yielded on ","Pet out of reach, ","pet contact and lift on ","pet released on ","car brake and player reaction on ","Rendered pair","Rendered transition","Delayed pair","Walk clock","Doto progress","Split clock","Retry bridge approach","WARNING:","SCRIPT ERROR:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
                     if scenario in ("drive", "split") and any(child.returncode for child in procs):
                         phases = [s for s in data if s.startswith(("split  side ", "delivery "))]
                         if phases:
@@ -485,6 +491,8 @@ if __name__ == "__main__":
                    help="In the temporary chapter copy only, use a distinct loopback port (27610..27639)")
     p.add_argument("--capture-crossing", action="store_true",
                    help="also save post-reconnection frames of a local chapter20boat --caps pair under .tests")
+    p.add_argument("--stall-carry", action="store_true",
+                   help="pause the returning guest for 135/435/165 ms during a shared chapterjob58 load")
     p.add_argument("--capture-shift", action="store_true",
                    help="save both in-game views carrying the first vehicle in chapterjob58")
     p.add_argument("--resolution", choices=("1280x720", "1920x1080"), default="1280x720",
@@ -493,7 +501,9 @@ if __name__ == "__main__":
     a = p.parse_args()
     if (a.background or a.resolution!="1280x720") and not a.caps:
         p.error("--background and --resolution need --caps")
-    can_draw = a.scenario in ("chapter20boat", "chapterjob50", "chapterjob54", "chapterjob58", "chapterjob62")
+    # The return pilot records each indoor crossing independently of
+    # packet timing, including the restarted guest's first walk outside.
+    can_draw = a.scenario in ("return", "chapter20boat", "chapterjob50", "chapterjob54", "chapterjob58", "chapterjob62")
     if a.caps and a.scenario.startswith("chapter") and not can_draw:
         p.error("Rendered chapters support the ferry, aquarium, cake delivery, cliff recovery or footbridge")
     if a.wardrobe and (a.caps or a.render or a.complete):
@@ -512,4 +522,4 @@ if __name__ == "__main__":
         p.error("--deliver needs --scenario drive, walk or split")
     if a.caps and any(x < 10 or x > 480 for x in a.caps):
         p.error("frame caps must be between 10 and 480")
-    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete, a.inspect_art, a.wardrobe, a.loopback_port, a.capture_crossing, a.capture_shift, a.resolution, a.background)
+    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete, a.inspect_art, a.wardrobe, a.loopback_port, a.capture_crossing, a.capture_shift, a.resolution, a.background, a.stall_carry)

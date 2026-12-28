@@ -204,3 +204,42 @@ def models():
             petals(m,p+Y*.028,.188,'ff9fbd',count=10,lod=0)
             petals(m,p+Y*.058,.118,'ffe6df',count=8,lod=1)
     yield m
+    yield verge('wood_sorrel','괭이밥과 데이지',True)
+    yield verge('meadow_fescue','이삭이 핀 들풀',False)
+
+
+def verge(key,label,flowers):
+    """A soft, low ground cover. The town hides whole clumps under new
+    paving and decks, including the leaves on the adjacent render tile."""
+    from trees import blade, blossom
+    m = Model(key,label,'garden')
+    rng=m.rng
+    for j in range(9):
+        d=circle(j*2.39996)
+        p=d*(.169*sqrt(j))-Y*.021
+        for k in range(9):
+            sprig=circle(k*2.274+j*.16)
+            h=rng.uniform(.065,.194)*(.7 if flowers else 1.16)
+            base=p+sprig*rng.uniform(.001,.092)
+            v=sprig*(.041+.74*h)+Y*h
+            hue=lerp('528043','b7cf60',rng.uniform(.04,.818))
+            blade(m,base,v,sprig+Y*.73,.009+rng.random()*.019,hue,0 if k==0 else 1 if k%2 else 2)
+        if flowers:
+            for k in range(3):
+                origin=p+Y*.127+circle(k*2.094)*.034
+                for t in range(3):
+                    axis=circle(k+2.094*t)
+                    blade(m,origin,axis*.074+Y*.017,Y,.044,'74af50',2)
+            if j%2==0 or j==3:
+                pupil=p+Y*(.184+.078*cos(j*2.365))+d*.046
+                m.rod(p,pupil,.006,MOSS,LEAF,n=4,lod=1)
+                blossom(m,pupil,Y+d*.934,.067,CREAM if j%3 else HONEY,1)
+        elif j%3!=1:
+            mid=p+Y*(.191+.087*cos(j))+d*.021
+            end=mid+d*.123+Y*.073
+            m.tube([p,mid,end],[.006,.004,.002],FERN,LEAF,4,2)
+            for i in range(6):
+                off=(end-mid)*.277+Y*.019
+                blade(m,mid.lerp(end,i/6),off+d.cross(Y)*(-1)**i*.029,Y+d,.012,
+                      'c7b25a' if i%2 else 'f9d47f',2)
+    return m

@@ -23,6 +23,7 @@ var pets := preload("res://village/critters.gd").new()
 var traffic := preload("res://village/traffic.gd").new()
 var contacts := preload("res://village/street_physics.gd").new()
 var scenery := Node3D.new()
+var neighbourhood := preload("res://village/neighbourhood.gd").new()
 
 func water_height(pos: Vector3) -> float:
 	var v := pos+datum
@@ -97,8 +98,9 @@ func finish_roads(dt: float):
 		traffic.advance(self,dt)
 	cargo_tick(dt)
 	travel_tick(dt)
+	var time := town_time()
 	for r in residents:
-		r.live(town_time(),dt)
+		r.live(time,dt)
 
 func prepare_annex():
 	var shared = game.hub.street()
@@ -129,6 +131,7 @@ func prepare_annex():
 	setup_freight()
 	compass = sign_at(self,Vector3.ZERO,"◇","975239",0.0088)
 	compass.visibility_range_end = 0
+	preload("res://village/viewfinder.gd").guide(compass)
 	compass.no_depth_test = true
 	compass.hide()
 
@@ -199,6 +202,7 @@ func setup():
 	restore_crew(memo)
 	compass = sign_at(self,Vector3.ZERO,"◇","316b74",0.0088)
 	compass.visibility_range_end = 0
+	preload("res://village/viewfinder.gd").guide(compass)
 	compass.no_depth_test = true
 	compass.hide()
 
@@ -431,8 +435,9 @@ func step(dt: float):
 		pets.move(self,dt)
 		traffic.advance(self,dt)
 	travel_tick(dt)
+	var time := town_time()
 	for r in residents:
-		r.live(town_time(),dt)
+		r.live(time,dt)
 	if game.hub:
 		return
 	for pn in 2:
@@ -441,22 +446,24 @@ func step(dt: float):
 
 func animate(dt: float):
 	super.animate(dt)
+	var time := town_time()
 	if not game.hub:
 		art.belt.rebuild_view(dt)
 		avenue.spin_now(dt)
 		if game.my==1 and not game.solo:
-			dealer.live(town_time(),dt)
+			dealer.live(time,dt)
 		pets.draw(self,dt)
 		traffic.draw(self,dt)
+		neighbourhood.update(self,dt)
 	var me: int = game.my
 	if game.guest_view and game.my==1:
 		for r in residents:
-			r.live(town_time(),dt)
+			r.live(time,dt)
 	if not game.hub and game.my==1 and not game.solo:
 		contacts.preview(self,dt)
 		for i in residents.size():
-			residents[i].sway(contacts.users[contacts.residents+i].lean)
-		dealer.sway(contacts.users[-1].lean)
+			if residents[i].visible: residents[i].sway(contacts.users[contacts.residents+i].lean)
+		if dealer.visible: dealer.sway(contacts.users[-1].lean)
 	if not game.hub:
 		art.shade_layers.update(self)
 		var active := []
@@ -464,7 +471,7 @@ func animate(dt: float):
 			active.append(room.street().job_id())
 		var eye: Vector3 = game.current(me).players[me].global_position
 		for friend in residents:
-			friend.show_quest(active.size()<2,active,eye,town_time())
+			friend.show_quest(active.size()<2,active,eye,time)
 	update_street()
 	var dest := D.point(path.step)-datum
 	var gap := distance(here(me),dest)

@@ -5,6 +5,10 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 // belong to the mesh so the wear, grout and rows travel with each set.
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec4 base : source_color;
+uniform sampler2D crushed : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D mineral : repeat_enable, filter_linear_mipmap;
+uniform sampler2D turf : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D timber : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform int soil;
 uniform float wet;
 uniform float snow;
@@ -59,16 +63,21 @@ void fragment() {
 		float variance = fract(52.982*fract(dot(floor(uv),vec2(.06711056,.00583715))))-.5;
 		tint *= 1.+variance*fade*(soil==0?.129:.066)-grout*.287+bevel*.083;
 		tint *= 1.+grit*.155+mottled*.197+speckle*.063;
+		vec4 clay = texture(mineral,p*.47);
+		tint *= 1.+.471*(clay.b-.5)+.101*(clay.a-.5);
 		gloss = .81;
 	} else if (soil==2) {
 		float worn = weathered(p*vec2(.116,.024))-.19*grit;
 		float track = 1.-smoothstep(.031,.44,abs(abs(p.x)-1.08));
 		tint *= 1.+grit*.222+mottled*.161+speckle*.17+worn*.09-track*.061;
-		gloss = .75-track*.07;
+		vec4 rock = texture(crushed,p*.265);
+		tint *= 1.+.824*(rock.b-.5);
+		gloss = .765-track*.07+.159*(rock.b-.5);
 	} else if (soil==3) {
 		float seed = weathered(p*.209+grit*.007);
 		tint *= vec3(1.04,.975,.91)+vec3(.44,.28,.19)*seed;
-		tint *= 1.+grit*.21+speckle*.162+mottled*.233;
+		vec4 blades = texture(turf,p*.346);
+		tint *= 1.+grit*.158+speckle*.141+mottled*.168+.548*(blades.b-.451);
 	} else if (soil==4) {
 		float sand = weathered(p*vec2(.083,.071)+mottled*.019);
 		tint *= 1.+.182*grit+speckle*.18+mottled*.164+.315*sand;
@@ -93,12 +102,22 @@ void fragment() {
 		tint *= 1.+speckle*.094+grit*.179+mottled*.322;
 		if (soil==9) { tint *= 1.+.273*weathered(p*.271); }
 		EMISSION = tint*.064;
-	} else if (soil==11) {
-		float bend = weathered(p*vec2(.04,.091));
-		float knot = sin(p.y*59.+11.*bend+1.62*sin(p.x*.52));
-		float line = weathered(vec2(p.x*.074,p.y*.956+bend*.037));
-		tint *= 1.+line*.349+.163*mottled+.098*speckle+.026*knot;
-		gloss = .716;
+	} else if (soil==11 || soil==12) {
+		float board = floor(p.y/.316);
+		float phase = soil==12 ? board : 0.;
+		vec4 wood = texture(timber,p*vec2(.558,.832)+fract(phase*vec2(.219,.523)));
+		tint *= 1.+(wood.b-.5)*.64+.178*mottled+.109*speckle;
+		if (soil==12) {
+			float aa = clamp(.53*fwidth(p.y),.001,.069);
+			float seam = .158-abs(mod(p.y,.316)-.158);
+			float gap = (1.-smoothstep(.008-aa,.008+aa,seam))*(1.-smoothstep(.016,.079,aa));
+			float bright = fract(board*.21737)-.5;
+			tint *= 1.-.41*gap+.134*bright*(1.-smoothstep(.07,.16,aa));
+			vec2 stud = vec2(mod(p.x+1.21,2.42)-1.21,seam-.052);
+			tint *= 1.-.46*(1.-smoothstep(.012-aa,.022+aa,length(stud)))*(1.-smoothstep(.014,.038,aa));
+		}
+		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(wood.r-.5,0.,wood.g-.5)*.641);
+		gloss = .718;
 	} else {
 		// Ridge colors encode distance and sun-facing grass.
 		tint *= COLOR.rgb*(1.+mottled*.108+grit*.058);

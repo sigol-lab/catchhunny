@@ -141,6 +141,9 @@ func strike(r,p: int,v: Vector3,normal: Vector3):
 	if g.footing[p].on(guard) or g.seat[p] or r.pusher==p or g.hit[p]>0 or g.playtime.protects(p): return
 	var speed := v.length()
 	if speed<.5: return
+	# Suspension rebounds along a rail when a rider jumps off.
+	# Gentle sliding contact only transfers the closing component.
+	if speed<1.15 and minf(v.dot(normal),(v-g.players[p].velocity).dot(normal))<.25: return
 	var flat := Vector3(v.x,0,v.z)
 	if flat.length()<.15: flat = Vector3(normal.x,0,normal.z)
 	g.stumble(p)

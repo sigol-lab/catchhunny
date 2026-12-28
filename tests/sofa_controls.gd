@@ -45,6 +45,8 @@ func start():
 	guest_grip()
 	await frames(24)
 	check(g.carried==[-1,1],"staggered grips")
+	for d in g.dolls:
+		check(d.rig.finish.pull>.72 and d.rig.local[0].origin.y<.38 and d.rig.sweat.visible,"squat under load")
 	var dropped := false
 	var released := false
 	for i in 900:

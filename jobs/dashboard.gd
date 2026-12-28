@@ -149,7 +149,7 @@ func caption(key: String) -> String:
 			if c.reserve()>=1001:
 				return "주유 완료"
 			return "주유  %d 코인"%quote.units if quote.units else "잔액 부족"
-		"repair": return "유리 교체"
+		"repair": return "차체 수리" if c.dent else "유리 교체"
 		"jack": return "잭 내리기" if c.raised else "잭 올리기"
 		"wheel": return "타이어 교체"
 		"push": return "차 밀기"
@@ -174,7 +174,7 @@ func update():
 		var b: Button = buttons[key]
 		var line: int = b.get_meta("line")
 		b.visible = (inside and line<5) or (not inside and (line>=5 or line==2 or key in ["tail","belts"]))
-		if (line==2 or key in ["wipe","repair","hood","jack","wheel"]) and not glass:
+		if (line==2 or key in ["wipe","repair","hood","jack","wheel"]) and not glass and not (key=="repair" and c.dent):
 			b.hide()
 		if key=="belts" and (not r or r.site.tie_down.count(r)==0): b.hide()
 		if key=="tail" and not c.has_tail():

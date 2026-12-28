@@ -59,6 +59,9 @@ var cab_damage := 0
 var cab_turn := 0.0
 var last_speed := 0.0
 var last_cab := 0
+var service_pitch := Vector2.ZERO
+var service_rate := Vector2.ZERO
+var axle_rest := []
 
 func create_game(host: bool) -> void:
 	prepare_yard()
@@ -93,6 +96,7 @@ func create_crew(host: bool,draw_players:=true) -> void:
 	solid(truck,Vector3(0,0.51,0),Vector3(2.84,0.86,5.22))
 	solid(truck,Vector3(0,1.6,-1.48),Vector3(2.8,1.33,2.14))
 	tires = truck_model(truck)
+	for tire in tires: axle_rest.append(tire.position)
 	for part in truck.get_children():
 		if part is MeshInstance3D and part.material_override == paint(TEAL):
 			truck_parts.append(part)
@@ -149,6 +153,8 @@ func reset_yard() -> void:
 	last_cab = 0
 	cab_turn = 0
 	last_speed = 0
+	service_pitch = Vector2.ZERO
+	service_rate = Vector2.ZERO
 	for pane in panes:
 		pane.show()
 	for part in glass_fx:
@@ -401,6 +407,10 @@ func walk(i: int, dt: float) -> void:
 	p.collision_mask = (11 if carried[i] else 15) | 32 | RoadUser.SOFT | ToolContacts.TOOL_LAYER
 	var approach := p.velocity
 	p.move_and_slide()
+	if p.get_slide_collision_count()==p.max_slides:
+		recover_flat_slide(p,dt)
+	elif not p.is_on_floor() and p.get_slide_collision_count()==0 and (approach.x!=0. or approach.z!=0.):
+		recover_bumper(p)
 	footing[i].track(p)
 	var recoil: Vector3 = impulses[i]
 	for contact in p.get_slide_collision_count():
@@ -417,6 +427,38 @@ func walk(i: int, dt: float) -> void:
 		impulses[i].y = 0
 	p.position.x = clampf(p.position.x,bounds.position.x+0.42,bounds.end.x-0.42)
 	p.position.z = clampf(p.position.z,bounds.position.y+0.42,bounds.end.y-0.42)
+
+# The capsule can miss a grazing corner in the air, when there isn't
+# even a floor slide. Let the solver separate any true car overlap now,
+# rather than kicking the player backwards one physics tick later.
+var tip_probe := KinematicCollision3D.new()
+func recover_bumper(p: CharacterBody3D):
+	if not p.test_move(p.global_transform,Vector3.ZERO,tip_probe,.0001,true): return
+	var bumper := tip_probe.get_collider() as RoadUser
+	if bumper and bumper.kind==RoadUser.CAR and absf(tip_probe.get_normal().y)<.2:
+		p.move_and_collide(Vector3.ZERO,false,.001,true)
+
+# At a grazing bumper contact the floor can consume every slide with
+# zero travel and an upward normal. Retry the unused horizontal step
+# once, still swept against the entire mask with a smaller margin.
+func recover_flat_slide(p: CharacterBody3D,dt: float):
+	if not p.is_on_floor() or p.get_position_delta().length_squared()>.00000001: return
+	var along := Vector3(p.velocity.x,0.,p.velocity.z)*dt
+	if along.length_squared()<.000001 or along.length_squared()>.0225: return
+	for i in p.get_slide_collision_count():
+		var hit0 := p.get_slide_collision(i)
+		if hit0.get_normal().y<.9999 or hit0.get_travel().length_squared()>.00000001: return
+	# A short cast grazing a box corner may miss the side. Reject the
+	# component aimed into any obstacle at the proposed end point first.
+	var contact := KinematicCollision3D.new()
+	if p.test_move(p.global_transform.translated(along),Vector3.ZERO,contact,.0001,true,6):
+		for j in contact.get_collision_count():
+			var axis := contact.get_normal(j)
+			axis.y = 0.
+			if axis.length_squared()>.01 and along.dot(axis)<0.:
+				along = along.slide(axis.normalized())
+	if along.length_squared()>.000001:
+		p.move_and_collide(along,false,.0001,true)
 
 func lift(dt: float) -> void:
 	if belted:
@@ -521,7 +563,7 @@ func steer_truck(dt: float) -> void:
 			return
 		var impact := other.closing_speed(collision,-truck.basis.z*speed) if other else absf(speed)
 		if impact>=5.7 and cab_breakable():
-			controls_cab.impact(impact*signf(speed))
+			controls_cab.impact(impact*signf(speed),collision.get_position())
 			cab_damage = controls_cab.pane(cab_damage,4 if speed>0 else 8)
 		speed = other.follow_speed(-truck.basis.z*speed)*signf(speed) if other else 0.
 	else:
@@ -615,7 +657,7 @@ func vehicle_visuals(dt: float) -> void:
 		if broken and not (last_cab & (1<<i)):
 			for k in 12:
 				var at := Space.point(self,pane,Vector3((k%4-1.5)*0.26,(k/4-1)*0.19,0))
-				var shard := box(self,at,Vector3(0.13,0.17,0.028),"a1e5eb",0.013)
+				var shard := preload("res://jobs/impact_fx.gd").splinter(self,at,k+i)
 				glass_fx.append([shard,Vector3(sin(k*2.22)*3,cos(k*1.7)+1.33,sin(k*1.29)*3),0.92])
 	last_cab = cab_damage
 	for k in range(glass_fx.size()-1,-1,-1):
@@ -624,8 +666,9 @@ func vehicle_visuals(dt: float) -> void:
 		chip[1].y -= dt*12.5
 		chip[0].position += chip[1]*dt
 		chip[0].rotation += Vector3(7,12,4)*dt
-		if chip[0].position.y<0.06:
-			chip[0].position.y = 0.06
+		var ground := floor_at(chip[0].position)+.043
+		if chip[0].position.y<ground:
+			chip[0].position.y = ground
 			chip[1].y = absf(chip[1].y)*0.29
 		chip[0].scale = Vector3.ONE*clampf(chip[2]*3.4,0.01,1)
 		if chip[2]<=0:
@@ -636,6 +679,20 @@ func vehicle_visuals(dt: float) -> void:
 	controls_cab.lamps(self,lamps,stop_lights,driver>=0 and controls_cab.lights,speed< -0.05,last_speed>speed+0.01 or controls_cab.brake)
 	for k in tires.size():
 		tires[k].scale.y = 0.68 if controls_cab.flat and k==0 else 1.0
+	if starter_model and truck.visible and dt>.0001:
+		var payload := minf(1.,payload_kg()/346.)
+		var press := Vector2(clampf((speed-last_speed)/dt*.00312,-.051,.051)+payload*.018,payload*.11)
+		var h := minf(.071,dt)
+		var n := maxi(1,ceili(h*120.))
+		for k in n:
+			service_rate += ((press-service_pitch)*207.-service_rate*17.56)*h/n
+			service_pitch += service_rate*h/n
+		var frame: Node3D = starter_model.model
+		frame.rotation.x = service_pitch.x
+		frame.position.y = -service_pitch.y
+		var local := frame.transform.affine_inverse()
+		for k in tires.size():
+			if tires[k].get_parent()==frame: tires[k].position = local*axle_rest[k]
 	last_speed = speed
 
 func animate(dt: float) -> void:
@@ -697,7 +754,7 @@ func animate(dt: float) -> void:
 		d.root.rotation.x = lean[i].x
 		d.root.scale = Vector3(1-squash*0.45,1+squash,1-squash*0.45)
 		var look := 0.0
-		if reach.z>0.2 and other.length()<4.8 and not seat[i]:
+		if players[1-i].visible and reach.z>0.2 and other.length()<4.8 and not seat[i]:
 			look = clampf(atan2(reach.x,reach.z),-0.56,0.56)*(1.0-0.59*stride)
 		glance[i] = lerpf(glance[i],look,1-exp(-6*dt))
 		d.head.rotation.y = glance[i]

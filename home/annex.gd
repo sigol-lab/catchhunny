@@ -14,6 +14,7 @@ func begin():
 	observed.clear()
 	wading.fill(false)
 	model.clear()
+	if game.home.standby: model.mount(game)
 
 func stop():
 	editor.close()

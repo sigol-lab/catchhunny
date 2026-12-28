@@ -15,6 +15,7 @@ func replica(car: Rig,tag: String):
 	check(copy.dynamics.mode==car.dynamics.mode and copy.dynamics.owner_id==car.dynamics.owner_id,tag+" mode")
 	check(copy.target_pose.origin.distance_to(car.position)<.003 and copy.target_pose.basis.get_rotation_quaternion().angle_to(car.quaternion)<.004,tag+" transform")
 	check(copy.pilot==car.pilot and copy.rider==car.rider,tag+" crew")
+	check(copy.controls_cab.dent==car.controls_cab.dent,tag+" enamel")
 
 func lift_car():
 	await stage_site(g.Job.TEST_YARD)
@@ -100,6 +101,7 @@ func impact():
 	print("digger impact ",car.position," lean ",car.dynamics.lean," spin ",car.dynamics.spin)
 	await advance(108)
 	check(car.position.distance_to(start)>.5 and car.dynamics.mode==D.OVERTURNED and car.basis.y.y<-.98,"overturn")
+	check(car.controls_cab.dent!=0,"bucket leaves damage")
 	replica(car,"roll")
 	arrange(1,car.to_global(Vector3(2,0,0)))
 	await advance(5)

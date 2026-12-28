@@ -68,6 +68,8 @@ begin
       into photo_list,total from hunny.memories where owner_id=who;
     return jsonb_build_object('ids',photo_list,'theme',pref.theme,'automatic',pref.automatic,
       'picture',pref.display_picture,'used',total,'controls',pref.controls,
+      'stars',(select coalesce(jsonb_agg(picture),'[]'::jsonb) from hunny.memories
+         where owner_id=who and info->'favorite'='true'::jsonb),
       'closet',pref.closet,'closet_revision',pref.closet_revision,
       'outfit',pref.outfit,'outfit_revision',pref.outfit_revision);
   end if;
@@ -208,7 +210,10 @@ begin
       or char_length(p_info->>'memo')>40 or char_length(p_info->>'job')>64
       or jsonb_typeof(p_info->'frame')<>'string' or jsonb_typeof(p_info->'date')<>'string'
       or (p_info->>'date')!~'^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$'
-      or jsonb_typeof(p_info->'unix')<>'number' then return '{"error":"invalid"}'; end if;
+      or jsonb_typeof(p_info->'unix')<>'number'
+      or (p_info?'favorite' and jsonb_typeof(p_info->'favorite') is distinct from 'boolean')
+      or (p_info?'sticker' and (jsonb_typeof(p_info->'sticker') is distinct from 'number'
+        or p_info->>'sticker' !~ '^[0-4]([.]0+)?$')) then return '{"error":"invalid"}'; end if;
   if p_action='capture' then
     if p_image is null or octet_length(p_image)>2796210 then return '{"error":"size"}'; end if;
     perform 1 from hunny.preferences where owner_id=who for update;
@@ -224,7 +229,10 @@ begin
       values(who,p_id,p_info,bytes0) returning revision into ver;
   else
     update hunny.memories set info=info||jsonb_build_object('date',p_info->'date',
-      'unix',p_info->'unix','memo',p_info->'memo'), revision=revision+1
+      'unix',p_info->'unix','memo',p_info->'memo')
+      || (case when p_info?'favorite' then jsonb_build_object('favorite',p_info->'favorite') else '{}'::jsonb end)
+      || (case when p_info?'sticker' then jsonb_build_object('sticker',p_info->'sticker') else '{}'::jsonb end),
+      revision=revision+1
       where owner_id=who and picture=p_id and revision=p_version returning revision into ver;
     if not found then return '{"error":"changed"}'; end if;
   end if;

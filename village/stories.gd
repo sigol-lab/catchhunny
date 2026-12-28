@@ -83,8 +83,11 @@ func reserve_spot(i: int):
 	if not known: game.village.index.reserve(destination[i],Vector2(11.5,8.8),DOORS[i])
 
 func mount(s):
-	super.mount(s)
 	for i in TASKS.size(): reserve_spot(i)
+	reopen(s)
+
+func reopen(s):
+	super.mount(s)
 	render_keys.fill(-1)
 	sites.fill(null)
 	extras.clear()
@@ -381,7 +384,7 @@ func cards(ui):
 	if aim.is_finite():
 		ui.card("♥","친구가 찍은 곳",D.district(point(aim))+"  ·  내 경로에 표시할 수 있어요.","길 찾기",ui.route.bind(aim,"친구의 표시"))
 	else:
-		ui.card("길","우리 둘의 약속 장소","휠 클릭으로 표시  ·  Shift + 휠 클릭은 지도 목적지 공유","내 위치 알림",mark)
+		ui.card("길","우리 둘의 약속 장소","휠 클릭 표시  ·  꾹 눌러 도움 요청  ·  Shift로 경로 공유","내 위치 알림",mark)
 
 	# Keep a stable page and position even if a receipt arrives while the
 	# player is reading. A click only traces a route to the resident.

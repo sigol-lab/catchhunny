@@ -31,9 +31,15 @@ var last_request := [-1,-1]
 var edition := 20
 var bound := false
 var stage_id := 0
+var resting_id := 0
+var resting_index := 0
+var resting_areas := {}
 var notice_line: Label
 var notice_time := 0.
+var personal_for := -1
 var cursor := [Vector2.INF,Vector2.INF]
+const Calls = preload("res://village/team_call.gd")
+var radio: Calls
 var ping_at := [-10.,-10.]
 var flags := [null,null]
 var pulse := 0.
@@ -63,6 +69,8 @@ func setup(game):
 	action_cue = banner(540,"173635dc","fff9e0")
 	journal = Notebook.new()
 	journal.setup(g)
+	radio = Calls.new()
+	radio.setup(g)
 
 func register(feature,id: String,name: String):
 	feature.setup(g,id,name)
@@ -91,9 +99,10 @@ func present(node: Label,msg: String):
 		node.position.x = roundf(640.-node.size.x*.5)
 	node.show()
 
-func notice(p: int,note: String):
+func notice(p: int,note: String,personal:=false):
 	if g.solo or p==g.my:
 		if is_instance_valid(notice_line):
+			personal_for = p if personal and g.solo else -1
 			present(notice_line,note)
 			notice_time = 3.4
 	elif g.my==0 and g.online:
@@ -118,6 +127,7 @@ func start():
 func disconnect_peer():
 	if not g or not bound: return
 	for item in modules: item.peer_left(1)
+	if is_instance_valid(radio): radio.reset()
 	cursor[1] = Vector2.INF
 	ping_at[1] = -20.
 
@@ -126,6 +136,8 @@ func end():
 	for item in modules: item.stop()
 	if is_instance_valid(journal): journal.close()
 	clear_land()
+	drop_resting_areas()
+	if is_instance_valid(radio): radio.reset()
 	cursor.fill(Vector2.INF)
 	ping_at.fill(-10.)
 	if is_instance_valid(notice_line):
@@ -138,6 +150,30 @@ func end():
 	accepted = -1
 	request_id = 0
 	last_request.fill(-1)
+
+# Only the exact disabled street kept by rest_at_home can resume its
+# venues. The nodes stay under that street, outside the physics space.
+# Detach every live chapter reference so no outdoor simulation runs inside.
+func park_venues():
+	var town = g.visit.resting_town
+	if not is_instance_valid(town) or town.get_instance_id()!=stage_id: return
+	drop_resting_areas()
+	resting_id = stage_id
+	resting_index = g.village.index.get_instance_id()
+	outings.bowling.clear()
+	workshop.bay.close()
+	voyage.day.stop()
+	for item in [outings,workshop,roadtrip,voyage]:
+		if not is_instance_valid(item.area): continue
+		resting_areas[item.code] = item.area
+		item.area = null
+
+func drop_resting_areas():
+	for node in resting_areas.values():
+		if is_instance_valid(node): node.queue_free()
+	resting_areas.clear()
+	resting_id = 0
+	resting_index = 0
 
 func clear_land():
 	# A parked street can still be in the tree while everyone is indoors.
@@ -160,12 +196,33 @@ func mount():
 				if help.moving!=[-1,-1]:
 					help.moving.fill(-1)
 					help.send()
+			if g.job==g.Job.HOME: park_venues()
 			clear_land()
 		return
 	if stage_id==s.get_instance_id(): return
 	clear_land()
 	stage_id = s.get_instance_id()
-	for item in modules: item.mount(s)
+	# Visit.before already checked the town revision, fleet and paints.
+	# Also require the original spatial index and room. Story fronts and
+	# live events must be rebuilt from the current ledger on each return.
+	var resume: bool = resting_id==stage_id and resting_index==g.village.index.get_instance_id()
+	for item in modules:
+		var node = resting_areas.get(item.code) if resume else null
+		if is_instance_valid(node) and not node.is_queued_for_deletion() and node.get_parent()==s.scenery:
+			resting_areas.erase(item.code)
+			item.area = node
+			if item==outings:
+				outings.layout_timer = 0.
+				outings.refresh_camp()
+			elif item==roadtrip:
+				roadtrip.streaming = 0.
+			elif item==voyage:
+				voyage.resume()
+		elif resume and item==stories:
+			stories.reopen(s)
+		else:
+			item.mount(s)
+	drop_resting_areas()
 	for p in 2: display_ping(p)
 
 func tick(dt: float):
@@ -187,9 +244,13 @@ func tick(dt: float):
 
 func hud(dt: float):
 	if not g: return
+	if g.online and g.hud.visible and not g.album.busy:
+		preferences.sample_frame(dt)
+	radio.tick(dt)
 	journal.step(dt)
+	if personal_for>=0 and personal_for!=g.my: notice_time = 0.
 	notice_time -= dt
-	notice_line.visible = notice_time>0. and g.online and g.hud.visible and not g.album.screen.visible and not journal.visible and not g.wardrobe.visible() and not (g.motor_desk and g.motor_desk.menu and g.motor_desk.menu.visible)
+	notice_line.visible = notice_time>0. and g.online and g.hud.visible and not g.ledger.visible and not g.album.screen.visible and not journal.visible and not g.wardrobe.visible() and not (g.motor_desk and g.motor_desk.menu and g.motor_desk.menu.visible)
 	if not g.online or not g.hand_available() or g.minimap.enlarged:
 		action_cue.hide()
 		return
@@ -274,6 +335,8 @@ func receive(d: Dictionary):
 			g.book.data.life = a.life
 			read_pings(a.get("pings"))
 		"pin": read_pings(a.get("pings"))
+		"call":
+			if is_instance_valid(radio): radio.receive(a.get("rows"))
 		"note":
 			if a.get("text") is String and a.text.length()<=100: notice(1,a.text)
 		_:
@@ -322,6 +385,9 @@ func command(p: int,key: String):
 	var seq := int(a[1])
 	if seq<=last_request[p] or seq>2147483647: return
 	last_request[p] = seq
+	if a[2]=="call":
+		if is_instance_valid(radio): radio.command(p,a)
+		return
 	if a[2]=="pin":
 		if a[3]=="point" and a.size()==6 and a[4].is_valid_int() and a[5].is_valid_int():
 			var dest := Vector2(int(a[4]),int(a[5]))*.25
@@ -361,12 +427,13 @@ func point_at(mouse: Vector2,route: bool):
 	if dest.is_finite():
 		ask("pin/%s/%d/%d"%["route" if route else "point",roundi(dest.x*4),roundi(dest.y*4)])
 
-func ping(p: int,at: Vector2):
+func ping(p: int,at: Vector2,announce:=true):
 	if not bounded(at) or pulse-ping_at[p]<.45: return
 	cursor[p] = at
 	ping_at[p] = pulse
 	display_ping(p)
 	send("pin",{"pings":ping_rows()})
+	if not announce: return
 	notice(p,"여기에 표시했어요.  ·  수첩에서 경로를 공유할 수 있어요.")
 	if not g.solo: notice(1-p,g.CREW[p]+"의 표시  ·  수첩에서 길 찾기")
 
@@ -400,5 +467,7 @@ func display_ping(p: int):
 	s.orb(tip,Vector3(0,.06,.08),Vector3(.18,.18,.15),g.MILK)
 	var marker = s.sign_at(tip,Vector3.UP*.64,"여기!",g.COATS[p],.009)
 	marker.visibility_range_end = 118
+	for detail in tip.get_children():
+		if detail is VisualInstance3D: preload("res://village/viewfinder.gd").guide(detail)
 	tip.set_meta("y",y)
 	flags[p] = tip

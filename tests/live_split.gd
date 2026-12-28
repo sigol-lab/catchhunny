@@ -85,9 +85,10 @@ func east(g,r,x: float,spare:=false,dt:=1./60.):
 		if pos.z< -28.73:
 			way = 5
 
-func west(g,r):
+func west(g,r,dt: float):
 	var pos := where(g,r)
 	g.sprinting[g.my] = cruise(pos,r)
+	if pull_back(g,r,pos,dt): return
 	if way==0:
 		g.motion[g.my] = Vector2(0,0.53)
 		if pos.z> -11.3:
@@ -97,7 +98,10 @@ func west(g,r):
 		if absf(wrapf(r.rotation.y-PI*0.5,-PI,PI))<0.22:
 			way = 2
 	elif way==2:
-		steer(g,r,pos.x-7.1,-12,13.31 if pos.x>68 else 5.17)
+		# Leave the centre line before meeting eastbound traffic on the
+		# narrow bridge. A delayed correction can also clip its east post.
+		var lane := lerpf(-13.58,-12.,smoothstep(86.,111.,pos.x))
+		steer(g,r,pos.x-7.1,lane,13.31 if pos.x>86 else 5.17)
 		if pos.x<46:
 			way = 3
 	elif way==3:
@@ -251,7 +255,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 				advance(75)
 		75:
 			if cart.pilot==p:
-				west(g,cart)
+				west(g,cart,dt)
 				if stopped(g,cart,dt):
 					send.call("ride")
 					advance(76)
@@ -273,6 +277,9 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 			if goto(g,36.57,-1.54):
 				send.call("ride")
 				way = 0
+				attempts = 0
+				stuck_for = 0.
+				reverse_for = 0.
 				advance(80)
 		80:
 			if s.rigs[11].pilot==1:

@@ -15,6 +15,8 @@ O = Vector((0, 0, 0))
 I = Matrix.Identity(3)
 # Primary surface type. UV0 is reserved for these two scalar material controls.
 PAINT, WOOD, BRASS, GLASS, ROOF, WALL, LEAF, LAMP, STEEL, STONE, RUBBER, FLOWER, FABRIC, DARK_GLASS, WATER, BODY = range(16)
+# Village-only finishes. The four consecutive room IDs select one atlas column.
+LOUNGE, POST, SERVICE, NURSERY, TRUNK, CANOPY, NEEDLE, BRICK, UPRIGHT, LAP, ZINC, SKYLIGHT, FLAGSTONE = range(16,29)
 CREAM, IVORY, NAVY, HONEY = 'fff0cb', 'fff7de', '274055', 'efaa42'
 RUST, BERRY, PINK, JADE, TEAL = 'c75838', 'be4143', 'ef9491', '508a72', '277c79'
 BARK, TIMBER, OAK, WALNUT = '684234', 'bc7d50', 'daa365', '704534'
@@ -59,6 +61,7 @@ class Model:
         self.key, self.label, self.group = key, label, group
         self.xyz, self.norm, self.clr, self.uv = [], [], [], []
         self.faces = [[],[],[]]
+        self.panes = {}
         self.origin, self.frame, self.detail = O, I, 0
         self.rng = Random('honey-' + key)
 
@@ -95,6 +98,22 @@ class Model:
         p = [Vector(v) for v in points]
         n = (p[1]-p[0]).cross(p[2]-p[0]).normalized() if normal is None else Vector(normal).normalized()
         self.face([self.vert(v, n, c, mat, twist) for v in p], lod)
+
+    def pane(self, p, w, h, room, lod=0, offset=0., crop=None):
+        """A recessed single quad with local room coordinates. Muntins,
+        hardware and the sill are real geometry, in front of this plane."""
+        assert LOUNGE<=room<=NURSERY
+        indices=[]
+        with self.at(p):
+            for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]:
+                k=self.vert((i*w*.5,j*h*.5,0),Z,'335664',room)
+                if crop is None:
+                    self.panes[k]=(.5+i*min(.37,.106+w*.112)+offset,.5-j*min(.408,.095+h*.136))
+                else:
+                    u,v,sx,sy=crop
+                    self.panes[k]=(u+i*sx,v-j*sy)
+                indices.append(k)
+        self.face(indices,lod)
 
     def box(self, p, dims, c, r=.016, mat=PAINT, angle=0, lod=0):
         """Bevel using continuous normals across the fillets, with planar centres."""
@@ -224,7 +243,7 @@ class Model:
                     dist = bvh.ray_cast(orig,q@ray,reach)[3]
                     if dist is not None:
                         shade += (1.-dist/reach)**1.5
-                k -= (.23 if uv[0] in (LEAF,FLOWER) else .36)*shade/samples
+                k -= (.23 if uv[0] in (LEAF,FLOWER,CANOPY,NEEDLE) else .36)*shade/samples
             if self.group in ('trees','public','houses','garden','merchants'):
                 k *= .79+.21*min(1.,max(0.,p.y*3.8))
             self.clr[i] = tuple(linear(min(1.,max(0.,v*k))) for v in c)

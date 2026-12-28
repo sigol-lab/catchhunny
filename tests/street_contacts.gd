@@ -278,6 +278,44 @@ func crowded_drop():
 	s.return_item(0)
 	passed += 1
 
+# A brush with the exact end of the taxi bumper on the road to no. 61
+# used to report six flat floor contacts without moving, for either stick
+# direction. A sideways input must still slide, never pass through the cab.
+func bumper_edge():
+	var car := Body.new()
+	car.setup(s.scenery,Body.CAR,1.91,1.53)
+	var pivot := Vector3(-68.99996,.025,-190.73)
+	car.put(Transform3D(Basis(Vector3.UP,PI*.5),pivot))
+	for clearance in [0.,.055]:
+		await brush_bumper(car,clearance)
+	car.free()
+	passed += 1
+
+func brush_bumper(car: Body,clearance: float):
+	for who in 2:
+		stand(1-who,Vector3(-60,.1,-181.))
+		var edge := Vector3(-66.79592,-.019057,-189.8165)
+		# D.stand adds 55 mm. Replay both the exact ground pose and a low landing.
+		stand(who,edge+Vector3.UP*(clearance-.055))
+		g.impulses[who] = Vector3.ZERO
+		g.sprinting[who] = true
+		var actor: CharacterBody3D = g.players[who]
+		await physics_frame
+		var side := 0.
+		var inside := 0.
+		for step in 80:
+			g.motion[who] = Vector2(-.942571,-.334007) if step<32 else Vector2.LEFT if step<48 else Vector2(-.334007,.942571)
+			g.walk(who,DT)
+			var offset := actor.global_position-car.global_position
+			var outside := (Vector2(offset.x,offset.z).abs()-Vector2(1.864,.912)).max(Vector2.ZERO)
+			inside = maxf(inside,.34-outside.length())
+			if step==31: side = edge.z-actor.position.z
+			await physics_frame
+		print("Bumper tangent ",who," lift ",clearance," side ",side," depth ",inside," end ",actor.position)
+		check(side>.42 and inside<.005 and actor.position.z>edge.z+.81,"slide along stopped car with capsule kept outside "+str(who))
+		g.motion[who] = Vector2.ZERO
+		g.sprinting[who] = false
+
 func start():
 	space.own_world_3d = true
 	root.add_child(space)
@@ -298,6 +336,7 @@ func start():
 	await crossing_animal()
 	await corner_escape()
 	await crowded_drop()
+	await bumper_edge()
 	g.started = false
 	g.online = false
 	g.free()

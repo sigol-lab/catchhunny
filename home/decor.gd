@@ -3,6 +3,7 @@ const L = preload("res://home/layout.gd")
 const Collection = preload("res://home/collection.gd")
 static var workshop: Collection
 const Props = preload("res://home/props.gd")
+const Living = preload("res://home/living.gd")
 const PACKS := [preload("res://home/tea.gd"),preload("res://home/study.gd"),
 	preload("res://home/garden.gd"),preload("res://home/souvenirs.gd"),preload("res://home/outdoor.gd")]
 static var painters := {}
@@ -41,6 +42,7 @@ static func decorate(g,root: Node3D,k: int,dye: int) -> void:
 			Props.pose_prop(date,k,g.calendar)
 		return
 	if k>=41:
+		if Living.furnish(g,root,k,skin if dye else ""): return
 		if not workshop:
 			workshop = Collection.new()
 			workshop.init(g)

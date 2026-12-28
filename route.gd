@@ -376,7 +376,7 @@ func set_glass(bits: int, effects: bool) -> void:
 			for n in shards:
 				var k := n*16/shards
 				var p := Space.point(self,pane,Vector3(0,0.3+0.45*(k/4),-0.84+0.56*(k%4)))
-				var piece: Node3D = g.box(self,p,Vector3(0.05,0.28,0.21),"a5e1e5")
+				var piece := preload("res://jobs/impact_fx.gd").splinter(self,p,n,true)
 				var velocity := Vector3(sin(n*3.73)*2.7,1.35+cos(n*2.17),sin(n*1.1))
 				fragments.append([piece,velocity,0.95])
 		pane.visible = not ((bits|removed) & (1<<i))

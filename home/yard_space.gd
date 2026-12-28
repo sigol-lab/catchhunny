@@ -31,6 +31,7 @@ var night := false
 var decorating := false
 var mint := false
 var frame_image: Texture2D
+var daylight := preload("res://home/daylight.gd").new()
 var light_cache := []
 var faded := {}
 
@@ -74,6 +75,7 @@ func setup(g) -> void:
 	g.batch_props(self)
 	g.batch_props(rafters)
 	g.batch_props(barn_roof)
+	daylight.setup(self,g)
 	for pos in [Vector3(0.53,2.43,-3.07),Vector3(8.1,2.9,-3.15),Vector3(-7.24,2.31,-5.3),Vector3(-2.6,1.85,4.95)]:
 		var lamp := OmniLight3D.new()
 		add_child(lamp)
@@ -93,6 +95,19 @@ func build_roofs(g):
 	art.stamp(barn_roof,"homestead","plot_gambrel",art.pose(Vector3(.51,2.499,-5.401)),117.)
 	art.stamp(attic,"homestead","plot_attic",art.pose(Vector3(-7.57,2.526,-5.4)),118.)
 	art.stamp(welcome,"homestead","plot_bee",Transform3D.IDENTITY,98.)
+	# Light hardware stays with its roof. Posts and conduits never vanish
+	# through the open sides, even when the roof is cut away.
+	for z in [-3.31,-5.56,-7.665]:
+		art.stamp(barn_roof,"living","room_beam",art.pose(Vector3(.51,3.014,z)),36.)
+		art.stamp(barn_roof,"living","room_pendant",art.pose(Vector3(.51,2.945,z)),31.)
+	for x in [6.422,9.701]:
+		for z in [-6.755,-3.41]:
+			art.stamp(rafters,"living","room_batten",art.pose(Vector3(x,3.41-.071*(z+4.525),z)),41.)
+	for x in [4.83,11.28]:
+		art.stamp(self,"living","room_wire",art.pose(Vector3(x,0.,-8.75)),31.)
+	g.box(attic,Vector3(-7.57,2.959,-5.4),Vector3(6.512,.145,.146),WOOD,.014)
+	for x in [-9.2,-5.92]:
+		art.stamp(attic,"living","room_pendant",art.pose(Vector3(x,2.898,-5.4)),35.)
 	make_sign(barn_roof,Vector3(.51,2.933,-1.429),"심부름센터",.011)
 	make_sign(rafters,Vector3(8.055,3.291,.399),"차 고",.008)
 	make_sign(welcome,Vector3(0,1.5,.129),"Catch hunny",.0081)
@@ -223,6 +238,8 @@ func enable(on: bool):
 	visible = on
 	if game.get("life")!=null: game.life.annex.model.enable(on)
 	decorating = false
+	daylight.cover.hide()
+	daylight.changed = true
 	base.collision_layer = 1 if on else 0
 	if fence:
 		fence.collision_layer = base.collision_layer
@@ -231,10 +248,16 @@ func enable(on: bool):
 	mood(on and night)
 
 func mood(evening: bool) -> void:
+	if daylight.lit!=evening:
+		daylight.changed = true
+	daylight.lit = evening
 	for source in light_cache+lamps.values():
 		source.visible = evening
 
 func sightline(pos: Vector3) -> void:
+	if daylight.cover.visible!=decorating:
+		daylight.cover.visible = decorating
+		daylight.changed = true
 	attic.visible = ceiling_supported and not decorating and (pos.x< -12.23 or pos.x> -2.84 or pos.z> -1.24 or pos.z< -9.14)
 	rafters.visible = not decorating and (pos.x<2.25 or pos.z>1.98)
 	barn_roof.visible = not decorating and (pos.x< -5.31 or pos.x>6.25 or pos.z>0.72) and pos.z> -9.0
@@ -272,10 +295,8 @@ func see_inside(camera: Camera3D, people: Array) -> void:
 					blocked[id] = true
 				skip.append(hit.collider.get_rid())
 	# A lintel or adjacent wall can obscure the player without a solid ray hit.
-	for uid in rows:
+	for uid in daylight.screens:
 		var row: Array = rows[uid]
-		if row[L.KIND] not in L.SCREENS:
-			continue
 		var node: Node3D = pieces[uid]
 		for p in people:
 			var start := node.to_local(p.position+Vector3.UP*0.08)
@@ -300,17 +321,27 @@ func remove_piece(uid: int) -> void:
 	pieces.erase(uid)
 	rows.erase(uid)
 	pictures.erase(uid)
+	daylight.forget(uid)
 	lamps.erase(uid)
 	moving.erase(uid)
 
-func put(r: Array,plot: Dictionary):
+# The same support set applies to every new object in this revision.
+# Preserve table order for supports with touching edges.
+static func supporting_tables(plot: Dictionary) -> Dictionary:
+	var tables := []
+	for row in plot.rows:
+		if row[L.OUT] and row[L.KIND] in L.TOPS:
+			tables.append(row)
+	return {"rows":tables}
+
+func put(r: Array,supports: Dictionary):
 	var uid: int = r[L.ID]
 	var k: int = r[L.KIND]
 	var b := StaticBody3D.new()
 	add_child(b)
 	b.collision_layer = 1 if visible else 0
 	b.set_meta("piece",uid)
-	b.position = world_position(r,plot)
+	b.position = world_position(r,supports)
 	b.rotation.y = L.spin(r)
 	pieces[uid] = b
 	rows[uid] = r.duplicate()
@@ -329,16 +360,7 @@ func put(r: Array,plot: Dictionary):
 		b.add_child(photo)
 		pictures[uid] = photo
 		hang(photo)
-	if k in L.LAMPS and lamps.size()<8:
-		var lamp := OmniLight3D.new()
-		b.add_child(lamp)
-		lamp.position.y = L.LAMPS[k][0]
-		if k in [44,47,57]:
-			lamp.position.z = L.extent(k).z*.5+.225
-		lamp.light_color = Color(L.LAMPS[k][1])
-		lamp.omni_range = 2.28 if k==100 else (3.26 if k in [71,99,101,110] else 4.5)
-		lamp.light_energy = .61 if k in [71,99,101,110] else 1.34
-		lamps[uid] = lamp
+	daylight.remember(uid,k,b)
 
 func hang(sprite: Sprite3D):
 	sprite.texture = frame_image
@@ -393,6 +415,7 @@ func apply(plot: Dictionary) -> void:
 	var change_cover: bool = mint!=(1 in game.book.data.owned)
 	mint = 1 in game.book.data.owned
 	night = plot.night
+	var supports := supporting_tables(plot)
 	for uid in pieces.keys():
 		if uid>plot.rows.size() or not plot.rows[uid-1][L.OUT]:
 			remove_piece(uid)
@@ -405,16 +428,17 @@ func apply(plot: Dictionary) -> void:
 				if rows[uid]==r:
 					continue
 				if rows[uid][L.KIND]==r[L.KIND] and rows[uid][L.DYE]==r[L.DYE]:
-					pieces[uid].position = world_position(r,plot)
+					pieces[uid].position = world_position(r,supports)
 					pieces[uid].rotation.y = L.spin(r)
 					rows[uid] = r.duplicate()
 					continue
 			remove_piece(uid)
-		put(r,plot)
+		put(r,supports)
 	ceiling_supported = game.field_art.enabled and supports_attic()
 	attic.visible = ceiling_supported and not decorating
 	game.calendar.needs_render = true
 	mood(visible and (night or game.calendar.darkness()>0.18))
+	daylight.update(self,game,true)
 
 static func world_position(r: Array,plot: Dictionary={}) -> Vector3:
 	var point := L.point(r)

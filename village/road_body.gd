@@ -130,12 +130,12 @@ func decay(dt: float):
 	retry = maxf(0.,retry-dt)
 	recovery = maxf(0.,recovery-dt)
 	brake = maxf(0, brake-dt)
-	drift *= exp(-4.74*dt)
-	lean *= exp(-4.25*dt)
+	if drift!=Vector2.ZERO: drift *= exp(-4.74*dt)
+	if lean!=Vector2.ZERO: lean *= exp(-4.25*dt)
 
 func slide_to(pose: Transform3D) -> KinematicCollision3D:
 	var motion := pose.origin-position
-	basis = pose.basis
+	if basis!=pose.basis: basis = pose.basis
 	var hit := move_and_collide(motion,false,.002,true,3)
 	if hit:
 		var normal := hit.get_normal()
@@ -151,5 +151,5 @@ func slide_to(pose: Transform3D) -> KinematicCollision3D:
 				move_and_collide(remain,false,.002)
 	# The road height is analytical. Capsule recovery at a low wall must
 	# never let a passer-by climb a vehicle or sink through the ground.
-	position.y = pose.origin.y
+	if position.y!=pose.origin.y: position.y = pose.origin.y
 	return hit

@@ -49,6 +49,9 @@ func reset(g):
 
 func mount(s,area: Node3D):
 	view.build(s,area)
+	resume()
+
+func resume():
 	view.update(x,dock,time_left(),true)
 	safety = .37
 

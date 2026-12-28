@@ -66,7 +66,7 @@ func body(anchor: Vector3,band: int,turn:=0) -> StaticBody3D:
 func mount(g):
 	clear()
 	game = g
-	parent = game.group(game.home.space)
+	parent = game.group(game.home.space if game.home.space else game.home.standby)
 	parent.name = "FamilyWing"
 	live = game.job==game.Job.HOME
 	var room := body(B.CENTER,-1)

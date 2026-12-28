@@ -49,6 +49,9 @@ var forecast: Transform3D
 var has_forecast := false
 var body_roll := 0.0
 var springs := []
+var debris := preload("res://jobs/impact_fx.gd").new()
+var pitch_rate := 0.
+var brake_pitch := 0.
 var tuning := preload("res://jobs/tune_kit.gd").new()
 var sample_time := 0.
 var travel_pose := Transform3D.IDENTITY
@@ -270,6 +273,8 @@ func recover() -> void:
 	pendulum = Vector2.ZERO
 	sway = Vector2.ZERO
 	body_roll = 0
+	brake_pitch = 0.
+	pitch_rate = 0.
 	pinned = false
 	brake = false
 	operating = false
@@ -579,14 +584,14 @@ func steer(dt: float,stick: Vector2):
 			lateral = 0.
 		elif bump and bump.get_collider() is Vehicle:
 			var closing := dynamics.collide(self,bump.get_collider(),bump.get_normal(),bump.get_position())
-			controls_cab.impact(closing*tuning.guard)
+			controls_cab.impact(closing*tuning.guard,bump.get_position())
 			if closing*tuning.guard>5.2 and (glass.size()>=4 or pickup): broken = controls_cab.pane(broken,4 if speed>=0 else 8)
 			bounce = minf(.29,closing*.047)
 			lateral = 0.
 		elif bump:
 			dynamics.kick = dynamics.kick.slide(bump.get_normal())*.55
 			var impact := other.closing_speed(bump,vector/dt) if other else absf(speed)
-			controls_cab.impact(impact*signf(speed)*tuning.guard)
+			controls_cab.impact(impact*signf(speed)*tuning.guard,bump.get_position())
 			if impact*tuning.guard>5.2 and (glass.size()>=4 or (pickup and speed>0)):
 				broken = controls_cab.pane(broken,4 if speed>0 else 8)
 			bounce = minf(0.29,impact*0.051)
@@ -634,7 +639,18 @@ func body_response(dt: float):
 		roll = 0.86
 	shell.rotation.z = lerpf(shell.rotation.z,roll,1.0-exp(-dt*7))
 	shell.position.y = rise
-	shell.rotation.x = lerpf(shell.rotation.x,clampf(surge*0.0029,-0.043,0.043)+dynamics.trim,1.0-exp(-dt*8))
+	# Cargo shift acts through the body mounts, not directly on the
+	# collision hull. Keep its filtered angle separate from brake recoil.
+	var load_pitch := lerpf(shell.rotation.x-brake_pitch,dynamics.trim,1.-exp(-dt*8.))
+	# A damped longitudinal spring leaves a rebound after a hard stop.
+	var h := minf(.078,dt)
+	var n := maxi(1,ceili(h*120.))
+	var load_ratio: float = minf(1.,dynamics.spring_load(self))
+	var pitch := clampf(surge*(.00347+.00152*load_ratio),-.068,.068)
+	for k in n:
+		pitch_rate += ((pitch-brake_pitch)*204.*tuning.stiffness-pitch_rate*18.2*sqrt(tuning.stiffness))*h/n
+		brake_pitch = clampf(brake_pitch+pitch_rate*h/n,-.079,.079)
+	shell.rotation.x = brake_pitch+load_pitch
 	sync_roof()
 	if pickup: pickup.sync(self)
 	if not tuning.solids.is_empty(): tuning.sync(shell.transform)
@@ -841,13 +857,8 @@ func road_spray():
 		spray_trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 		spray_trail.emission_box_extents = Vector3(spec[0]*.42,.02,.12)
 		spray_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var blob := QuadMesh.new()
-		blob.size = Vector2(.26,.26)
-		var mat := StandardMaterial3D.new()
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		mat.vertex_color_use_as_albedo = true
-		blob.material = mat
+		var blob := preload("res://village/motes.gd").tuft()
+		blob.size = Vector2(.49,.47)
 		spray_trail.mesh = blob
 		var fade := Gradient.new()
 		fade.colors = PackedColorArray([Color(1,1,1,.46),Color(1,1,1,0)])
@@ -872,7 +883,7 @@ func at_rest(dt: float) -> bool:
 	if pilot>=0 or rider>=0 or pusher>=0 or helper>=0 or snare>=0 or operating or blade_down or pinned or kind in [BOAT,MIXER] or not is_zero_approx(speed) or absf(wheel_input)>.0001 or controls_cab.wipe or dynamics.engaged() or bounce>0. or busy>0. or not dynamics.kick.is_zero_approx() or (spray_trail and spray_trail.emitting):
 		parked_time = 0.
 		return false
-	var state := controls_cab.bits()|(int(open)<<19)|(int(attached)<<20)|(int(brake)<<21)|(int(light)<<22)|(int(magnetic)<<23)|(broken<<24)|(int(visible)<<28)
+	var state := controls_cab.bits()|(int(open)<<19)|(int(attached)<<20)|(int(brake)<<21)|(int(light)<<22)|(int(magnetic)<<23)|(broken<<24)|(int(visible)<<28)|(controls_cab.dent<<29)
 	var gear_pose := Vector4(height,tilt,reach,yaw_arm)
 	if state!=parked_state or transform!=parked_pose or gear_pose!=parked_gear or dynamics.load_kg>0. or absf(surge)>.1:
 		parked_time = 0.
@@ -893,6 +904,8 @@ func animate(dt: float):
 		playback.advance(self,goal,dt,local_drive)
 		if transform != before and dynamics.tow_id<0:
 			update_gear()
+	if (debris.last_glass!=broken or not debris.pieces.is_empty() or kind in [DIGGER,LOADER]) and (DisplayServer.get_name()!="headless" or "--inspect-art" in OS.get_cmdline_user_args()):
+		debris.update(self,dt)
 	if at_rest(dt):
 		controls_cab.timer += dt
 		return
@@ -914,7 +927,7 @@ func animate(dt: float):
 		w[1].rotate_x(-spin_speed*dt/w[2])
 	for index in glass.size():
 		glass[index].visible = (broken&(1<<index))==0
-	controls_cab.lamps(site.game,lights,blinkers,light and controls_cab.lights and pilot>=0,speed< -0.01,surge< -0.3 or brake)
+	controls_cab.lamps(site.game,lights,blinkers,light and controls_cab.lights and pilot>=0,speed< -0.01,surge< -0.3 or brake or controls_cab.brake)
 	if steering:
 		steering.rotation.z = -wheel_input*0.82
 	if site.game.guest_view: body_response(dt)
@@ -943,7 +956,7 @@ func pack(f: PackedFloat32Array,compact:=false):
 	var halves := ceili(amount/5.0)
 	flags |= (halves+1)<<12
 	var packed := flags+(halves*5-amount)*0.125
-	var n := controls_cab.bits()
+	var n := controls_cab.word()
 	if compact:
 		f.append_array([position.x,position.z,rotation.y,speed,wheel_input,packed,crew,n])
 	else:
@@ -1006,7 +1019,7 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool,compact:=false):
 	snare = clampi(crew/81-1,-1,site.goods.size()-1)
 	var tenths := maxi((flags>>12)*5-4-roundi((f[k+5]-flags)*8),0)
 	if compact:
-		controls_cab.unpack(int(f[k+7]),tenths)
+		controls_cab.restore_word(f[k+7],tenths)
 		height = 0.
 		yaw_arm = 0.
 		reach = 0.
@@ -1019,7 +1032,7 @@ func unpack(f: PackedFloat32Array,k: int,snap: bool,compact:=false):
 	yaw_arm = f[k+8]
 	reach = f[k+9]
 	tilt = f[k+10]
-	controls_cab.unpack(int(f[k+8] if kind==TRACTOR else f[k+13]),tenths)
+	controls_cab.restore_word(f[k+8] if kind==TRACTOR else f[k+13],tenths)
 	if kind==TRACTOR:
 		yaw_arm = 0.0
 		trailer_yaw = f[k+13]

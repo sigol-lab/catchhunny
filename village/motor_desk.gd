@@ -34,7 +34,8 @@ func setup(game):
 	g = game
 	menu = g.panel(92,56,1096,608)
 	menu.hide()
-	g.label_at(menu,"딜러 토크",27,19,26)
+	preload("res://village/stationery.gd").attach(menu,2)
+	g.label_at(menu,"마을 자동차",27,19,26)
 	g.label_at(menu,"공동 차고    /    둘이 함께 쓰는 차 24종",185,29,15,"6c5849")
 	balance = g.label_at(menu,"",700,23,19,"206e64")
 	g.btn(menu,"닫기   Esc",932,19,138,close).size.y = 40
@@ -50,6 +51,7 @@ func setup(game):
 		var b: Button = g.btn(menu,"",27+(n%4)*154,114+(n/4)*70,146,select.bind(k))
 		b.size.y = 62
 		b.add_theme_font_size_override("font_size",15)
+		preload("res://village/stationery.gd").attach(b,3,k)
 		catalog[k] = b
 	g.label_at(menu,"두 칸에 한 대씩 출차 · 보관한 차는 색을 바꿔 무료로 다시 꺼내요.",29,545,16,"226b64")
 	g.label_at(menu,"실습은 옆집 바퀴에게, 의뢰용 무료 대여는 출동 창고에서 할 수 있어요.",29,571,14,"795d47")
@@ -271,7 +273,9 @@ func select(k: int):
 
 func paint(b: Button,chosen: bool,owned: bool):
 	var style: StyleBoxFlat = b.get_theme_stylebox("normal")
-	style.bg_color = Color("b64928" if chosen else "216b60" if owned else "f2e6ce")
+	style.bg_color = Color("ad452c" if chosen else "216b60" if owned else "f1e6ce")
+	style.border_color = style.bg_color.darkened(.12)
+	if b.get_child_count(): b.get_child(0).queue_redraw()
 	b.add_theme_color_override("font_color",Color.WHITE if chosen or owned else Color("573c31"))
 
 func refresh():
@@ -284,7 +288,7 @@ func refresh():
 	for id in catalog:
 		var cost: int = g.street().quote(id)
 		var b: Button = catalog[id]
-		b.text = Rig.NAMES[id]+"\n"+("%d 코인"%cost if cost else "보유")
+		b.text = "   "+Rig.NAMES[id]+"\n   "+("%d 코인"%cost if cost else "보유")
 		paint(b,id==pick,not cost)
 	for i in 2:
 		var id: int = g.street().rigs[Fleet.FIRST+i].kind

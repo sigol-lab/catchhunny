@@ -14,6 +14,7 @@ var style := StyleBoxFlat.new()
 var chip := StyleBoxFlat.new()
 var cap := StyleBoxFlat.new()
 var sizes := {}
+var refresh_at := 0.
 
 func setup(game):
 	g = game
@@ -37,8 +38,12 @@ func update():
 	if visible:
 		position.y = 66 if g.compact else 82
 		var unit = selected()
-		size.y = height_for(unit)+(60 if other() else 0)
-		queue_redraw()
+		var height := height_for(unit)+(60 if other() else 0)
+		if size.y!=height or g.life.pulse>=refresh_at or g.life.pulse<refresh_at-.11:
+			size.y = height
+			refresh_at = g.life.pulse+.10
+			queue_redraw()
+	else: refresh_at = 0.
 
 func selected():
 	return g.roster.selected(g,g.my)

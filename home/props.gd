@@ -17,16 +17,76 @@ const ORANGE := "f39739"
 const PEAR := "add06a"
 const PINK := "f7cfc4"
 const GRAPE := "6d6296"
+const Living = preload("res://home/living.gd")
+const Surfaces = preload("res://village/surfaces.gd")
+static var finish: ShaderMaterial
+var packed := false
+var current_id := -1
+
+func init(game):
+	super.init(game)
+	packed = game.field_art.enabled
+	if packed and not finish:
+		finish = ShaderMaterial.new()
+		finish.shader = preload("res://village/keepsake.gdshader")
+		finish.set_shader_parameter("grain",Surfaces.noise_texture())
+		finish.set_shader_parameter("wood",Surfaces.Maps.tile("timber"))
+
+# Opaque per-instance colour has a spare component. Reuse it to shade
+# different parts inside a single draw without splitting the batch.
+func tone(hex: String) -> Color:
+	var ink := super.tone(hex)
+	if not packed: return ink
+	if hex in [WOOD,"734535",DARK,MAPLE,LATTE,COCOA,BEAM,CLAY]: ink.a = .09
+	elif hex in [BRASS,IRON,"b8cfd2","b2bdb7","44585d"]: ink.a = .52
+	elif current_id in [81,82,83,84,85,86,87,88,89,90] and hex!=fabric: ink.a = .7
+	elif current_id in [74,76,78,91,92,93,96,97,98,102,103,106,107,108,110] or hex in [LINEN,BLUSH]: ink.a = .31
+	else: ink.a = .94
+	return ink
+
+func compile(parent: Node3D,chunk:=false,override: Material=null,span:=TILE,small:=false) -> int:
+	var first := parent.get_child_count()
+	var total := super.compile(parent,chunk,override,span,small)
+	if packed:
+		for j in range(first,parent.get_child_count()):
+			var piece := parent.get_child(j) as MultiMeshInstance3D
+			if piece and piece.material_override==plain: piece.material_override = finish
+	return total
+
 static var glass: StandardMaterial3D
 
+# A room may contain hundreds of copies of the same souvenir. Only
+# share the immutable draw data of static, painted shapes. Each copy
+# still has its own body. Lights, motion, glass and labels are built
+# normally whenever the artist added any non-batch node.
+var still_shapes := {}
+
 func create(target: Node3D,k: int,tint: String):
+	var key := str(k,"/",tint)
+	if still_shapes.has(key):
+		for part in still_shapes[key]:
+			var draw := MultiMeshInstance3D.new()
+			draw.multimesh = part[0]
+			draw.material_override = part[1]
+			draw.cast_shadow = part[2]
+			target.add_child(draw)
+		return
+	var first := target.get_child_count()
 	root = target
+	current_id = k
 	base = Transform3D.IDENTITY
 	fabric = tint if tint else Layout.EXTRAS[k-20][3]
 	sculpt(k)
 	if pieces:
 		compile(root)
 	root = null
+	if not packed: return
+	var batches := []
+	for i in range(first,target.get_child_count()):
+		var draw := target.get_child(i) as MultiMeshInstance3D
+		if not draw or draw.get_child_count() or draw.transform!=Transform3D.IDENTITY or draw.visibility_range_end>0.: return
+		batches.append([draw.multimesh,draw.material_override,draw.cast_shadow])
+	if not batches.is_empty(): still_shapes[key] = batches
 
 func sculpt(_kind: int):
 	pass
@@ -50,7 +110,7 @@ func glassware(pos: Vector3,dims: Vector3,sphere:=true,tilt:=0.):
 		glass.rim_tint = .24
 	var panel := MeshInstance3D.new()
 	panel.mesh = shapes[BALL if sphere else ROUND]
-	panel.material_override = glass
+	panel.material_override = Living.cabinet() if packed else glass
 	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(panel)
 	panel.position = pos

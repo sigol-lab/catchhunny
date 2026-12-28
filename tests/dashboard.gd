@@ -29,12 +29,12 @@ func snap(label: String):
 	check(other.job==g.job and other.driver==g.driver and g.seat==other.seat,"guest seats "+label)
 	if other.job!=g.job:
 		return
-	check(other.controls_cab.bits()==g.controls_cab.bits() and absf(g.controls_cab.fuel-other.controls_cab.fuel)<0.11,"truck "+label)
+	check(other.controls_cab.dent==g.controls_cab.dent and other.controls_cab.bits()==g.controls_cab.bits() and absf(g.controls_cab.fuel-other.controls_cab.fuel)<0.11,"truck "+label)
 	if g.field_job():
 		for i in g.site.rigs.size():
 			var c = g.site.rigs[i].controls_cab
 			var b = other.site.rigs[i].controls_cab
-			check(c.bits()==b.bits() and absf(c.fuel-b.fuel)<0.51 and other.site.rigs[i].broken==g.site.rigs[i].broken,"vehicle %d %s"%[i,label])
+			check(c.dent==b.dent and c.bits()==b.bits() and absf(c.fuel-b.fuel)<0.51 and other.site.rigs[i].broken==g.site.rigs[i].broken,"vehicle %d %s"%[i,label])
 
 func photo(label: String):
 	if DisplayServer.get_name()=="headless":
@@ -195,6 +195,8 @@ func start():
 			var machine = g.site.rigs[i]
 			machine.controls_cab.unpack(524287,952+i)
 			machine.broken = 15
+			machine.controls_cab.dent = (i%7)+1
+		g.controls_cab.dent = 6
 		snap("all bits")
 	g.online = false
 	g.started = false

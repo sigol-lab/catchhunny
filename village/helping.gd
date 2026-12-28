@@ -40,7 +40,52 @@ var decorated := -1
 var linger := 0.
 var ext_time := 0.
 
+# Incidents move on the host even when only the guest is nearby. Their
+# display cars have no collision layer. Let them enter the local render
+# radius before spending a frame decoding a distant GLB. The marker,
+# towing points, timer and receipt never depend on this queue.
+const Fleet = preload("res://jobs/fleet_model.gd")
+const Vehicle = preload("res://jobs/vehicle_art.gd")
+var next_vehicle := -1
+var vehicle_source := []
+var vehicle_frame := -1
+
+func reset_vehicles():
+	next_vehicle = -1
+	vehicle_source.clear()
+	vehicle_frame = -1
+
+func stop():
+	reset_vehicles()
+	super.stop()
+
+func show_vehicles(immediate: bool):
+	var frame := Engine.get_process_frames()
+	if not immediate and frame==vehicle_frame: return
+	vehicle_frame = frame
+	var model := Vehicle.BOAT if kind==5 else Vehicle.PICKUP if kind==1 else Vehicle.MINI
+	if model!=Vehicle.PICKUP and not Fleet.cache.has(model):
+		if vehicle_source.is_empty():
+			vehicle_source = Fleet.read_source(model)
+			if not immediate and not vehicle_source.is_empty(): return
+		var ready := Fleet.pack_source(model,vehicle_source)
+		vehicle_source.clear()
+		if ready and not immediate: return
+	vehicle_source.clear()
+	while next_vehicle>=0:
+		var n := next_vehicle
+		var car := Vehicle.new()
+		objects[n][0].add_child(car)
+		car.build(game.street(),model,Vector3.ZERO,PI*.18+float(n)*.13)
+		car.collision_layer = 0
+		car.collision_mask = 0
+		car.mode_light.hide()
+		game.detail_ranges(car)
+		next_vehicle = n+1 if n+1<objects.size() else -1
+		if not immediate: return
+
 func begin():
+	reset_vehicles()
 	slot = -1
 	kind = -1
 	built = -2
@@ -58,6 +103,7 @@ func peer_left(p: int):
 	if credited==p: credited = 1-p
 
 func mount(s):
+	reset_vehicles()
 	super.mount(s)
 	scene = null
 	built = -2
@@ -138,6 +184,7 @@ func advance(dt: float):
 	var viewer: int = game.my
 	var local_gap := here(viewer).distance_squared_to(home)
 	var show_local := local_gap<=94.*94.
+	if next_vehicle>=0 and local_gap<148.*148.: show_vehicles(show_local)
 	if pinged!=slot and local_gap<=29.*29.:
 		pinged = slot
 		say(viewer,"근처 소식  ·  "+NAMES[kind]+"   +%d 코인"%amount())
@@ -320,6 +367,7 @@ func read(data: Dictionary):
 	bits = int(data.bits)
 
 func rebuild():
+	reset_vehicles()
 	built = slot
 	if is_instance_valid(scene): scene.queue_free()
 	scene = null
@@ -396,12 +444,7 @@ func rebuild():
 					s.post(obj,Vector3(1.608*side,.42,0),.36,.04,"e7b978").rotation.z = PI*.5
 					s.post(obj,Vector3(.89*side,.79,0),.14,.69,"915e3b").rotation.z = side*.66
 			1,5,9:
-				var car := preload("res://jobs/vehicle_art.gd").new()
-				obj.add_child(car)
-				car.build(s,12 if kind==5 else (1 if kind==1 else 0),Vector3.ZERO,PI*.18+float(n)*.13)
-				car.collision_layer = 0
-				car.collision_mask = 0
-				car.mode_light.hide()
+				next_vehicle = 0
 				if kind==1: s.orb(scene,point(positions[n],.059),Vector3(4.,.16,5.3),"89573a")
 			2:
 				s.box(obj,Vector3.UP*.36,Vector3(.93,.65,.72),"c79253",.052)

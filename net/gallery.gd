@@ -36,6 +36,9 @@ func query(params: Dictionary) -> Dictionary:
 func reset():
 	epoch += 1
 	a.wall.reset()
+	a.finder.close()
+	a.cards.listed.clear()
+	a.cards.next = 0
 	g.binds.reset()
 	g.wardrobe.dismiss()
 	g.outfits.reset(g)
@@ -75,7 +78,7 @@ func activate():
 		var old := display_id
 		var picture := await fetch(old)
 		if picture.has("source") and mark==epoch and old==display_id:
-			var framed: Image = await a.render_frame(picture.source,picture.info)
+			var framed: Image = await a.render_frame(picture.source,a.cards.attach(old,picture.info))
 			if mark==epoch and old==display_id:
 				g.home.display(framed)
 
@@ -86,6 +89,7 @@ func refresh() -> bool:
 	g.outfits.load_index(g,response)
 	if not g.binds.loaded:
 		g.binds.restore(response.get("controls",{}))
+	a.cards.sync(response)
 	a.file_list = PackedStringArray(response.ids)
 	a.enabled = response.automatic
 	a.frame_style = int(response.theme)
@@ -206,7 +210,7 @@ func show_one(step: int):
 		a.caption.text = "사진을 불러올 수 없어요. 잠시 후 다시 열어 주세요."
 		return
 	current = id
-	saved = result.info
+	saved = a.cards.attach(id,result.info)
 	original = result.source
 	version = result.version
 	var frame: Image = await a.render_frame(original,saved)
@@ -222,8 +226,9 @@ func show_one(step: int):
 	a.caption.text += "    ·    %.1f / 64 MiB"%(used/1048576.0)
 
 func edit(data: Dictionary) -> bool:
+	var mark := epoch
 	var d := await query({"p_action":"edit","p_id":current,"p_info":data,"p_version":version})
-	if d.has("error"):
+	if mark!=epoch or d.has("error"):
 		return false
 	version = int(d.version)
 	saved = data

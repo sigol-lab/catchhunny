@@ -51,9 +51,13 @@ func restore_case(reload: bool,midair: bool,owned: bool,blocked:=false,checkpoin
 	if blocked and checkpoint:
 		car.position = Vector3(-57.1711,2.728516,-14.9133)
 		car.dynamics.lean = -.46633
-		if checkpoint==2:
+		if checkpoint>=2:
 			car.position = Vector3(-57.76296,2.681245,-16.89384)
 			car.dynamics.lean = -.49394
+		if checkpoint==3:
+			# The displaced pickup also grazes the corner of a parked cab.
+			spin = -.9
+			car.dynamics.spin = spin
 		car.rotation = Vector3(0,0,car.dynamics.lean)
 		car.dynamics.loose_velocity = Vector3.ZERO
 		pose = car.transform

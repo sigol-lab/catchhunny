@@ -40,12 +40,39 @@ func start():
 	var t := Time.get_ticks_msec()
 	root.add_child(g)
 	if not "--cold-control" in OS.get_cmdline_user_args():
-		var warm: Node3D = g.cam.get_node_or_null("InitialSurfaces")
+		var warm: SubViewport = g.cam.get_node_or_null("InitialSurfaces")
 		check(warm!=null,"shader pass")
 		if warm:
-			for instance in warm.get_children():
-				if instance is GeometryInstance3D:
-					check(warm.position.z+instance.position.z>.5 and instance.cast_shadow==0,"outside camera")
+			check(warm.world_3d!=g.get_world_3d() and warm.get_camera_3d()!=null,"separate lighting scene")
+			check(warm.render_target_update_mode==SubViewport.UPDATE_ONCE and warm.msaa_3d==root.msaa_3d,"one draw with matching MSAA")
+			var lamp := 0
+			var beam := 0
+			var road := 0
+			var tracks := 0
+			var glass := 0
+			var ornaments := 0
+			var cabinets := 0
+			var panes := 0
+			for node in warm.get_children():
+				if node is OmniLight3D: lamp = node.light_cull_mask
+				if node is SpotLight3D: beam = node.light_cull_mask
+				if node is MultiMeshInstance3D and node.material_override==preload("res://village/passers.gd").windscreen():
+					if node.multimesh.use_colors and not node.multimesh.use_custom_data: glass |= node.layers
+				if node is GeometryInstance3D and node.material_override is ShaderMaterial:
+					var program: Shader = node.material_override.shader
+					if program==preload("res://village/clearcoat.gdshader"):
+						if node is MeshInstance3D: cabinets |= node.layers
+						if node is MultiMeshInstance3D and not node.multimesh.use_colors and not node.multimesh.use_custom_data:
+							panes |= node.layers
+					if node is MultiMeshInstance3D and program==preload("res://village/keepsake.gdshader"):
+						if node.multimesh.use_colors and not node.multimesh.use_custom_data: ornaments |= node.layers
+					if node is MeshInstance3D and program==preload("res://village/paving.gdshader"):
+						road |= node.layers
+					if node is MultiMeshInstance3D and node.multimesh.use_custom_data and program==preload("res://village/track.gdshader"):
+						tracks |= node.layers
+			check(lamp!=0 and beam!=0 and lamp!=beam and (lamp&beam)!=0,"street lamps and vehicle beams")
+			check(cabinets==3 and ornaments==3 and panes==3,"single and batched glass, painted props with sun and lamps")
+			check(road==15 and tracks==15 and glass==15,"pavement, tread and windscreens in all four lighting combinations")
 	await RenderingServer.frame_post_draw
 	load_ms = Time.get_ticks_msec()-t
 	await ticks(12)

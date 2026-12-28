@@ -23,7 +23,10 @@ window.addEventListener("load",()=>{
   test(![...document.querySelectorAll(".row, header, .panel, .intro, .tags, .route")].some(x=>x.scrollWidth>x.clientWidth+2),"content overflow");
  }
  try {
-  test($("duo")&&!$("duo").hidden&&$("solo").hidden,"duo initially");
+  test($("online")&&!$("online").hidden&&$("duo").hidden&&$("solo").hidden,"online first");
+  test($("online").textContent.includes("Catch-hunny-3.0.exe")&&$("solo").textContent.includes("Catch-hunny-3.0-Solo.exe"),"both launchers");
+  click("[data-mode=duo]");
+  test(!$("duo").hidden&&$("solo").hidden&&$("online").hidden,"duo instructions");
   test(document.images[0].naturalWidth===1920,"cover photo");
   test($("counter").textContent.includes("15개"),"new list");
   test(innerWidth===Number(window.frameElement.width),"unexpected viewport");
@@ -62,11 +65,12 @@ window.addEventListener("load",()=>{
   search("신규");test($("counter").textContent.includes("15개"),"new keyword");
   search("기본초성없음<svg>");test(!document.querySelector(".list svg"),"render safe");
   click("#reset");$("sort").value="street";click("[data-group=new]");
-  click("[data-mode=duo]");
+  click("[data-mode=online]");
+  test(!$("online").hidden&&$("duo").hidden&&$("solo").hidden,"return to online");
   $("live").textContent="실수해도 괜찮아요. 보너스 목표 시간을 넘겨도 기본 보수는 전액 받아요.";
   document.activeElement.blur();document.documentElement.style.scrollBehavior="auto";
   if(window.parent.location.hash==="#jobs"){
-   search("ㅍㅇㄴ");click("#m52");click("summary");$("jobs").scrollIntoView();
+   search("ㅍㅇㄴ");click("#m52");click("article summary");$("jobs").scrollIntoView();
   } else {window.scrollTo(0,0)}
   document.body.setAttribute("data-check","ok-"+seen);
  }catch(e){document.body.setAttribute("data-check","fail-"+seen+"-"+e.message)}
@@ -99,13 +103,13 @@ def run(engine, root, width, height, show_jobs, screenshots):
     print("PASS", shot, check[1], "61 jobs, search, budget and layouts", flush=True)
 
 
-def main(engine, shots):
+def main(engine, shots, source=ROOT):
     with tempfile.TemporaryDirectory(dir=ROOT / ".tests", prefix="guide-") as folder:
         temp = Path(folder)
         (temp / "docs").mkdir()
         for name in ("duck-cove-20.jpg", "crossing-20.jpg"):
-            shutil.copyfile(ROOT / "docs" / name, temp / "docs" / name)
-        page = (ROOT / "FIRST_DAY.html").read_text(encoding="utf8")
+            shutil.copyfile(source / "docs" / name, temp / "docs" / name)
+        page = (source / "FIRST_DAY.html").read_text(encoding="utf8")
         (temp / "inner.html").write_text(page.replace("</body>", CHECK + "</body>").replace('scroll-behavior:smooth','scroll-behavior:auto'), encoding="utf8")
         for spec in [(1280, 860, False), (390, 844, True), (320, 760, False), (768, 980, True)]:
             run(engine, temp, *spec, shots)
@@ -115,5 +119,6 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("browser", type=Path)
     cli.add_argument("--screenshots", action="store_true")
+    cli.add_argument("--package", type=Path, default=ROOT, help="Read the guide and images from an unpacked build")
     options = cli.parse_args()
-    main(options.browser.resolve(strict=True), options.screenshots)
+    main(options.browser.resolve(strict=True), options.screenshots, options.package.resolve(strict=True))

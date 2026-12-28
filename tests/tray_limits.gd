@@ -54,6 +54,16 @@ func low_bridge():
 	print("lintel ",top.position," car ",cargo.position," travel ",before.z-unit.position.z," blocked ",unit.dynamics.blocked)
 	check(before.z-unit.position.z>3.75 and before.z-unit.position.z<4.75 and unit.dynamics.blocked,"car stops the whole truck under bridge")
 	inspect_tray("under bridge")
+	# Even a sub-millimetre error per step can let the tug creep away
+	# from its cargo after a few seconds against a thin lintel.
+	var pinned := unit.position
+	var stopped := cargo.position
+	var most := 0.
+	for n in 90:
+		await drive(Vector2.UP,1)
+		most = maxf(most,unit.position.distance_to(pinned))
+	check(most<.003 and cargo.position.distance_to(stopped)<.003 and unit.dynamics.blocked,"no sub-step creep under continued throttle")
+	inspect_tray("still pinned")
 	var halt := unit.position
 	await drive(Vector2.DOWN,75)
 	check(unit.position.z>halt.z+.85 and not unit.dynamics.blocked,"back out")

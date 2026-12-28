@@ -6,14 +6,18 @@ const FINISH = preload("res://village/paving.gdshader")
 enum { SITE, GARAGE, DEPOT, FUEL }
 static var shared: ShaderMaterial
 static var wet := 0.
+static var night := 0.
 var tiles := SurfaceTool.new()
 var areas := [0,0,0,0]
 var strips := 0
 
-static func weather(rain: float):
-	if is_equal_approx(wet,rain): return
+static func weather(rain: float,dark: float):
+	if is_equal_approx(wet,rain) and is_equal_approx(night,dark): return
 	wet = rain
-	if shared: shared.set_shader_parameter("wet",wet)
+	night = dark
+	if shared:
+		shared.set_shader_parameter("wet",wet)
+		shared.set_shader_parameter("night",night)
 
 func _init():
 	tiles.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -52,6 +56,9 @@ func finish(parent: Node3D):
 		shared = ShaderMaterial.new()
 		shared.shader = FINISH
 		shared.set_shader_parameter("grain",Surfaces.noise_texture())
+		Surfaces.Maps.pavement(shared)
+		Surfaces.Maps.sky(shared)
+		shared.set_shader_parameter("night",night)
 		shared.set_shader_parameter("wet",wet)
 	var node := MeshInstance3D.new()
 	node.name = "Forecourt"

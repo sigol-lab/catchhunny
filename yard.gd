@@ -13,6 +13,7 @@ var timer_hint: Label
 var sound := preload("res://audio.gd").new()
 var album := preload("res://album.gd").new()
 var font := SystemFont.new()
+var foyer := preload("res://village/foyer.gd").new()
 var menu: Panel
 var hud: Panel
 var drawer: Panel
@@ -51,6 +52,7 @@ var code_field: LineEdit
 var host_button: Button
 var paste_button: Button
 var join_button: Button
+var retry_code := ""
 var manual_button: Button
 var manual: Panel
 var manual_note: Label
@@ -117,7 +119,9 @@ func btn(base: Node, s: String, x: int,y: int,w: int, fn: Callable) -> Button:
 	b.add_theme_stylebox_override("disabled",locked)
 	for key in ["normal","hover","pressed","focus"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("226b64" if key == "normal" else "bd5834")
+		style.bg_color = Color("21635d" if key == "normal" else "93412a" if key=="pressed" else "ae512f")
+		style.border_width_bottom = 1 if key=="pressed" else 3
+		style.border_color = style.bg_color.darkened(.14)
 		style.set_corner_radius_all(11)
 		b.add_theme_stylebox_override(key,style)
 	b.pressed.connect(sound.cue.bind("click",-25.0))
@@ -218,6 +222,7 @@ func _ready() -> void:
 		tags.append(tag)
 	ledger = panel(260,112,760,566)
 	ledger.hide()
+	preload("res://village/stationery.gd").attach(ledger,0)
 	label_at(ledger,"우리 집 가계부",28,19,29)
 	btn(ledger,"닫기",640,20,92,toggle_book)
 	btn(ledger,"재건",526,20,101,func(): project_view.visible = not project_view.visible)
@@ -242,7 +247,12 @@ func _ready() -> void:
 				cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			cells.append(cell)
 		ledger_cells.append(cells)
-	rows = label_at(ledger,"",28,127,16,"765849")
+	rows = label_at(ledger,"",62,132,16,"765849")
+	var welcome := StyleBoxFlat.new()
+	welcome.bg_color = Color("fffaed")
+	welcome.set_corner_radius_all(14)
+	welcome.set_content_margin_all(12)
+	rows.add_theme_stylebox_override("normal",welcome)
 	btn(ledger,"최근",29,355,90,change_page.bind(-1))
 	btn(ledger,"이전",130,355,90,change_page.bind(1))
 	label_at(ledger,"공동 상점    ·    구매 즉시 두 사람에게 적용",28,420,19)
@@ -275,6 +285,7 @@ func _ready() -> void:
 	life.setup(self)
 	binds.setup(self)
 	round_started.connect(show_work)
+	home.prepare(self)
 	preload("res://village/paint_start.gd").prepare(self)
 	if solo:
 		solo.setup(self)
@@ -283,7 +294,7 @@ func _ready() -> void:
 		cloud.setup(self)
 		account.setup(self,cloud)
 		for panel_node in [account.box,menu]:
-			btn(panel_node,"싱글 테스트  ·  저장 안 함",514,527,248,open_practice)
+			foyer.practice(panel_node)
 	if "--capture" in args:
 		book.path = "res://.tests/demo_%d.json"%OS.get_process_id()
 		await RenderingServer.frame_post_draw
@@ -496,55 +507,72 @@ func style_input(field: LineEdit) -> void:
 	field.add_theme_font_override("font",font)
 
 func build_menu() -> void:
-	menu = panel(50,68,498,584)
-	label_at(menu,"CATCH   /   HUNNY      •      2인 연습실" if duo_practice else "CATCH   /   HUNNY      •      우리 동네 심부름센터",32,29,16,"a3542e")
-	label_at(menu,"Catch hunny",28,60,52)
-	label_at(menu,"둘 다 DuoTest로 열어요. 마을은 저장되지 않아요." if duo_practice else "둘이 드는 소파 하나, 같이 꾸미는 우리 집.",32,148,19)
-	host_button = btn(menu,("연습 방 만들기   ·   1P " if duo_practice else "온라인 방 만들기   ·   1P ")+CREW[0],32,203,434,host_game)
-	label_at(menu,"초대받았다면",32,279,17,"765240")
+	foyer.setup(self)
+	menu = panel(51,56,498,608 if not duo_practice else 506)
+	if duo_practice: menu.position.y = 107
+	foyer.header(menu,1,"둘이서 연습   ·   저장 안 함" if duo_practice else "온라인   /   꿀바람 마을")
+	label_at(menu,"같이 연습할까요?" if duo_practice else "친구와 마을 열기",30,78,31)
+	label_at(menu,"두 분 모두 DuoTest로 열어 주세요." if duo_practice else "방을 만든 사람이 친구에게 코드를 보내 주세요.",32,134,16,"705343")
+	host_button = foyer.action(btn(menu,"방 만들기     ·     1P   "+CREW[0],32,177,434,host_game),0,52,18)
+	foyer.rule(menu,252)
+	label_at(menu,"초대받았어요",32,270,17,"534339")
 	code_field = LineEdit.new()
 	style_input(code_field)
-	code_field.placeholder_text = "DUO- 로 시작하는 연습용 초대 코드" if duo_practice else "초대 코드 붙여넣기"
+	code_field.placeholder_text = "DUO- 로 시작하는 연습용 코드" if duo_practice else "초대 코드"
 	code_field.max_length = 64
-	code_field.position = Vector2(32,313)
-	code_field.size = Vector2(434,46)
+	code_field.position = Vector2(32,304)
+	code_field.size = Vector2(313,46)
 	code_field.add_theme_font_override("font",font)
 	code_field.add_theme_font_size_override("font_size",16)
 	code_field.text_submitted.connect(func(_s): join_game())
+	code_field.text_changed.connect(func(_s): clear_retry(false))
 	menu.add_child(code_field)
-	paste_button = btn(menu,"붙여넣기",32,372,130,paste_code)
-	join_button = btn(menu,"참가하기   ·   2P "+CREW[1],174,372,292,join_game)
-	info = label_at(menu,DUO_NOTE if duo_practice else "두 사람의 마을과 가계부는 온라인에 저장돼요.",32,445,16,"7b553d")
-	info.size.x = 440
+	paste_button = foyer.action(btn(menu,"붙여넣기",355,304,111,paste_code),1)
+	join_button = foyer.action(btn(menu,"참가하기     ·     2P   "+CREW[1],32,363,434,join_game),2,51,18)
+	info = label_at(menu,DUO_NOTE if duo_practice else "두 사람의 마을과 가계부는 온라인에 저장돼요.",32,431,14,"815236")
+	info.size = Vector2(434,69)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	manual_button = btn(menu,"직접 연결 설정",32,509,178,show_direct)
-	var build_tag := label_at(menu,str(ProjectSettings.get_setting("application/config/version")),32,557,14,"946849")
-	build_tag.size.x = 434
-	build_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	manual = panel(50,130,498,446)
+	manual_button = foyer.action(btn(menu,"직접 연결",344,260,122,show_direct),1,36,14)
+	manual = panel(51,127,498,462)
 	manual.hide()
-	label_at(manual,"직접 연결  ·  선택 사항",30,29,27)
-	label_at(manual,"자동 연결이 안 될 때만 사용하세요.\n다른 집이라면 호스트 쪽 UDP 27561을 전달한 뒤\n공인 IPv4를 입력하세요. 같은 집은 내부 IP면 돼요.",30,91,17)
+	foyer.header(manual,4,"친구 초대   /   직접 연결")
+	label_at(manual,"직접 연결 설정",30,82,29)
+	label_at(manual,"자동 연결이 어려울 때 쓸 수 있어요. 다른 집이라면\n방장 쪽 UDP 27561을 전달한 뒤 공인 IPv4를,\n같은 집이라면 내부 IP를 입력하세요.",31,142,16)
 	ip = LineEdit.new()
 	style_input(ip)
-	ip.position = Vector2(30,204)
-	ip.size = Vector2(436,44)
+	ip.position = Vector2(31,239)
+	ip.size = Vector2(436,46)
 	ip.placeholder_text = "IPv4"
 	manual.add_child(ip)
-	manual_note = label_at(manual,"직접 연결 초대 코드에는 주소가 포함돼요.\n함께할 사람에게만 보내세요.",30,266,16,"9f4b31")
-	btn(manual,"돌아가기",30,357,135,func(): manual.hide(); menu.show())
-	btn(manual,"직접 연결 방 만들기",178,357,288,host_direct)
-	waiting_ui = panel(50,141,534,437)
+	manual_note = label_at(manual,"초대 코드에 주소가 포함돼요.\n함께할 사람에게만 보내세요.",31,303,16,"99492f")
+	foyer.action(btn(manual,"돌아가기",31,383,130,func(): manual.hide(); menu.show()),1)
+	foyer.action(btn(manual,"직접 연결 방 만들기",173,383,294,host_direct))
+	waiting_ui = panel(51,124,531,472)
 	waiting_ui.hide()
-	label_at(waiting_ui,"CATCH   /   HUNNY       •       2인 연습   저장 안 함" if duo_practice else "CATCH   /   HUNNY       •       ONLINE",30,32,15,"a3542e")
-	wait_title = label_at(waiting_ui,"둘만의 방을 준비하고 있어요",28,80,27)
-	wait_text = label_at(waiting_ui,"",31,149,17,"785743")
-	code_label = label_at(waiting_ui,"",31,223,19,"15685e")
-	copy_button = btn(waiting_ui,"초대 코드 복사",30,286,465,copy_code)
-	btn(waiting_ui,"처음으로",30,362,137,func(): leave_room())
-	label_at(waiting_ui,"코드는 함께할 사람에게만 보내세요",225,375,14,"805648")
+	foyer.header(waiting_ui,2,"둘이서 연습   ·   저장 안 함" if duo_practice else "온라인   /   초대장")
+	wait_title = label_at(waiting_ui,"둘만의 방을 준비하고 있어요",30,87,26)
+	wait_text = label_at(waiting_ui,"",32,148,17,"785743")
+	wait_text.size = Vector2(468,75)
+	wait_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	code_label = label_at(waiting_ui,"",32,229,19,"15685e")
+	code_label.size = Vector2(467,64)
+	code_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	code_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	code_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	copy_button = foyer.action(btn(waiting_ui,"초대 코드 복사",32,302,467,copy_code),0,50,18)
+	foyer.rule(waiting_ui,376)
+	foyer.action(btn(waiting_ui,"처음으로",32,394,146,func(): leave_room()),1)
+	label_at(waiting_ui,"코드는 함께할 사람에게만 보내세요.",218,404,15,"805648")
+	preload("res://village/arrival.gd").new().setup(self)
+
+func clear_retry(clear: bool):
+	retry_code = ""
+	code_field.secret = false
+	if clear: code_field.clear()
+	join_button.text = "참가하기     ·     2P   "+CREW[1]
 
 func paste_code() -> void:
+	clear_retry(false)
 	code_field.text = DisplayServer.clipboard_get().strip_edges().left(64)
 	code_field.grab_focus()
 	code_field.caret_column = code_field.text.length()
@@ -579,6 +607,8 @@ func connecting(host: bool, text: String) -> void:
 	if cloud and (not cloud.token or cloud.finishing):
 		return
 	code_field.release_focus()
+	retry_code = "" if host else text
+	if host: code_field.clear()
 	ip.release_focus()
 	menu.hide()
 	manual.hide()
@@ -667,6 +697,11 @@ func show_menu(reason: String) -> void:
 	dashboard.close()
 	town_editor.close()
 	planner.close()
+	if reason=="lost" and not retry_code.is_empty() and code_field.text.strip_edges()==retry_code:
+		code_field.secret = true
+		join_button.text = "같은 코드로 다시 참가"
+	else:
+		clear_retry(reason in ["","session","mode","different","code"])
 	var messages := {
 		"mode":"두 분 모두 DuoTest로 열고 연습용 코드를 붙여 넣으세요." if duo_practice else "연습 방 초대는 DuoTest로 열어 주세요.",
 		"code":"초대 코드가 맞지 않아요. 복사한 코드를 확인하세요.",
@@ -735,6 +770,7 @@ func refresh_book() -> void:
 	planner.refresh()
 	cash.text = "%d 코인" % book.data.cash
 	rows.text = "아직 거래가 없어요. 첫 배송은 기본 360 코인에 빠른 완료 보너스가 있어요." if book.data.rows.is_empty() else ""
+	rows.visible = book.data.rows.is_empty()
 	var record = book.standings()
 	rank_line.text = record.summary()
 	rank_line.tooltip_text = record.details()
@@ -782,7 +818,7 @@ func buy(id: int) -> void:
 	request("buy"+str(id))
 
 func hand_available() -> bool:
-	return hud and hud.visible and not life.journal.visible and not (solo and solo.chooser and solo.chooser.visible) and not (wardrobe.visible() or binds.visible() or planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or (arcade.menu.visible or motor_desk.menu.visible) or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (minimap.enlarged and minimap.town_map()))
+	return hud and hud.visible and not album.finder.active and not life.journal.visible and not (solo and solo.chooser and solo.chooser.visible) and not (wardrobe.visible() or binds.visible() or planner.active or town_editor.active or gestures.menu.visible or dashboard.menu.visible or (arcade.menu.visible or motor_desk.menu.visible) or album.screen.visible or board.visible or ledger.visible or waiting_ui.visible or (minimap.enlarged and minimap.town_map()))
 
 func _unhandled_input(e: InputEvent) -> void:
 	# Only the 3D view receives a press. Releases are handled globally, even
@@ -801,6 +837,13 @@ func _unhandled_input(e: InputEvent) -> void:
 	request("grab")
 
 func _input(e: InputEvent) -> void:
+	if album and album.finder and album.finder.active:
+		album.finder.input(e)
+		get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(life.radio) and life.radio.capture(e):
+		get_viewport().set_input_as_handled()
+		return
 	if life.voyage.editor.open:
 		life.voyage.editor.input(e)
 		return
@@ -954,7 +997,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		album.toggle()
 		return
 	if cmd=="photo":
-		album.manual()
+		if e.shift_pressed: album.finder.open()
+		else: album.manual()
 		return
 	if cmd=="book" or (ledger.visible and code==KEY_ESCAPE):
 		toggle_book()
@@ -1004,6 +1048,9 @@ func _physics_process(dt: float) -> void:
 	if closing:
 		return
 	if not solo: link.poll()
+	if not solo and rtt>=0 and Time.get_ticks_msec()-ping_at>4500:
+		fresh_reading()
+		quality = "연결 확인 중"
 	if awaiting_scene and online:
 		if not target.is_empty():
 			enter()
@@ -1213,6 +1260,7 @@ func _process(dt: float) -> void:
 		view.render(self,dt)
 	animate(dt)
 	if my==1 and not solo and online and life.voyage.ferry.moving: life.voyage.ferry.render_remote()
+	if album.finder.active and (not hud.visible or not online): album.finder.close()
 	album.react(self)
 	move_visuals(my)
 	minimap.update_map(dt)
@@ -1244,6 +1292,7 @@ func _process(dt: float) -> void:
 	room_status.text = "2인 연습 · 임시" if duo_practice else quality
 	leave.text = "정말 나가기?" if Time.get_ticks_msec()<leave_until else ("연습 종료" if solo or duo_practice else "방 나가기")
 	cam.follow(unit,dt)
+	if album.finder.active: album.finder.follow(unit,dt)
 	if unit.job==Job.HOME:
 		home.space.see_inside(cam,unit.players)
 	elif unit.parked_town and unit.on_road(my):

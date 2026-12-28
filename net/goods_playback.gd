@@ -92,15 +92,16 @@ func draw(s,dt: float):
 
 func blend(j: int,target: Transform3D,dt: float,held: bool,joint:=Vector3.INF):
 	var trace: Trace = moving[j]
+	if joint.is_finite(): dt = minf(dt,Track.TEAM_FRAME)
 	var next := trace.track.sample(trace.drawn,target,dt)
-	if joint.is_finite() and dt>0. and dt<.2:
+	if joint.is_finite() and dt>0.:
 		next.origin = trace.drawn.origin.move_toward(next.origin,Track.TEAM_PACE*dt)
 	if next==target and trace.track.samples.size()<=1:
 		stop(j)
 		return
 	var limit := HELD_ERROR if held else MAX_ERROR
 	var reference := target.origin
-	if joint.is_finite() and joint.length_squared()>.000001 and dt>0. and dt<.2:
+	if joint.is_finite() and joint.length_squared()>.000001 and dt>0.:
 		# Absorb at most 100 ms of common translation along the actual
 		# correction. Neither sideways error nor a settled actor gets
 		# extra slack. Letting go immediately restores the usual bound.

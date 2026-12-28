@@ -8,14 +8,55 @@ import re
 from pathlib import Path
 import struct
 import sys
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = ('garden','houses','lanes','merchants','public','shore','trees','workshop','commons','avenue','fair','traffic')
 
 
+# Shared with the packer and the staged-game audit. The six linear RGBA
+# maps store slopes, variation and a material mask, not display colours.
+TILES = {'macadam':1024, 'meadow':512, 'render':512, 'timber':512, 'trunk':512, 'crown':512}
+MAPS = (*[k+'.png' for k in TILES], 'rooms.webp')
+EXTRA_TAGS = {
+    'houses': {16,17,18,19,23,24,25,26,27,28},
+    'shore': {16,17,24,26,28},
+    'lanes': {24,26},
+    'public': {23,24,26,28},
+    'trees': {20,21,22},
+}
+
+
 def ensure(ok, name, reason):
     if not ok:
         raise ValueError(f'{name}: {reason}')
+
+
+def verify_maps(folder):
+    hashes = set()
+    for key, width in TILES.items():
+        src = folder/(key+'.png')
+        data = src.read_bytes()
+        ensure(data[:8]==b'\x89PNG\r\n\x1a\n',src,'data PNG')
+        pos, chunks = 8, {}
+        while pos<len(data):
+            length, kind = struct.unpack_from('>I4s', data, pos)
+            end = pos+length+8
+            ensure(end+4<=len(data) and zlib.crc32(data[pos+4:end])==int.from_bytes(data[end:end+4],'big'),src,'CRC')
+            chunks.setdefault(kind,bytearray()).extend(data[pos+8:end])
+            pos = end+4
+        ensure(struct.unpack('>IIBBBBB',chunks[b'IHDR'])==(width,width,8,6,0,0,0),src,'expected square RGBA8 data')
+        ensure(b'IEND' in chunks,src,'truncated image')
+        raw = zlib.decompress(chunks[b'IDAT'])
+        ensure(len(raw)==width*(width*4+1),src,'packed channels')
+        hashes.add(hashlib.sha256(raw).digest())
+    ensure(len(hashes)==len(TILES),folder,'duplicate surface fields')
+    # Four room columns, opaque back wall above the transparent foreground.
+    src = folder/'rooms.webp'
+    data = src.read_bytes()
+    ensure(data[:4]==b'RIFF' and data[8:16]==b'WEBPVP8X' and len(data)==8+int.from_bytes(data[4:8],'little'),src,'WebP container')
+    ensure(data[20]&16 and data[24:30]==b'\xff\x07\x00\xff\x03\x00',src,'2048 x 1024 alpha atlas')
+    print('PASS six packed material maps and the two-layer interior atlas')
 
 
 def unpack(path):
@@ -111,7 +152,21 @@ def verify_mesh(doc,data,mesh,row):
     ensure(0<extra['distant']==3*row['far']<=extra['middle']==3*row['mid']<=len(ids),key,'LOD tails')
     ensure(hashlib.sha256(bytes(xyz)+bytes(ind)).hexdigest()==row['shape'],key,'shape fingerprint')
     ensure(min(color)>=0 and max(color)<=1.0001 and min(color[3::4])==1,key,'opaque linear color')
-    ensure(all(0<=x<=15 and x.is_integer() for x in uv[::2]) and max(map(abs,uv[1::2]))<.121,key,'surface or wind tag')
+    valid = set(range(16)) | EXTRA_TAGS.get(row['group'],set())
+    ensure(set(uv[::2])<=valid and max(map(abs,uv[1::2]))<.121,key,'surface or wind tag')
+    panes=[i for i,x in enumerate(uv[::2]) if 16<=x<=19]
+    ensure(bool(panes)==('TEXCOORD_1' in a),key,'window coordinates')
+    if row['group']=='houses' or key=='wind_house':
+        ensure(len(panes)>=16,key,'missing pane geometry')
+    if panes:
+        room,_=stream(doc,data,a['TEXCOORD_1'],'VEC2',key)
+        ensure(len(room)==2*size and min(room)>=0 and max(room)<=1,key,'window range')
+        ensure(len(panes)%4==0 and all(.01<room[2*k+j]<.99 for k in panes for j in (0,1)),key,'pane extent')
+        for i in range(0,len(panes),4):
+            corners = [(room[2*k],room[2*k+1]) for k in panes[i:i+4]]
+            (u0,v0),(u1,v1),(u2,v2),(u3,v3) = corners
+            ensure(u0==u3<u1==u2 and v2==v3<v0==v1,key,'collapsed or flipped room UVs')
+            ensure(len({uv[k*2] for k in panes[i:i+4]})==1,key,'mixed room types')
     ensure(all(.997<n*n+m*m+k*k<1.003 for n,m,k in zip(normal[::3],normal[1::3],normal[2::3])),key,'nonunit normal')
     points = list(zip(pos[::3],pos[1::3],pos[2::3]))
     for axis in range(3):
@@ -168,9 +223,12 @@ def verify_pack(path,groups,minimum):
 
 def verify(root):
     path = root/'assets'
-    rows = verify_pack(path/'village',GROUPS,201)
+    verify_maps(path/'village')
+    rows = verify_pack(path/'village',GROUPS,210)
     rows.extend(verify_pack(path/'moving',('moving',),23))
     rows.extend(verify_pack(path/'homestead',('homestead',),26))
+    rows.extend(verify_pack(path/'neighbours',('neighbours',),14))
+    rows.extend(verify_pack(path/'living',('living',),27))
     wear = verify_pack(path/'outfits',('outfits',),41)
     for piece in wear:
         ensure(re.fullmatch(r'[0-9a-f]{6}',piece.get('ink','')),piece['key'],'missing default dye')

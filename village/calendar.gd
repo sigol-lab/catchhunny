@@ -107,7 +107,8 @@ func light(g):
 	var at_home: bool = g.job==g.Job.HOME and g.home.space!=null
 	var festival: bool = g.current(g.my).job==g.Job.LIGHTS and not g.current(g.my).on_road(g.my)
 	var warm: bool = (at_home and g.home.layout.night) or (town!=null and g.village.layout.night)
-	var key := int(at_home)+2*int(festival)+4*int(warm)+8*int(town!=null)+16*int(g.online)
+	var outside: bool = g.online and g.current(g.my).on_road(g.my)
+	var key := int(at_home)+2*int(festival)+4*int(warm)+8*int(town!=null)+16*int(g.online)+32*int(outside)
 	if not needs_render and rendered==key and absf(last_light-seconds)<0.18:
 		return
 	needs_render = false
@@ -116,7 +117,9 @@ func light(g):
 	var t := offset()
 	var dark := darkness()
 	var dusk := smoothstep(DAY-105,DAY-24,t)*(1.0-smoothstep(DAY-24,DAY+22,t))
-	var dawn := smoothstep(PERIOD-52,PERIOD-9,t)*(1.0-smoothstep(PERIOD-9,PERIOD,t))
+	morning = maxf(smoothstep(PERIOD-57,PERIOD,t),1.-smoothstep(22.,243.,t)) if outside else 0.
+	var dawn := morning*.59
+	amber = dusk
 	var glow := maxf(maxf(dusk,dawn),0.56 if warm else 0.0)
 	if festival:
 		dark = maxf(dark,0.72)
@@ -124,7 +127,15 @@ func light(g):
 	var env: Environment = g.day_env
 	var sky: ProceduralSkyMaterial = g.daylight
 	var orbit := t/DAY if t<=DAY else 1.0-(t-DAY)/NIGHT
-	sun.rotation_degrees = Vector3(-35.0-sin(orbit*PI)*23.0,-52.0+orbit*105.0,0)
+	var altitude := 35.+sin(orbit*PI)*23.-16.*dusk-morning*9.
+	sun.rotation_degrees = Vector3(-altitude,-52.+orbit*105.,0.)
+	var cloud := intensity() if outside and weather() in [RAIN,MIST,SNOW] else 0.
+	# Diffuse skylight lifts the penumbra. A single shadow pass works even
+	# on Compatibility, no extra shadowed point lights around the player.
+	sun.shadow_opacity = clampf(.77-.26*cloud-.28*dark-.13*morning,.28,.82)
+	sun.shadow_blur = lerpf(1.24,2.04,maxf(morning,cloud))
+	sun.shadow_normal_bias = lerpf(1.02,1.5,dusk)
+	sun.shadow_bias = .043
 	sun.light_color = Color("fffaf0").lerp(Color("ffad75"),glow).lerp(Color("cad8ff"),dark)
 	sun.light_energy = lerpf((.284 if town else .269)-0.052*glow,0.134,dark)
 	env.ambient_light_color = Color("e1edfe" if town else "e9f1ff").lerp(Color("ffdbc7"),glow).lerp(Color("9db8f8"),dark)
@@ -140,6 +151,19 @@ func light(g):
 	sky.ground_bottom_color = Color("9ec5bf").lerp(Color("363e61"),dark)
 	env.fog_light_color = Color("b6d9dd" if town else "cde3ea").lerp(Color("f7b494"),glow).lerp(Color("495780"),dark)
 	env.fog_density = (0.00160 if town else 0.003)+0.00092*dark
+	if outside:
+		env.fog_density += morning*.00187+dusk*.00146
+		env.fog_light_color = env.fog_light_color.lerp(Color("ffe2b7"),morning*.38)
+		var bounce := sin(PI*clampf(t/DAY,0.,1.))*(1.-cloud)
+		env.ambient_light_color = env.ambient_light_color.lerp(Color("fff2db"),bounce*.23)
+		env.ambient_light_energy += .023*bounce
+		sun.light_energy -= .023*bounce
+	elif at_home:
+		var amber_room := maxf(dark,.65 if warm else .18)
+		env.ambient_light_color = env.ambient_light_color.lerp(Color("ffdabc"),amber_room*.51)
+		env.ambient_light_energy += .049*amber_room
+		env.fog_density = .00041
+		sun.shadow_opacity *= .74
 	atmosphere(g,env,sun,sky)
 	var clouds: ShaderMaterial = preload("res://village/lookouts.gd").weather_layer
 	if clouds:
@@ -153,6 +177,8 @@ func light(g):
 		town.avenue.daylight(maxf(dark,glow*0.84))
 
 var last_light := -1.0
+var amber := 0.
+var morning := 0.
 
 # The date/clock already travels in world packets. The forecast is a pure
 # function of that same time, so reconnects need no extra seed or packet.
@@ -190,16 +216,20 @@ func atmosphere(g,env: Environment,sun: DirectionalLight3D,sky: ProceduralSkyMat
 	var power := intensity() if kind!=CLEAR else 0.
 	var moisture := power if kind==RAIN else 0.
 	var frost := power if kind==SNOW else 0.
-	preload("res://village/paving.gd").weather(moisture)
-	preload("res://village/surfaces.gd").weather(moisture,frost)
+	var night_light := maxf(darkness(),.6 if outside and g.village.layout.night else 0.)
+	preload("res://village/paving.gd").weather(moisture,night_light)
+	preload("res://village/surfaces.gd").weather(moisture,frost,night_light)
 	preload("res://village/field_art.gd").climate(moisture,frost)
 	var time_of_year := season() if outside else 2
 	preload("res://village/collection.gd").calendar(time_of_year)
 	preload("res://village/surfaces.gd").calendar(time_of_year)
 	var land: ShaderMaterial = preload("res://village/highlands.gd").landscape
+	if land:
+		land.set_shader_parameter(&"rain",moisture)
+		land.set_shader_parameter(&"frost",frost)
 	if land and land.get_shader_parameter(&"quarter")!=time_of_year:
 		land.set_shader_parameter(&"quarter",time_of_year)
-	preload("res://village/collection.gd").weather(maxf(darkness(),.6 if outside and g.village.layout.night else 0.),moisture,frost)
+	preload("res://village/collection.gd").weather(night_light,moisture,frost)
 	env.fog_density += (.014 if kind==MIST else .003)*power
 	sun.light_energy *= 1.-power*.38
 	sky.sky_top_color = sky.sky_top_color.lerp(Color("8899a1").darkened(darkness()*.73),power*.76)
@@ -238,7 +268,7 @@ func atmosphere(g,env: Environment,sun: DirectionalLight3D,sky: ProceduralSkyMat
 			var material := StandardMaterial3D.new()
 			material.albedo_color = Color("a0c6df") if rain else Color("fffeff") if snow else Color(["ded7ab","ffbecd","90bd61","d18534"][time_of_year])
 			mesh.material = material
-			flakes.mesh = mesh
+			flakes.mesh = preload("res://village/motes.gd").leaf(time_of_year) if kind==WIND else mesh
 			if kind==WIND:
 				flakes.angular_velocity_min = -157.
 				flakes.angular_velocity_max = 178.

@@ -5,10 +5,12 @@ extends RefCounted
 const Surfaces = preload("res://village/surfaces.gd")
 const ROOT := "res://assets/village/"
 const SHADER = preload("res://village/finish.gdshader")
+const SHELTER = preload("res://village/shelter.gdshader")
 static var cache := {}
 static var source := {}
 static var finish: ShaderMaterial
 static var dyes := {}
+const FROSTED := "~snow"
 static var night := 0.
 static var wet := 0.
 static var snow := 0.
@@ -35,16 +37,44 @@ static func weather(light: float,rain: float,frost: float):
 		mat.set_shader_parameter("wet",rain)
 		mat.set_shader_parameter("snow",frost)
 
-static func dyed(color: String) -> ShaderMaterial:
-	if not dyes.has(color):
-		var mat: ShaderMaterial = material().duplicate()
-		# @ is coachwork, # is a furniture finish, % is an earned seat cover.
-		var pigment := color.substr(1) if color.left(1) in ["@","#","%"] else color
-		mat.set_shader_parameter("accent",Color(pigment))
-		mat.set_shader_parameter("fabric",2 if color.begins_with("%") else 1 if color.begins_with("#") else 0)
-		mat.set_shader_parameter("coach",color.begins_with("@"))
-		dyes[color] = mat
-	return dyes[color]
+static func sightline(eye: Vector3,target: Vector3):
+	if DisplayServer.get_name()=="headless": return
+	RenderingServer.global_shader_parameter_set(&"hunny_sight",Vector4(eye.x,eye.y,eye.z,eye.distance_to(target)))
+
+# Cut only foreground scenery. Furniture, people, cars and cargo should
+# remain solid even if they come between the player and the camera.
+static func tall(category: String,key: String) -> bool:
+	return category in ["trees","houses"] or key in [
+		"trailing_ivy","topiary","privet","ribbon_wreath","porch_bracket",
+		"hanging_board","yard_linen_0","yard_linen_1","yard_linen_2",
+		"wind_house","sunshade","post_light","twin_light","lantern","paper_lantern"
+	]
+
+static func shelter() -> ShaderMaterial:
+	if not dyes.has("~shelter"): dyes["~shelter"] = coating(SHELTER)
+	return dyes["~shelter"]
+
+static func front(index: int) -> ShaderMaterial:
+	var key := "~front"+str(index)
+	if not dyes.has(key): dyes[key] = shelter().duplicate()
+	return dyes[key]
+
+static func dyed(color: String,high:=false) -> ShaderMaterial:
+	var key := "~high"+color if high else color
+	if not dyes.has(key):
+		var mat: ShaderMaterial = (shelter() if high else material()).duplicate()
+		if color==FROSTED:
+			# Snow on the mountain sets stays through a change of season.
+			# Other uniforms continue to follow the same light and weather.
+			mat.set_shader_parameter("alpine",true)
+		else:
+			# @ is coachwork, # is a furniture finish, % is an earned seat cover.
+			var pigment := color.substr(1) if color.left(1) in ["@","#","%"] else color
+			mat.set_shader_parameter("accent",Color(pigment))
+			mat.set_shader_parameter("fabric",2 if color.begins_with("%") else 1 if color.begins_with("#") else 0)
+			mat.set_shader_parameter("coach",color.begins_with("@"))
+		dyes[key] = mat
+	return dyes[key]
 
 static var seen := {}
 var placed := {}
@@ -53,15 +83,22 @@ var skipped := 0
 var enabled := DisplayServer.get_name()!="headless" or OS.get_cmdline_user_args().has("--inspect-art")
 
 static func material() -> ShaderMaterial:
-	if not finish:
-		finish = ShaderMaterial.new()
-		finish.shader = SHADER
-		finish.set_shader_parameter("night",night)
-		finish.set_shader_parameter("wet",wet)
-		finish.set_shader_parameter("snow",snow)
-		finish.set_shader_parameter("quarter",quarter)
-		finish.set_shader_parameter("grain",Surfaces.noise_texture())
+	if not finish: finish = coating(SHADER)
 	return finish
+
+static func coating(program: Shader) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = program
+	mat.set_shader_parameter("night",night)
+	mat.set_shader_parameter("wet",wet)
+	mat.set_shader_parameter("snow",snow)
+	mat.set_shader_parameter("quarter",quarter)
+	mat.set_shader_parameter("grain",Surfaces.noise_texture())
+	for key in ["timber","trunk","crown","render"]:
+		mat.set_shader_parameter("tile_"+key,Surfaces.Maps.tile(key))
+	mat.set_shader_parameter("rooms",Surfaces.Maps.tile("rooms"))
+	Surfaces.Maps.sky(mat)
+	return mat
 
 static func view(doc: Dictionary,bytes: PackedByteArray,id: int) -> PackedByteArray:
 	var info: Dictionary = doc.bufferViews[int(doc.accessors[id].bufferView)]
@@ -71,7 +108,7 @@ static func view(doc: Dictionary,bytes: PackedByteArray,id: int) -> PackedByteAr
 static func read_group(category: String) -> bool:
 	if seen.has(category): return seen[category]
 	seen[category] = false
-	var root := ("res://assets/"+category+"/") if category in ["moving","homestead","outfits"] else ROOT
+	var root := ("res://assets/"+category+"/") if category in ["moving","homestead","outfits","neighbours","living"] else ROOT
 	var f := FileAccess.open(root+category+".glb",FileAccess.READ)
 	if not f or f.get_32()!=0x46546c67 or f.get_32()!=2 or f.get_32()!=f.get_length():
 		return false
@@ -93,6 +130,8 @@ static func read_group(category: String) -> bool:
 		data[Mesh.ARRAY_VERTEX] = view(doc,bytes,int(a.POSITION)).to_vector3_array()
 		data[Mesh.ARRAY_NORMAL] = view(doc,bytes,int(a.NORMAL)).to_vector3_array()
 		data[Mesh.ARRAY_TEX_UV] = view(doc,bytes,int(a.TEXCOORD_0)).to_vector2_array()
+		if a.has("TEXCOORD_1"):
+			data[Mesh.ARRAY_TEX_UV2] = view(doc,bytes,int(a.TEXCOORD_1)).to_vector2_array()
 		data[Mesh.ARRAY_COLOR] = view(doc,bytes,int(a.COLOR_0)).to_color_array()
 		var faces := view(doc,bytes,int(spec.indices)).to_int32_array()
 		# glTF is CCW, Godot is CW. Reverse once and take suffixes for LOD.
@@ -106,7 +145,7 @@ static func read_group(category: String) -> bool:
 		if middle>0 and middle<faces.size(): lods[.029*scale] = faces.slice(faces.size()-middle)
 		if far>0 and far<middle: lods[.086*scale] = faces.slice(faces.size()-far)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],lods)
-		if category!="outfits": mesh.surface_set_material(0,material())
+		if category!="outfits": mesh.surface_set_material(0,shelter() if tall(category,obj.name) else material())
 		mesh.resource_name = obj.name
 		pending[obj.name] = mesh
 		source[obj.name] = category
@@ -134,7 +173,7 @@ func stamp(parent: Node3D,category: String,key: String,pose: Transform3D,end: fl
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.transform = pose
-	if dye!="": instance.material_override = dyed(dye)
+	if dye!="": instance.material_override = dyed(dye,tall(category,key))
 	add(parent,instance,end,shadow,key)
 	return true
 
@@ -156,6 +195,6 @@ func flush():
 		mm.instance_count = poses.size()
 		for i in poses.size(): mm.set_instance_transform(i,poses[i])
 		instance.multimesh = mm
-		if tag[5]!="": instance.material_override = dyed(tag[5])
+		if tag[5]!="": instance.material_override = dyed(tag[5],tall(source[tag[0]],tag[0]))
 		add(group[0],instance,tag[3]+15.,tag[4],tag[0])
 	groups.clear()

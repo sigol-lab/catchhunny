@@ -87,6 +87,28 @@ func sprigs(kind: int,center: Vector3,scale: Vector3,tint: String):
 	for i in data[Mesh.ARRAY_INDEX]:
 		indexes.append(first+i)
 
+func floret(tip: Vector3,seed: int):
+	# Folded petals and an ochre centre share the existing scatter batch.
+	# Only the centres survive at distance.
+	var dye := Color(["ffd777","fff8e7","ffc8b0","ff8469"][seed])
+	for petal in 8:
+		var a := seed+petal*PI*.25
+		var forward := Vector3(cos(a),0.,sin(a))
+		var side := forward.cross(SUN)
+		var start := vertices.size()
+		for k in 4:
+			var t := k/3.
+			var size: float = [.009,.042,.051,.028][k]
+			for j in [-1,0,1]:
+				vertices.append(tip+forward*(.019+t*.132)+side*size*j+SUN*(.024+.023*t*t+.011*absf(j)+t*.014*sin(a*2.)))
+				normals.append((SUN-side*j*.227-forward*t*.28).normalized())
+				colors.append(dye.darkened((1.-t)*.145).lightened(.213*t))
+			if k>0:
+				var n := start+(k-1)*3
+				for offset in 2:
+					var r := n+offset
+					indexes.append_array([r,r+1,r+3,r+1,r+4,r+3])
+
 func species(kind: int) -> ArrayMesh:
 	vertices.clear()
 	normals.clear()
@@ -115,10 +137,11 @@ func species(kind: int) -> ArrayMesh:
 			form(STONE,SUN*.29,1.18,.97,1.086,"98968b",8,Vector2(.071,.39),.19)
 			form(STONE,Vector3(-.58,.25,-.387),.95,.73,.67,"999785",7)
 		MESA:
-			for j in 4:
-				var size := 1.56-float(j)*.18
-				form(STONE,SUN*(.26+j*.881),size,1.13-j*.075,size*.953,["a55d3e","ce7645","ad4f36","e18954"][j],9,Vector2(.174,.01),.154)
-			form(STONE,SUN*3.51,1.47,.411,1.157,"f0ac72",9)
+			var layers := [[0.,-1.],[1.,-.77],[1.03,-.55],[.94,-.24],[.97,-.16],[.87,-.08],
+				[.83,.26],[.76,.33],[.8,.65],[.81,.72],[.75,.75],[.67,.938],[.542,1.],[.0,1.04]]
+			form(layers,SUN*1.417,1.613,2.22,1.337,"b87653",24,Vector2(.33,.108),.119)
+			form(STONE,SUN*3.471,1.268,.361,1.023,"dd9c6b",20,Vector2(.115,.02),.145)
+			form(STONE,Vector3(-.778,.391,.435),.86,1.23,.788,"b46443",14,Vector2(.041,-.12),.146)
 		BUSH:
 			sprigs(Foliage.CROWN,SUN*.36,Vector3(2.18,1.52,1.31),"a9ce58")
 			for j in 3:
@@ -131,7 +154,8 @@ func species(kind: int) -> ArrayMesh:
 				var height := .29+.073*sin(j*4.62)
 				form(TRUNK,pos+SUN*height*.54,.042,height*.81,.037,"9ca448" if kind==REEDS else "6e9734",4,v*.34)
 				var tip := pos+Vector3(v.x*.34,height*1.411,v.y*.34)
-				form(STONE,tip,.058 if kind==REEDS else .113,.162 if kind==REEDS else .079,.06 if kind==REEDS else .099,"f9df88" if kind==REEDS else ["ffb43b","ffffdc","ffecd7","ff735c"][j],5,v*.133)
+				form(STONE,tip,.041 if kind==REEDS else .053,.162 if kind==REEDS else .056,.039 if kind==REEDS else .053,"e2b969" if kind==REEDS else "e99430",7,v*.056)
+				if kind==BLOOM: floret(tip,j)
 		TOADSTOOL:
 			form(TRUNK,SUN*.45,.26,.638,.239,"ffdcab",7)
 			form(ROUND,SUN*1.1,.885,.497,.81,"df5841",10)
@@ -141,10 +165,25 @@ func species(kind: int) -> ArrayMesh:
 	data.resize(Mesh.ARRAY_MAX)
 	data[Mesh.ARRAY_VERTEX] = vertices
 	data[Mesh.ARRAY_NORMAL] = normals
+	if kind in [ROCK,MESA,BLOOM,REEDS,BUSH]:
+		var uv := PackedVector2Array()
+		for i in vertices.size():
+			var stone := kind in [ROCK,MESA]
+			var kind_id := 9. if stone else 21. if kind==BUSH else 11.
+			var weight := 0. if stone else .082*clampf(vertices[i].y,0.,1.)
+			uv.append(Vector2(kind_id,weight))
+			if kind==MESA:
+				var p := vertices[i]
+				var strata := sin(p.y*22.+.79*sin(p.x*2.73)+p.z*.74)
+				colors[i] = colors[i].lightened(.173*smoothstep(-.33,.935,strata))
+			colors[i] = colors[i].srgb_to_linear()
+		data[Mesh.ARRAY_TEX_UV] = uv
 	data[Mesh.ARRAY_COLOR] = colors
 	data[Mesh.ARRAY_INDEX] = indexes
 	var result := ArrayMesh.new()
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],{.176 if kind<=MESA else .087:distant})
+	if data[Mesh.ARRAY_TEX_UV]!=null:
+		result.surface_set_material(0,Collection.material())
 	return result
 
 static func obstructs(p: Vector2,width: float) -> bool:

@@ -155,6 +155,61 @@ func long_burst(hz: int):
 	check(visible_box().distance_to(yard.goods[CASE_ID].position)<.1901,"single active hand")
 	yard.unhold(1)
 
+# A missed presentation can be much longer than a normal physics tick.
+# Replay a short stall with both actors and the load moving, then another
+# stall while the stream keeps advancing. Compare actual displayed poses.
+func missed_draw(hz: int):
+	var dt := 1./hz
+	var size := .0
+	var slip := .0
+	var lag := .0
+	var settle := 0.
+	var rest := [CARRY_FROM-Vector3.RIGHT*3.046-BOX,CARRY_FROM-BOX]
+	yard.pin(CASE_ID,yard.LOOSE,Transform3D(Basis.IDENTITY,BOX))
+	for p in 2:
+		g.players[p].position = BOX+rest[p]
+		yard.grip_side[p] = 2*p-1
+		yard.take(p,CASE_ID)
+	send_positions(true)
+	paint(dt)
+	var seen := positions()
+	# Measured pauses in two real windows on the way back from load 13.
+	# Exercise both directions and a short slope, then keep walking.
+	for sample in [[.135408,.344723],[.434880,-.716351],[.164705,.431],[.26,-.651]]:
+		var sign_z := signf(float(sample[1]))
+		var axis := Vector3(.14,.21,1.).normalized()
+		var elapsed := 0.
+		for frame in range(hz):
+			var travel := axis*(float(sample[1]) if frame==0 else sign_z*2.66*dt if frame<=hz/3 else 0.)
+			if not travel.is_zero_approx():
+				for p in 2: g.players[p].position += travel
+				yard.goods[CASE_ID].position += travel
+				send_positions()
+			var actual: Vector3 = peer.site.goods[CASE_ID].position
+			paint(float(sample[0]) if frame==0 else dt)
+			var next := positions()
+			for i in 3:
+				size = maxf(size,seen[i].distance_to(next[i]))
+			for p in 2:
+				slip = maxf(slip,(next[p]-next[2]).distance_to(rest[p]))
+			lag = maxf(lag,actual.distance_to(next[2]))
+			if actual.distance_to(next[2])>.19: elapsed += dt
+			seen = next
+			check(peer.site.hand==[CASE_ID,CASE_ID] and actual==peer.site.goods[CASE_ID].position,"presentation keeps same authority and hands")
+		settle = maxf(settle,elapsed)
+		check(visible_box().distance_to(yard.goods[CASE_ID].position)<.001,"catch up and stop after missed draws")
+	print("Missed draw ",hz," largest ",size," relative ",slip," load error ",lag," catch up ",settle)
+	check(size<=.265 and slip<.1901 and lag<.851 and settle<.20,"recover a shared load after frame stalls at "+str(hz))
+	# A reset over the cut-off is authoritative, even on a very slow frame.
+	for p in 2: g.players[p].position += Vector3.RIGHT*4.55
+	yard.goods[CASE_ID].position += Vector3.RIGHT*4.55
+	send_positions()
+	paint(.38)
+	for p in 2:
+		check(g.players[p].position.distance_to(peer.players[p].position)<.001,"real reset moves worker now")
+		yard.unhold(p)
+	check(visible_box().distance_to(yard.goods[CASE_ID].position)<.001,"real reset moves load now")
+
 func public_pallet():
 	g.round_id += 1
 	g.configure_work(g.Job.VILLAGE,false)
@@ -194,6 +249,7 @@ func start():
 		replay_side(hz)
 		replay_grip(hz)
 		long_burst(hz)
+		missed_draw(hz)
 	public_pallet()
-	if not errors: print("PASS remote empty-handed stride, both arms, sloped loads, seven refresh rates, no physics edits, hit, warp, release, dock, lost bursts and village pallet")
+	if not errors: print("PASS remote empty-handed stride, both arms, sloped loads, seven refresh rates, no physics edits, hit, warp, release, dock, lost bursts, long frames and village pallet")
 	quit(int(errors>0))

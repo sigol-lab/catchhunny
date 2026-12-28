@@ -194,7 +194,9 @@ func roadbed():
 		for sx in [-1,1]:
 			inlay("finger_joint",pt(62+8.704*sx,z,.006),0.,45.)
 		for j in 20:
-			if inlay("bridge_plank",pt(62+(j-9.5)*.855,z,.001),0.,131.): continue
+			# Alternate board ends without consuming the placement RNG.
+			var turn := PI if j%7 in [0,2,3,6] else 0.
+			if inlay("bridge_plank",pt(62+(j-9.5)*.855,z,.001),turn,131.): continue
 			b(pt(53.89+j*0.855,z,0.008),0.769,0.007,10.417,"d5a077" if j%3 else "d6a577",Vector3.ZERO,CUBE)
 		for s in [-1,1]:
 			var end: float = z+s*5.166
@@ -339,7 +341,11 @@ func improved_landmark(k: int,pose: Transform3D,parent: Node3D=null,dye:=0) -> b
 		end = 193. if k==7 else 108.
 	elif item[0]=="trees":
 		if not parent:
-			pose = pose.rotated_local(Y,fposmod(pose.origin.dot(Vector3(2.317,0,6.343)),TAU))
+			var turn := pose.origin.dot(Vector3(2.317,0,6.343))
+			pose = pose.rotated_local(Y,fposmod(turn,TAU))
+			# Vary roadside growth without touching collision or the shared
+			# scenery seed. A player-placed specimen keeps its catalogue size.
+			pose = pose.scaled_local(Vector3(1.+.055*cos(turn),1.+.111*sin(turn*2.49),1.+.052*sin(turn)))
 		end = 193.
 	elif k in [47,93,95]:
 		end = 186.
@@ -520,7 +526,10 @@ func homes():
 		block(house,size,4.4,"주민의 집이에요")
 		var facade_pose := shift(house.x,0,house.y).scaled_local(Vector3(1.,1.,depth_scale))
 		if collection.stamp(site.land,"houses",Facades[i],facade_pose,218.):
+			site.neighbourhood.house(site,i,facade_pose,size)
 			shade_layers.building(facade_pose,size.x+2.32,size.y+1.971,.483,true)
+			for side in [-1.,1.]:
+				shade_layers.windows.append(Vector3(house.x+side*size.x*.262,0.,house.y+size.y*.5))
 			if style in ["inn","post","hall","wash","garage"]:
 				merchandise(site.land,shift(house.x,0,house.y),"hanging_board",-size.x*.41,3.137,size.y*.5)
 			if style in ["home","post","inn","spa","pier","hall","snow"]:
@@ -706,15 +715,9 @@ func meadows():
 				centre = true
 				break
 		if centre: continue
-		var here := T.point(p)
-		part(Foliage.GRASS,here,Vector3.ONE*(.67+.19*sin(j*2.1)),"a7cb5a" if j%3 else "c5d670",Y*j)
-		if j%5==0:
-			var tile := cell(here)
-			if not wildflowers.has(tile):
-				wildflowers[tile] = []
-			wildflowers[tile].append([p,CREAM if j%4 else HONEY])
-		else:
-			o(here-Y*0.023,0.519+0.661*absf(sin(j)),0.036,0.571,"89b962" if j%3 else "aed475")
+		var tile := cell(T.point(p))
+		if not wildflowers.has(tile): wildflowers[tile] = []
+		wildflowers[tile].append([p,"wood_sorrel" if j%5==0 else "meadow_fescue"])
 	for i in 104:
 		var x := -176+i*3.38
 		if absf(x-62)>10:
@@ -791,7 +794,14 @@ func verge(p: Vector2,tint: String,seed: int):
 		o(bud+Y*h*0.524,0.553,h*0.751,0.472,"89ba57" if i==0 else "67a74b")
 		dot(bud+Y*h*0.917,0.229,tint if i or seed%3 else CREAM)
 
-func sprout(p: Vector2,tint: String):
+func sprout(parent: Node3D,p: Vector2,key: String):
+	var t := p.x*3.131+p.y*2.01
+	var growth := .928+.109*cos(t)
+	var pose := shift(p.x,.0,p.y,fposmod(t,TAU)).scaled_local(Vector3.ONE*growth)
+	if collection.stamp(parent,"garden",key,pose,46.,false,true): return
+	part(Foliage.GRASS,T.point(p),Vector3.ONE*growth,"acc75c",Y*t)
+	if key!="wood_sorrel": return
+	var tint := CREAM if t>0 else HONEY
 	for i in 3:
 		var sprig := T.point(p)+pt(0.219*cos(i*2),0.198*sin(i*2),0.122)
 		o(sprig,0.166,0.266,0.17,LEAF,Z*0.51*sin(i*2.0))

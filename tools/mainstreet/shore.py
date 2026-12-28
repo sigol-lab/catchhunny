@@ -223,17 +223,51 @@ def models():
         d=circle(tau*j/14)
         m.tube([d*1.97+Y*5.786,d*1.739+Y*5.925,d*.738+Y*7.253,d*.256+Y*7.663],.037,'8f4235',ROOF,n=6,lod=1)
     m.egg((0,7.729,0),(.251,.237,.251),HONEY,BRASS)
+    # Mortared footing, tapering rain hood, sprung truss blocks.
+    m.cyl((0,.384,0),2.283,.512,'9d8271',FLAGSTONE,n=26,lod=1,top=2.215)
+    m.ring(Y*.642,2.201,.059,'b79978',STONE,n=26,lod=1)
+    for j in range(13):
+        with m.at(O,tau*j/13):
+            m.rail((0,5.215,1.47),(0,5.66,1.871),.119,.118,'775044',WOOD,1)
+            m.box((0,5.579,1.804),(.147,.139,.249),'ae7452',.016,WOOD,lod=1)
+            m.cyl((0,5.613,1.935),.022,.027,IRON,STEEL,rx(pi/2),n=6,lod=2)
+    m.ring(Y*5.754,1.959,.052,'805043',ZINC,n=28,lod=1)
+    m.ring(Y*7.644,.257,.058,BRONZE,BRASS,n=20,lod=1)
+    m.ring(Y*2.737,1.943,.023,'705041',BRASS,n=26,lod=1)
+    m.box((0,2.397,2.104),(1.771,.146,.569),'a14633',.033,ROOF,rx(.124),1)
+    m.box((0,.047,2.341),(1.493,.091,.329),'948981',.019,STONE,lod=1)
+    for s in (-1,1):
+        m.rail((s*.678,2.035,2.118),(s*.678,2.356,2.348),.097,.089,WALNUT,WOOD,1)
+        m.box((s*.685,1.389,2.221),(.116,1.904,.084),CREAM,.018,UPRIGHT,lod=1)
+        m.rail((s*.027,.48,2.292),(s*.546,1.734,2.292),.083,.068,'e0bd85',WOOD,1)
+        m.cyl((s*.641,1.11,2.291),.044,.193,'80634d',BRASS,n=8,lod=2)
+        for h in (.313,1.817):
+            m.box((s*.422,h,2.34),(.423,.066,.034),IRON,.009,STEEL,lod=1)
+            for j in (.268,.561):
+                m.cyl((s*j,h,2.364),.017,.022,BRONZE,BRASS,rx(pi/2),n=6,lod=2)
+    m.ring((0,1.454,2.282),.213,.031,'8e5c44',WOOD,rx(pi/2),n=16,lod=1)
+    m.cyl((0,1.454,2.295),.197,.027,LAKE,GLASS,rx(pi/2),n=16,lod=1)
+    m.ring((0,1.454,2.309),.193,.019,GOLD,BRASS,rx(pi/2),n=16,lod=1,wire=5)
     m.rod((0,5.49,1.291),(0,5.49,2.553),.197,WALNUT,WOOD,n=15)
     m.box((0,1.166,2.013),(1.479,2.329,.407),'715343',.088,WOOD)
     for i in range(9):
-        m.box(((i-4)*.139,1.079,2.241),(.135,2.147,.067),TEAL,.009,WOOD,lod=1)
+        m.box(((i-4)*.139,1.079,2.241),(.135,2.147,.067),TEAL,.009,UPRIGHT,lod=1)
     for h in (.315,1.812):
         m.box((0,h,2.292),(1.273,.132,.076),'e6d0a3',.017,WOOD,lod=1)
     m.bead((.452,1.002,2.341),.063,GOLD,BRASS,lod=1)
     for j in range(4):
         with m.at(O,tau*j/4+pi/4):
             m.box((0,3.631,1.788),(.949,1.258,.242),WALNUT,.048,WOOD)
-            m.box((0,3.631,1.928),(.772,1.051,.052),LAKE,.017,GLASS)
+            m.pane((0,3.631,1.953),.779,1.051,LOUNGE if j%2 else POST,offset=.168 if j>1 else -.168)
+            m.box((0,4.26,1.841),(1.116,.126,.374),'934c3a',.024,ROOF,rx(.19),1)
+            for s in (-1,1):
+                with m.at((s*.631,3.637,1.757),s*.387):
+                    m.box((0,0,0),(.36,1.236,.104),'437967',.022,UPRIGHT,lod=1)
+                    for i in range(7):
+                        m.box((0,(i-3)*.129,.062),(.269,.109,.048),tone('6b9a80',1.+.088*cos(i)),.006,WOOD,rx(.291),2)
+                    for h in (-.511,.511):
+                        m.box((-s*.061,h,.065),(.216,.05,.043),IRON,.004,STEEL,lod=2)
+                m.rail((s*.365,2.788,1.933),(s*.365,3.006,2.097),.066,.072,WALNUT,WOOD,1)
             for w,h in [(.832,.057),(.059,1.127)]:
                 m.box((0,3.631,1.978),(w,h,.049),CREAM,.009,WOOD,lod=1)
             m.box((0,3.01,1.981),(1.077,.122,.383),TIMBER,.017,WOOD,lod=1)
@@ -243,7 +277,20 @@ def models():
     for j in range(4):
         with m.at(O,rz(j*pi/2)):
             m.box((1.831,0,0),(3.69,.132,.137),WALNUT,.012,WOOD)
-            m.box((2.217,.369,0),(2.664,.618,.087),'f6e7be',.032,FABRIC)
+            # Six bays of canvas bow between each pair of splines. Rigid
+            # hub and unchanged sweep keep the community windmill animation.
+            for bay in range(6):
+                x=.884+.447*bay
+                for u in range(4):
+                    a,b=u*.25,(u+1)*.25
+                    pa,pb=x+.447*a,x+.447*b
+                    za,zb=.024+.062*sin(pi*a),.024+.062*sin(pi*b)
+                    m.sheet([(pa,.057,za),(pb,.057,zb),(pb,.667,zb),(pa,.667,za)],
+                            tone('f9ecc5',1.-.036*(bay%2)),FABRIC)
+                if bay in (0,5):
+                    m.box((x+.223,.593,.09),(.437,.042,.014),'bc5738',0,FABRIC,lod=1)
+            for x in (.884,3.566):
+                m.rod((x,.643,.107),(x-.263,.058,.103),.017,'906b51',FABRIC,n=6,lod=2)
             m.box((2.217,.659,.019),(2.747,.085,.119),OAK,.023,WOOD,lod=1)
             for i in range(7):
                 x=.884+i*.447
@@ -251,6 +298,9 @@ def models():
                 m.cyl((x,0,.108),.041,.034,BRONZE,BRASS,rx(pi/2),7,2)
     m.cyl(O,.379,.318,TEAL,PAINT,rx(pi/2),n=18,rim=.037)
     m.cyl((0,0,.167),.207,.094,GOLD,BRASS,rx(pi/2),n=14,rim=.024)
+    m.ring((0,0,.162),.303,.023,BRONZE,BRASS,rx(pi/2),n=18,lod=1)
+    for j in range(8):
+        m.cyl((.254*cos(j*pi/4),.254*sin(j*pi/4),.169),.025,.046,CREAM,STEEL,rx(pi/2),6,2)
     yield m
 
     m = Model('basalt','강둑 이끼 바위','shore')

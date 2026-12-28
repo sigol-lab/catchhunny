@@ -137,8 +137,13 @@ static func place(tug,car,distance: float,x: float,angle: float) -> Transform3D:
 static func obstructed(car,target: Transform3D) -> bool:
 	var delta: Vector3 = target.origin-car.position
 	if delta.length_squared()>.00000001:
-		var bump: KinematicCollision3D = car.move_and_collide(delta)
+		# With a sub-millimetre step the engine can cancel the entire
+		# movement at the safe margin without returning a collision.
+		# Accept only travel actually shared by the load and carrier.
+		var margin := minf(.001,delta.length()*.25)
+		var bump: KinematicCollision3D = car.move_and_collide(delta,false,margin)
 		if bump and bump.get_remainder().length()>.00003: return true
+		if car.position.distance_squared_to(target.origin)>.00000001: return true
 	return not car.basis.is_equal_approx(target.basis) and car.test_move(Transform3D(target.basis,car.global_position),Vector3.ZERO,null,.001,true)
 
 static func advance(car,tug,dt: float):

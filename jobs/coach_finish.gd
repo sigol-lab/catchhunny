@@ -6,12 +6,15 @@ static var layers: Array[ShaderMaterial] = []
 static var dark := 0.
 static var wet := 0.
 static var ready := false
+static var skies := {}
 
 static func panorama(file: String) -> Texture2D:
+	if skies.has(file): return skies[file]
 	var img := Image.load_from_file("res://assets/vehicles/"+file+".webp")
 	if img==null or img.is_empty(): return null
 	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	skies[file] = ImageTexture.create_from_image(img)
+	return skies[file]
 
 static func init():
 	if ready: return
@@ -39,6 +42,8 @@ static func weather(light: float,rain: float):
 		layer.set_shader_parameter("rain",rain)
 
 static func install(scene: Node):
+	if DisplayServer.get_name()!="headless" or "--inspect-art" in OS.get_cmdline_user_args():
+		preload("res://jobs/vehicle_shadows.gd").install(scene)
 	if DisplayServer.get_name()=="headless": return
 	init()
 	if layers.is_empty(): return

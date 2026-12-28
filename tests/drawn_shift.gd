@@ -105,6 +105,51 @@ func record_load(now: int):
 	if frame.get_size()!=Vector2i(1280,720) or frame.save_jpg("res://.tests/watch/%d_%d.jpg"%[my,stamp],.95)!=OK:
 		fail("could not record the two grips")
 
+# Optional integration replay. Only the returning loopback guest skips a
+# presentation. The host, data transport, clock and controls keep running.
+const PAUSES_MS := [135,435,165]
+const PAUSE_Z := [-46.,-40.,-34.]
+var stall_test := "--stall-carry" in OS.get_cmdline_user_args()
+var probes := 0
+var paused_at := 0
+var observed := PackedInt64Array()
+var recovering := false
+var recovered := 0
+var resuming := [0.,0.,0.]
+var resumed_frames := 0
+var load_origin := Vector3.ZERO
+
+func observe_resume(now: int,carrying: bool):
+	if not stall_test: return
+	if recovering:
+		if not carrying or site.hand[0]!=13:
+			fail("lost grip while resuming")
+			return
+		if observed.size()<probes:
+			observed.append(now-paused_at)
+			if now-paused_at<PAUSES_MS[probes-1]*1000-3000:
+				fail("missing full pause")
+				return
+		for k in 3:
+			if together_steps[k].is_empty():
+				fail("no joint display reference")
+				return
+			resuming[k] = maxf(resuming[k],together_steps[k][-1])
+		resumed_frames += 1
+		if now-paused_at<PAUSES_MS[probes-1]*1000+760000: return
+		if load_origin.distance_to(show_at[2])<.35:
+			fail("load not advancing after pause")
+			return
+		recovering = false
+		recovered += 1
+	if probes>=PAUSES_MS.size() or not carrying or site.hand[0]!=13: return
+	if not show_at[2].is_finite() or site.to_local(show_at[2]).z<PAUSE_Z[probes]: return
+	load_origin = show_at[2]
+	paused_at = Time.get_ticks_usec()
+	recovering = true
+	probes += 1
+	OS.delay_msec(PAUSES_MS[probes-1])
+
 func watch():
 	RenderingServer.frame_post_draw.connect(sample_models)
 
@@ -177,6 +222,7 @@ func sample_models():
 			if bad<=2: print("Draw drift ",j," measured ",displayed," target ",goal," gap ",error)
 		largest = maxf(largest,error)
 		stable[j] = site.to_local(displayed)
+	if stall_test: observe_resume(now,same_hold)
 
 func hillside():
 	var actor: Node3D = players[my]
@@ -220,6 +266,9 @@ func hillside():
 
 func verify_display(expected: int) -> bool:
 	if not report_steps(): return false
+	if stall_test:
+		print("Resume replay ",my," pauses_us ",observed," recovered ",recovered," steps ",resumed_frames," largest ",resuming)
+		if my!=1 or job!=58 or recovered!=PAUSES_MS.size() or recovering or resumed_frames<20 or resuming.max()>.5: return false
 	if job in [58,62]:
 		print("Rendered walk ",my," frames ",walked," crest frames ",on_slope," returns ",crest," peak m ",longest_step," crest m ",top_stride)
 		if walked<2000 or longest_step>=1. or top_stride<=.01: return false

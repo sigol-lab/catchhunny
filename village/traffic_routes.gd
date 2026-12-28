@@ -14,6 +14,7 @@ class Lane:
 	var length := 0.0
 	var walk := false
 	var rural := false
+	var bay := -1.0
 
 	func push(p: Vector2):
 		if points:
@@ -111,6 +112,29 @@ static func foot(left: float,top: float,right: float,bottom: float,clockwise: bo
 	lane.walk = true
 	assign(lane,num,anchor,1.17+float(lanes.size()%4)*.11)
 
+# Four real commuters leave a lay-by at different times and drive back
+# there after the rush. The bypass joins on a straight, outside crossings.
+# Other road users keep their original route, phase, identity and seed.
+const STOPS := {5:Vector2(-73.,-106.),8:Vector2(-195.,26.),11:Vector2(125.,168.),15:Vector2(-69.,-186.)}
+static var commutes := {}
+
+static func commuter(original: Lane,at: Vector2) -> Lane:
+	var road := Lane.new()
+	var station := original.closest(at)
+	var p := original.sample(station)
+	var axis := original.direction(station)
+	var side := -axis.orthogonal()*2.49
+	var i := original.knots.bsearch(station)
+	assert(station-original.knots[i-1]>16. and original.knots[i]-station>16.)
+	for j in original.points.size():
+		if j==i:
+			for m in range(-15,16):
+				var offset := 1.-smoothstep(3.,15.,absf(m))
+				road.push(p+axis*m+side*offset)
+				if m==0: road.bay = road.length
+		road.push(original.points[j])
+	return road
+
 static func prepare():
 	if lanes:
 		return
@@ -128,6 +152,7 @@ static func prepare():
 	country(true,2,Vector2(-914,-1145))
 	country(false,2,Vector2(1400,883))
 	assert(order.size()==CARS)
+	for id in STOPS: commutes[id] = commuter(lanes[order[id]],STOPS[id])
 	# Follow the shoulders and the existing zebra stripes at z -7, -111, 91.
 	# Narrow to 4.05 m off the centre on the timber bridges, inside their rails.
 	foot(-118.83,-7,-25.15,80.87,true,3,Vector2(-30,-7))

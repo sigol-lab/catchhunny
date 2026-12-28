@@ -14,6 +14,11 @@ def faceted_lantern(m,p,r):
             d = circle(i*tau/8)
             m.rod(d*r*.54-Y*r*1.241,d*r*.917+Y*r*1.202,r*.061,NAVY,STEEL,n=5,lod=1)
         m.bead(Y*r*2.178,r*.198,GOLD,BRASS,0,9)
+        m.ring(-Y*(r*1.168),r*.599,r*.069,GOLD,BRASS,n=16,lod=1,wire=5)
+        m.ring(Y*(r*.731),r*.859,r*.037,'32585e',STEEL,n=16,lod=2,wire=4)
+        for i in range(6):
+            d=circle(i*pi/3)
+            m.rod(Y*r*1.412+d*r*1.091,Y*r*1.882+d*r*.416,.009,'6b9574',ZINC,n=5,lod=2)
 
 def lamp(key,label,h,count):
     m = Model(key,label,'public')
@@ -22,6 +27,17 @@ def lamp(key,label,h,count):
                 (pole-.248,.054),(pole-.172,.116),(pole-.106,.088),(pole,.066)],'255559',STEEL,n=14)
     for y,r in ((.112,.161),(.548,.102),(pole-.247,.081),(pole-.113,.091)):
         m.ring(Y*y,r,.019,BRONZE,BRASS,0,15,1)
+    # Fluted iron base with through-bolts and a brass service door.
+    for j in range(6):
+        d=circle(j*tau/6)
+        m.rod(Y*.137+d*.128,Y*.469+d*.109,.011,'497273',STEEL,n=5,lod=2)
+        m.cyl(d*.169+Y*.116,.017,.027,'89755b',BRASS,n=6,lod=2)
+    m.box((0,.337,.113),(.132,.244,.036),'203e46',.018,STEEL,lod=2)
+    m.box((0,.335,.135),(.091,.194,.021),'386869',.01,STEEL,lod=2)
+    m.cyl((0,.379,.149),.015,.011,GOLD,BRASS,rx(pi/2),6,lod=2)
+    m.cyl(Y*.657,.096,.131,'387677',STEEL,n=12,lod=1,top=.072)
+    for y0 in (.707,pole-.386):
+        m.ring(Y*y0,.073,.013,GOLD,BRASS,n=12,lod=1,wire=4)
     if count==1:
         faceted_lantern(m,Y*(h-.534),.224)
         m.tube([(0,h-.991,0),(.065,h-.849,0),(.17,h-.778,0),(.174,h-.633,0)],.019,GOLD,BRASS,lod=1)
@@ -83,6 +99,24 @@ def fountain():
                 m.egg(path[-1],(.121,.054,.119),IVORY,14,n=8,rings=4,lod=1)
             else:
                 m.egg(pos-Y*.183+direction*.098,(.086,.068,.079),GOLD,BRASS,n=9,rings=5,lod=1)
+    # Stacked carved lip, metal rosettes and dancing splash beads.
+    for h,r,k in [(.409,1.686,18),(1.294,.978,12),(2.107,.548,9)]:
+        m.ring(Y*h,r,.036,'8b7161',BRASS,n=36,lod=1,wire=5)
+        for j in range(k):
+            d=circle(tau*(j+.5)/k)
+            m.egg(d*(r+.036)+Y*h,(.049,.084,.049),HONEY,BRASS,n=6,rings=4,lod=2)
+    for level,rad,n in [(1.53,1.14,6),(.693,1.597,9)]:
+        for i in range(n):
+            d=circle(tau*i/n)
+            for j in range(3):
+                delta=d*m.rng.uniform(-.086,.091)+d.cross(Y)*m.rng.uniform(-.116,.116)
+                root=d*rad+Y*(level+.008)+delta
+                size=m.rng.uniform(.012,.031)
+                start=len(m.uv)
+                m.egg(root,(size,size*1.26,size),'cfefef',WATER,n=6,rings=4,lod=2)
+                # A single phase on the entire droplet keeps the mesh rigid.
+                value=(WATER,m.rng.uniform(.008,.117))
+                m.uv[start:]=[value]*(len(m.uv)-start)
     # Honeybee finial with paired wings.
     m.egg((0,2.792,0),(.277,.237,.29),HONEY,BRASS,n=16,rings=9)
     for x in (-.14,.015):
@@ -107,16 +141,51 @@ def clock(m,r,h):
 def lighthouse():
     m = Model('beacon','해안 벽돌 등대','public')
     for i in range(5):
-        m.cyl((0,i*.932+.466,0),1.297-i*.096,.935,IVORY if i%2==0 else RUST,WALL,n=28,top=1.201-i*.096)
+        m.cyl((0,i*.932+.466,0),1.297-i*.096,.935,IVORY if i%2==0 else 'ba4f36',BRICK,n=28,top=1.201-i*.096)
         m.ring(Y*(i*.932+.037),1.296-i*.096,.041,CREAM,STONE,n=28,lod=1)
         if i>0:
             for k in (0,pi):
                 with m.at(O,k):
+                    if i==1 and k==0: continue
                     p = (0,i*.932+.441,1.264-i*.096)
                     m.cyl(p,.205,.074,IRON,STEEL,rx(pi/2),14,lod=1)
                     m.cyl(Vector(p)+Z*.047,.155,.032,LAKE,GLASS,rx(pi/2),14,lod=1)
+                    m.ring(Vector(p)+Z*.061,.174,.017,BRONZE,BRASS,rx(pi/2),18,lod=1,wire=5)
+                    for a in range(6):
+                        mid=Vector(p)+Z*.08+(rz(a*pi/3)@X)*.176
+                        m.cyl(mid,.013,.013,IVORY,STEEL,rx(pi/2),6,2)
+    # Stone footing, drip moulding, hatch straps and a caged porch light.
+    m.cyl(Y*.097,1.329,.198,'747576',FLAGSTONE,n=28,lod=1,rim=.027)
+    m.ring(Y*.222,1.29,.041,'a99277',STONE,n=28,lod=1)
     m.box((0,.76,1.213),(.771,1.483,.179),NAVY,.049,WOOD)
-    m.box((0,.726,1.285),(.599,1.397,.083),TEAL,.041,WOOD,lod=1)
+    m.box((0,1.527,1.225),(.967,.116,.41),CREAM,.032,STONE,lod=1)
+    m.box((0,1.612,1.256),(1.022,.081,.483),'347572',.022,ZINC,rx(.163),1)
+    m.box((0,.059,1.283),(.979,.116,.422),'9d9081',.023,STONE,lod=1)
+    for h in (.312,1.195):
+        m.box((-.193,h,1.337),(.313,.054,.039),IRON,.01,STEEL,lod=1)
+        m.cyl((-.349,h,1.349),.027,.143,'997451',BRASS,n=8,lod=2)
+        for x in (-.291,-.077):
+            m.cyl((x,h,1.358),.013,.012,BRONZE,BRASS,rx(pi/2),6,lod=2)
+    for j in range(-2,3):
+        m.box((j*.109,.763,1.329),(.109-.008,1.23,.014),tone(TEAL,.957+.059*cos(j*7)),0,UPRIGHT,lod=2)
+    for h in (4.322,4.488):
+        m.ring(Y*h,.877,.052,'83564a',ZINC,n=28,lod=1)
+    m.ring(Y*5.021,1.127,.019,CREAM,STEEL,n=28,lod=1)
+    m.ring(Y*5.466,.751,.037,IRON,STEEL,n=24,lod=1)
+    for h in (4.842,5.109,5.426):
+        m.ring(Y*h,.598,.024,BRONZE,BRASS,n=24,lod=1)
+    for i in range(12):
+        d=circle(tau*i/12)
+        m.rod(d*.934+Y*5.494,d*.195+Y*6.092,.019,'864236',ZINC,n=6,lod=1)
+        m.rail(d*.791+Y*4.318,d*1.095+Y*4.628,.084,.069,IRON,STEEL,1)
+    with m.at(O,-.581):
+        m.box((0,1.119,1.196),(.242,.315,.108),IRON,.023,STEEL,lod=1)
+        m.cyl((0,1.125,1.296),.103,.203,'ffdf95',LAMP,n=9,lod=1)
+        m.cyl((0,1.262,1.296),.148,.097,'715448',BRASS,n=10,top=.071,lod=1)
+        m.cyl((0,.995,1.296),.121,.062,IRON,STEEL,n=9,lod=1)
+        for j in range(5):
+            m.cyl(Vector((0,1.125,1.296))+circle(j*tau/5)*.104,.011,.211,IRON,STEEL,n=5,lod=2)
+    m.box((0,.726,1.285),(.599,1.397,.083),TEAL,.041,UPRIGHT,lod=1)
     m.bead((.178,.75,1.36),.048,GOLD,BRASS)
     m.cyl(Y*4.683,1.189,.231,IRON,STEEL,n=24,rim=.044)
     m.cyl(Y*5.21,.597,1.03,'ffdd8a',LAMP,n=16)

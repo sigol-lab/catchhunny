@@ -159,4 +159,5 @@ static func fit(g,d: Dictionary,p: int,look: Array) -> bool:
 		ear.position.y = .402 if custom[HAT] and spec[HAT] in [2,3,4,5] else .32
 	preload("res://home/uniforms.gd").pin(g,d,spec)
 	d.look = spec
+	rig.finish.costume(d)
 	return true

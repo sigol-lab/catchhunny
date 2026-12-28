@@ -84,6 +84,15 @@ func start():
 		return
 	var stamp = a.details.captured_at
 	var memory = a.file_list[0]
+	var initial: Dictionary = await a.remote.query({"p_action":"fetch","p_id":memory})
+	var proof: String = str(initial.get("image","")).sha256_text()
+	check(initial.has("image") and not a.cards.local_only and not a.cards.loved,"fresh server photo, no local marker needed")
+	await a.cards.heart()
+	await wait_done()
+	check(a.cards.loved and a.cards.listed.has(memory) and not a.cards.local_only,"instant private favourite")
+	a.cards.cycle()
+	var decoration: int = a.cards.icon
+	check(decoration>0,"pick sticker after capture")
 	a.date_field.text = "2026-02-14"
 	a.time_field.text = "11:22:33"
 	a.memo_field.text = "작은 트럭으로 시작한 우리 둘의 동네"
@@ -100,6 +109,10 @@ func start():
 	g.cloud.handle = ""
 	g.cloud.token = ""
 	a.remote.reset()
+	a.cards.saved.clear()
+	a.cards.loved = false
+	a.cards.icon = 0
+	check(a.cards.listed.is_empty() and a.file_list.is_empty(),"no stale index before restoring")
 	await acc.restore()
 	await wait_done()
 	check(g.cloud.handle!="" and acc.remember.button_pressed,"restored session")
@@ -107,6 +120,9 @@ func start():
 	a.toggle()
 	await wait_done()
 	check(a.details.get("captured_at")==stamp and a.details.get("date")=="2026-02-14 11:22:33" and a.details.get("memo")=="작은 트럭으로 시작한 우리 둘의 동네","restore timestamp and memo")
+	check(a.cards.loved and a.cards.icon==decoration and a.cards.listed.has(memory) and not a.cards.local_only,"favourite, sticker and index restored from server")
+	var after: Dictionary = await a.remote.query({"p_action":"fetch","p_id":memory})
+	check(str(after.get("image","")).sha256_text()==proof and after.get("info",{}).get("favorite")==true and after.get("info",{}).get("sticker")==decoration,"photo bytes intact through online edits")
 	check(not DirAccess.dir_exists_absolute(a.folder) and not FileAccess.file_exists(g.book.path),"no local writes")
 	var wrong: Dictionary = await g.cloud.query("album",{"p_token":g.cloud.key(),"p_action":"fetch","p_id":memory})
 	check(wrong.get("error")=="session","private photo")
@@ -125,5 +141,5 @@ func start():
 	await process_frame
 	await process_frame
 	if not issues:
-		print("PASS online GPU capture, date, time, Korean note, private original, frame, Windows re-login, conflicts, delete, logout and no local save")
+		print("PASS online GPU capture, favourite, sticker, original bytes, date, time, Korean note, private original, frame, Windows re-login, conflicts, delete, logout and no local save")
 	quit(int(issues!=0))

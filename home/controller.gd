@@ -6,6 +6,8 @@ const HOME := 6
 const WIRE := "home/"
 var game
 var space: Space
+var standby: Space
+var pending_row := -1
 var layout := Layout.initial()
 var editor := Layout.new()
 var seated := [-1,-1]
@@ -21,8 +23,11 @@ func display(image: Image):
 		space.show_photo(image)
 
 func reset() -> void:
+	pending_row = -1
 	begin_session()
 	layout = Layout.initial()
+	if standby and (standby.wings!=0 or standby.pieces.size()>layout.rows.size()):
+		standby.apply(layout)
 	editor = Layout.new()
 	seated = [-1,-1]
 	seat_side = [0,0]
@@ -33,6 +38,36 @@ func refresh_equipment() -> void:
 		if r[Layout.OUT] and r[Layout.KIND] in [29,30,31,33,34]:
 			game.equipment |= 1<<(int(r[Layout.KIND])-28)
 
+# Load the shared house shell once during startup. It has no account data
+# or active physics. Only publish space after the first real entry so an
+# incoming layout or photo still follows the normal room protocol.
+func prepare(g):
+	if space or standby or not g.field_art.enabled: return
+	standby = Space.new()
+	standby.hide()
+	standby.process_mode = Node.PROCESS_MODE_DISABLED
+	g.add_child(standby)
+	standby.setup(g)
+	standby.apply(Layout.initial())
+
+# A returning town may have hundreds of items. Build only missing pieces
+# on the disabled shell while outside. Do not publish a partial layout,
+# change the book or delay entry: apply() always reconciles the current
+# authoritative layout when the player opens the door.
+func prepare_items():
+	if standby.wings!=layout.wings:
+		standby.build_edge(layout.wings)
+		return
+	var until := Time.get_ticks_usec()+1450
+	var supports := Space.supporting_tables(layout)
+	while pending_row<layout.rows.size():
+		var row: Array = layout.rows[pending_row]
+		pending_row += 1
+		if row[Layout.OUT] and not standby.pieces.has(row[Layout.ID]):
+			standby.put(row,supports)
+			if Time.get_ticks_usec()>=until: return
+	pending_row = -1
+
 func enter(g) -> void:
 	game = g
 	if g.my==0 and g.book.data.has("plot"):
@@ -41,21 +76,31 @@ func enter(g) -> void:
 	seated = [-1,-1]
 	seat_side = [0,0]
 	if g.job!=HOME:
-		if space:
+		if standby and g.my==0 and g.book.data.has("plot") and pending_row<0:
+			pending_row = 0
+		if space and space.visible:
 			space.enable(false)
+			g.life.preferences.house_light(g.day_sun,false)
 		return
 	if g.my==0:
 		if not g.book.data.has("plot"):
 			g.book.data.plot = Layout.initial()
 		layout = g.book.data.plot
 	if not space:
-		space = Space.new()
-		g.add_child(space)
-		space.setup(g)
+		if standby:
+			pending_row = -1
+			space = standby
+			standby = null
+			space.process_mode = Node.PROCESS_MODE_INHERIT
+		else:
+			space = Space.new()
+			g.add_child(space)
+			space.setup(g)
 		if online_photo:
 			space.show_photo(online_photo)
 		elif image_path!="":
 			space.photo(image_path)
+	g.life.preferences.house_light(g.day_sun)
 	space.enable(true)
 	space.apply(layout)
 	g.training_area.hide()
@@ -72,6 +117,8 @@ func enter(g) -> void:
 var compact := false
 var received := -1
 var awaiting_full := false
+var want_rev := -1
+var retry_at := 0
 var next_reload := 0
 var reload_requested := false
 
@@ -79,6 +126,8 @@ func begin_session():
 	compact = false
 	received = -1
 	awaiting_full = false
+	want_rev = -1
+	retry_at = 0
 	next_reload = 0
 	reload_requested = false
 
@@ -111,6 +160,16 @@ func transmit(edit:=false) -> void:
 	if d.type=="home": reload_requested = false
 	game.link.send("W",JSON.stringify(d).to_utf8_buffer())
 
+# Only retry on the room's reliable stream. A duplicated snapshot from
+# before a gap is not a repair. Never flood the host's edit queue.
+func ask_reload(now: int):
+	if not awaiting_full or now<retry_at or not game.online or game.my!=1: return
+	# Ignore impossible jumps after a failed round-trip, so a corrupt
+	# revision number cannot pin us to a permanently unreachable target.
+	if retry_at: want_rev = received
+	retry_at = now+2500
+	game.link.send("A","home/refresh".to_ascii_buffer())
+
 func receive(payload: PackedByteArray) -> void:
 	if payload.size()<=40000:
 		read_packet(JSON.parse_string(payload.get_string_from_utf8()))
@@ -124,19 +183,25 @@ func read_packet(d: Variant) -> void:
 	var incoming := {}
 	if d.type=="home" and d.has("plot"):
 		incoming = Layout.clean(d.plot)
-		if incoming.is_empty() or incoming.rev<received: return
+		if incoming.is_empty() or incoming.rev<received or (awaiting_full and incoming.rev<want_rev): return
 		if d.get("updates")==1 and game and game.my==1 and game.online and (not compact or awaiting_full):
 			game.link.send("A","home/updates".to_ascii_buffer())
 			compact = true
 		awaiting_full = false
+		retry_at = 0
+		want_rev = -1
 		if incoming.rev==received: return
 	elif d.type=="home_update":
-		if not compact or awaiting_full: return
+		if not compact: return
+		if awaiting_full:
+			if Layout.number(d.get("rev"),want_rev+1,received+32): want_rev = int(d.rev)
+			return
 		if Layout.number(d.get("rev"),0,received): return
 		incoming = Layout.patched(layout,d)
 		if incoming.is_empty():
 			awaiting_full = true
-			game.link.send("A","home/refresh".to_ascii_buffer())
+			want_rev = int(d.rev) if Layout.number(d.get("rev"),received+2,received+32) else received
+			ask_reload(Time.get_ticks_msec())
 			return
 	else:
 		return
@@ -145,6 +210,8 @@ func read_packet(d: Variant) -> void:
 	refresh_equipment()
 	if space and space.visible:
 		space.apply(layout)
+	elif standby:
+		pending_row = 0
 	changed.emit()
 
 func issue(p: int,key: String) -> void:
@@ -252,6 +319,7 @@ func attach_rider(i: int) -> bool:
 	var uid: int = seated[i]
 	var piece: Node3D = space.pieces[uid]
 	var kind: int = space.rows[uid][Layout.KIND]
+	if kind not in Layout.SEATS or (game.my==1 and awaiting_full): return false
 	var pose := Vector3(seat_side[i]*0.51,0.29,0.31)
 	if kind==42:
 		pose = Vector3(seat_side[i]*.51,.53,.85)
@@ -274,6 +342,7 @@ func attach_rider(i: int) -> bool:
 	return true
 
 func animate() -> void:
+	space.daylight.update(space,game)
 	for uid in space.lamps:
 		var lamp: OmniLight3D = space.lamps[uid]
 		var k: int = space.rows[uid][Layout.KIND]

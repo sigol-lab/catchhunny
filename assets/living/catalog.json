@@ -1,0 +1,411 @@
+{
+  "format": 1,
+  "count": 27,
+  "models": [
+    {
+      "key": "room_breeze",
+      "label": "산들바람 누빔 소파",
+      "group": "living",
+      "vertices": 5810,
+      "triangles": 9660,
+      "mid": 5852,
+      "far": 4940,
+      "extent": [
+        2.6442,
+        1.2169,
+        1.1362
+      ],
+      "shape": "bcb31901a96df51628d0bffe4da8c93128e98d09649886ec1dfefb51c5ac08c9"
+    },
+    {
+      "key": "room_veil",
+      "label": "별빛 커튼 침대",
+      "group": "living",
+      "vertices": 8752,
+      "triangles": 16408,
+      "mid": 11476,
+      "far": 5240,
+      "extent": [
+        2.68,
+        2.42,
+        2.14
+      ],
+      "shape": "f2a4244f698ba597c3b1292a6520d499952745e55799749374565011a97eb9e0"
+    },
+    {
+      "key": "room_peach",
+      "label": "천도복숭아 빈백",
+      "group": "living",
+      "vertices": 1271,
+      "triangles": 2476,
+      "mid": 2188,
+      "far": 1692,
+      "extent": [
+        1.251,
+        1.03,
+        1.2613
+      ],
+      "shape": "6aab4df0d0e31648c35fb3918b09015876e518bd04a010c664cee870c60fb5be"
+    },
+    {
+      "key": "room_mantle",
+      "label": "벽난로와 탁상시계",
+      "group": "living",
+      "vertices": 3020,
+      "triangles": 4268,
+      "mid": 3764,
+      "far": 1556,
+      "extent": [
+        2.009,
+        2.13,
+        0.63
+      ],
+      "shape": "88dd4be276f9f086520bad335ba4eb66da2f6edb53ba39043d4e2e6a4873104e"
+    },
+    {
+      "key": "room_meadow",
+      "label": "자수 꽃매트",
+      "group": "living",
+      "vertices": 4676,
+      "triangles": 8580,
+      "mid": 5412,
+      "far": 2292,
+      "extent": [
+        2.48,
+        0.037,
+        2.48
+      ],
+      "shape": "b539c78610017661eb2c255b98731afe09b3874355528be463ed97f161b3240b"
+    },
+    {
+      "key": "room_moon",
+      "label": "달을 보는 토끼등",
+      "group": "living",
+      "vertices": 1914,
+      "triangles": 3184,
+      "mid": 3184,
+      "far": 2552,
+      "extent": [
+        0.6378,
+        1.55,
+        0.6735
+      ],
+      "shape": "2ad501fd17f62efb2ada28d27fd3458e0fef656bc3104eb88e81c34f1d2e57cb"
+    },
+    {
+      "key": "room_lagoon",
+      "label": "산호초 수족관",
+      "group": "living",
+      "vertices": 3766,
+      "triangles": 6136,
+      "mid": 5080,
+      "far": 1900,
+      "extent": [
+        1.891,
+        1.628,
+        0.7
+      ],
+      "shape": "33a6f41014b3ef75d86129c67f6978d79d2d62c9d561ccd4999920cb7888d8da"
+    },
+    {
+      "key": "room_weave",
+      "label": "라탄 삼단 가리개",
+      "group": "living",
+      "vertices": 7914,
+      "triangles": 9120,
+      "mid": 4224,
+      "far": 1044,
+      "extent": [
+        2.0521,
+        1.95,
+        0.335
+      ],
+      "shape": "46cd3fa9318c2e1495d891c98cfc00b55ae89a64b57f03f52124daedd745309d"
+    },
+    {
+      "key": "room_basin",
+      "label": "황동 수전 세면대",
+      "group": "living",
+      "vertices": 4168,
+      "triangles": 5956,
+      "mid": 4764,
+      "far": 2744,
+      "extent": [
+        2.275,
+        2.0087,
+        0.75
+      ],
+      "shape": "f51ec8120d4c6fe3618993b4259bca5af1c438b947241ea22e454ae71a52c19f"
+    },
+    {
+      "key": "room_enamel",
+      "label": "주물 욕조",
+      "group": "living",
+      "vertices": 2799,
+      "triangles": 4974,
+      "mid": 4026,
+      "far": 2264,
+      "extent": [
+        2.184,
+        1.13,
+        1.0745
+      ],
+      "shape": "b96e9783f42cba0d201287e353367a218321f4f3fbd82d655da9268ea87cf6b1"
+    },
+    {
+      "key": "room_press",
+      "label": "골목 커피 로스터",
+      "group": "living",
+      "vertices": 3620,
+      "triangles": 5028,
+      "mid": 4224,
+      "far": 1564,
+      "extent": [
+        1.823,
+        1.5566,
+        0.83
+      ],
+      "shape": "c2b965dbeba0f945d343f03c4f3c829bfc3d6d53e819f9235a44ffb249b3280a"
+    },
+    {
+      "key": "room_buns",
+      "label": "갓 구운 빵 진열장",
+      "group": "living",
+      "vertices": 4381,
+      "triangles": 7630,
+      "mid": 5486,
+      "far": 3420,
+      "extent": [
+        1.726,
+        1.7546,
+        0.71
+      ],
+      "shape": "06934d5b01c9d3dae2925de5a902d38f09109f9ae8ed0c03f798478a4bee7d5e"
+    },
+    {
+      "key": "room_gram",
+      "label": "빈티지 턴테이블",
+      "group": "living",
+      "vertices": 2442,
+      "triangles": 3484,
+      "mid": 2684,
+      "far": 1060,
+      "extent": [
+        1.499,
+        1.064,
+        0.76
+      ],
+      "shape": "3e205fa591d14a937db6126d90b12c6e5158969dcfee01eaa3a805eced9fead6"
+    },
+    {
+      "key": "room_upright",
+      "label": "호두나무 피아노",
+      "group": "living",
+      "vertices": 3048,
+      "triangles": 4856,
+      "mid": 3992,
+      "far": 3208,
+      "extent": [
+        1.917,
+        1.5135,
+        0.8185
+      ],
+      "shape": "dced465f16da4b2281b68d2a39c0ab2a816651d70ef2b43fccfa7e8ab4f207ec"
+    },
+    {
+      "key": "room_folk",
+      "label": "통기타와 가죽끈",
+      "group": "living",
+      "vertices": 1958,
+      "triangles": 3212,
+      "mid": 3212,
+      "far": 2204,
+      "extent": [
+        0.7836,
+        1.67,
+        0.5679
+      ],
+      "shape": "18aa31bef1145f9721fad1b4d1ce0352a5b43a3ebe034bdfe88b7f3c21c8353a"
+    },
+    {
+      "key": "room_palette",
+      "label": "전망대의 노을 그림",
+      "group": "living",
+      "vertices": 1042,
+      "triangles": 1296,
+      "mid": 876,
+      "far": 800,
+      "extent": [
+        1.15,
+        1.7973,
+        0.7118
+      ],
+      "shape": "eaa03b1d2b5031ea1dd52842f2a6d0faa1431e90c96472712636cfccb2f574de"
+    },
+    {
+      "key": "room_arc",
+      "label": "복고풍 게임 캐비닛",
+      "group": "living",
+      "vertices": 1261,
+      "triangles": 2166,
+      "mid": 2166,
+      "far": 660,
+      "extent": [
+        1.026,
+        1.953,
+        1.05
+      ],
+      "shape": "a5d04cd39af98b95f4a4d1ee3b7d971b49ca24362652ea7a4d240c097c75b4d5"
+    },
+    {
+      "key": "room_tower",
+      "label": "고양이 캣타워",
+      "group": "living",
+      "vertices": 4674,
+      "triangles": 8924,
+      "mid": 2848,
+      "far": 2832,
+      "extent": [
+        1.4187,
+        1.926,
+        0.8753
+      ],
+      "shape": "531bc202ae4b651fbbbf71d270a6104e6274decebe29e7f7d2dc4a1a99839de5"
+    },
+    {
+      "key": "room_treadle",
+      "label": "실패와 재봉틀",
+      "group": "living",
+      "vertices": 1486,
+      "triangles": 1836,
+      "mid": 1716,
+      "far": 970,
+      "extent": [
+        1.685,
+        1.4355,
+        0.826
+      ],
+      "shape": "b9d6ab0780e15d10193e77ea21f1a38f13d30904a88d741d7fa744fbd4eae2b8"
+    },
+    {
+      "key": "room_porch",
+      "label": "줄무늬 차양 그네",
+      "group": "living",
+      "vertices": 3012,
+      "triangles": 4924,
+      "mid": 4924,
+      "far": 3916,
+      "extent": [
+        2.729,
+        2.479,
+        1.518
+      ],
+      "shape": "33fc498eab37b1e9c651a2ddb555442b490a91a988cebb41d6ccb9f9e5cba731"
+    },
+    {
+      "key": "room_fish",
+      "label": "수족관의 물고기들",
+      "group": "living",
+      "vertices": 1134,
+      "triangles": 2172,
+      "mid": 2172,
+      "far": 1440,
+      "extent": [
+        1.1993,
+        0.3865,
+        0.1445
+      ],
+      "shape": "a6c27bf9ed12c372e06e5893c785c65f2928d98fdff0d64b565cbe0af9416044"
+    },
+    {
+      "key": "room_vinyl",
+      "label": "레코드 회전부",
+      "group": "living",
+      "vertices": 1328,
+      "triangles": 2280,
+      "mid": 552,
+      "far": 480,
+      "extent": [
+        0.648,
+        0.0715,
+        0.648
+      ],
+      "shape": "8ac839c783aa4e5798a292f5a5e543548effaf6144adcb991a23c610f5f42f43"
+    },
+    {
+      "key": "room_swing",
+      "label": "그네 흔들 의자",
+      "group": "living",
+      "vertices": 2666,
+      "triangles": 5124,
+      "mid": 2148,
+      "far": 1788,
+      "extent": [
+        2.198,
+        1.9205,
+        0.9004
+      ],
+      "shape": "19f4dd7e01c671eafd4bb4288ab0268b90c90912e107a4401712521e4ce5b7f0"
+    },
+    {
+      "key": "room_pendant",
+      "label": "황동 케이지 전등",
+      "group": "living",
+      "vertices": 1080,
+      "triangles": 1720,
+      "mid": 1720,
+      "far": 1216,
+      "extent": [
+        0.506,
+        0.6595,
+        0.5023
+      ],
+      "shape": "621a461ee8efee964b3f6adb1976845fc7dbfe51e8515003f31ba925c613bd6c"
+    },
+    {
+      "key": "room_batten",
+      "label": "정비고 작업등",
+      "group": "living",
+      "vertices": 700,
+      "triangles": 942,
+      "mid": 592,
+      "far": 492,
+      "extent": [
+        1.724,
+        0.3804,
+        0.3517
+      ],
+      "shape": "fe0a7594d98f466e97f3a8ad7e7389010bdf975fad68187acb74240f0fa62cc1"
+    },
+    {
+      "key": "room_beam",
+      "label": "도르래가 달린 장선",
+      "group": "living",
+      "vertices": 924,
+      "triangles": 1276,
+      "mid": 924,
+      "far": 596,
+      "extent": [
+        7.698,
+        1.1945,
+        0.193
+      ],
+      "shape": "9d0c865876bc4b8b557961b148beb17697a34cbfb9ac615e7264c404e8883ca9"
+    },
+    {
+      "key": "room_wire",
+      "label": "매립 배선과 코일",
+      "group": "living",
+      "vertices": 972,
+      "triangles": 1548,
+      "mid": 1428,
+      "far": 1172,
+      "extent": [
+        0.44,
+        2.033,
+        0.1535
+      ],
+      "shape": "188cb2a3403fa985db775b1a1482fa5ca1db2bd33a936df878e32103854410ef"
+    }
+  ]
+}

@@ -30,6 +30,7 @@ func shot(tag: String,where:=Vector3.INF,eye:=Vector3.INF):
 	if where.is_finite() and eye.is_finite():
 		g.cam.global_position = eye
 		g.cam.look_at(where)
+		preload("res://village/collection.gd").sightline(eye,where)
 		g.cam.reset_physics_interpolation()
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw

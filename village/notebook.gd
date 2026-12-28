@@ -77,6 +77,7 @@ func setup(g):
 	block(Rect2(115,54,1042,616),"fff9eb",26)
 	block(Rect2(115,54,246,616),"f2e8d4",26)
 	block(Rect2(338,54,23,616),"f2e8d4",0)
+	preload("res://village/stationery.gd").attach(self,1)
 	var art := Control.new()
 	art.position = Vector2(134,75)
 	art.size = Vector2(206,104)

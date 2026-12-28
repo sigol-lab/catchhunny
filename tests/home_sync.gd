@@ -6,11 +6,22 @@ func stale_packet() -> PackedByteArray:
 
 func lose_edits():
 	var rev: int = peer.home.layout.rev
+	var delayed := stale_packet()
 	g.request("home/night")
 	g.link.output.clear()
 	g.request("home/night")
 	flush(g,peer)
 	check(peer.home.awaiting_full and peer.home.layout.rev==rev,"wait for full without partial update")
+	peer.on_packet("W",delayed)
+	check(peer.home.awaiting_full and peer.home.want_rev==rev+2,"equal old snapshot did not close the gap")
+	peer.home.seated[1] = 1
+	check(not peer.home.attach_rider(1),"never snap onto a wall while waiting for the desk")
+	peer.home.seated[1] = -1
+	peer.link.output.clear()
+	peer.home.ask_reload(peer.home.retry_at-1)
+	check(peer.link.output.is_empty(),"no refresh storm after a delayed reply")
+	peer.home.ask_reload(peer.home.retry_at)
+	check(not peer.link.output.is_empty(),"lost repair request retried")
 	flush(peer,g)
 
 func run():

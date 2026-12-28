@@ -75,6 +75,23 @@ func start():
 	check(peer.view.sequence==0 and peer.view.ack_seen==0 and peer.target.is_empty(),"rejoin clears replay")
 	peer.on_packet("F",g.live_frame())
 	check(not peer.target.is_empty() and peer.job==3,"first frame after rejoin")
+	g.configure_work(g.Job.HOME,false)
+	g.round_id += 1
+	var room := g.live_frame()
+	for duo in [[0.,-1.,0.,0.],[1.,1.,-1.,-1.],[289.,3.,1.,1.],[3.5,5.,-1.,1.],[8.,7.,2.,1.]]:
+		var corrupt := room.duplicate()
+		for j in 4: corrupt.encode_float(4+4*(55+j),duo[j])
+		reject(corrupt,"invalid seat tuple "+str(duo))
+	peer.on_packet("F",room)
+	check(peer.job==g.Job.HOME and peer.home.seated==[-1,-1],"valid home frame still accepted")
+	g.on_packet("P","direct 52.4".to_ascii_buffer())
+	for report in ["","unknown 32","relay","relay -2","relay +nan","direct 50 87","direct 900000000"]:
+		g.on_packet("P",report.to_ascii_buffer())
+	check(g.rtt==52 and g.path_kind=="direct","ignore invalid latency reports")
+	g.on_packet("P","direct 74".to_ascii_buffer())
+	check(g.rtt==74 and g.variation>0.,"signal tracking")
+	g.on_packet("P","relay 530".to_ascii_buffer())
+	check(g.rtt==530 and g.variation==0.,"new path resets variation")
 	g.configure_work(g.Job.VILLAGE,false)
 	g.round_id += 1
 	peer.on_packet("F",g.live_frame())

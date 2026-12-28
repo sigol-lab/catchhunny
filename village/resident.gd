@@ -14,18 +14,25 @@ var eyes := []
 var feet := []
 var hands := []
 var ears := []
+var skins := preload("res://village/joint_skins.gd").new()
 var walk := 0.0
+var tilted := false
+var last_lid := -1.
 var heading := 0.0
 var species := ""
 var friend_name := ""
 var outfit := ""
 var quest: Label3D
+var parasol: MeshInstance3D
+var carry_bag: MeshInstance3D
+var bag_id := -1
 
 func setup_quest():
 	for id in Directory.FOLK[num][5]:
 		if not Directory.Roads.LOTS.has(id):
 			continue
 		quest = Label3D.new()
+		preload("res://village/viewfinder.gd").guide(quest)
 		add_child(quest)
 		quest.text = "!"
 		quest.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -39,17 +46,21 @@ func setup_quest():
 
 func show_quest(free: bool,active: Array,eye: Vector3,time: float):
 	if not quest: return
-	var distance := global_position.distance_to(eye)
+	if not free or not visible:
+		if quest.visible: quest.hide()
+		return
+	var distance2 := global_position.distance_squared_to(eye)
 	var offered := false
-	if free and distance<46.:
+	if distance2<46.*46.:
 		for id in Directory.FOLK[num][5]:
 			if Directory.Roads.LOTS.has(id) and id not in active:
 				offered = true
 				break
-	quest.visible = offered
+	if quest.visible!=offered: quest.visible = offered
 	if offered:
+		var distance := sqrt(distance2)
 		quest.pixel_size = clampf(distance*.00048,.008,.018)
-		quest.position.y = (2.65 if species=="bunny" else 2.38)+quest.pixel_size*56.+sin(time*3.+num)*.063
+		quest.position.y = (.62 if parasol and parasol.visible else .0)+(2.65 if species=="bunny" else 2.38)+quest.pixel_size*56.+sin(time*3.+num)*.063
 
 
 func ball(n: Node3D,v: Vector3,d: Vector3,c: String) -> MeshInstance3D:
@@ -142,6 +153,8 @@ func create(site,i: int,profile:=[]):
 		for j in 3:
 			ball(body,Vector3(0,0.124-j*0.166,0.435-j*0.009),Vector3.ONE*0.081,HONEY)
 
+	if site.art.collection.enabled: skins.fit(self)
+
 func setup_dealer(site,profile: Array):
 	create(site,-1,profile)
 	origin.z -= .21
@@ -172,38 +185,56 @@ func stroll(t: float) -> Vector3:
 	if num<0:
 		return origin
 	var root = field.game.hub if field.game.hub else field.game
-	return origin+excursion(root.calendar.offset(),num)*Vector3(1.36*sin(t*0.422+num*1.233),0,0.554*sin(t*0.844+num*2.466))
+	var cal = root.calendar
+	if cal.weather() in [cal.RAIN,cal.SNOW] and num%3==1:
+		var h: float = cal.intensity()
+		if h>.05: return origin+Vector3(.28*sin(t*.217+num),0.,-.81)*h
+	return origin+excursion(cal.offset(),num)*Vector3(1.36*sin(t*0.422+num*1.233),0,0.554*sin(t*0.844+num*2.466))
 
 func live(t: float,dt: float):
 	var dest := stroll(t)
-	var guest := field.actor(0) as Node3D
-	var other := field.actor(1) as Node3D
-	if global_position.distance_squared_to(other.position)<global_position.distance_squared_to(guest.position):
-		guest = other
-	var dist := global_position.distance_to(guest.position)
-	visible = dist<66
-	if not visible:
-		position = dest
+	var here := global_position
+	var closest: Vector3 = field.actor(0).position
+	var other: Vector3 = field.actor(1).position
+	var gap := here.distance_squared_to(closest)
+	var second := here.distance_squared_to(other)
+	if second<gap:
+		closest = other
+		gap = second
+	if gap>=66.*66.:
+		if visible: hide()
+		if position!=dest: position = dest
 		return
+	if not visible: show()
+	var dist := sqrt(gap)
 	var before := position
 	var time := t*2.51+num*1.882
 	if dist>4.2 and field.game.my==0:
 		position = position.move_toward(dest,dt*0.894)
 	var shift := position-before
 	walk = lerpf(walk,clampf(shift.length()/maxf(dt,0.002)*1.59,0,1),minf(dt*7,1))
-	var turn := (guest.position-global_position) if dist<7.0 else shift
+	var turn := (closest-global_position) if dist<7.0 else shift
 	if turn.length_squared()>0.0000002:
 		heading = lerp_angle(heading,atan2(turn.x,turn.z),minf(1,dt*5))
 	rotation.y = clampf(heading,-0.7,0.7) if num<0 else heading
 	pose(time,dist)
+	field.neighbourhood.hands(self,t,dist,false)
 
 # Through pedestrians follow the road, but share the residents' gait, blinking
 # and greeting. They never enter the quest-giver or dialogue arrays.
 func stroll_by(t: float,dt: float,speed: float,dist: float,metres: float):
 	walk = lerpf(walk,clampf(speed/.97,0,1),minf(dt*9.,1.))
 	pose(t*2.51+num*1.882,dist,metres*5.09+num)
+	field.neighbourhood.hands(self,t,dist,true)
 
 func sway(force: Vector2):
+	# Pose already writes the face, roll and hands. When the last impulse
+	# settles only the pitch needs to be released, exactly once.
+	if force.length_squared()<.00000001:
+		if tilted: body.rotation.x = 0.
+		tilted = false
+		return
+	tilted = true
 	var local := force.rotated(rotation.y)
 	body.rotation.x = local.y*.39
 	body.rotation.z -= local.x*.39
@@ -212,18 +243,23 @@ func sway(force: Vector2):
 		hands[i].rotation.z += (2*i-1)*local.length()*.93
 
 func pose(time: float,dist: float,step: float=-1.):
+	skins.range_for(dist,feet)
 	var phase := time*2.981 if step<0 else step
 	var jaunty := sin(phase)
 	body.position.y = 0.698+0.026*sin(time)+0.07*walk*absf(jaunty)
 	body.rotation.z = 0.021*sin(time*0.821)+jaunty*0.063*walk
-	face.rotation.z = 0.049*cos(time*0.597)+0.06*float(dist<4)
-	face.rotation.x = 0.035*sin(time*0.653)
+	face.rotation = Vector3(.035*sin(time*.653),face.rotation.y,.049*cos(time*.597)+.06*float(dist<4))
+	var lid := .093 if fposmod(time,8.96)<.302 else 1.
+	if lid!=last_lid:
+		last_lid = lid
+		for eye in eyes: eye.scale.y = lid
+	var lift := walk*cos(phase)
+	var swing := walk*jaunty
 	for i in 2:
 		var s := i*2-1
 		var wave := 0.0 if i==0 or dist>5.55 else smoothstep(0.29,0.61,sin(time*0.671))
 		ears[i].rotation.z = -s*(0.24+0.123*sin(time*(1.32+0.31*i)))
-		eyes[i].scale.y = 0.093 if fposmod(time,8.96)<0.302 else 1.0
-		feet[i].position.z = 0.064+walk*jaunty*s*0.197
-		feet[i].position.y = 0.199+maxf(0,s*walk*cos(phase))*0.131
-		hands[i].rotation.x = -0.219+walk*jaunty*s*0.547
-		hands[i].rotation.z = s*(0.303+0.073*sin(time)+wave*(1.83+0.331*cos(time*5.11)))
+		var shoe: Node3D = feet[i]
+		var hand: Node3D = hands[i]
+		shoe.position = Vector3(shoe.position.x,.199+maxf(0,s*lift)*.131,.064+swing*s*.197)
+		hand.rotation = Vector3(-.219+swing*s*.547,hand.rotation.y,s*(.303+.073*sin(time)+wave*(1.83+.331*cos(time*5.11))))

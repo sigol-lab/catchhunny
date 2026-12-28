@@ -41,6 +41,7 @@ var sweat: Node3D
 var heart_sign: Node3D
 var physics := preload("res://jobs/active_body.gd").new()
 var last_kind := 0
+var finish := preload("res://jobs/crew_finish.gd").new()
 
 func bone(label: String,parent: int,p: Vector3) -> int:
 	var n := skeleton.add_bone(label)
@@ -135,6 +136,7 @@ func bind(g,d: Dictionary,i: int):
 		toe_caps.append(g.ball(anchor(toe),Z*0.05,Vector3(0.306,0.132,0.235),rubber))
 		heels.append(g.ball(d.boots[k],Vector3(0,-0.105,-0.042),Vector3(0.327,0.138,0.35),String(g.SOLES[i])))
 	details(g,d)
+	finish.bind(g,d)
 	for n in 5:
 		var star: Node3D = g.group(root)
 		spikes.append(star)
@@ -203,8 +205,9 @@ func expression(g,d: Dictionary,n: int,u: float,a: float,dt: float):
 		ear_rate[k] += ((target-ear_lag[k])*(217.0 if p==0 else 147.0)-ear_rate[k]*13.81)*dt_spring
 		ear_lag[k] += ear_rate[k]*dt_spring
 		ear.rotation = Vector3(ear_lag[k].x,0.0,ear_lag[k].y)
+	finish.face(g,d,p,joyful,startled)
 	open_mouth.visible = startled or laugh or lifted
-	open_mouth.scale = Vector3(0.073,0.077,0.035) if startled else Vector3(0.069,0.048,0.033) if lifted else Vector3(0.148,0.088+0.014*sin(g.clock_time*11.4),0.038)
+	open_mouth.scale = Vector3(0.073,0.077,0.035) if startled else Vector3(0.079,0.051+0.012*finish.tremor,0.033) if lifted else Vector3(0.148,0.088+0.014*sin(g.clock_time*11.4),0.038)
 	tongue.visible = laugh and not (lifted or startled)
 	sweat.visible = lifted
 	if lifted:
@@ -453,7 +456,7 @@ func feet(g,d: Dictionary,k: int,phase: float,n: int,a: float,primary: bool,sitt
 	var boot: Node3D = d.boots[k]
 	var hip: Vector3 = local[0]*Vector3(side*0.161,0.05,0)
 	var target := boot.position
-	target.x = 0.2*side
+	target.x = (0.2+finish.pull*.038)*side
 	var t := phase*TAU
 	var turn := 0.0
 	var p := index
@@ -604,11 +607,14 @@ func animate(g,d: Dictionary,dt: float):
 	var leg: float = g.step_phase[p]
 	var stride: float = g.stride_gain[p]
 	react(g,dt,not seated and not g.seat[p] and n not in Play.HELD)
+	finish.body(g,d,p,dt,not seated and not g.seat[p] and not n)
 	var swing := cos(leg)*stride
 	var shift := sin(leg)*stride
 	var hips := Vector3(-0.043*shift,0.407-flex.y,-0.31*flex.y)
-	var pelvis := Basis.from_euler(Vector3(-flex.x*0.36,swing*0.155,shift*0.103))
+	hips += Vector3(.005*finish.tremor,-.076*finish.pull+.005*finish.tremor,-.052*finish.pull)
+	var pelvis := Basis.from_euler(Vector3(-flex.x*0.36-finish.pull*.13,swing*0.155,shift*0.103))
 	var bend := Vector3(breathe+flex.x,-0.173*swing,flex.z-0.09*shift)
+	bend += Vector3(finish.pull*.23+.011*finish.tremor,0,.013*finish.tremor)
 	var spine := Basis.from_euler(bend*0.63)
 	var chest := Transform3D(Basis.from_euler(bend),hips+spine*Y*(0.383+breathe))
 	write(0,Transform3D(pelvis,hips))
@@ -678,6 +684,8 @@ func animate(g,d: Dictionary,dt: float):
 		for num in range(base+2,base+6):
 			attachments[num].visible = not curved
 	physics.solve(g,d,self,dt)
+	finish.satchel(g,d,p,dt,flex)
+	finish.weather(g,d,p,dt)
 	last_kind = n
 	expression(g,d,n,u,a,dt)
 	effects(g,n,u,a)

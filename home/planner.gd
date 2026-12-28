@@ -27,6 +27,7 @@ var inventory: Panel
 var header: Panel
 var tools: Panel
 var buttons := []
+var catalogue := preload("res://home/catalogue.gd").new()
 var tabs := []
 var swatches := []
 var status: Label
@@ -94,6 +95,7 @@ func setup(game) -> void:
 	for j in 11:
 		var b := small(inventory,"",17,201+32*j,272,30,choose.bind(j))
 		buttons.append(b)
+	catalogue.setup(g,inventory,buttons)
 	message = g.label_at(inventory,"",18,562,15,"9c4936")
 	message.size = Vector2(274,48)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -140,6 +142,8 @@ func open():
 		return
 	active = true
 	g.hud.hide()
+	if g.solo: g.solo.refresh(g)
+	for tag in g.tags: tag.hide()
 	g.room_ui.hide()
 	g.ledger.hide()
 	g.board.hide()
@@ -168,6 +172,7 @@ func close():
 	clear_selection()
 	active = false
 	g.home.space.decorating = false
+	g.home.space.sightline(g.players[g.my].position)
 	hide_controls()
 	if lines:
 		lines.queue_free()
@@ -304,9 +309,9 @@ func refresh():
 		var k: int = L.KINDS[group_id][j]
 		var in_stock := L.stock(g.home.layout,k)
 		var fee := "보관 %d"%in_stock if in_stock else "%d 코인"%L.price(k)
-		b.text = L.title(k)+"       "+fee
 		var on: bool = not selection.is_empty() and selection[L.KIND]==k
-		color_button(b,"c95838" if on else ("eee4d4" if j%2 else "f5eddf"),"fffaf2" if on else "4a3639")
+		catalogue.bind_item(b,j,k,fee,on,in_stock>0)
+		color_button(b,"bf5030" if on else ("eee4d4" if j%2 else "f5eddf"),"fffaf2" if on else "4a3639")
 	for j in swatches.size():
 		var b: Button = swatches[j]
 		color_button(b,L.PIGMENT[j],"382c35" if j in [0,3,6] else "ffffff")
@@ -337,12 +342,14 @@ func refresh():
 		action.text = g.binds.describe("WASD  이동     휠  확대     V  눈금     C  가운데")
 
 func category(i: int):
+	catalogue.dismiss()
 	group_id = i
 	refresh()
 
 func choose(j: int):
 	if pending or j>=L.KINDS[group_id].size():
 		return
+	catalogue.dismiss()
 	select([0,L.KINDS[group_id][j],0,0,0,0,1,g.home.layout.rev])
 
 func select(row: Array):

@@ -1,8 +1,9 @@
 extends SceneTree
 ## Measure post-draw cadence while the room is live. The same game and
 ## smoke pilot run under independently capped host and guest render loops.
-class Observer:
-	extends "res://yard.gd"
+class DisplayObserver:
+	# This driver can be launched from outside an extracted release.
+	extends "delay_pair.gd".Observer
 	var previous := 0
 	var initial := 0
 	var ready_frame := 0
@@ -13,6 +14,10 @@ class Observer:
 	var over33 := 0
 	var over50 := 0
 	var changes := 0
+	var crossing := ""
+	var crossing_us := 0
+	var after_us := 0
+	var follow_frames := 0
 	var check_return := "--scenario=return" in OS.get_cmdline_user_args() and "--returning" in OS.get_cmdline_user_args()
 	var street_seen := false
 	var street_released := false
@@ -62,7 +67,17 @@ class Observer:
 			delays.append(elapsed)
 			if elapsed>33333: over33 += 1
 			if elapsed>50000: over50 += 1
-			if prior_job!=job: changes += 1
+			if prior_job!=job:
+				changes += 1
+				crossing = "%d->%d"%[prior_job,job]
+				crossing_us = elapsed
+				after_us = 0
+				follow_frames = 12
+			elif follow_frames>0:
+				after_us = maxi(after_us,elapsed)
+				follow_frames -= 1
+				if not follow_frames:
+					print("Rendered transition role=%d job=%s frame_us=%d next12_max_us=%d"%[my,crossing,crossing_us,after_us])
 			if elapsed>longest:
 				longest = elapsed
 				var stage: int = pilot.phase if pilot and "phase" in pilot else test_phase
@@ -94,6 +109,14 @@ func _initialize():
 		printerr("Use tests/two_pcs.py with --caps")
 		quit(1)
 		return
-	var g := Observer.new()
+	var g := DisplayObserver.new()
+	var profile := OS.get_cmdline_user_args()
+	g.simulate_delay = false
+	for arg in profile:
+		if arg.begins_with("--rtt="): g.simulate_delay = true
+	if g.simulate_delay and not g.configure_delay(profile):
+		g.free()
+		quit(1)
+		return
 	RenderingServer.frame_post_draw.connect(g.drawn)
 	root.add_child.call_deferred(g)

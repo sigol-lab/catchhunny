@@ -257,14 +257,16 @@ func render(g, dt: float) -> void:
 			walk_base = base if smooth else Vector3.INF
 		var rate := 13. if smooth else 0.
 		var reach := INF
+		var frame_time := dt
 		if i<2 and not smooth:
 			var s = walk_site(g,i)
 			if shared_load(s):
 				rate = Track.TEAM_PACE
+				frame_time = minf(dt,Track.TEAM_FRAME)
 				reach = s.display_loads.team_range(s.hand[i])
 			elif s and i==0:
 				rate = 9.
-		tracks[i].advance(nodes[i],pose,dt,(i==1 and not g.seat[1]) or (i==2 and driving),rate,continued,reach)
+		tracks[i].advance(nodes[i],pose,frame_time,(i==1 and not g.seat[1]) or (i==2 and driving),rate,continued,reach)
 	if g.moving_job():
 		for i in 2:
 			if g.in_cab(i):

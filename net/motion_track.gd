@@ -3,6 +3,10 @@ extends RefCounted
 ## No extrapolation through walls when the connection stalls.
 # Both hands and the carried model should catch up at one pace.
 const TEAM_PACE := 6.6
+# A long draw stall isn't a request to teleport. Give both hands and a
+# continuous shared load the same at-most-40 ms presentation step. The
+# cutoff, reach bound and authority still win for a large displacement.
+const TEAM_FRAME := .04
 var samples := []
 var span := 0.0
 var last := Transform3D.IDENTITY

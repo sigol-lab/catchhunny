@@ -4,6 +4,7 @@ extends "res://village/models.gd"
 const D = preload("res://village/directory.gd")
 const R = D.Roads
 const L = preload("res://village/layout.gd")
+const Flooring = preload("res://village/field_art.gd")
 var field
 var art
 var fronts := {}
@@ -52,7 +53,7 @@ func build(site,source):
 
 const ORCHARD := ["oak","apple","pear","gingko","cypress","aspen","willow"]
 const HEIGHTS := {"maple":7.914,"oak":6.757,"apple":4.789,"pear":5.238,"gingko":6.18,"cypress":5.211,"aspen":8.171,"willow":5.764,"sakura":5.19,"cedar":8.71,"spruce":5.47}
-func add_leaf(p: Vector3,h: float,leaf: String,parent: Node3D=null):
+func add_leaf(p: Vector3,h: float,leaf: String,parent: Node3D=null,frost:=false):
 	if art.collection.enabled:
 		var phase := p.dot(Vector3(1.853,0,1.194))
 		var name: String = ORCHARD[posmod(roundi(phase*9.),ORCHARD.size())]
@@ -62,7 +63,7 @@ func add_leaf(p: Vector3,h: float,leaf: String,parent: Node3D=null):
 		elif leaf=="93b866" and p.z>50 and not parent: name = "maple"
 		var size := clampf(h/float(HEIGHTS[name]),.55,1.56)
 		var pose := shift(p.x,p.y,p.z,phase).scaled_local(Vector3(size,h/float(HEIGHTS[name]),size))
-		if art.collection.stamp(parent if parent else field.land,"trees",name,pose,188.,true,true): return
+		if art.collection.stamp(parent if parent else field.land,"trees",name,pose,188.,true,true,Flooring.FROSTED if frost else ""): return
 	c(p+Y*h*.22,h*.119,h*.5,WOOD,Vector3.ZERO,WEDGE)
 	for i in 3:
 		var side := X.rotated(Y,2.094*i+p.x)
@@ -72,6 +73,45 @@ func add_leaf(p: Vector3,h: float,leaf: String,parent: Node3D=null):
 	part(Foliage.CROWN,p+Y*h*.834+X*h*.074,Vector3(.493,.491,.484)*h,leaf,Y*p.z)
 	o(p+Y*h*0.61,h*0.672,h*0.727,h*0.702,leaf)
 	o(p+Y*h*0.834+X*h*0.074,h*0.493,h*0.491,h*0.484,leaf)
+
+func plot_floor(entry: Node3D,at: Vector3,size: Vector3,tone: String,kind: int):
+	if not art.collection.enabled:
+		b(at,size.x,size.y,size.z,tone,Vector3.ZERO,CUBE)
+		return
+	# This replaces the old flat box without putting a second skin on top.
+	# Local metre coordinates remain attached when a co-op plot is rebased.
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = Flooring.ground(kind,tone)
+	var layer := MeshInstance3D.new()
+	layer.name = "PlotFloor"
+	layer.mesh = mesh
+	layer.position = at
+	layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	entry.add_child(layer)
+
+func paddock(entry: Node3D,size: Vector2):
+	# Exactly close the run at all four corners. The front rail disappears
+	# with this lot when the door opens, both gate lights stay on the road.
+	var p := Vector3(-size.x*.5,0,0)
+	for i in 4:
+		var along := X.rotated(Y,PI*.5*i)
+		var span := size.x if i%2==0 else size.y
+		var pieces0 := ceili(span/4.48)
+		var pitch := span/pieces0
+		for j in pieces0:
+			var pose := Transform3D(Basis(Y,PI*.5*i),p+along*(pitch*(j+.5)))
+			art.collection.stamp(entry,"lanes","paddock",pose.scaled_local(Vector3(pitch*.25,1,1)),154.,true,true)
+		p += along*span
+
+func stoop(entry: Node3D,pose: Transform3D,house: String):
+	# Plant against the two solid cheeks, leaving the centre path open.
+	var front := pose.origin+Z*4.632
+	var trim := "topiary" if house.begins_with("guesthouse") else "urn"
+	for s in [-1,1]:
+		var box := "rail_bed" if s<0 else "copper_basket"
+		art.collection.stamp(entry,"garden",box,Transform3D(Basis.IDENTITY,front+X*s*3.221),81.,true,true)
+		art.collection.stamp(entry,"garden",trim,Transform3D(Basis.IDENTITY,front+X*s*1.582),77.,true,true)
 
 func facade(id: int,tint: String):
 	var zone := R.plot(id)
@@ -90,21 +130,26 @@ func facade(id: int,tint: String):
 	var snow := id in [26,27]
 	var grove := id in [22,23,28,29,30,31,49]
 	var plant := id in [4,7,8,12,13,14,15,40,42,43,44,46,47]
-	var terrain := "75bec4" if dock else "daeaf4" if snow else "9fca72" if grove else "caab86" if plant else "ddbd86"
-	b(-Z*size.y*0.5-Y*0.071,size.x,0.142,size.y,terrain,Vector3.ZERO,CUBE)
+	var terrain := "5fa9b6" if dock else "daeaf4" if snow else "88ae62" if grove else "ac9c84" if plant else "d6ac83"
+	var ground_type := Flooring.LAGOON if dock else Flooring.DRIFT if snow else Flooring.MEADOW if grove else Flooring.SLAB if plant else Flooring.BRICK
+	plot_floor(entry,-Z*size.y*.5-Y*.071,Vector3(size.x,.142,size.y),terrain,ground_type)
 	if dock:
-		b(-Z*size.y*0.5+Y*0.021,8.217,0.044,size.y,"ce976d")
-		for i in int(size.y/5):
-			o(Vector3((5.74+absf(sin(i))*3.437)*(1 if i%2 else -1),0.047,-i*4.813-0.114),3.132,0.035,0.542,"d1f0de")
+		plot_floor(entry,-Z*size.y*.5+Y*.021,Vector3(8.217,.044,size.y),"c99265",Flooring.JETTY)
+		if not art.collection.enabled:
+			for i in int(size.y/5):
+				o(Vector3((5.74+absf(sin(i))*3.437)*(1 if i%2 else -1),0.047,-i*4.813-0.114),3.132,0.035,0.542,"d1f0de")
+	var rail: bool = art.collection.enabled and art.collection.shape("lanes","paddock")!=null
+	if rail: paddock(entry,size)
 	for s in [-1,1]:
-		for j in 2:
-			var h := 0.494+j*0.574
-			b(Vector3(s*size.x*0.5,h,-size.y*0.5),0.187,0.224,size.y,WOOD if j==0 else CREAM)
-			b(Vector3(0,h,-size.y*(1 if s<0 else 0)),size.x,0.184,0.21,CREAM)
-		for k in ceili(size.y/5):
-			b(Vector3(s*size.x*0.5,0.66,-k*5),0.247,1.334,0.247,WOOD)
-		for k in ceili(size.x/4):
-			b(Vector3(-size.x*0.5+k*4,0.656,-size.y*(1 if s<0 else 0)),0.28,1.324,0.29,WOOD)
+		if not rail:
+			for j in 2:
+				var h := 0.494+j*0.574
+				b(Vector3(s*size.x*0.5,h,-size.y*0.5),0.187,0.224,size.y,WOOD if j==0 else CREAM)
+				b(Vector3(0,h,-size.y*(1 if s<0 else 0)),size.x,0.184,0.21,CREAM)
+			for k in ceili(size.y/5):
+				b(Vector3(s*size.x*0.5,0.66,-k*5),0.247,1.334,0.247,WOOD)
+			for k in ceili(size.x/4):
+				b(Vector3(-size.x*0.5+k*4,0.656,-size.y*(1 if s<0 else 0)),0.28,1.324,0.29,WOOD)
 		for j in clampi(int(size.y*0.146),4,18):
 			var p := Vector3((size.x*0.5-2.67)*s,0,-4.46-j*6.12)
 			if dock:
@@ -112,8 +157,8 @@ func facade(id: int,tint: String):
 					o(p,3.761,1.855,3.293,"84979a")
 			else:
 				var h := 3.75+absf(sin(j+id))*2
-				add_leaf(p,h,"729e8e" if snow else "63976a" if j%2 else "62995a",entry)
-				if snow:
+				add_leaf(p,h,"729e8e" if snow else "63976a" if j%2 else "62995a",entry,snow)
+				if snow and not art.collection.enabled:
 					o(p+Y*h*0.95,2.63,1.424,2.751,"f9ffff")
 	if id in [32,33]:
 		add(model(47,6),shift(-5,0,-8))
@@ -129,7 +174,7 @@ func facade(id: int,tint: String):
 		if not art.improved_landmark(7,shift(0,0,-21),entry):
 			add(model(7),shift(0,0,-21))
 		for j in mini(4,1+floori((size.y-16.)/22.)):
-			b(Vector3(0,0.147,-14-j*22),size.x*0.97,0.334,3.538,WOOD)
+			plot_floor(entry,Vector3(0,.147,-14-j*22),Vector3(size.x*.97,.334,3.538),"b48258",Flooring.JETTY)
 		for s in [-1,1]:
 			art.collection.stamp(entry,"shore","bollard",shift(s*2.796,.316,-12.891,.742*s),76.,true,true)
 		art.collection.stamp(entry,"shore","skiff",shift(-6.375,.069,-10.423,1.84),133.,true,true)
@@ -154,8 +199,10 @@ func facade(id: int,tint: String):
 		for i in 2 if size.x>=31 else 1:
 			base = shift(0 if size.x<31 else (-1 if i==0 else 1)*8,0,-13-i*8)
 			var house: String = (["spares","works","recovery","suds"] if plant else ["guesthouse","posthouse","linen","snowbell"] if floors>1 else ["honeysuckle","netloft","orchard_barn","cabinetry"])[(id+i)%4]
-			var fit := Vector3(9.61/(7.574 if plant else 6.1 if house=="posthouse" else 6.9),3.877*floors/(4.16 if house=="guesthouse" else 3.37),8./(5.424 if plant else 5.24))
+			var fit := Vector3(9.61/(7.574 if plant else 6.1 if house=="posthouse" else 6.9),3.877*floors/(6.469 if floors>1 else 3.37),8./(5.424 if plant else 5.24))
+			if floors>1: house += "_loft"
 			if art.collection.stamp(entry,"houses",house,base.scaled_local(fit),179.):
+				if floors>1: stoop(entry,base,house)
 				continue
 			cottage(9.61,8,3.877*floors,"fde0ae" if i%2 else "ffcc8c",tint if i==0 else RED,"garage" if plant else "inn" if floors>1 else "home")
 		base = Transform3D.IDENTITY
@@ -188,9 +235,10 @@ func front(id: int,tint: String):
 	art.paving.bed(Paving.SITE,pos+Y*.012,tint,4.621)
 	for s in [-1,1]:
 		var pillar: Vector3 = pos+X*10.071*s
-		b(pillar+Y*1.944,0.458,3.93,0.478,tint)
-		b(pillar+Y*3.979,0.727,0.15,0.713,CREAM)
-		dot(pillar+Y*4.413,0.637,GLOW,true)
+		if not art.collection.stamp(field.land,"lanes","gate_pier",Transform3D(Basis.IDENTITY,pillar),144.,true,true,tint):
+			b(pillar+Y*1.944,0.458,3.93,0.478,tint)
+			b(pillar+Y*3.979,0.727,0.15,0.713,CREAM)
+			dot(pillar+Y*4.413,0.637,GLOW,true)
 		field.game.solid(field.ground,pillar+Y*1.918,Vector3(0.52,3.856,0.52))
 		art.lights.append(pillar+Y*4.531)
 		for j in 4:
@@ -201,15 +249,17 @@ func front(id: int,tint: String):
 			o(bush+Y*0.25,3.142,1.186,3.445,LEAF)
 			o(bush+Y*0.795+X*0.475,1.352,0.53,1.218,HONEY if j%2 else RED)
 		var stick: Vector3 = pos+X*10.784*s+Z*18.332
-		c(stick+Y*1.068,0.211,2.155,WOOD)
-		b(stick+Y*2.178,3.536,1.061,0.197,tint)
-		b(stick+Y*2.761,3.691,0.188,0.418,CREAM)
+		if not art.collection.stamp(field.land,"lanes","plot_board",Transform3D(Basis.IDENTITY,stick),126.,true,true,tint):
+			c(stick+Y*1.068,0.211,2.155,WOOD)
+			b(stick+Y*2.178,3.536,1.061,0.197,tint)
+			b(stick+Y*2.761,3.691,0.188,0.418,CREAM)
 		field.game.solid(field.ground,stick+Y*1.121,Vector3(0.253,2.26,0.255))
 		var t: Label3D = field.sign_at(field.land,stick+Vector3(0,2.205,0.131),R.address(id) if s<0 else R.M.TITLE[id],tint,0.0072)
 		t.visibility_range_end = 42
 		t.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 		t.double_sided = false
 	var marker: Label3D = field.sign_at(field.land,pos+Y*5.461,R.M.TITLE[id],tint,0.0093)
+	preload("res://village/viewfinder.gd").guide(marker)
 	marker.visibility_range_end = 53
 	posts[id] = marker
 
@@ -498,13 +548,18 @@ func orchards():
 			art.block(p,Vector2(3.48,3.42),4.34,"농가가 있어요")
 		else:
 			var h := rng.randf_range(3.48,7.689)
-			add_leaf(pos,h,"efaba3" if coral and i%3 else tone)
+			add_leaf(pos,h,"efaba3" if coral and i%3 else tone,null,cold)
 			art.block(p,Vector2(0.55,0.55),h*0.534,"나무가 있어요")
-			if cold:
+			if cold and not art.collection.enabled:
 				o(pos+Y*h*0.874,h*0.501,1.691,h*0.494,"e2f1ea")
-		o(pos-Y*0.097,8.61,0.281,8.312,"bddeca" if cold else "83b966")
+		if not art.collection.enabled:
+			o(pos-Y*0.097,8.61,0.281,8.312,"bddeca" if cold else "83b966")
 		for j in 4:
 			var shrub := pos+Vector3(cos(i+j*3.452),0.265,sin(i+j*3.452))*Vector3(2.437,1,3.212)
+			var species: String = ["privet","fern","azalea","hydrangea"][i%4]
+			var factor := .661+.071*sin(j*4.086)
+			var pose := shift(shrub.x,0,shrub.z,1.81*i+j).scaled_local(Vector3.ONE*factor)
+			if art.collection.stamp(field.land,"garden",species,pose,58.,false,true,Flooring.FROSTED if cold else ""): continue
 			o(shrub,1.133,0.852,1.233,tone)
 			dot(shrub+Y*0.417,0.239,CREAM if j%2 else HONEY)
 	for lane in R.STREETS:

@@ -31,13 +31,13 @@ func field(text: String,y: int,hidden: bool) -> LineEdit:
 func setup(game,service):
 	g = game
 	cloud = service
-	box = g.panel(50,68,498,584)
-	g.label_at(box,"CATCH   /   HUNNY       •       ONLINE",32,29,16,"a3542e")
-	heading = g.label_at(box,"",29,66,35)
-	g.label_at(box,"같이 들어온 두 사람의 마을을 이어서 시작해요.",33,132,17)
-	ident = field("게임 아이디   ·   한글, 영문, 숫자, 밑줄",177,false)
-	secret = field("비밀번호   ·   8자 이상",236,true)
-	again = field("비밀번호 한 번 더",295,true)
+	box = g.panel(51,56,498,608)
+	g.foyer.header(box,0,"온라인   /   꿀바람 마을")
+	heading = g.label_at(box,"",31,77,31)
+	g.label_at(box,"같이 온 두 사람이 꾸민 마을에서 이어서 놀아요.",33,132,16,"705343")
+	ident = field("게임 아이디   ·   한글, 영문, 숫자, 밑줄",170,false)
+	secret = field("비밀번호   ·   8자 이상",229,true)
+	again = field("비밀번호 한 번 더",288,true)
 	ident.text_submitted.connect(func(_s): secret.grab_focus())
 	secret.text_submitted.connect(func(_s):
 		if create:
@@ -47,19 +47,19 @@ func setup(game,service):
 	again.text_submitted.connect(func(_s): submit())
 	remember = CheckBox.new()
 	remember.text = "이 PC에서 로그인 유지  ·  30일"
-	remember.position = Vector2(29,357)
+	remember.position = Vector2(29,345)
 	remember.size = Vector2(426,32)
 	remember.add_theme_font_override("font",g.font)
 	remember.add_theme_font_size_override("font_size",16)
 	for style in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
 		remember.add_theme_color_override(style,Color("25635d"))
 	box.add_child(remember)
-	note = g.label_at(box,"",33,401,15,"804526")
+	note = g.label_at(box,"",33,377,14,"815236")
 	note.size = Vector2(431,67)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	send = g.btn(box,"로그인",33,484,236,submit)
-	change = g.btn(box,"처음 등록",281,484,184,swap)
-	logout = g.btn(g.menu,"로그아웃",307,509,159,sign_out)
+	send = g.foyer.action(g.btn(box,"로그인",33,439,242,submit),0,51,18)
+	change = g.foyer.action(g.btn(box,"처음 등록",287,439,178,swap),1,51,16)
+	logout = g.foyer.action(g.btn(g.menu,"로그아웃",337,79,129,sign_out),1,42,15)
 	g.menu.hide()
 	secure = OS.get_name()=="Windows" and FileAccess.file_exists("res://runtime/python.exe") and not "--test-accounts" in g.args
 	remember.visible = secure
@@ -87,9 +87,11 @@ func vault(action: String) -> String:
 
 func lock(on: bool):
 	busy = on
+	g.foyer.lock(on)
 	send.disabled = on
 	change.disabled = on
 	remember.disabled = on
+	send.text = "잠시만요…" if on else ("계정 만들기" if create else "로그인")
 	ident.editable = not on
 	secret.editable = not on
 	again.editable = not on
@@ -105,15 +107,16 @@ func show_login(reason:=""):
 		note.text = cloud.NOTES.get(reason,reason)
 
 func redraw():
-	heading.text = "처음 오셨군요" if create else "우리 동네로 돌아가기"
+	heading.text = "새 계정 만들기" if create else "우리 동네로 돌아가기"
 	change.text = "로그인으로" if create else "처음 등록"
 	send.text = "계정 만들기" if create else "로그인"
 	note.text = "다른 곳에서 쓰지 않는 비밀번호로 만들어 주세요.\n비밀번호 찾기는 지원하지 않으니 안전하게 보관해 주세요." if create else "처음이라면 각자 게임 전용 계정을 만들어 주세요.\n새로 촬영한 사진은 내 계정의 온라인 앨범에 저장돼요."
 	again.visible = create
 	secret.text = ""
 	again.text = ""
-	remember.position.y = 357 if create else 308
-	note.position.y = 401 if create else 367
+	if box.visible: ident.grab_focus()
+	remember.position.y = 342 if create else 292
+	note.position.y = 379 if create else 350
 
 func swap():
 	if not busy:
@@ -189,6 +192,7 @@ func sign_out():
 	if g.album.remote:
 		g.album.remote.reset()
 	ident.text = ""
+	g.clear_retry(true)
 	remember.button_pressed = false
 	show_login()
 	if t:

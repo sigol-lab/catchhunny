@@ -27,6 +27,11 @@ func run():
 		for j in range(1,lane.points.size()):
 			strip(lane.points[j-1],lane.points[j],1.19 if lane.walk else 2.02)
 		n += 1
+	for i in Routes.STOPS:
+		var branch: Routes.Lane = sim.paths[i]
+		check(branch.bay>0. and branch.points[0]==branch.points[-1] and sim.in_bay(i),"commuter route "+str(i))
+		for j in range(1,branch.points.size()):
+			if absf(branch.knots[j]-branch.bay)<17.: strip(branch.points[j-1],branch.points[j],2.12)
 	check(sim.paths.size()==48 and s.residents.size()==s.D.FOLK.size(),"separate residents")
 	check(n==19 and span>45000.,"road network")
 	await exercise(s,sim)
@@ -134,7 +139,18 @@ func visuals(s,sim: Traffic):
 		check(s.contacts.users[i].get_parent()==s.scenery,"collider independent of culling "+str(i))
 		check(s.flat(node.position).distance_to(p)<.12,"pose "+str(i))
 		if i<CARS:
-			check(model.beam and model.beam.visible and model.spokes.size()==4,"night running gear")
+			check(model.headlights and node.find_children("*","SpotLight3D",true,false).is_empty() and model.spokes.size()==4,"night running gear uses the street batch")
+			var wheels: MultiMesh = model.rims.multimesh
+			check(wheels.instance_count==4 and model.rims.visible and wheels.mesh.get_surface_count()==1,"a single batch for all hubs")
+			# The headless rendering server does not store GPU transforms.
+			# Verify inputs everywhere, and read all four matrices on a GPU.
+			check(model.wheel_at==sim.shown[i] and wheels.mesh.surface_get_array_index_len(0)>0,"hub motion follows lane distance")
+			for j in 4:
+				var centre := Vector3(-1.029 if j<2 else 1.029,.345,(model.nose-.537)*(-1. if j%2==0 else 1.))
+				check(centre.is_equal_approx(model.spokes[j]),"wheel centre")
+				if DisplayServer.get_name()!="headless":
+					var hub := wheels.get_instance_transform(j)
+					check(hub.origin.is_equal_approx(centre) and hub.basis.is_equal_approx(Basis(Vector3.RIGHT,fmod(sim.shown[i]/.345,TAU))),"axle and rolling phase")
 			if i==24:
 				check(absf(node.position.y-B.elevation(p))<.06,"terrain altitude")
 		else:
