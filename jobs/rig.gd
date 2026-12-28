@@ -737,7 +737,11 @@ func update_gear():
 			# +Z points back to the cab. Curling lifts the cutting edge.
 			# Keep both the heel and teeth above the ground in manual mode.
 			var pitch := 0.42-tilt
-			var lower := maxf(0.432*cos(pitch)+0.18*absf(sin(pitch)),0.345*cos(pitch)+0.965*sin(pitch))
+			# Project the heel, lower wear plate and tooth caps onto the
+			# vertical axis. The plate is lowest between the two extremes.
+			var c := cos(pitch)
+			var s := sin(pitch)
+			var lower := maxf(.432*c+.18*absf(s),maxf(.427*c+.528*s,.345*c+.988*s))
 			var dy := maxf(height,lower+0.019)-1.77
 			var hyp := clampf(Vector2(reach,dy).length(),0.91,5.78)
 			var elbow := acos(clampf((3.3*3.3+hyp*hyp-2.49*2.49)/(6.6*hyp),-1,1))

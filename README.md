@@ -2,11 +2,17 @@
 
 > 시골에서 둘이 심부름센터를 열었습니다. 첫 의뢰는 소파 하나. 작은 현관에 걸린 이걸 어떻게 돌려서 빼낼까요?
 
-**2.0.0 · Windows x64 · 저장형 온라인 2인, 임시 2인 연습, 싱글 연습**
+**2.1.0 · Windows x64 · 저장형 온라인 2인, 임시 2인 연습, 싱글 연습**
 
-[온라인 실행판](https://github.com/sigol-lab/catchhunny/releases/download/v2.0.0/Catch-hunny-2.0.exe) · [싱글 실행판](https://github.com/sigol-lab/catchhunny/releases/download/v2.0.0/Catch-hunny-2.0-Solo.exe) · [전체 ZIP](https://github.com/sigol-lab/catchhunny/releases/download/v2.0.0/Catch-hunny-2.0-Windows.zip) · [2.0 릴리즈와 체크섬](https://github.com/sigol-lab/catchhunny/releases/tag/v2.0.0)
+[온라인 실행판](https://github.com/sigol-lab/catchhunny/releases/download/v2.1.0/Catch-hunny-2.1.exe) · [싱글 실행판](https://github.com/sigol-lab/catchhunny/releases/download/v2.1.0/Catch-hunny-2.1-Solo.exe) · [전체 ZIP](https://github.com/sigol-lab/catchhunny/releases/download/v2.1.0/Catch-hunny-2.1-Windows.zip) · [2.1 릴리즈와 체크섬](https://github.com/sigol-lab/catchhunny/releases/tag/v2.1.0)
 
-**기존 저장 마을을 이어 하려면 두 사람 모두 2.0으로 업데이트하세요.** 각자 쓰던 계정으로 로그인하고 같은 상대와 방을 열면 마을, 공용 코인과 가계부가 이어집니다.
+**기존 저장 마을을 이어 하려면 두 사람 모두 2.1로 업데이트하세요.** 각자 쓰던 계정으로 로그인하고 같은 상대와 방을 열면 마을, 공용 코인과 가계부가 이어집니다.
+
+**2.1 차량 업데이트**　픽업트럭과 굴삭기를 비롯한 플레이 차량 26종과 마을을 지나는 차 6종의 외형을 다듬었습니다. 유리와 도장에 낮과 밤의 마을 풍경이 비치고, 붐을 뻗으면 유압 실린더와 로드도 함께 움직입니다.
+
+![픽업트럭과 굴삭기의 2.0 모델(왼쪽)과 2.1 모델(오른쪽) 비교](docs/vehicles-21.jpg)
+
+[차량 모델과 장비](docs/fleet.md) · [2.1 멀티플레이와 프레임 검사](docs/qa-2.1.md)
 
 [둘이서 어디부터 갈까?](FIRST_DAY.html) 파일을 브라우저로 열면 주민·초성·번지로 유료 의뢰 61개를 찾아볼 수 있다. 두 의뢰를 메모하면 기본 보수 합계가 나온다. 게임의 마을 수첩으로 길을 찍고 주민에게 직접 의뢰를 받는다. 이 안내서는 인터넷과 로그인 없이 열리며 메모는 닫을 때 지워진다.
 
@@ -97,7 +103,7 @@ Shift + F1로 상황별 출동 안내와 성능 표시를 전환합니다. 두 P
 
 ## 먼저 놀러 오세요
 
-1. 2.0 온라인 서버를 준비한 뒤 두 사람 모두 `Catch-hunny-2.0.exe`를 실행한다. 서버를 준비하지 않은 상태에서는 `Catch-hunny-2.0-DuoTest.exe`로 계정 없이 연습할 수 있다. Godot과 Python 통신 도우미가 포함된 서명 전 시험판이다. ZIP으로 받았다면 각각 새 폴더에 풀어 **Play.cmd**를 실행한다.
+1. 두 사람 모두 `Catch-hunny-2.1.exe`를 실행한다. 계정 없이 두 PC에서 연습할 때는 ZIP을 풀고 `DuoTest.cmd`를 선택한다. 온라인 저장 마을을 ZIP으로 실행할 때는 **Play.cmd**를 사용한다. 두 배포 방식 모두 Godot과 Python 통신 도우미를 포함하며 Windows 코드 서명은 하지 않았다.
 2. 각자 **처음 등록**에서 아이디와 새 비밀번호를 만든다. 다음에는 아이디와 비밀번호로 로그인한다. Windows에서는 30일간 로그인 유지를 선택할 수 있다. 1P가 **온라인 방 만들기**를 누르고 상대에게만 코드를 보낸다. 2P는 **붙여넣기 → 참가하기**를 누른다. 자동 모드에서는 IP 입력이 필요 없다. 개발용 공개 중계의 상태에 따라 연결이 지연될 수 있다. [직접 연결과 복구](PLAY.md#방-만들기와-참가)도 지원한다.
 3. 광장의 토끼 **보리** 옆에서 좌클릭한다. **다른 이야기**로 짧은 **빵집 소파 배송**을 골라 **바로 맡기**를 누른다. 함께 결정하고 싶을 때는 **동행 제안**으로 친구에게 물어볼 수 있다.
 4. 한 명은 분수 근처 **공용 카트**에 F로 타고 동쪽 다리를 건너 **빵나무로 01번지**로 간다. 입구 발판을 밟고 먼저 들어가서 소파를 옮겨 둔다. 다른 한 명은 **출동 창고** 접수대를 좌클릭해 픽업트럭을 빌린다. **소파 벨트**를 집어 차 옆에서 다시 좌클릭해 고정한다.
@@ -247,9 +253,9 @@ Shift + F1로 상황별 출동 안내와 성능 표시를 전환합니다. 두 P
 1. Python 3.10 이상에서 `python tools/runtime.py`를 실행한다. 공식 내장 Python 3.14.11과 iroh 2.0.0 Windows 휠을 프로젝트의 무시된 runtime 폴더에 준비한다. 로컬 Python 환경을 수정하지 않는다.
 2. Godot 4.5.1에서 `project.godot`을 열고 F5를 누른다. 게임 물리는 호스트에서 60Hz로 계산한다. 두 게임은 각자 루프백으로 자기 Python 도우미에만 연결한다. 도우미는 iroh QUIC으로 연결하고 최신 위치는 데이터그램, 명령과 장부는 신뢰 스트림으로 교환한다. 초대 코드는 매 방마다 바뀌며 오타 검사가 포함된다. 호스트가 처리한 이동 입력 번호를 알려 준다. 2P 화면은 마을 접근과 이사 중 아직 반영되지 않은 보행을 최대 60틱, 3.6m까지 미리 계산한다. 일반 입력은 최근 16틱을 사용한다. 차량과 적재함을 같은 기준으로 표시하며 충돌과 하역은 호스트에서 처리하고 거래는 DB가 확정한다. 이 번호는 통신 때만 붙여 저장한 의뢰와 분리했다.
 3. `runtime\python.exe tests/test_rooms.py`로 직접 연결을 확인한다. 환경 변수 `CATCH_TEST_INTERNET=1`로 실제 공개 중계 검사를 추가한다. `python tests/two_pcs.py "Godot 실행 파일 경로" --internet`은 별도 장부로 게임 두 개를 실행한다. 옵션을 빼면 127.0.0.1 직접 연결을 시험한다. `--scenario work`를 추가하면 세차와 분리수거를 이어서 플레이하고 620코인 지급을 확인한다. 음악과 효과음은 `python tools/soundtrack.py`로 다시 만들 수 있다.
-4. `python tools/portable.py "Godot 실행 파일 경로" "../Catch-hunny-2.0-Windows"`로 빈 출력 폴더와 ZIP을 만든다. 정식 내보내기 템플릿 대신 로컬 엔진 실행 파일과 소스·고지문을 묶는다. 자동 모드는 [iroh 개발용 중계](https://docs.iroh.computer/about/faq)를 사용한다. 상용 배포 전에 별도 중계 운영 구성이 필요하다.
+4. `python tools/portable.py "Godot 실행 파일 경로" "../Catch-hunny-2.1-Windows"`로 빈 출력 폴더와 ZIP을 만든다. 정식 내보내기 템플릿 대신 로컬 엔진 실행 파일과 소스·고지문을 묶는다. 자동 모드는 [iroh 개발용 중계](https://docs.iroh.computer/about/faq)를 사용한다. 상용 배포 전에 별도 중계 운영 구성이 필요하다.
 
-5. `python tools/windows.py "../Catch-hunny-2.0-Windows.zip" --verify`로 Windows x64 단일 실행 파일을 만든다. 같은 명령에 `--solo`, `--duo`를 하나씩 붙여 싱글과 2인 연습판을 만든다. 앞 단계에서 출력 폴더 이름을 `Catch-hunny-2.0-Windows`로 지정한다. 처음 푼 폴더와 모든 파일의 해시를 검사한다. .NET Framework 4.x의 C# 컴파일러를 사용한다.
+5. `python tools/windows.py "../Catch-hunny-2.1-Windows.zip" --verify`로 Windows x64 단일 실행 파일을 만든다. 같은 명령에 `--solo`, `--duo`를 하나씩 붙여 싱글과 2인 연습판을 만든다. 앞 단계에서 출력 폴더 이름을 `Catch-hunny-2.1-Windows`로 지정한다. 처음 푼 폴더와 모든 파일의 해시를 검사한다. .NET Framework 4.x의 C# 컴파일러를 사용한다.
 
 ### 마을 지도와 지형 원본
 

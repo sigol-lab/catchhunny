@@ -22,6 +22,7 @@ static func calendar(n: int):
 
 static func weather(light: float,rain: float,frost: float):
 	if is_equal_approx(light,night) and is_equal_approx(rain,wet) and is_equal_approx(frost,snow): return
+	preload("res://jobs/coach_finish.gd").weather(light,rain)
 	night = light
 	wet = rain
 	snow = frost

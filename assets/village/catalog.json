@@ -2931,91 +2931,91 @@
       "key": "pollen",
       "label": "옹달샘 경차",
       "group": "traffic",
-      "vertices": 7328,
-      "triangles": 12416,
-      "mid": 6892,
-      "far": 3640,
+      "vertices": 9616,
+      "triangles": 12928,
+      "mid": 7568,
+      "far": 3784,
       "extent": [
         2.224,
         2.0108,
-        3.623
+        3.626
       ],
-      "shape": "99fcd34597fcff777f585385cd7ae47dec8124636c1142f578d135a034a9184a"
+      "shape": "794ab6f169d913be8d7db1723c58cb373d36799ef9a164f60c79e781a3efbfcc"
     },
     {
       "key": "cab",
       "label": "별밤 택시",
       "group": "traffic",
-      "vertices": 8072,
-      "triangles": 13804,
-      "mid": 8280,
-      "far": 3728,
+      "vertices": 10384,
+      "triangles": 14336,
+      "mid": 8956,
+      "far": 3872,
       "extent": [
         2.224,
-        1.9,
-        4.103
+        1.9305,
+        4.106
       ],
-      "shape": "765971cb05d65b449d0441fc73c44244b490dd81c4694aca77bcec21a8369d21"
+      "shape": "3076bc0a3a332e491cb64d459b65003ccf8b65440057525352418bfb97a4bac9"
     },
     {
       "key": "florist",
       "label": "생화 배송차",
       "group": "traffic",
-      "vertices": 7628,
-      "triangles": 12928,
-      "mid": 7872,
-      "far": 3860,
+      "vertices": 10476,
+      "triangles": 14280,
+      "mid": 8680,
+      "far": 4004,
       "extent": [
         2.224,
-        2.0705,
-        4.123
+        2.1045,
+        4.126
       ],
-      "shape": "141141de2d26a0e6e1c50d2014af9bd083eb5c00865b6a279b64f56f2f3356d9"
+      "shape": "29333b4b9338f3db3500f13f94a62eccdb005bcc1248d89700089b716dfc8f30"
     },
     {
       "key": "bus",
       "label": "노선 마을버스",
       "group": "traffic",
-      "vertices": 7944,
-      "triangles": 13324,
-      "mid": 8240,
-      "far": 4212,
+      "vertices": 10688,
+      "triangles": 14624,
+      "mid": 9048,
+      "far": 4356,
       "extent": [
         2.224,
-        2.5465,
-        4.723
+        2.5555,
+        4.726
       ],
-      "shape": "a1782ad19851928b1ebbe4eb008bbaed53feb876ad47ccd0e5d53b45c127cf47"
+      "shape": "aff4999d52a16930c2a988428793a17fdc1e637a86c4143e7a1f94efef9bde0e"
     },
     {
       "key": "estate",
       "label": "바캉스 왜건",
       "group": "traffic",
-      "vertices": 7472,
-      "triangles": 12704,
-      "mid": 7180,
-      "far": 3860,
+      "vertices": 9808,
+      "triangles": 13304,
+      "mid": 7856,
+      "far": 4004,
       "extent": [
         2.224,
         2.2195,
-        4.223
+        4.226
       ],
-      "shape": "a1e08e93c833ebbde9701acac952ba1486e3057ad7c3cce5912673d07b99b10b"
+      "shape": "8bae87f4b510de8a2ee6d008670407252ac734b4cb3123a7c0eeddf5f2278707"
     },
     {
       "key": "caravan",
       "label": "지붕 텐트 캠퍼",
       "group": "traffic",
-      "vertices": 7956,
-      "triangles": 13284,
-      "mid": 8096,
-      "far": 4344,
+      "vertices": 10732,
+      "triangles": 14504,
+      "mid": 8904,
+      "far": 4488,
       "extent": [
         2.2744,
         2.4485,
-        4.523
+        4.526
       ],
-      "shape": "c144f9a780eb4351afacd538e70c1a11cd9c407a58ccc4e066904c20e23a3d6c"
+      "shape": "c11cc375c2836de81b5bafaa34314d580d158ccc3a174eb7d6ec2a1f24ff7f8a"
     }
   ]
 }

@@ -54,8 +54,14 @@ func run():
 		r.controls_cab.lights = true
 		g._process(0.15)
 	check(r.controls_cab.beam.visible,"switch on")
+	# The in-game close path drains the mixer before exit. Abruptly
+	# quitting here retained WAV streams on fast GPU test runs.
 	g.started = false
 	g.online = false
+	g.sound.stop_all()
+	g.queue_free()
+	await create_timer(.16).timeout
+	await process_frame
 	if not errors:
 		print("PASS headlights, night driving GPU=",gpu)
 	quit(mini(errors,1))

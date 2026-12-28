@@ -11,7 +11,7 @@ from verify_village import GROUPS, verify
 
 CASES = """
 outfits wardrobe mainstreet road_clearance village_board roadmap walk_routes lag_walk lag_walk_b cliff_stride bridge_stride pair_stride paw_order brake_echo rig_motion ride_links twins lag_roof lag_roof_drive lag_platform rig_dynamics winch lag_winch flatbed tray_limits lag_deck solo_deck bed_freight freight_view moving_view bed_resume bed_limits solo_bed lag_bed rollover roll_resume roll_codec solo_roll lag_roll rescue_gear solo_rescue physics_tour crests crest_hits lag_crest solo_crest tool_order solo_rigs solo_winch rig_panel solo_entry solo_gate solo_gate_play solo_space solo_trades trade_assist late_grip handoff offers find_job book_layout rebuild controls click case_unload tow_exit parallel_all
-motion_playback host_motion latency lag_ivy lag_hill fleet machines rural_drive road_trip
+motion_playback host_motion arrival_order depot_turn split_shift seat_order latency lag_ivy lag_hill fleet machines rural_drive road_trip
 cloud_queue large_commit receipt_order history_order gallery_order memories album_edit frame_order lag_lift burst wake town_carry visit_cycles house_cache early_home home_sync home_limit jet_order effects_soak fire_view water_view first_frame solo_cycle solo_path solo_angles stream_swap house_preview field_preview field_preview_b loaded_gate lag_gate gate_return gate_wall tow_gate tow_gate_b wallet rounds two_jobs shifts job_shuffle job_shuffle_b independent long_save unusual_routes
 """.split()
 PAIRS = (("return", "--rejoin"), ("gate", "--rejoin"), ("walk", "--rejoin"), ("parallel", "--rejoin"), ("unload",), ("machines",), ("platform",), ("platform_guest",), ("roof",), ("sprayer",), ("lift",), ("winch",), ("deck",), ("crest",), ("bed",), ("roll",), ("rescue",), ("pool",), ("contacts",), ("drive", "--deliver"))
@@ -44,7 +44,9 @@ def check_package(folder):
         raise SystemExit(f"Missing or unexpected game drivers: {drivers ^ shipped}")
     scripts.extend(BASE / rel for rel in sorted(drivers))
     scripts.extend(BASE / name for name in ("docs/road20.md", "docs/qa-2.0.md", "docs/crossing-20.jpg", "PLAY.md",
-                                             "ROADBOOK.md", "village/highlands.dat", "assets/vehicles/pickup.glb"))
+                                             "FIRST_DAY.html", "ROADBOOK.md", "village/highlands.dat",
+                                             "assets/vehicles/pickup.glb", "assets/vehicles/fittings.glb",
+                                             "assets/vehicles/day.webp", "assets/vehicles/night.webp"))
     scripts.extend((BASE / "sounds").glob("*.wav"))
     scripts.extend(BASE / p for p in ("assets/village/catalog.json", "assets/moving/moving.glb", "assets/moving/catalog.json",
               "assets/homestead/homestead.glb", "assets/homestead/catalog.json",

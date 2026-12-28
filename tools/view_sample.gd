@@ -18,14 +18,21 @@ var ok := true
 func _initialize():
 	call_deferred("start")
 
+func spots() -> Dictionary:
+	return SCENES
+
+func before_draw():
+	pass
+
 func frame():
 	await physics_frame
 	g._physics_process(1./60)
 	g._process(1./60)
+	before_draw()
 	await RenderingServer.frame_post_draw
 
 func sample(label0: String,mode: int):
-	var anchor: Vector3 = SCENES[label0]
+	var anchor: Vector3 = spots()[label0]
 	if not prior: g.get("life").preferences.apply([mode,mode,mode,mode,0])
 	for p in 2:
 		var a = g.players[p]
@@ -74,6 +81,13 @@ func start():
 		print("FAIL use GPU and --tour")
 		quit(1)
 		return
+	# A desktop work area can silently clamp the initial window height.
+	# Resize before scene creation, then read the actual GPU image once,
+	# outside all timed sections. Never relabel a smaller render.
+	for opt in args:
+		if opt.begins_with("--frame-size="):
+			var size := opt.trim_prefix("--frame-size=").split("x")
+			root.size = Vector2i(int(size[0]),int(size[1]))
 	set_meta("practice_job",41)
 	var start0 := Time.get_ticks_usec()
 	root.add_child(g)
@@ -82,6 +96,9 @@ func start():
 	g.solo.follow = false
 	g.solo.assist = false
 	await frame()
+	if root.get_texture().get_image().get_size()!=root.size:
+		print("FAIL GPU image size differs from requested viewport")
+		ok = false
 	print("Start us ",Time.get_ticks_usec()-start0," pixels ",root.size," msaa ",root.msaa_3d," physics ",Engine.physics_ticks_per_second)
 	if not g.solo or not g.book.memory_only or g.cloud or g.link.active or Engine.physics_ticks_per_second!=60:
 		print("FAIL isolated practice")
@@ -89,7 +106,7 @@ func start():
 		return
 	var modes := [1] if prior or "--standard" in args else [1,0,2]
 	for mode in modes:
-		for label0 in SCENES: await sample(label0,mode)
+		for label0 in spots(): await sample(label0,mode)
 	g.sound.stop_all()
 	g.queue_free()
 	await process_frame

@@ -34,8 +34,10 @@ def fascia(m,nose,style,c):
                 m.box((k*.654,.428,nose+.067),(.082,.203,.085),RUB,.036,RUBBER,lod=1)
                 m.box((k*.791,.75,nose-.059),(.116,.127,.147),HONEY,.046)
     m.box((0,.659,nose+.013),(.778,.243,.069),JET,.031,RUBBER)
-    for i in range(4):
-        m.box((0,.575+i*.055,nose+.056),(.709-.05*abs(i-1.5),.025,.03),SILVER,.009,STEEL,lod=1)
+    bars=6 if style in ('florist','bus','caravan') else 3
+    for i in range(bars):
+        y=.662+(i-(bars-1)*.5)*.217/bars
+        m.box((0,y,nose+.056),(.709-.056*abs(i-(bars-1)*.5),.087/bars,.035),SILVER,.007,STEEL,lod=1)
     m.cyl((0,.82,nose+.035),.081,.041,BRONZE,BRASS,rx(pi/2),n=6,lod=1)
     m.cyl((0,.82,nose+.059),.053,.017,CREAM,PAINT,rx(pi/2),n=6,lod=2)
     if not tall:
@@ -68,7 +70,7 @@ def running_gear(m,nose,c):
                     .019,IVORY,PAINT,n=6,lod=1)
                 for k in range(18):
                     a=tau*k/18
-                    m.box((s*.102,.306*cos(a),.306*sin(a)),(.026,.032,.063),'505457',.006,RUBBER,rx(a+.19),2)
+                    m.box((s*.102,.306*cos(a),.306*sin(a)),(.026,.032,.063),'505457',0,RUBBER,rx(a+.19),2)
         m.box((s*.915,.501,0),(.071,.102,2*nose-1.836),'516066',.026,STEEL,lod=1)
         m.box((s*.927,.561,0),(.059,.036,2*nose-1.866),SILVER,.014,STEEL,lod=1)
 
@@ -80,7 +82,7 @@ def cabin(m,nose,h,front,back,style,c):
     roof = IVORY if style!='estate' else c
     # The first .91 m of the cab is open for the existing little driver.
     m.box((0,1.+h0*.461,mid-.456),(1.683,h0+.138,long-.912),roof,.105)
-    m.box((0,h+.027,mid),(1.748,.165,long+.033),roof,.079)
+    rolled_roof(m,h,mid,long,roof,style)
     m.box((0,h-.041,mid),(1.772,.032,long+.041),SILVER,.014,STEEL,lod=1)
     panes = 3 if style=='bus' else 2 if style in ('caravan','estate') else 1
     if style not in ('florist','caravan'):
@@ -109,7 +111,8 @@ def cabin(m,nose,h,front,back,style,c):
             m.box((s*.863,1.047,z),(.059,.039,step-.064),SILVER,.012,STEEL,lod=1)
         for z in (front-.864,front-.087):
             m.box((s*.906,.782,z),(.019,.336,.019),IRON,.007,STEEL,lod=2)
-        m.rod((s*.348,1.053,front+.048),(s*.348+.388,1.128,front+.036),.013,JET,RUBBER,lod=2)
+        m.rod((s*.368,1.044,front+.051),(s*.368+.121,1.112,front+.042),.014,JET,RUBBER,lod=2)
+        m.rod((s*.368-.116,1.094,front+.042),(s*.368+.354,1.129,front+.036),.012,JET,RUBBER,lod=2)
 
 def trim(m,nose,h,front,back,style,c):
     mid = (front+back)*.5
@@ -185,6 +188,117 @@ def trim(m,nose,h,front,back,style,c):
                 m.box((s*.918,.817,back+.246+.091*i),(.025,.111,.034),SILVER,.011,STEEL,rx(-.33),1)
 
 
+def rolled_roof(m,h,mid,span,roof,style):
+    # Cross sections continue into the drip rail. Keep the same footprint
+    # for the roof tent, route sign, roof box and taxi lamp.
+    material = BODY if style=='estate' else PAINT
+    prev=[]
+    for dy,inset,rad,ny in ((-.055,.059,.084,-.8),(-.027,0.,.13,0.),(.018,-.006,.145,.15),
+                             (.074,.038,.18,.69),(.111,.156,.214,.96),(.128,.288,.227,1.)):
+        ring=[]
+        for i,(sx,sz) in enumerate(((1,1),(-1,1),(-1,-1),(1,-1))):
+            for j in range(4):
+                a=(i+j/3)*pi/2
+                x=sx*(.879-inset-rad)+rad*cos(a)
+                z=sz*(span*.5+.023-inset-rad)+rad*sin(a)
+                n=(cos(a)*(1.-abs(ny)),ny,sin(a)*(1.-abs(ny)))
+                ring.append(m.vert((x,h+dy,mid+z),n,roof,material))
+        if prev:
+            for i in range(len(ring)):m.face((prev[i-1],prev[i],ring[i],ring[i-1]))
+        else:m.face(ring)
+        prev=ring
+    m.face(ring)
+
+
+def details(m,nose,h,front,back,style,c):
+    # The passing vehicles share one draw surface. Only the near tier
+    # carries the lamp bezels, wheel studs, panel seals and cargo fittings.
+    mid=(front+back)*.5
+    span=front-back
+    tall=style in ('florist','bus','caravan')
+    with m.at(O,lod=1):
+        m.box((0,h-.064,front-.109),(1.589,.062,.078),JET,.019,RUBBER)
+        m.box((0,1.017,front+.033),(1.593,.042,.053),JET,.017,RUBBER)
+        for s in (-1,1):
+            m.rail((s*.764,1.006,front+.043),(s*.764,h-.038,front-.115),.038,.052,JET,RUBBER,r=0.)
+            m.box((s*.864,h-.083,front-.518),(.058,.065,.797),IRON,.014,STEEL)
+            m.box((s*.897,1.018,front-.512),(.029,.029,.817),JET,0,RUBBER)
+            m.box((s*.911,.597,0),(.026,.028,2*nose-1.901),IVORY,.009)
+            m.box((s*.914,.884,front-.149),(.03,.038,.141),'ffa441',.009,PAINT)
+            m.box((s*.83,1.016,back+.067),(.047,.045,.111),SILVER,.012,STEEL)
+            m.box((s*.718,.54,-nose+.01),(.19,.047,.044),'b03334',.015)
+    with m.at(O,lod=2):
+        # A shallow chin, stop bar, heat shield and exhaust.
+        m.box((0,.293,nose-.058),(1.37,.093,.128),JET,.033,RUBBER)
+        m.box((0,.305,nose+.012),(.884,.029,.037),IRON,.011,STEEL)
+        for j in range(-4,5):
+            m.box((j*.088,.298,nose+.035),(.042,.028,.031),RUB,0,RUBBER)
+        m.box((0,.743,-nose-.006),(.849,.216,.03),JET,.011,RUBBER)
+        m.box((0,.745,-nose-.023),(.811,.181,.034),c,.012,BODY)
+        m.box((0,.706,-nose-.044),(.39,.025,.029),IRON,0,STEEL)
+        for side in (-1,1):
+            m.cyl((side*.141,.447,-nose-.138),.013,.013,IRON,STEEL,rx(pi/2),n=6)
+        m.cyl((-.55,.278,-nose+.134),.085,.343,IRON,STEEL,rx(pi/2),n=12)
+        m.cyl((-.55,.278,-nose-.047),.069,.029,SILVER,STEEL,rx(pi/2),n=14,rim=.009)
+        m.cyl((-.55,.278,-nose-.065),.052,.012,JET,RUBBER,rx(pi/2),n=14)
+        for s in (-1,1):
+            # Keep the centre of each lens free for the animated beams.
+            m.ring((s*.598,.763,nose+.084),.137,.012,IRON,STEEL,rx(pi/2),n=18,wire=5)
+            m.box((s*.477,.404,nose+.086),(.235,.119,.044),IRON,.018,STEEL)
+            m.box((s*.477,.418,nose+.112),(.199,.071,.022),IVORY,.009)
+            m.box((s*.97,1.169,front-.146),(.135,.022,.02),HONEY,.006)
+            m.box((s*.903,1.039,front-.495),(.034,.028,.819),SILVER,0,STEEL)
+            m.box((s*.873,h-.084,mid),(.019,.021,span-.181),JET,0,RUBBER)
+            for j in (-1,1):
+                m.box((s*.901,.368,(nose-.537)*j-.382),(.144,.263,.032),RUB,.014,RUBBER)
+                for i in range(5):
+                    a=tau*(i+.5)/5
+                    m.cyl((s*1.024,.345+.058*cos(a),(nose-.537)*j+.058*sin(a)),
+                          .014,.019,SILVER,STEEL,rz(pi/2),n=6)
+        # Filler door on one side and separate rear quarter stampings.
+        for r,x,colour,material in ((.091,.907,IRON,STEEL),(.079,.918,c,BODY)):
+            m.cyl((x,.854,-nose+.512),r,.019,colour,material,rz(pi/2),n=16)
+        if tall:
+            for s in (-1,1):
+                for j in range(3):
+                    m.box((s*.901,.836,-nose+.426+j*.095),(.035,.131,.047),IRON,.011,STEEL,rx(-.232))
+            m.box((0,1.028,nose-.089),(1.622,.095,.161),c,.043,BODY)
+        if style=='bus':
+            for s in (-1,1):
+                m.box((s*.483,h+.277,0),(.078,.045,1.309),SILVER,.017,STEEL)
+                m.rod((s*.965,1.079,front-.046),(s*.965,h-.293,front-.046),.023,IRON,STEEL,n=6)
+                m.rail((s*.827,h-.244,front-.122),(s*1.019,h-.244,front+.142),.052,.071,IRON,STEEL)
+                m.box((s*1.025,h-.413,front+.127),(.164,.311,.131),IRON,.045,STEEL)
+                m.box((s*1.025,h-.413,front+.056),(.129,.284,.029),SILVER,.013,STEEL)
+            for i in range(3):
+                m.box(((i-1)*.292,h+.03,front+.031),(.13,.051,.078),HONEY,.019,PAINT)
+        elif style in ('florist','caravan'):
+            # Hinges and perimeter seals on the split delivery doors.
+            for s in (-1,1):
+                m.box((s*.026,1.+(h-1)*.477,back-.029),(.021,(h-1)*.837,.023),IRON,0,STEEL)
+                for y in (1.189,h-.221):
+                    m.box((s*.737,y,back-.049),(.117,.055,.057),IRON,.012,STEEL)
+                    m.cyl((s*.768,y,back-.079),.022,.095,SILVER,STEEL,n=8)
+            m.box((0,h-.063,back-.039),(.416,.051,.052),'c5392e',.015)
+            if style=='florist':
+                for j in range(-2,3):
+                    m.box((j*.214,h+.129,mid-.329),(.058,.029,span*.504),SILVER,.013,STEEL)
+            else:
+                for s in (-1,1):
+                    m.box((s*.672,h+.178,-.248),(.059,.041,1.933),IRON,.011,STEEL)
+        elif style=='estate':
+            for s in (-1,1):
+                m.box((s*.613,h+.348,mid),(.069,.042,1.221),IRON,.012,STEEL)
+                for j in (-1,1):
+                    m.box((s*.609,h+.34,mid+j*.43),(.028,.114,.105),SILVER,.008,STEEL)
+        else:
+            for s in (-1,1):
+                m.box((s*.853,.551,0),(.133,.087,1.127),c,.025,BODY)
+                m.box((s*.488,1.043,nose-.42),(.024,.027,.582),SILVER,.01,STEEL)
+            if style=='cab':
+                m.rod((.529,h+.097,back+.467),(.543,h+.397,back+.262),.013,JET,RUBBER,n=6,end=.005)
+
+
 def models():
     for style,label,nose,h,c in MODELS:
         m = Model(style,label,'traffic')
@@ -194,4 +308,5 @@ def models():
         running_gear(m,nose,c)
         cabin(m,nose,h,front,back,style,c)
         trim(m,nose,h,front,back,style,c)
+        details(m,nose,h,front,back,style,c)
         yield m

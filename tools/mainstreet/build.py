@@ -174,7 +174,10 @@ def main():
                 editable(model,parent,(gap*(k%8),y-gap*(k//8),base),mat)
         lib.finish(args.out/(cat+'.glb'))
         y -= gap*ceil(len(lib.entries)/8)+8.
-    if not args.only or standalone:
+    # A separate traffic preview needs the six new rows for review.
+    # Never replace the complete village catalogue with the six-row subset.
+    traffic_preview = args.only==['traffic'] and args.out.resolve()!=(ROOT/'assets'/'village').resolve()
+    if not args.only or standalone or traffic_preview:
         manifest = {'format':1,'count':len(rows),'models':rows}
         (args.out/'catalog.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n',
                                              encoding='utf8',newline='\n')

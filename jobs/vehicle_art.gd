@@ -1,5 +1,6 @@
 extends CharacterBody3D
 ## Local forward is -Z. The seat, forks and tow hook share the wheelbase frame.
+const HoistArt = preload("res://jobs/tool_fittings.gd")
 enum { MINI, PICKUP, VAN, FORK, DIGGER, CRANE, TOW, CART, TRACTOR, SKATE, TROLLEY, MOWER, BOAT,
 	LADDER, SKYLIFT, LOADER, TIPPER, MIXER, FIRE, SWEEPER, ROLLER, DOZER, LOGGER, AUGER, REFUSE }
 const NAMES := ["경차","픽업트럭","이삿짐 트럭","지게차","굴삭기","이동식 크레인","견인차","골프 카트","트랙터","전동 킥보드","쇼핑 카트","잔디깎이","보트",
@@ -286,7 +287,9 @@ func industrial():
 	piece(head,p(0,0.36,0.58),p(2.05,0.75,1.43),tone,0.22)
 	for j in 6:
 		piece(head,p((j-2.5)*0.255,0.37,1.29),p(0.115,0.32,0.06),INK)
-	if not crane:
+	if crane:
+		HoistArt.attach(head,"craneBase")
+	else:
 		pilot_seat(head,-0.5,-0.08,0.03,true)
 		for s in [-1,1]:
 			for k in [-1,1]:
@@ -302,14 +305,17 @@ func industrial():
 	if crane:
 		piece(beam,p(0,0,2.07),p(0.33,0.33,4.38),STEEL)
 		piece(beam,p(0,0,-0.12),p(0.46,0.47,0.41),GOLD)
+		HoistArt.attach(beam,"sheave")
 		hoist = site.group(p(0,0,-0.24),beam)
 		wire = site.cord(site,INK,0.065)
 		bucket = site.group(Vector3.ZERO)
-		piece(bucket,p(0,0.18,0),p(0.48,0.49,0.31),GOLD,0.14)
-		hoop(bucket,p(0,-0.13,0),0.21,0.104,INK).rotation.x = PI/2
+		if not HoistArt.attach(bucket,"pulley"):
+			piece(bucket,p(0,0.18,0),p(0.48,0.49,0.31),GOLD,0.14)
+			hoop(bucket,p(0,-0.13,0),0.21,0.104,INK).rotation.x = PI/2
 		plate = site.group(p(0,-0.04,0),bucket)
 		site.post(plate,p(0,-0.073,0),0.51,0.29,RED)
 		site.post(plate,p(0,-0.24,0),0.51,0.108,STEEL)
+		HoistArt.attach(plate,"magnetHousing")
 	else:
 		piece(beam,p(0,0,-1.23),p(0.325,0.45,2.69),tone)
 		piece(beam,p(0,0.32,-1.19),p(0.167,0.145,2.1),STEEL)

@@ -48,6 +48,9 @@ func check_paint(car,shade: int):
 		check(final!=source and final.albedo_color.is_equal_approx(expected),"painted panel "+str(car.kind))
 		check(final.albedo_texture==source.albedo_texture and final.roughness==source.roughness,"finish maps kept")
 		check(final.vertex_color_use_as_albedo==source.vertex_color_use_as_albedo,"preserve vehicle occlusion "+str(car.kind))
+		check(final.normal_texture==source.normal_texture and final.next_pass==source.next_pass,"retain normals and coating "+str(car.kind))
+		if DisplayServer.get_name()!="headless":
+			check(final.next_pass is ShaderMaterial,"coat is live on "+str(car.kind))
 	if car.kind==Rig.TROLLEY:
 		var cart: MeshInstance3D = car.fleet_model.part("coach")
 		var logo := false
@@ -171,6 +174,7 @@ func run():
 		check_paint(s.rigs[8+bay],shade)
 		check(s.rigs[8+bay].kind==k and old-g.book.data.cash==bill,"all models deliver "+str(k))
 		sync()
+		check_paint(guest.site.rigs[8+bay],shade)
 		g.tick(1.0/60)
 		g.animate(1.0/60)
 		guest.animate(1.0/60)
@@ -201,5 +205,5 @@ func run():
 		a.configure_work(0,false)
 	await process_frame
 	if not errors:
-		print("PASS 24 model colors, branded cart, live hydraulics, 22 payments, free changes, recall, stale colors, saved paint and 1076-byte snapshots")
+		print("PASS 24 model colors on both peers, branded cart, live hydraulics, 22 payments, free changes, recall, stale colors, saved paint and 1076-byte snapshots")
 	quit(int(errors>0))

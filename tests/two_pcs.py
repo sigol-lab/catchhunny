@@ -49,7 +49,7 @@ def private_room():
                 time.sleep(.2)
 
 
-def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False, inspect_art=False, wardrobe=False, loopback_port=0, capture_crossing=False, capture_shift=False):
+def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False, inspect_art=False, wardrobe=False, loopback_port=0, capture_crossing=False, capture_shift=False, resolution="1280x720", background=False):
     # The walk is a complete sofa delivery too. Its normal 23 s
     # per-phase watchdog stays active. Allow the same startup, restart
     # and crossing budget as the truck delivery before killing the room.
@@ -122,13 +122,15 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             cmd = [str(godot), "--path", str(project), "--log-file", str(log)]
             if caps:
                 fps = caps[0 if role == "host" else 1]
-                cmd += ["--disable-vsync", "--max-fps", str(fps), "--resolution", "1280x720",
+                cmd += ["--disable-vsync", "--max-fps", str(fps), "--resolution", resolution,
                         "--audio-driver", "Dummy"]
                 if watch_shift:
                     cmd += ["--position", "-4200,-3000", "--script", f"res://tests/{TREKS[job-50]}.gd"]
                 elif watch:
                     cmd += ["--position", "-4200,-3000", "--script", "res://tests/drawn_crossing.gd"]
                 else:
+                    if background:
+                        cmd += ["--position", "-4200,-3000"]
                     cmd += ["--verbose", "--script", str(ROOT / "tests" / "display_pair.gd")]
             elif not render:
                 cmd += ["--headless"]
@@ -169,7 +171,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             if returning:
                 cmd.append("--returning")
             startup = None
-            if (watch or watch_shift) and os.name == "nt":
+            if (watch or watch_shift or background) and os.name == "nt":
                 startup = subprocess.STARTUPINFO()
                 startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                 startup.wShowWindow = subprocess.SW_HIDE
@@ -416,6 +418,8 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     raise RuntimeError("Incomplete delayed room or engine warning in " + str(log))
                 if caps and ("Rendered pair role=" not in data or "WARNING:" in data):
                     raise RuntimeError("Incomplete rendered check or engine warning in " + str(log))
+                if caps and not scenario.startswith("chapter") and f" size={resolution} " not in data:
+                    raise RuntimeError("Unexpected rendered viewport size in " + str(log))
                 if "PASS 2PC" not in data or "ERROR:" in data or "FAIL" in data:
                     raise RuntimeError("Playthrough failed")
             if watch:
@@ -483,7 +487,12 @@ if __name__ == "__main__":
                    help="also save post-reconnection frames of a local chapter20boat --caps pair under .tests")
     p.add_argument("--capture-shift", action="store_true",
                    help="save both in-game views carrying the first vehicle in chapterjob58")
+    p.add_argument("--resolution", choices=("1280x720", "1920x1080"), default="1280x720",
+                   help="Window size for a live --caps test")
+    p.add_argument("--background", action="store_true", help="Keep --caps windows off screen")
     a = p.parse_args()
+    if (a.background or a.resolution!="1280x720") and not a.caps:
+        p.error("--background and --resolution need --caps")
     can_draw = a.scenario in ("chapter20boat", "chapterjob50", "chapterjob54", "chapterjob58", "chapterjob62")
     if a.caps and a.scenario.startswith("chapter") and not can_draw:
         p.error("Rendered chapters support the ferry, aquarium, cake delivery, cliff recovery or footbridge")
@@ -503,4 +512,4 @@ if __name__ == "__main__":
         p.error("--deliver needs --scenario drive, walk or split")
     if a.caps and any(x < 10 or x > 480 for x in a.caps):
         p.error("frame caps must be between 10 and 480")
-    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete, a.inspect_art, a.wardrobe, a.loopback_port, a.capture_crossing, a.capture_shift)
+    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete, a.inspect_art, a.wardrobe, a.loopback_port, a.capture_crossing, a.capture_shift, a.resolution, a.background)

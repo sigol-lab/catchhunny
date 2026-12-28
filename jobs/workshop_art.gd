@@ -1,6 +1,7 @@
 extends RefCounted
 ## Linkages use actual hardpoints on the chassis and moving tool. A hydraulic
 ## cylinder consists of a fixed-length barrel and a separate sliding piston.
+const Fittings = preload("res://jobs/tool_fittings.gd")
 const V = preload("res://jobs/vehicle_art.gd")
 const X := Vector3.RIGHT
 const Y := Vector3.UP
@@ -48,25 +49,35 @@ func o(n: Node3D,p: Vector3,w: float,h: float,d: float,t: String) -> Node3D:
 	return site.orb(n,p,v(w,h,d),t)
 
 func hinge(a: Node3D,pa: Vector3,bp: Node3D,pb: Vector3,barrel: float,width:=0.147):
-	var tube: Node3D = c(r,Vector3.ZERO,width,1,STEEL)
-	var piston: Node3D = c(r,Vector3.ZERO,width*0.653,1,SILVER)
-	rods.append([tube,piston,a,pa,bp,pb,barrel])
+	# Scale the complete gland and barrel together. The inner rod follows
+	# the second pin. Existing beam and contact calculations are unchanged.
+	var tube := Fittings.attach(r,"cylinder")
+	var piston := Fittings.attach(r,"rod")
+	var tube_scale := width
+	var rod_scale := width*.653
+	if not tube:
+		tube = site.post(r,Vector3.ZERO,width,1,STEEL)
+		tube_scale = 1.
+	if not piston:
+		piston = site.post(r,Vector3.ZERO,width*.653,1,SILVER)
+		rod_scale = 1.
+	rods.append([tube,piston,a,pa,bp,pb,barrel,tube_scale,rod_scale])
 	for pos in [[a,pa],[bp,pb]]:
 		c(pos[0],pos[1],width*1.27,width*2.53,INK,Z*PI/2)
 
-func beam(n: Node3D,a: Vector3,end: Vector3):
+func beam(n: Node3D,a: Vector3,end: Vector3,radius:=1.):
 	var d := end-a
 	n.position = (a+end)*0.5
 	n.visible = d.length()>0.001
 	if n.visible:
-		n.basis = Basis(Quaternion(Y,d.normalized())).scaled_local(v(1,d.length(),1))
+		n.basis = Basis(Quaternion(Y,d.normalized())).scaled_local(v(radius,d.length(),radius))
 
 func hydraulics():
 	for data in rods:
 		var a: Vector3 = r.to_local(data[2].to_global(data[3]))
 		var end: Vector3 = r.to_local(data[4].to_global(data[5]))
-		beam(data[0],a,a+(end-a).limit_length(data[6]))
-		beam(data[1],a,end)
+		beam(data[0],a,a+(end-a).limit_length(data[6]),data[7])
+		beam(data[1],a,end,data[8])
 
 func init(rig):
 	r = rig
@@ -116,8 +127,14 @@ func init(rig):
 			var p := v(side*0.63,r.spec[6]+1.724,r.spec[5])
 			if r.kind in [V.SKYLIFT,V.LOADER,V.ROLLER,V.DOZER]:
 				p.x *= 0.74
-			flashing.append(o(body,p,0.316,0.291,0.315,GOLD))
-			c(body,p-Y*0.123,0.176,0.12,STEEL)
+			p.y += .026
+			var lens := Fittings.attach(body,"beaconLens",p)
+			if lens:
+				Fittings.attach(body,"beaconBase",p)
+				flashing.append(lens)
+			else:
+				flashing.append(o(body,p,.316,.291,.315,GOLD))
+				c(body,p-Y*.123,.176,.12,STEEL)
 
 func short_base():
 	if r.fleet_model:
@@ -154,6 +171,7 @@ func legs(z: float):
 		for offset in [-0.306,z]:
 			var foot := node(body,v(side*1.345,0.785,offset))
 			r.stands.append([foot,side])
+			Fittings.attach(foot,"jack",v(side*.941,0,0))
 			b(foot,v(side*0.142,0,0),1.983,0.261,0.349,STEEL)
 			c(foot,v(side*0.941,-0.23,0),0.131,0.593,SILVER)
 			c(foot,v(side*0.941,-0.501,0),0.331,0.156,INK)
@@ -218,6 +236,7 @@ func loader():
 		b(r.column,v(s*0.861,0,-1.923),0.209,0.329,4.078,color)
 		c(r.head,v(s*0.925,0,0),0.283,0.267,STEEL,Z*PI/2)
 		hinge(body,v(s*0.903,0.497,-0.637),r.column,v(s*0.903,-0.132,-3.226),1.385,0.117)
+	Fittings.attach(r.column,"loaderLinks")
 	r.bucket = node(r.column,v(0,0,-3.858))
 	hinge(r.column,v(0,0.31,-0.661),r.bucket,v(0,0.676,-0.103),2.023,0.093)
 	b(r.bucket,Y*0.251,2.617,0.916,0.258,color)
@@ -236,6 +255,7 @@ func tipper():
 			b(r.plate,v(s*1.39,0.73,-3.22+j*0.712),0.156,1.444,0.141,GOLD)
 	b(r.plate,v(0,0.776,-3.619),2.691,1.557,0.19,color)
 	r.tail = node(r.plate,v(0,1.341,0.01))
+	Fittings.attach(r.tail,"tailboard")
 	b(r.tail,-Y*0.619,2.628,1.247,0.192,color)
 	for j in 4:
 		b(r.tail,v(0,-0.186-j*0.287,0.116),2.407,0.07,0.092,CREAM)
@@ -263,6 +283,7 @@ func mixer():
 		o(r.beam,v(sin(a)*rad,cos(a)*rad,z),0.166,0.166,0.358,GOLD)
 	c(r.head,Z*1.961,0.766,0.281,INK,X*PI/2)
 	r.tail = node(body,v(0,2.38,3.134))
+	Fittings.attach(r.tail,"chute")
 	for s in [-1,1]:
 		b(r.tail,v(s*0.349,0.133,1.093),0.109,0.242,2.277,SILVER)
 		b(body,v(1.097*s,1.133,1),0.197,0.411,3.791,STEEL)
@@ -343,6 +364,8 @@ func logger():
 	r.column = node(r.head,Y*0.197)
 	b(r.column,v(0,0,1.563),0.463,0.541,3.4,color)
 	r.beam = node(r.column,Z*3.15)
+	Fittings.attach(r.column,"loggerBase")
+	Fittings.attach(r.beam,"loggerTip")
 	b(r.beam,v(0,0,1.374),0.411,0.426,3.156,GOLD)
 	hinge(r.head,v(0,-0.433,0.558),r.column,v(0,-0.173,2.409),1.173)
 	hinge(r.column,v(0,0.391,0.734),r.beam,v(0,0.265,0.642),1.595)
@@ -359,16 +382,19 @@ func logger():
 func auger():
 	legs(1.361)
 	r.head = node(body,v(0,1.133,0.973))
-	b(r.head,v(0,0.749,0.482),1.461,1.466,1.429,color)
+	b(r.head,v(0,0.749,0.482),1.461,1.466,1.429,color,.169)
+	Fittings.attach(r.head,"powerpack")
 	r.column = node(r.head)
 	for side in [-1,1]:
 		b(r.column,v(side*0.415,0.481,1.331),0.21,0.318,3.284,STEEL)
 	r.beam = node(r.column,Z*2.816)
+	Fittings.attach(r.beam,"borerGuide")
 	for s in [-1,1]:
 		b(r.beam,v(s*0.43,1.576,-0.334),0.172,4.625,0.273,color)
 	b(r.beam,v(0,3.945,-0.326),1.071,0.205,0.341,color)
 	r.plate = node(r.beam)
 	b(r.plate,Y*2.365,1.12,0.666,1.026,color)
+	Fittings.attach(r.plate,"borerHead")
 	r.bucket = node(r.plate)
 	c(r.bucket,Y*1.194,0.145,2.388,INK)
 	for i in 30:
@@ -386,6 +412,7 @@ func refuse():
 	r.plate = node(body,v(0,1.571,3.053))
 	r.bucket = node(r.plate,v(0,-1.056,0.743))
 	b(r.bucket,-Y*0.11,1.834,0.211,1.563,STEEL)
+	Fittings.attach(r.bucket,"hopper")
 	for s in [-1,1]:
 		b(r.bucket,X*s*0.834+Y*0.288,0.148,0.656,1.557,GOLD)
 		hinge(body,v(s*1.078,1.915,2.725),r.bucket,X*s*0.863,0.615,0.127)

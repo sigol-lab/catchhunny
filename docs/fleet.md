@@ -1,4 +1,45 @@
-# 차량 26종 제작과 검증
+# 차량 모델과 작업 장비
+
+## 현행 모델
+
+플레이 차량 26종은 [차량 폴더](../assets/vehicles)에 있다. 픽업트럭은 폴더 바로 아래, 나머지는 `fleet/` 아래에 있다. 공용 장비 18개는 [fittings.glb](../assets/vehicles/fittings.glb)에 묶여 있고 [마을 교통 6종](../assets/village/traffic.glb)은 한 파일 안에서 각각 다른 메시를 쓴다.
+
+- 게임은 기존 차체와 좌석, 바퀴, 적재 슬롯, 문과 장비의 축을 사용한다. 각 장식은 해당 힌지나 장비에 붙는다. GLB에서 보이는 외곽선과 주행용 충돌체는 별개다. 범퍼 장식과 얇은 와이퍼에는 별도 충돌체가 없다.
+- 도색은 `enamel` 또는 픽업트럭의 `paint_teal` 슬롯에 적용한다. 픽업트럭의 도색 가능 부품 9개는 모두 첫 슬롯에 이 재질을 두어야 한다. 크롬, 유리, 고무, 목재, 시트와 쇼핑 카트 손잡이는 독립 재질이다.
+- 금속판, 타이어, 시트, 목재에는 반복 UV를 사용한다. 요철을 표현하는 재질은 모서리마다 투영 방향과 탄젠트를 분리한다. 유리의 두 번째 UV는 위쪽 선팅의 세기를 정한다. 전체 차체에 걸친 새 래핑 이미지를 쓰려면 별도 UV 아틀라스를 설계한다.
+- `day.webp`와 `night.webp`는 게임 안 마을에서 촬영한 파노라마다. [차체 셰이더](../jobs/coach_finish.gdshader)가 카메라 방향과 시각, 비에 맞춰 섞는다. 근처에 움직이는 차량이나 캐릭터가 거울에 그대로 비치지는 않는다.
+- [작업 장비](../jobs/workshop_art.gd)와 [크레인](../jobs/vehicle_art.gd)이 런타임에 실린더와 로드, 천공기 가이드, 훅, 호퍼 등을 연결한다. 궤도는 좌우 트랙 슈 한 개씩을 인스턴싱한다. 차종 GLB를 단독으로 열면 런타임 부품은 나타나지 않는다.
+
+## Blender 4.5에서 재생성
+
+기준 모델은 Git 태그 `v2.0.0`에 들어 있다. 아래 명령은 저장소 최상위에서 실행한다. 기준 모델과 출력 폴더는 분리하고 현재 차량 폴더에 마감 작업을 반복 적용하지 않는다.
+
+```powershell
+New-Item -ItemType Directory -Force .tests/rebuild
+git archive --format=zip --output=.tests/rebuild/base.zip v2.0.0 assets/vehicles
+Expand-Archive -LiteralPath .tests/rebuild/base.zip -DestinationPath .tests/rebuild/original
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/coachwork/build.py -- --source .tests/rebuild/original/assets/vehicles --out .tests/rebuild/models --samples 16
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/coachwork/editable.py -- --source .tests/rebuild/models --out .tests/rebuild/blender
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/mainstreet/build.py -- --only traffic --ao 14 --out .tests/rebuild/traffic --blend .tests/rebuild/blender/traffic.blend
+```
+
+[빌더](../tools/coachwork/build.py) 뒤에 차종 번호를 붙이면 해당 모델만 다시 만든다. `--samples 0`은 빠른 조형 검토용이다. 최종본은 부품마다 주변광 차폐를 16방향에서 계산한다. 편집용 Blender 파일은 텍스처를 내장한다. 궤도와 굴삭기 팔은 보기 좋은 자세로 배치하며, 공용 장비 파일의 각 부품은 작업하기 쉽게 떨어뜨려 놓는다. 편집 화면 전체를 그대로 GLB로 내보내면 런타임 조립과 중복될 수 있다.
+
+검토를 마친 GLB를 같은 상대 경로로 `assets/vehicles/`에 반영한다. 마을 교통을 재생성할 때는 `traffic.glb`와 `assets/village/catalog.json`의 `group == "traffic"`인 여섯 항목을 키로 맞춰 함께 갱신한다. 전체 마을 카탈로그의 다른 항목은 유지한다.
+
+## 모델 확인
+
+```powershell
+python tools/verify_models.py
+python tools/verify_village.py
+godot --path . --resolution 1920x1080 --disable-vsync --fixed-fps 30 --audio-driver Dummy --script res://tools/coachwork/showroom.gd -- frames=3
+```
+
+[촬영 장면](../tools/coachwork/showroom.gd)은 프로필을 저장하지 않고 각 모델의 도색 변경과 복원, 가동부의 변환을 확인한다. `frames=3` 뒤에 `1 3 4`를 붙이면 픽업트럭, 지게차, 굴삭기만 출력한다. 결과는 `.tests/coachwork/stills/`에 쓴다. 촬영에는 그래픽 장치가 필요하다. 주행이나 네트워크를 시험하는 장면은 아니다.
+
+마을 파노라마를 갱신할 때는 `tools/coachwork/panorama.gd`를 렌더링 가능한 Godot에서 실행한다. 기존 두 WebP가 교체된다.
+
+## 이전 모델 제작 기록
 
 1.1에서는 아래 제작 공정을 마친 GLB에 바퀴와 하부 장식, 표면 처리를 더합니다. 재생성 전에 [차량 마감 단계](village-art.md#차량-26종)를 확인하세요.
 

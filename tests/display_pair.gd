@@ -7,6 +7,12 @@ class Observer:
 	var initial := 0
 	var ready_frame := 0
 	var delays := PackedInt64Array()
+	var longest := 0
+	var worst := ""
+	var prior_job := -1
+	var over33 := 0
+	var over50 := 0
+	var changes := 0
 	var check_return := "--scenario=return" in OS.get_cmdline_user_args() and "--returning" in OS.get_cmdline_user_args()
 	var street_seen := false
 	var street_released := false
@@ -51,7 +57,17 @@ class Observer:
 			previous = 0
 			return
 		if not ready_frame: ready_frame = now
-		if previous>0: delays.append(now-previous)
+		if previous>0:
+			var elapsed := now-previous
+			delays.append(elapsed)
+			if elapsed>33333: over33 += 1
+			if elapsed>50000: over50 += 1
+			if prior_job!=job: changes += 1
+			if elapsed>longest:
+				longest = elapsed
+				var stage: int = pilot.phase if pilot and "phase" in pilot else test_phase
+				worst = "frame=%d job=%d->%d stage=%d"%[delays.size(),prior_job,job,stage]
+		prior_job = job
 		previous = now
 
 	func _exit_tree():
@@ -67,6 +83,7 @@ class Observer:
 				sum += delays[i]
 				if i>=count-slow: tail += delays[i]
 			print("Rendered pair initial_wait_us=",ready_frame-initial)
+			print("Rendered pair detail role=%d size=%dx%d over33=%d over50=%d transitions=%d worst %s"%[my,get_window().size.x,get_window().size.y,over33,over50,changes,worst])
 			print("Rendered pair role=%d cap=%d frames=%d fps=%.2f low1=%.2f median_us=%d p95_us=%d p99_us=%d max_us=%d"%[my,Engine.max_fps,count,count*1e6/sum,slow*1e6/tail,delays[count/2],delays[95*count/100],delays[99*count/100],delays[-1]])
 		else:
 			print("FAIL too few rendered frames ",delays.size())

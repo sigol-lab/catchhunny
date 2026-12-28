@@ -132,6 +132,7 @@ SUITE = {
     "field_preview_b": ("--stream",),
     "loaded_gate": (),
     "arrival_order": (),
+    "depot_turn": (),
     "lag_gate": (),
     "gate_return": (),
     "gate_wall": (),

@@ -55,7 +55,11 @@ def audit(path):
         for key in ("body","door_L","door_R","hood","tailgate","post_L","post_R","pillar_L","pillar_R"):
             m = doc["meshes"][nodes[key]["mesh"]]["primitives"][0]["material"]
             assert doc["materials"][m]["name"]=="paint_teal",(key,"first slot")
-    if name!="pickup":
+    if name=="fittings":
+        assert set(nodes)=={"cylinder","rod","jack","loaderLinks","tailboard","chute",
+                           "loggerBase","loggerTip","borerGuide","borerHead","beaconBase","beaconLens",
+                           "powerpack","craneBase","sheave","pulley","magnetHousing","hopper"}
+    elif name!="pickup":
         assert any(m["name"]=="enamel" for m in doc["materials"]),name
     def values(i,kind):
         acc = doc["accessors"][i]
@@ -92,6 +96,8 @@ def audit(path):
                     assert min(colors[3::4])==ceiling,(name,"transparent trim")
             normal = values(attr["NORMAL"],"VEC3")
             tex = values(attr["TEXCOORD_0"],"VEC2")
+            if "TEXCOORD_1" in attr:
+                assert len(values(attr["TEXCOORD_1"],"VEC2"))==len(tex),(name,"secondary UV")
             # Some reskinned panels use a base-color image without a normal
             # map. Blender may omit tangents in that case.
             if "TANGENT" in attr:
@@ -109,6 +115,8 @@ def audit(path):
 def main(folder):
     assets = folder/"assets"/"vehicles"
     files = [assets/"pickup.glb"]+[assets/"fleet"/(name+".glb") for name in sorted(EXPECTED) if name!="pickup"]
+    if (assets/"fittings.glb").is_file():
+        print("Fittings library",audit(assets/"fittings.glb"))
     total = [0,0,0]
     for path in files:
         try:

@@ -30,6 +30,7 @@ static func pack_source(k: int,source: Array) -> bool:
 	if source.is_empty(): return false
 	var scene: Node = source[0].generate_scene(source[1])
 	if not scene: return false
+	preload("res://jobs/coach_finish.gd").install(scene)
 	var packed := PackedScene.new()
 	var err := packed.pack(scene)
 	scene.free()
@@ -82,6 +83,9 @@ func bind_cab(cab,glass,lights,stops):
 			var m = part(pair[0]+str(i))
 			if m:
 				pair[1].append(m)
+	if not part("turret"):
+		for arm in cab.wipers:
+			arm.rotation.x = .18
 	if part("hood"):
 		cab.hood = part("hood")
 

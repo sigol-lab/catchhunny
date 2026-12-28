@@ -56,6 +56,15 @@ void fragment() {
 		rough = .328+.093*small;
 		metal = .24;
 		col *= 1.+.089*broad+.054*small;
+		// The road traffic shares a single opaque surface, even with the
+		// grazing clear-coat highlight. Keep the skylight off the other packs.
+		if (coach) {
+			vec3 reflected = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+			float rim = pow(1.-clamp(dot(VIEW,NORMAL),0.,1.),3.);
+			float sky = smoothstep(-.13,.37,reflected.y+.03*small);
+			vec3 gloss = mix(vec3(.129,.206,.183),vec3(.68,.822,.89),sky);
+			col = mix(col,gloss,(.051+.218*rim+.043*wet)*(1.-.72*night));
+		}
 	} else if (type == 2 || type == 8) {
 		metal = type==2 ? .54 : .41;
 		rough = .284+.075*small;

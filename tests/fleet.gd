@@ -91,7 +91,24 @@ func check_scoop(r: Rig):
 				minimum = minf(minimum,(pose*vertex).y)
 			var tip := r.bucket.to_local(r.tool.tip_position())
 			check(absf(tip.z-edge)<0.08 and absf(tip.y+0.31)<0.01,"tip follows teeth")
-	check(minimum>= -0.006,"teeth above ground "+str(minimum))
+	# At intermediate curls a wear plate can be lower than both the
+	# heel and the teeth. Project the mesh into the hinge plane; a lowest
+	# point under any rotation is on this convex hull. Keep all of the
+	# original full-mesh and grab-point checks above.
+	var section := PackedVector2Array()
+	for point in vertices:
+		section.append(Vector2(point.y,point.z))
+	var outline := Geometry2D.convex_hull(section)
+	check(outline.size()>=3,"bucket profile")
+	for arm in [2.039,4.0,5.277]:
+		r.reach = arm
+		for millirad in range(-1228,1191):
+			r.tilt = millirad*.001
+			r.update_gear()
+			var pose := r.global_transform.affine_inverse()*r.bucket.global_transform
+			for yz in outline:
+				minimum = minf(minimum,pose.origin.y+pose.basis.y.y*yz.x+pose.basis.z.y*yz.y)
+	check(minimum>=0.,"bucket below ground "+str(minimum))
 	r.reach = saved.x
 	r.height = saved.y
 	r.tilt = saved.z

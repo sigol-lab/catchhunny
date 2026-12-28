@@ -29,6 +29,7 @@ func build(r):
 			push_error("Pickup GLB unavailable: "+str(err))
 			return false
 		var scene := doc.generate_scene(state)
+		preload("res://jobs/coach_finish.gd").install(scene)
 		var packed := PackedScene.new()
 		err = packed.pack(scene)
 		scene.free()
@@ -58,7 +59,10 @@ func build(r):
 		chairs.append(part("seat"+suffix))
 		door_shapes.append(g.solid(r,Vector3.ZERO,Vector3(0.111,0.797,1.255)))
 		var arm: Node3D = g.group(r.shell,Vector3(-0.41 if suffix=="_L" else 0.41,1.904,-1.112))
-		g.box(arm,Vector3(-0.17,0.025,0),Vector3(0.55,0.029,0.029),"283743",0.012)
+		arm.rotation.x = .232
+		g.box(arm,Vector3(-.101,.074,-.026),Vector3(.258,.023,.026),"343942",.008).rotation.z = -.486
+		g.box(arm,Vector3(-.17,.128,-.019),Vector3(.56,.032,.033),"1b262e",.012).rotation.z = -.094
+		g.box(arm,Vector3(-.17,.128,-.039),Vector3(.29,.016,.017),"586469",.007).rotation.z = -.094
 		r.controls_cab.wipers.append(arm)
 	r.glass.append(part("glass"))
 	r.controls_cab.hood = part("hood")

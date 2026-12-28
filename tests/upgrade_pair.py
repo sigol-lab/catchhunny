@@ -39,7 +39,7 @@ def check(old: Path, current: Path, scenario: str, internet: bool) -> None:
     versions = tuple(re.search(r'(?m)^config/version="([^"]+)"', (p / "project.godot").read_text("utf8"))[1]
                      for p in (old, current))
     if versions not in {("1.0.0-rc5", "1.0.0"), ("1.0.0", "1.1.0"), ("1.0.0-rc5", "1.1.0"),
-                        ("1.1.0", "1.2.0")}:
+                        ("1.1.0", "1.2.0"), ("2.0.0", "2.1.0")}:
         raise ValueError(f"Unexpected upgrade pair {versions}")
     if scenario == "wardrobe" and versions != ("1.1.0", "1.2.0"):
         raise ValueError("Wardrobe upgrade requires 1.1 followed by 1.2")

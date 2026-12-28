@@ -8,6 +8,8 @@ var stopped_for := 0.
 var stuck_for := 0.
 var reverse_for := 0.
 var attempts := 0
+var depot_side := 0.
+var depot_corner := 0
 
 # A single predicted zero can coincide with the last throttle sample.
 # Let the replicated vehicle settle before sending one exit tap. Never
@@ -106,6 +108,26 @@ func west(g,r):
 		steer(g,r,43.72,1.77,3.01)
 		if pos.z> -0.72:
 			way = 5
+
+# The cart can stop diagonally after a delayed brake. Walking straight
+# to the counter then pushes against the driver's door. Follow the two
+# front corners in the displayed cart frame, using ordinary movement.
+func around_cart(g,cart) -> bool:
+	var turn := Vector2(41.86,4.77)
+	if depot_side==0.:
+		var seat_offset: Vector3 = cart.basis.inverse()*(g.players[g.my].position-cart.position)
+		depot_side = -1. if seat_offset.x<=0. else 1.
+	var here := where(g,cart)
+	if depot_corner<2:
+		var side := depot_side if depot_corner==0 else -depot_side
+		var corner := Vector3(side*(cart.spec[0]*.5+1.),0,-cart.spec[1]*.5-1.07)
+		var goal: Vector3 = here+cart.basis*corner
+		if goto(g,goal.x,goal.z):
+			depot_corner += 1
+			var counter: Vector3 = cart.basis.inverse()*(Vector3(turn.x,here.y,turn.y)-here)
+			if counter.x*depot_side>0.: depot_corner = 2
+		return false
+	return goto(g,turn.x,turn.y)
 
 func step(g,p: int,dt: float,send: Callable) -> bool:
 	g.sprinting[p] = false
@@ -234,7 +256,7 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 					send.call("ride")
 					advance(76)
 		76:
-			if not g.seat[p] and goto(g,41.86,4.77):
+			if not g.seat[p] and around_cart(g,cart):
 				advance(77)
 		77:
 			if goto(g,34,7.24,0.178):
