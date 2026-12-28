@@ -37,7 +37,7 @@ limit 100;
 ## 새 프로젝트 설정
 
 1. Supabase의 SQL Editor에서 한 트랜잭션 안에 [game.sql](game.sql), [prices.sql](prices.sql), [album.sql](album.sql)을 순서대로 적용한다. 또는 아래처럼 `psql`에서 실행한다. DB 관리자 접속 정보는 로컬의 PostgreSQL 설정에만 둔다.
-2. [verify.sql](verify.sql)을 실행해 권한과 거래 합계를 확인한다. 현재 정상 결과는 열 순서대로 `14, 2, 0, 0, 8, 308, 0, 0, 0`이다. 첫 두 열은 RLS가 켜진 테이블 수와 운영용 뷰 수다. 게임은 공개 스키마의 RPC 8개만 사용한다. 마지막 세 값은 가계부 잔액 불일치, 공용 지갑 불일치, 지갑 누락 건수다.
+2. [verify.sql](verify.sql)을 실행해 권한과 거래 합계를 확인한다. 2.0의 정상 결과는 열 순서대로 `14, 2, 0, 0, 8, 323, 0, 0, 0`이다. 가격표 323개 중 61개가 유료 의뢰다. 첫 두 열은 RLS가 켜진 테이블 수와 운영용 뷰 수다. 게임은 공개 스키마의 RPC 8개만 사용한다. 마지막 세 값은 가계부 잔액 불일치, 공용 지갑 불일치, 지갑 누락 건수다.
 3. [net/service.gd](../net/service.gd)에 해당 프로젝트의 HTTPS 주소와 **publishable** 키만 설정한다. `hunny`는 API 노출 스키마에 추가하지 않는다. DB 비밀번호, 관리자 토큰, `service_role` 또는 비공개 키는 빌드와 저장소에 넣지 않는다. [Supabase API 키 안내](https://supabase.com/docs/guides/api/api-keys)
 4. 가격이나 시작 물품을 바꿨다면 Godot으로 [tools/prices.gd](../tools/prices.gd)를 실행해 SQL을 재생성한다. 구매자에게 적용할 버전과 DB 가격표를 맞춘다. 아래 검사 명령으로 차이를 탐지한다.
 

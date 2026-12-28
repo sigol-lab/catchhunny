@@ -4,6 +4,10 @@
 
 **2.0.0 · Windows x64 · 저장형 온라인 2인, 임시 2인 연습, 싱글 연습**
 
+[온라인 실행판](https://github.com/sigol-lab/catchhunny/releases/download/v2.0.0/Catch-hunny-2.0.exe) · [싱글 실행판](https://github.com/sigol-lab/catchhunny/releases/download/v2.0.0/Catch-hunny-2.0-Solo.exe) · [전체 ZIP](https://github.com/sigol-lab/catchhunny/releases/download/v2.0.0/Catch-hunny-2.0-Windows.zip) · [2.0 릴리즈와 체크섬](https://github.com/sigol-lab/catchhunny/releases/tag/v2.0.0)
+
+**기존 저장 마을을 이어 하려면 두 사람 모두 2.0으로 업데이트하세요.** 각자 쓰던 계정으로 로그인하고 같은 상대와 방을 열면 마을, 공용 코인과 가계부가 이어집니다.
+
 [둘이서 어디부터 갈까?](FIRST_DAY.html) 파일을 브라우저로 열면 주민·초성·번지로 유료 의뢰 61개를 찾아볼 수 있다. 두 의뢰를 메모하면 기본 보수 합계가 나온다. 게임의 마을 수첩으로 길을 찍고 주민에게 직접 의뢰를 받는다. 이 안내서는 인터넷과 로그인 없이 열리며 메모는 닫을 때 지워진다.
 
 집을 고치다가 한 사람은 마을로 돌아가 밧줄을 챙기고, 다른 사람은 주민에게 일을 더 받을 수 있습니다. 1.3부터 2.0까지 새 직업 15개를 더해 유료 의뢰는 총 61개입니다. 수첩 N에서 길을 찾고 주민을 만나 일을 맡으세요. 동쪽 달조개섬에는 차를 배에 싣고 갈 수도, 직접 다리를 건너갈 수도 있습니다.
@@ -12,9 +16,9 @@
 
 [처음 시작하기](PLAY.md) · [두 사람의 마을과 새 직업](docs/road20.md) · [의뢰 수첩](ROADBOOK.md) · [2.0 검증](docs/qa-2.0.md) · [실행판의 협동과 저장 검사](docs/qa-2.0-windows.md)
 
-**Windows ZIP에서 실행하기**　Solo.cmd는 혼자, DuoTest.cmd는 두 PC에서 계정 없이 연습할 때 씁니다. Play.cmd는 2.0 서버가 필요합니다. [서버 업데이트](database/README.md)를 완료하기 전에는 저장 마을을 열 수 없습니다. 기존 두 사람의 마을을 가져오려면 두 계정으로 같은 버전에 접속합니다.
+**Windows ZIP에서 실행하기**　Solo.cmd는 혼자, DuoTest.cmd는 두 PC에서 계정 없이 연습할 때 씁니다. 온라인 저장 마을은 Play.cmd를 실행하세요. 별도 서버를 운영할 때만 [서버 업데이트 안내](database/README.md)를 따라 주세요.
 
-**이전 공개 버전 1.2**
+**이전 공개 버전 1.2**　1.2의 온라인 실행판으로는 2.0 서버에서 마을을 열 수 없습니다.
 
 ![광장 분수 앞에서 인사하는 꿀벌 차림의 따치와 꽃 나들이 차림의 뭉치](docs/wardrobe-together.webp)
 
