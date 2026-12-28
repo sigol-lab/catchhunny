@@ -25,6 +25,7 @@ var clock_before_home := 0.
 var arriving := false
 var actors := []
 var incoming_cars := []
+var waiting_for_pose := false
 var seats := []
 var outside := PackedFloat32Array()
 var outside_round := -1
@@ -84,6 +85,7 @@ func clear(g):
 	pressing.clear()
 	kicks.clear()
 	incoming_cars.clear()
+	waiting_for_pose = false
 	seats.clear()
 	actors.clear()
 	if g.parked_town:
@@ -303,6 +305,9 @@ func after(g):
 	if g.my==0 and not resuming:
 		transmit(g)
 
+static func hidden_bay(k: int) -> Vector3:
+	return Vector3(2420+20*k,0,2400)
+
 func prepare_fleet(g):
 	# Reserve a distinct work rig for each driving role. Customer cars,
 	# boats and fixed plant remain available without waiting for a courier.
@@ -330,13 +335,38 @@ func prepare_fleet(g):
 		fleet.append([dest,parts])
 		if dest!=g.truck:
 			dest.available = false
-		dest.position = Vector3(2400+fleet.size()*20,0,2400)
+		dest.position = hidden_bay(fleet.size()-1)
 		if dest!=g.truck:
 			dest.target_pose = dest.transform
 			if dest.trail:
 				dest.trail.position = dest.trailer_center()
 			dest.update_gear()
 		dest.force_update_transform()
+
+# T identifies the street chassis and F carries its working pose. Neither
+# can activate a hidden body alone. Keep the old vehicle and its collisions
+# until both reports for this visit have arrived, in either order.
+func pose_ready(g,k: int,body) -> bool:
+	if arriving: return false # configure_work is still decoding this F
+	var bay := hidden_bay(k)
+	var pose: Transform3D
+	if body==g.truck:
+		if g.target.size()<3: return false
+		pose = g.target[2]
+	else:
+		pose = body.target_pose
+	if pose.origin.is_equal_approx(bay): return false
+	# This is a discontinuous switch from the reserve bay. The next
+	# rendered frame must not average that bay into the real car's pose.
+	if body==g.truck:
+		g.view.tracks[2].clear()
+		g.view.wheel_pose = pose
+	else:
+		body.playback.clear()
+	body.transform = pose
+	g.Space.place_vehicle(body)
+	body.reset_physics_interpolation()
+	return true
 
 func couple(g,move_in: bool):
 	var town = g.parked_town
@@ -347,6 +377,7 @@ func couple(g,move_in: bool):
 	# for the current property arrives.
 	if g.my==1 and outside_round!=g.round_id:
 		return
+	waiting_for_pose = false
 	if not town.art.belt.closures[g.job].disabled:
 		town.art.belt.activate(g.job,true)
 	for k in fleet.size():
@@ -380,6 +411,9 @@ func couple(g,move_in: bool):
 			if not source.available or not town.free_chassis(source) or town.other_load(src):
 				town.transfers[k] = -1
 				continue
+		if g.my==1 and not move_in and not pose_ready(g,k,dest):
+			waiting_for_pose = true
+			continue
 		# Visibility changes synchronously activate the moving tool guard.
 		# It must already be available when the first child becomes visible.
 		if dest!=g.truck:
@@ -478,7 +512,7 @@ func resumed_cars(g):
 					town.transfers[k] = car.machine_id
 					break
 		elif town.transfers[k]<0:
-			work.position = Vector3(2420+20*k,0,2400)
+			work.position = hidden_bay(k)
 			if work!=g.truck:
 				work.target_pose = work.transform
 				if work.trail:

@@ -14,13 +14,14 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def compare_landings(job, count, landings):
+def compare_landings(job, count, landings, plated=False, drawn=False):
     for who, points in enumerate(landings):
         if (set(points) != set(range(count))
                 or not all(len(v) == 3 and all(map(math.isfinite, v)) for v in points.values())):
             raise RuntimeError(f"Incomplete landing positions for worker {who}")
     peak = max(math.dist(landings[0][k], v) for k, v in landings[1].items())
-    print("Landing position gap", job, count, "peak metres", round(peak, 4))
+    label = "Rendered position gap" if drawn else ("Plated position gap" if plated else "Landing position gap")
+    print(label, job, count, "peak metres", round(peak, 4))
     if peak > .075:
         raise RuntimeError("Host and guest delivery positions disagree")
 
@@ -48,7 +49,7 @@ def private_room():
                 time.sleep(.2)
 
 
-def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False, inspect_art=False, wardrobe=False, loopback_port=0, capture_crossing=False):
+def run(godot, project, internet=False, scenario="move", render=False, rejoin=False, deliver=False, caps=None, rtt=0, jitter=0, loss=0, complete=False, inspect_art=False, wardrobe=False, loopback_port=0, capture_crossing=False, capture_shift=False):
     # The walk is a complete sofa delivery too. Its normal 23 s
     # per-phase watchdog stays active. Allow the same startup, restart
     # and crossing budget as the truck delivery before killing the room.
@@ -67,8 +68,11 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             from walk_shifts import TREKS, COUNTS
         finally:
             sys.path.pop(0)
-        if not (rtt and rejoin) or internet or render or caps:
-            raise ValueError("Automated shift checks require local headless reconnecting peers")
+        if not (rtt and rejoin) or internet or render:
+            raise ValueError("Automated shift checks require local reconnecting peers")
+    watch_shift = bool(caps and job)
+    if watch_shift and (job not in (50, 54, 58, 62) or not inspect_art or project == ROOT or not loopback_port):
+        raise ValueError("Rendered shifts need an extracted local build, --inspect-art and --loopback-port")
     if loopback_port and (not 27610 <= loopback_port <= 27639 or internet or project == ROOT
                           or not scenario.startswith("chapter") or not rejoin or not rtt):
         raise ValueError("An isolated port is only for a local chapter replay in a private build copy")
@@ -77,6 +81,9 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
         raise ValueError("Use a packaged local crossing with delay and reconnect")
     if capture_crossing and not watch:
         raise ValueError("Only an isolated two-view ferry crossing can be recorded")
+    if capture_shift and not (watch_shift and job==58 and not capture_crossing):
+        raise ValueError("Only a packaged local two-view cliff recovery can be recorded")
+    recording = capture_crossing or capture_shift
     with private_room() as temp:
         ticket = Path(temp) / "invite"
         if complete or scenario.startswith("chapter"):
@@ -105,7 +112,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     helper.write_bytes(body.replace(placeholders[1], b'bind_addr=f"127.0.0.1:{DIRECT_PORT}"'))
                     print("Isolated local room at", loopback_port, flush=True)
                 godot, project = work / godot.name, work
-        if capture_crossing:
+        if recording:
             shots = project / ".tests" / "watch"
             shots.mkdir(parents=True)
         procs = []
@@ -117,7 +124,9 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 fps = caps[0 if role == "host" else 1]
                 cmd += ["--disable-vsync", "--max-fps", str(fps), "--resolution", "1280x720",
                         "--audio-driver", "Dummy"]
-                if watch:
+                if watch_shift:
+                    cmd += ["--position", "-4200,-3000", "--script", f"res://tests/{TREKS[job-50]}.gd"]
+                elif watch:
                     cmd += ["--position", "-4200,-3000", "--script", "res://tests/drawn_crossing.gd"]
                 else:
                     cmd += ["--verbose", "--script", str(ROOT / "tests" / "display_pair.gd")]
@@ -137,8 +146,12 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 cmd += ["--scenario=return"]
                 if job:
                     cmd += ["--crew-shift", f"--job{job}"]
+                    if watch_shift:
+                        cmd.append("--draw-shift")
             if capture_crossing:
                 cmd.append("--capture-crossing")
+            if capture_shift:
+                cmd.append("--capture-shift")
             if inspect_art:
                 cmd.append("--inspect-art")
             if wardrobe:
@@ -156,7 +169,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             if returning:
                 cmd.append("--returning")
             startup = None
-            if watch and os.name == "nt":
+            if (watch or watch_shift) and os.name == "nt":
                 startup = subprocess.STARTUPINFO()
                 startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                 startup.wShowWindow = subprocess.SW_HIDE
@@ -305,6 +318,8 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                         raise RuntimeError("Did not disconnect on entry and finish one paid job")
                     count = COUNTS[job-50]
                     landings = []
+                    plates = []
+                    drawings = []
                     for who, logfile in enumerate((logs[0], logs[-1])):
                         text = logfile.read_text(encoding="utf-8")
                         moved = re.findall(rf"^Delivered (\d+) client {who} ticks ", text, re.M)
@@ -317,7 +332,31 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                         snapshots = re.findall(rf"^Delivered (\d+) client {who} ticks \d+ target \(([^)]+)\) done ", text, re.M)
                         points = {int(k): tuple(map(float, s.split(","))) for k, s in snapshots}
                         landings.append(points)
+                        if job == 54:
+                            end = re.findall(rf"^Plated (\d+) side {who} at \(([^)]+)\)$", text, re.M)
+                            if sorted(int(j) for j,_ in end) != list(range(count)):
+                                raise RuntimeError("Incomplete plated cake on one screen")
+                            plates.append({int(j): tuple(map(float, pos.split(","))) for j,pos in end})
+                        if watch_shift:
+                            end = re.findall(rf"^Rendered item (\d+) side {who} at \(([^)]+)\)$", text, re.M)
+                            summary = rf"^Rendered summary {who} job {job} count {count} confirmations \d+ peak .* bad 0$"
+                            if (sorted(int(j) for j,_ in end) != list(range(count))
+                                    or not re.search(summary, text, re.M)
+                                    or f"Joint carry role={who} cap={caps[who]} " not in text):
+                                raise RuntimeError("Unverified render or clock in shift")
+                            if ([int(p) for p in re.findall(rf"^Rendered pace {who} part ([012]) ", text, re.M)] != [0, 1, 2]
+                                    or [int(p) for p in re.findall(rf"^Simulated pace {who} part ([01]) ", text, re.M)] != [0, 1]):
+                                raise RuntimeError("Missing paired movement samples")
+                            if job in (58, 62) and f"Rendered walk {who} frames " not in text:
+                                raise RuntimeError("Missing rendered strides over a crest")
+                            if job == 62 and f"Rendered bridge {who} planks 1023 " not in text:
+                                raise RuntimeError("Missing flexible deck crossing")
+                            drawings.append({int(j): tuple(map(float, pos.split(","))) for j,pos in end})
                     compare_landings(job, count, landings)
+                    if watch_shift:
+                        compare_landings(job, count, drawings, drawn=True)
+                    if job == 54:
+                        compare_landings(job, count, plates, plated=True)
                     print("PASS paid co-op", job, count, "different loads, earned", amounts[0])
                 if scenario == "chapter20shift":
                     if (len(amounts) != 2 or amounts[1] != 130 or amounts[0] < 5680
@@ -383,17 +422,17 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 for logfile in (logs[0], logs[-1]):
                     if "Crossing steady role=" not in logfile.read_text(encoding="utf-8"):
                         raise RuntimeError("No live measurements after rejoin")
-            if capture_crossing:
+            if recording:
                 for role in (0, 1):
                     if len(list(shots.glob(f"{role}_*.jpg"))) < 80:
                         raise RuntimeError("Short view sequence")
                 root = ROOT / ".tests"
                 root.mkdir(exist_ok=True)
-                dest = Path(tempfile.mkdtemp(prefix="passage_", dir=root))
+                dest = Path(tempfile.mkdtemp(prefix="passage_" if capture_crossing else "hillside_", dir=root))
                 for frame in shots.glob("*.jpg"):
                     if re.fullmatch(r"[01]_\d{13}\.jpg", frame.name):
                         shutil.copyfile(frame, dest / frame.name)
-                print("Crossing frames", dest)
+                print("Crossing frames" if capture_crossing else "Recovery frames", dest)
             print("PASS 2PC", scenario, "automatic" if internet else "manual")
         finally:
             for p in procs:
@@ -403,20 +442,20 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             for path in logs:
                 if path.exists():
                     data = path.read_text(encoding="utf-8", errors="replace").splitlines()
-                    lines = [s for s in data if s.startswith(("Wardrobe both looks received","Crossing ","Rendered pair","Delayed pair","Walk clock","Split clock","Retry bridge approach","WARNING:","SCRIPT ERROR:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
+                    lines = [s for s in data if s.startswith(("Wardrobe both looks received","Crossing ","Rural ","Verified remote relief ","walker yielded on ","Pet out of reach, ","pet contact and lift on ","pet released on ","car brake and player reaction on ","Rendered pair","Delayed pair","Walk clock","Split clock","Retry bridge approach","WARNING:","SCRIPT ERROR:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
                     if scenario in ("drive", "split") and any(child.returncode for child in procs):
                         phases = [s for s in data if s.startswith(("split  side ", "delivery "))]
                         if phases:
                             print(path.name, *phases[-4:], sep="\n")
                     if job:
-                        print(path.name, *[s for s in data if s.startswith(("Checkpoint ", "Delivered ", "Receipt co-op ", "Waited on delivery "))], *lines, sep="\n")
+                        print(path.name, *[s for s in data if s.startswith(("Checkpoint ", "Delivered ", "Receipt co-op ", "Waited on delivery ", "Cooling ", "Plated ", "Walking around partner ", "Rendered item ", "Rendered pace ", "Simulated pace ", "Rendered walk ", "Rendered bridge ", "Rendered summary ", "Joint carry ", "Draw drift ", "Draw pause "))], *lines, sep="\n")
                         if any(s.startswith("FAIL") for s in lines):
                             print(*data[-10:], sep="\n")
                     elif scenario == "chapter20shift":
                         print(path.name, *[s for s in data if s.startswith(("Checkpoint ", "Harbour fixed ", "Receipt harbour "))], *lines, sep="\n")
                     elif complete:
                         print(path.name, *data[-14:], sep="\n")
-                    elif caps or rtt:
+                    elif caps or rtt or (scenario=='rural' and any(s.startswith('Rural empty side ') for s in lines)):
                         print(path.name, *lines[:24], sep="\n")
                     else:
                         print(path.name, *data[:6], *data[-4:], sep="\n")
@@ -442,12 +481,15 @@ if __name__ == "__main__":
                    help="In the temporary chapter copy only, use a distinct loopback port (27610..27639)")
     p.add_argument("--capture-crossing", action="store_true",
                    help="also save post-reconnection frames of a local chapter20boat --caps pair under .tests")
+    p.add_argument("--capture-shift", action="store_true",
+                   help="save both in-game views carrying the first vehicle in chapterjob58")
     a = p.parse_args()
-    if a.caps and a.scenario.startswith("chapter") and a.scenario != "chapter20boat":
-        p.error("Rendered chapters support the ferry crossing only")
+    can_draw = a.scenario in ("chapter20boat", "chapterjob50", "chapterjob54", "chapterjob58", "chapterjob62")
+    if a.caps and a.scenario.startswith("chapter") and not can_draw:
+        p.error("Rendered chapters support the ferry, aquarium, cake delivery, cliff recovery or footbridge")
     if a.wardrobe and (a.caps or a.render or a.complete):
         p.error("--wardrobe requires a headless pair and a normal-length scenario")
-    if (a.rtt or a.jitter or a.loss) and (a.render or (a.caps and a.scenario != "chapter20boat") or not 2 <= a.rtt <= 1000
+    if (a.rtt or a.jitter or a.loss) and (a.render or (a.caps and not can_draw) or not 2 <= a.rtt <= 1000
             or a.rtt % 2 or not 0 <= a.jitter <= a.rtt // 2 or not 0 <= a.loss <= 20):
         p.error("delayed pair needs even --rtt 2..1000, --jitter 0..rtt/2 and --loss 0..20")
     if a.complete and (a.scenario not in ("move20", "ivy", "hill") or a.rtt or a.deliver
@@ -461,4 +503,4 @@ if __name__ == "__main__":
         p.error("--deliver needs --scenario drive, walk or split")
     if a.caps and any(x < 10 or x > 480 for x in a.caps):
         p.error("frame caps must be between 10 and 480")
-    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete, a.inspect_art, a.wardrobe, a.loopback_port, a.capture_crossing)
+    run(a.godot.resolve(), a.project.resolve(), a.internet, a.scenario, a.render, a.rejoin, a.deliver, a.caps, a.rtt, a.jitter, a.loss, a.complete, a.inspect_art, a.wardrobe, a.loopback_port, a.capture_crossing, a.capture_shift)

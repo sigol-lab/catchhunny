@@ -17,12 +17,15 @@ var both_moving := 0
 func create(n: int):
 	var args := OS.get_cmdline_user_args()
 	var ticket := OS.get_environment("CH_TEST_INVITE")
-	if n<50 or n>63 or "--smoke" not in args or "--rejoin" not in args or not ticket.is_absolute_path() or ticket.get_file()!="invite" or DisplayServer.get_name()!="headless":
+	var drawn := "--draw-shift" in args
+	if drawn and (n not in [50,54,58,62] or "--internet" in args or "--inspect-art" not in args): return null
+	if n<50 or n>63 or "--smoke" not in args or "--rejoin" not in args or not ticket.is_absolute_path() or ticket.get_file()!="invite" or drawn==(DisplayServer.get_name()=="headless"):
 		printerr("Run via tests/two_pcs.py --scenario chapterjobNN --rtt 500 --rejoin")
 		return null
 	target_job = n
 	folder = ticket.get_base_dir()
-	var game := Observer.new()
+	var game = load("res://tests/drawn_shift.gd").new() if drawn else Observer.new()
+	if drawn: game.watch()
 	for bit in args:
 		if bit.begins_with("--rtt="): game.lag_ms = int(bit.get_slice("=",1))/2
 		if bit.begins_with("--jitter="): game.jitter_ms = int(bit.get_slice("=",1))
@@ -96,6 +99,7 @@ func stride(t,l: Vector2,r: Vector2) -> bool:
 		var best := INF
 		var last_tick: int = t.clock_ticks
 		var still := 0
+		var sidestepped := false
 		while true:
 			var aim: Vector2 = point-t.person(side)
 			var gap := aim.length()
@@ -104,6 +108,18 @@ func stride(t,l: Vector2,r: Vector2) -> bool:
 				best = gap
 			if t.clock_ticks-last_tick>278: return problem(t,"walk to "+str(point))
 			stamp(t,-1,gap,point)
+			# After walking across an aisle the trailing player can catch
+			# the other one at the inside of a corner. Walk around a
+			# stationary partner using the stick, never skip the bend.
+			var block: Vector2 = t.person(1-side)-t.person(side)
+			if not sidestepped and t.clock_ticks-last_tick>39 and gap>1.18 and block.length()<1.4 and block.dot(aim)>0. and t.s.hand[side]<0:
+				sidestepped = true
+				var forward := aim.normalized()
+				var across := forward.orthogonal()*(1. if side else -1.)
+				print("Walking around partner ",side," at ",t.person(side)," other ",t.person(1-side)," goal ",point)
+				for k in 21: await t.step(across,across)
+				for k in 22: await t.step(forward,forward)
+				continue
 			# The guest sees local prediction while walking. Wait a moment
 			# for collision corrections before using a switch or handle.
 			var settled := gap<(.142 if side else .096)
@@ -222,6 +238,15 @@ func convey(t,j: int,path: Array,to: Vector2,expect: bool,delay: int) -> bool:
 	# an object into place. Allow the simulated in-flight packet time.
 	var one_way := ceili((t.g.lag_ms+t.g.jitter_ms)*.06)
 	var budget := maxi(0,one_way-24)+(one_way if side else 0)
+	# A damaged tier takes time to set on the turntable. through_events
+	# allows an extra 370 ticks to chill before it asserts FIXED. Do
+	# that here, before exporting a landing, not after comparing a
+	# pre-chill position on one client to a cooled cake on the other.
+	if target_job==54:
+		if s.state[j]!=s.FIXED:
+			print("Cooling ",j," side ",side," before ",s.goods[j].position," done ",t.g.work_done)
+		budget += 370
+		expect = true
 	var waited := 0
 	while waited<budget and (s.hand.has(j) or (expect and s.state[j]!=s.FIXED)):
 		await t.step()
@@ -249,6 +274,13 @@ func finish(t,n: int):
 		return problem(t,"incorrect payment")
 	if not side and line[3]!=g.Atlas.payment(target_job,g.elapsed): return problem(t,"wrong speed tier")
 	if not await signal_other(t,"settled"): return false
+	if target_job==54:
+		if t.s.complete_bits!=15 or t.s.count_fixed()!=n: return problem(t,"unfinished cake")
+		for j in n:
+			print("Plated ",j," side ",side," at ",t.s.goods[j].position)
+	if g.has_method("verify_display"):
+		await t.run_for(83)
+		if not g.verify_display(n): return problem(t,"settled cargo mesh differs from delivery")
 	print("Receipt co-op ",target_job," side ",side," legs ",n," clicks ",clicks," joint ",both_moving," moved ",t.metres," peak ",t.peak," earned ",line[3]," balance ",line[4])
 	done = true
 	return true

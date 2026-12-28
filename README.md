@@ -10,7 +10,7 @@
 
 ![커플 옷과 선글라스를 맞춘 따치와 뭉치가 남쪽 강변에서 오리배를 타는 실제 게임 장면](docs/duck-cove-20.jpg)
 
-[처음 시작하기](PLAY.md) · [두 사람의 마을과 새 직업](docs/road20.md) · [의뢰 수첩](ROADBOOK.md) · [2.0 검증](docs/qa-2.0.md)
+[처음 시작하기](PLAY.md) · [두 사람의 마을과 새 직업](docs/road20.md) · [의뢰 수첩](ROADBOOK.md) · [2.0 검증](docs/qa-2.0.md) · [실행판의 협동과 저장 검사](docs/qa-2.0-windows.md)
 
 **Windows ZIP에서 실행하기**　Solo.cmd는 혼자, DuoTest.cmd는 두 PC에서 계정 없이 연습할 때 씁니다. Play.cmd는 2.0 서버가 필요합니다. [서버 업데이트](database/README.md)를 완료하기 전에는 저장 마을을 열 수 없습니다. 기존 두 사람의 마을을 가져오려면 두 계정으로 같은 버전에 접속합니다.
 

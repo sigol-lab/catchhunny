@@ -23,6 +23,29 @@ def require(valid, name):
         raise ValueError(name)
 
 
+def audit_plates(raw):
+    """Each plate must be the same on both screens after assembly.
+
+    The four top tiers have physically moved from their delivery pads onto
+    the centres of the corresponding cakes, above their bottom tiers.
+    """
+    final = []
+    for side in (0, 1):
+        marks = re.findall(rf"^Plated (\d+) side {side} at \(([^)]+)\)$", raw, re.M)
+        require(sorted(int(j) for j, _ in marks) == list(range(12)), f"Missing cake tier for {side}")
+        layout = {int(j): tuple(map(float, xyz.split(","))) for j, xyz in marks}
+        require(all(len(q) == 3 and all(map(math.isfinite, q)) for q in layout.values()), "Invalid cake point")
+        for base in range(0, 12, 3):
+            x, y, z = layout[base]
+            u, v, w = layout[base+2]
+            require(math.hypot(u-x, w-z) < .02 and 1 < v-y < 1.1, f"Unstacked cake {base} for {side}")
+        final.append(layout)
+    gap = max(math.dist(final[0][j], final[1][j]) for j in range(12))
+    shown = float(check_rounds.one(r"^Plated position gap 54 12 peak metres ([\d.]+)$", raw))
+    require(gap <= .075 and shown == round(gap, 4), "Assembled cakes differ")
+    return gap
+
+
 def audit(row, file, record, stress=False):
     num, street, title, who, base = record[:5]
     job = num - 1
@@ -36,7 +59,14 @@ def audit(row, file, record, stress=False):
     require(not re.search(r"^(?:FAIL|WARNING:|SCRIPT ERROR:|ERROR:|Traceback|Leaked instance:)", raw, re.M),
             f"Diagnostics in {name}")
     earned = int(check_rounds.one(rf"^PASS paid co-op {job} {count} different loads, earned (\d+)$", raw))
-    require(earned in (base + (base * r + 50) // 100 for r in (0, 5, 15, 25)), f"Impossible salary in {name}")
+    # Wall time includes boot, a power outage, a new guest process and
+    # clean shutdown. Infer the tier from the shared receipt, never from
+    # this wall time. It is not the in-game clock used to calculate pay.
+    tiers = {base + (base * r + 50) // 100: r for r in (0, 5, 15, 25)}
+    require(earned in tiers and len(tiers) == 4, f"Impossible salary in {name}")
+    duration = row.get("seconds")
+    require(type(duration) in (int, float) and math.isfinite(duration) and duration > 0,
+            f"Invalid test duration for {name}")
     # The fuse event used to start every chapter is a separate, earlier 130-coin transfer.
     balance = earned + 130
     check_rounds.one(r"^PASS shared balance, signed receipts 2$", raw)
@@ -71,19 +101,24 @@ def audit(row, file, record, stress=False):
                 rf"^Receipt co-op {job} side {side} legs {count} clicks (\d+) joint (\d+) .*"
                 rf" earned {earned}(?:\.0+)? balance {balance}(?:\.0+)?$", text)
             require(int(clicks) >= 2 and int(both) >= 500, f"Missing player inputs in {name}")
+            if job == 54:
+                stops = re.findall(rf"^Delivered \d+ client {side} ticks \d+ target .* done (\d+)$", text, re.M)
+                require(list(map(int, stops)) == list(range(1, 13)), f"Pre-chill cake reading on {side}")
             marks = re.findall(rf"^Delivered (\d+) client {side} ticks (\d+) target \(([^)]+)\) done \d+$", text, re.M)
         require(sorted(int(i) for i, _, _ in marks) == list(range(count)), f"Missing or repeated load in {name}")
         points = {int(i): (int(s), tuple(map(float, xyz.split(",")))) for i, s, xyz in marks}
         require(all(len(p) == 3 and all(map(math.isfinite, p)) for _, p in points.values()), f"Bad position in {name}")
         positions.append(points)
     a, b = positions
+    if job == 54:
+        audit_plates(raw)
     if job == 64:
         require(all(a[i][0] == b[i][0] for i in a), "Island slots differ")
     gap = max(math.dist(a[i][1], b[i][1]) for i in a)
     shown = float(check_rounds.one(rf"^Landing position gap {job} {count} peak metres ([\d.]+)$", raw))
     require(gap <= .075 and shown == round(gap, 4), f"Placement mismatch in {name}")
     return (f"{street} {num:02d}번지", title, who, *profile, "첫 냉장고 공동 운반" if job == 64 else "현장 입구",
-            count, earned, balance, total, lost, peak, round(gap, 5), "통과")
+            count, earned, balance, total, lost, peak, round(gap, 5), "통과", base, tiers[earned], duration)
 
 
 def report(folder, out=None, stress=False):
@@ -102,7 +137,8 @@ def report(folder, out=None, stress=False):
             writer = csv.writer(fh, lineterminator="\n")
             writer.writerow(["의뢰지", "의뢰", "주민", "목표 왕복(ms)", "편도 흔들림(±ms)", "목표 위치 유실(%)",
                              "손님 종료 시점", "양쪽 인도 수", "의뢰 수입", "정전 보상 포함 잔액", "위치 보고 수",
-                             "유실 수", "최장 대기(ms)", "최대 배치 차이(m)", "정산 대조"])
+                             "유실 수", "최장 대기(ms)", "최대 배치 차이(m)", "정산 대조", "기본 보수",
+                             "완료 보너스(%)", "프로그램 시작부터 종료까지(초)"])
             writer.writerows(rows)
     print("PASS 15 rejoined pairs, 210 distinct placements, coins / reports / dropped / peak ms / max gap m",
           *(sum(r[i] for r in rows) for i in (8, 10, 11)), *(max(r[i] for r in rows) for i in (12, 13)))

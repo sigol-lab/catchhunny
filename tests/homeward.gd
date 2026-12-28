@@ -16,8 +16,8 @@ static func fail(g,label: String) -> bool:
 
 static func paid(g,cash: int,count: int,id: int) -> bool:
 	var wallet = g.Wallet.new()
-	if g.book.memory_only:
-		# Never fall back to an account or a user:// save for practice.
+	if g.book.memory_only or g.book.cloud:
+		# Practice and the disposable SQL test must never fall back to user://.
 		if not wallet.restore(JSON.parse_string(JSON.stringify(g.book.data))): return false
 	else:
 		wallet.path = g.book.path
@@ -29,7 +29,7 @@ static func paid(g,cash: int,count: int,id: int) -> bool:
 static func gap(a: Vector3,b: Vector3) -> float:
 	return Vector2(a.x-b.x,a.z-b.z).length()
 
-static func check_trip(g,grid=null) -> bool:
+static func check_trip(g,grid=null,close_only:=false) -> bool:
 	var id: int = g.job
 	if not g.finished or not g.street_plot or not g.online or g.book.data.rows.is_empty(): return fail(g,"unfinished")
 	var count: int = g.book.data.rows.size()
@@ -93,6 +93,9 @@ static func check_trip(g,grid=null) -> bool:
 	for n in 12:
 		await g.get_tree().physics_frame
 		g.tick(DT)
+	if close_only:
+		print("CLOSED ",id," frames ",walked," travel ",travel," paid ",cash," rows ",count)
+		return paid(g,cash,count,id)
 	if "--full-route" in OS.get_cmdline_user_args():
 		if not await preload("res://tests/resident_walk.gd").request(g,id,true): return fail(g,"revisit")
 	else:

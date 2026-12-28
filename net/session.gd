@@ -1244,6 +1244,8 @@ func receive_state(payload: PackedByteArray) -> bool:
 	parked = bool(int(f[45])&1)
 	cab_damage = (int(f[45])>>1)&15
 	if continued_at.is_finite(): view.bridge_walk(self,continued_at)
+	if visit.waiting_for_pose:
+		visit.couple(self,false)
 	view.capture_truck(self)
 	last_frame = Time.get_ticks_msec()
 	return true

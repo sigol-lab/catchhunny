@@ -431,12 +431,13 @@ func cycle_tool(dt: float,ctrl: Vector2):
 				height = move_toward(height,.43 if lift else stowed,dt*3.8)
 				tilt = move_toward(tilt,0.83 if snare>=0 else (0.58 if lift else 0.0),dt*2.45)
 		TOW:
-			if pilot>=0 and site.game.acting[pilot]:
-				reach = maxf(0.12,reach-dt*1.42)
+			var wind := 1.42 if pilot>=0 and site.game.acting[pilot] else -ctrl.y*2.
+			if dynamics.tow_id>=0:
+				wind = Flatbed.reel_speed(self,wind)
+				reach = clampf(reach-dt*wind,maxf(Winch.MIN_LEN,dynamics.stop_length),Winch.MAX_LEN)
 			else:
-				reach = clampf(reach+ctrl.y*dt*2.0,0.12,11.5)
-			if dynamics.tow_id>=0: reach = maxf(reach,maxf(Winch.MIN_LEN,dynamics.stop_length))
-			else: tilt = clampf(tilt+ctrl.x*dt*0.53,-0.53,0.53)
+				reach = clampf(reach-dt*wind,.12,Winch.MAX_LEN)
+				tilt = clampf(tilt+ctrl.x*dt*.53,-.53,.53)
 
 func can_forecast() -> bool:
 	return pilot==1 and kind in [CART,MINI,PICKUP,VAN] and available and not (pinned or brake or operating or dynamics.engaged() or controls_cab.locked()) and controls_cab.running() and controls_cab.gear!=controls_cab.NEUTRAL

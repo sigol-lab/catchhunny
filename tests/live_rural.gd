@@ -6,6 +6,7 @@ const START := Vector2(-1820,-642)
 var high := -INF
 var low := INF
 var driven := 0
+var ready_since := -1.
 
 func step(g,p: int,dt: float,send: Callable) -> bool:
 	g.motion[p] = Vector2.ZERO
@@ -24,7 +25,8 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 		return false
 	match phase:
 		0:
-			if age<.59:
+			# Stage the truck after the guest is already looking for it.
+			if age<(.59 if p else 1.24):
 				return false
 			if p==0 and g.book.path.get_file().begins_with("test_"):
 				car.transform = B.ground_pose(START,PI)
@@ -40,12 +42,22 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 					g.players[i].force_update_transform()
 			advance(1)
 		1:
-			if age>.4 and pos.distance_to(START)<.05 and g.cockpit(p)==cab and cab.fuel<=.01:
-				if p:
-					send.call("dash/%d/2/0/rescue"%g.round_id)
-				advance(2)
+			# Each side must see the actual empty cab before the guest
+			# requests fuel. Time spent waiting for the other PC to load
+			# is not time spent looking at the empty truck.
+			if pos.distance_to(START)>=.05 or g.cockpit(p)!=cab or cab.fuel>.01:
+				ready_since = -1.
+				return false
+			if ready_since<0.:
+				ready_since = age
+				print("Rural empty side ",p," fuel ",cab.fuel," distance ",pos.distance_to(START))
+			if p:
+				if age-ready_since<.4: return false
+				send.call("dash/%d/2/0/rescue"%g.round_id)
+			advance(2)
 		2:
 			if cab.fuel>.66 and cab.fuel<2.0 and (not p or s.goal.x< -1700):
+				print("Rural reserve side ",p," fuel ",cab.fuel," map ",s.goal)
 				if p:
 					send.call("ride")
 				advance(3)
@@ -55,7 +67,8 @@ func step(g,p: int,dt: float,send: Callable) -> bool:
 					send.call("ride")
 				advance(4)
 		4:
-			if g.seat==[true,true] and car.rider==0:
+			if g.seat==[true,true] and car.rider==0 and car.pilot==1:
+				print("Rural shared side ",p," pilot ",car.pilot," rider ",car.rider)
 				if p:
 					send.call("dash/%d/2/1/start"%g.round_id)
 				advance(5)

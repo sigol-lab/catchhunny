@@ -25,6 +25,20 @@ static func aligned(tug,car) -> bool:
 static func winding(tug) -> bool:
 	return tug.pilot>=0 and (tug.site.game.acting[tug.pilot] or tug.controls.y<-.15) and tug.controls_cab.running()
 
+# When the driver is remote the stop input comes back about one full
+# feedback cycle after the length it refers to. Close to the tray, allow
+# about 72 cm per cycle. Long pulls, manual payout, a locked load and a
+# local lever keep their normal speed. Held input can still load the deck.
+static func reel_speed(tug,requested: float) -> float:
+	if tug.pilot!=1 or tug.reach>=LIMIT+2.78 or requested<=0.: return requested
+	var cycle: float = tug.site.game.input_delay
+	if cycle<=.28: return requested
+	var cap := .72/(cycle+.06)
+	if requested<=cap: return requested
+	var other = Winch.other(tug)
+	if not other or not fits(other) or Winch.resistance(other): return requested
+	return lerpf(cap,requested,smoothstep(LIMIT+1.52,LIMIT+2.78,tug.reach))
+
 static func catch_axles(tug) -> bool:
 	if not tug.operating or tug.reach>LIMIT or not winding(tug) or tug.dynamics.blocked: return false
 	var car = Winch.other(tug)
