@@ -31,14 +31,15 @@ func run():
 	var origin := Vector3(0,0,-18)
 	for p in 2:
 		host.players[p].position = origin+Vector3.RIGHT*p*.7
-	host.loads[9].position = origin+Vector3(.6,.6,.7)
-	host.loads[14].position = origin+Vector3(-.65,.6,.9)
+	var pair := [9,14] if host.move_required(9) and host.move_required(14) else [3,8]
+	host.loads[pair[0]].position = origin+Vector3(.6,.6,.7)
+	host.loads[pair[1]].position = origin+Vector3(-.65,.6,.9)
 	await physics_frame
 	host.decide(1,"grab")
 	host.decide(1,"offhand")
 	var a: int = host.grabbing[1]
 	var b: int = host.spare_grip[1]
-	check(a>=0 and b>=0 and a!=b,"two independent grips")
+	check(a in pair and b in pair and a!=b,"two independent grips")
 	host.decide(0,"grab")
 	check(host.grabbing[0]!=a and host.grabbing[0]!=b,"ownership")
 	var payload := host.live_frame()
@@ -51,7 +52,8 @@ func run():
 	host.decide(1,"offhand")
 	host.decide(1,"grab")
 	host.stumble(1)
-	check(host.grabbing[1]<0 and host.spare_grip[1]<0 and not host.players[1].get_collision_exceptions().has(host.loads[9]),"fall releases both")
+	for index in pair:
+		check(host.grabbing[1]<0 and host.spare_grip[1]<0 and not host.players[1].get_collision_exceptions().has(host.loads[index]),"fall releases both")
 	var bend := absf(host.drive_turn(16.,Vector2.RIGHT,dt))
 	check(bend<absf(host.drive_turn(8.,Vector2.RIGHT,dt)),"speed-sensitive steering")
 	host.controls_cab.flat = true
@@ -88,7 +90,8 @@ func run():
 	check(host.origin_slot(14)==18 and host.origin_slot(9)==8,"return visit")
 	host.round_id += 1
 	peer.on_packet("F",host.live_frame())
-	check(peer.loads[14].position.distance_to(host.loads[14].position)<.1,"new layout replicated")
+	var changed := 14 if host.move_required(14) else 8
+	check(peer.move_required(changed) and peer.loads[changed].position.distance_to(host.loads[changed].position)<.1,"new layout replicated")
 	host.elapsed = 99
 	check(host.high_pressure() and host.Atlas.grade(3,0)=="S","pressure boost")
 	host.elapsed = 100
@@ -121,14 +124,21 @@ func run():
 			host.calendar.restore(season_day*2400)
 			host.configure_work(id,false)
 			host.round_id += 1
-			peer.on_packet("F",host.live_frame())
+			var message := host.live_frame()
+			peer.on_packet("F",message)
+			check(peer.round_id==host.round_id and peer.packing_pattern==host.packing_pattern and peer.job==id and message.size()<=1080,"valid packed layout "+str([id,season_day,host.packing_pattern,peer.packing_pattern]))
 			var occupied := {}
 			for index in host.loads.size():
+				check(host.move_required(index)==peer.move_required(index),"same list on both machines")
+				if not host.move_required(index):
+					for side in [host,peer]:
+						check(not side.loads[index].visible and not side.loads[index].collision_layer and side.loads[index].freeze and side.bay[index]==side.OMITTED,"skipped slots are inert")
+					continue
 				var slot: int = host.origin_slot(index)
 				check(not occupied.has(slot),"unique start slot")
 				occupied[slot] = true
 				check(host.loads[index].position.distance_to(peer.loads[index].position)<.02,"guest spawn slot")
-			check(occupied.size()==20,"all pieces present")
+			check(occupied.size()==(12 if host.light_order else 20),"all requested pieces present")
 	host.free()
 	peer.free()
 	remote.free()

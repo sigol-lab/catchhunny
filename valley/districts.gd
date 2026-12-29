@@ -77,7 +77,7 @@ func safe_site(n: int,pick: int) -> bool:
 		if L.intersects(mid,C.HALF,0.,box[0],box[1],.0): return false
 	for j in 3:
 		if j!=n and picked(j) and L.intersects(mid,C.HALF,.0,C.AREAS[j][choices[j]],C.HALF,.0): return false
-	return not game.life.routes.reserved(mid,C.HALF,.0)
+	return not game.life.routes.reserved(mid,C.HALF,.0) and not game.life.star_reserved(mid,C.HALF,.0)
 
 func reserved(v: Vector2,size: Vector2,ang: float) -> bool:
 	if not game or not available() or not game.life.bound: return false

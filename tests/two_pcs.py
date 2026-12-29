@@ -76,6 +76,9 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
     if loopback_port and (not 27610 <= loopback_port <= 27639 or internet or project == ROOT
                           or not scenario.startswith("chapter") or not rejoin or not rtt):
         raise ValueError("An isolated port is only for a local chapter replay in a private build copy")
+    watch_deck = bool(caps and scenario in ("chapter47", "chapter49"))
+    if watch_deck and (not rejoin or not rtt or render or internet or project == ROOT or not loopback_port or not inspect_art):
+        raise ValueError("Rendered deck checks require an isolated local copy, --rejoin, --rtt, --loopback-port and --inspect-art")
     watch = bool(caps and scenario == "chapter20boat")
     if watch and (not rejoin or not rtt or render or internet or project == ROOT):
         raise ValueError("Use a packaged local crossing with delay and reconnect")
@@ -128,6 +131,8 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                         "--audio-driver", "Dummy"]
                 if watch_shift:
                     cmd += ["--position", "-4200,-3000", "--script", f"res://tests/{TREKS[job-50]}.gd"]
+                elif watch_deck:
+                    cmd += ["--position", "-4200,-3000", "--script", "res://tests/drawn_decks.gd"]
                 elif watch:
                     cmd += ["--position", "-4200,-3000", "--script", "res://tests/drawn_crossing.gd"]
                 else:
@@ -175,7 +180,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 if stall_carry:
                     cmd.append("--stall-carry")
             startup = None
-            if (watch or watch_shift or background) and os.name == "nt":
+            if (watch or watch_shift or watch_deck or background) and os.name == "nt":
                 startup = subprocess.STARTUPINFO()
                 startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                 startup.wShowWindow = subprocess.SW_HIDE
@@ -195,7 +200,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             start("guest")
             # The split pilot checks payment within 252 s. Its separate
             # return walk can use up to 33 s. Leave the same 18 s for boot.
-            limit = time.monotonic() + (2750 if complete or job else 1930 if scenario == "chapter20shift" else 303 if scenario == "split" else 195 if deliver else 112)
+            limit = time.monotonic() + (2750 if complete or job else 180 if watch_deck else 1930 if scenario == "chapter20shift" else 303 if scenario == "split" else 195 if deliver else 112)
             progress = [0, 0, 0]
             show_at = time.monotonic()
             while any(p.poll() is None for p in procs):
@@ -458,6 +463,62 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                                 for i,log in enumerate((logs[0],logs[-1])))):
                         raise RuntimeError("Duplicate festival or lost district pallet " + str(c))
                     print("PASS partially repaired shop, no inherited votes, two-host launch, one guest sale and two wishes")
+                if scenario == "chapter41":
+                    if amounts != [130] or any("Receipt 41 role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])):
+                        raise RuntimeError("Call receipt did not reach both peers")
+                    print("PASS radio ACK, remote cancellation, wait and prior route")
+                if scenario == "chapter42":
+                    if amounts != [610, 130] or saved["life"]["heirloom"]["won"] != 1:
+                        raise RuntimeError("Double or missing clock delivery")
+                    print("PASS clock carried, repaired and paid once")
+                if scenario == "chapter43":
+                    if amounts != [130] or any("Receipt 43 role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])) or saved["life"]["works"]["v"] != 4 or saved["life"]["works"]["wing"] != 1 or saved["life"]["works"]["lock"] != 1 or "Receipt 43 blocked swing" not in logs[0].read_text(encoding="utf-8"):
+                        raise RuntimeError("Wrong chapter 43 receipt or client state")
+                    print("PASS synchronized works, persistent book and disconnect recovery")
+                if scenario == "chapter44":
+                    if amounts != [130] or any("Receipt 44 role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])) or saved["life"]["film"]["bits"] != 531:
+                        raise RuntimeError("Wrong chapter 44 receipt or client state")
+                    print("PASS synchronized film, persistent book and disconnect recovery")
+                if scenario == "chapter45":
+                    if amounts != [130] or any("Receipt 45 role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])) or saved["life"]["cinema"] != {"v":4,"cloth":2,"focus":2}:
+                        raise RuntimeError("Wrong chapter 45 receipt or client state")
+                    print("PASS synchronized cinema, persistent book and disconnect recovery")
+                if scenario == "chapter46":
+                    if amounts != [45,-30,130] or any("Receipt 46 role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])) or saved["life"]["snacks"]["left"] != 2:
+                        raise RuntimeError("Wrong chapter 46 receipt or client state")
+                    print("PASS synchronized snacks, persistent book and disconnect recovery")
+                if scenario == "chapter47":
+                    if amounts != [130] or any("Receipt 47 role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])) or saved["life"]["barge"]["job"] != 0:
+                        raise RuntimeError("Wrong chapter 47 receipt or client state")
+                    print("PASS synchronized barge, persistent book and disconnect recovery")
+                if scenario == "chapter48":
+                    if amounts != [130] or any("Receipt 48 role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])) or saved["life"]["rail"] != {"v":6,"switch0":2,"bar":3,"jack":3}:
+                        raise RuntimeError("Wrong chapter 48 receipt or client state")
+                    print("PASS synchronized rail, persistent book and disconnect recovery")
+                if scenario == "chapter49":
+                    if amounts != [130] or any("Receipt 49 role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])) or saved["life"]["carriage"]["bag"] != 2 or len(saved["life"]["carriage"]["rows"])!=1:
+                        raise RuntimeError("Wrong chapter 49 receipt or client state")
+                    print("PASS synchronized carriage, persistent book and disconnect recovery")
+                if scenario == "chapter50":
+                    if amounts != [235,130] or any("Receipt 50 role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])) or saved["life"]["journey"]["trips"] != [1,0,0,1] or saved["life"]["carriage"]["at"] != 0:
+                        raise RuntimeError("Wrong chapter 50 receipt or client state")
+                    print("PASS synchronized journey, persistent book and disconnect recovery")
+                if scenario == "chapter50sale":
+                    if amounts != [45,130] or any("Receipt 50sale role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])) or saved["life"]["journey"]["trips"] != [1,0,1,0] or saved["life"]["carriage"]["at"] != 0:
+                        raise RuntimeError("Wrong chapter 50sale receipt or client state")
+                    print("PASS guest meal, delayed walking, double sale and guest reseat")
+                if scenario == "chapter50line":
+                    if amounts != [130] or any("Receipt 50line role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])) or saved["life"]["barge"]["job"] != 0:
+                        raise RuntimeError("Wrong river handline receipt or guest state")
+                    print("PASS synchronized river handline, one recovered sign, no early payout")
+                if scenario == "chapter50window":
+                    if amounts != [130] or any("Receipt 50window role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])):
+                        raise RuntimeError("Courtyard window mismatch or duplicate payment")
+                    print("PASS synchronized courtyard, two duplicate requests and late replacement after shatter")
+                if scenario == "chapter50move":
+                    if amounts != [130] or any("Receipt 50move role " not in f.read_text(encoding="utf-8") for f in (logs[0], logs[-1])):
+                        raise RuntimeError("Wrong chapter 50move receipt or client state")
+                    print("PASS synchronized repack, persistent book and disconnect recovery")
                 print("PASS shared balance, signed receipts", len(amounts))
             if scenario == "return":
                 [save_file] = Path(temp).glob("test_*.json")
@@ -493,6 +554,11 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     raise RuntimeError("Unexpected rendered viewport size in " + str(log))
                 if "PASS 2PC" not in data or "ERROR:" in data or "FAIL" in data:
                     raise RuntimeError("Playthrough failed")
+            if watch_deck:
+                for who, logfile in enumerate((logs[0], logs[-1])):
+                    data = logfile.read_text(encoding="utf-8")
+                    if f"Rendered deck role={who} cap={caps[who]} " not in data or f"Rendered drift role={who} " not in data:
+                        raise RuntimeError("Missing independent display timing and deck drift after rejoin")
             if watch:
                 for logfile in (logs[0], logs[-1]):
                     if "Crossing steady role=" not in logfile.read_text(encoding="utf-8"):
@@ -517,7 +583,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             for path in logs:
                 if path.exists():
                     data = path.read_text(encoding="utf-8", errors="replace").splitlines()
-                    lines = [s for s in data if s.startswith(("Receipt 3","Receipt 40","Field QA ","freight ","Wardrobe both looks received","Crossing ","Rural ","Verified remote relief ","walker yielded on ","Pet out of reach, ","pet contact and lift on ","pet released on ","car brake and player reaction on ","Rendered pair","Rendered transition","Delayed pair","Walk clock","Doto progress","Split clock","Retry bridge approach","WARNING:","SCRIPT ERROR:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
+                    lines = [s for s in data if s.startswith(("Receipt 3","Receipt 4","Receipt 5","Field QA ","freight ","Wardrobe both looks received","Crossing ","Rural ","Verified remote relief ","walker yielded on ","Pet out of reach, ","pet contact and lift on ","pet released on ","car brake and player reaction on ","Rendered pair","Rendered deck","Rendered drift","Rendered transition","Received application bodies","Delayed pair","Walk clock","Doto progress","Split clock","Retry bridge approach","WARNING:","SCRIPT ERROR:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
                     if scenario in ("drive", "split") and any(child.returncode for child in procs):
                         phases = [s for s in data if s.startswith(("split  side ", "delivery "))]
                         if phases:
@@ -568,9 +634,9 @@ if __name__ == "__main__":
         p.error("--background and --resolution need --caps")
     # The return pilot records each indoor crossing independently of
     # packet timing, including the restarted guest's first walk outside.
-    can_draw = a.scenario in ("return", "chapter20boat", "chapterjob50", "chapterjob54", "chapterjob58", "chapterjob62")
+    can_draw = a.scenario in ("return", "chapter20boat", "chapter47", "chapter49", "chapterjob50", "chapterjob54", "chapterjob58", "chapterjob62")
     if a.caps and a.scenario.startswith("chapter") and not can_draw:
-        p.error("Rendered chapters support the ferry, aquarium, cake delivery, cliff recovery or footbridge")
+        p.error("Rendered chapters support the ferry, workboat, carriage, aquarium, cake delivery, cliff recovery or footbridge")
     if a.wardrobe and (a.caps or a.render or a.complete):
         p.error("--wardrobe requires a headless pair and a normal-length scenario")
     if (a.rtt or a.jitter or a.loss) and (a.render or (a.caps and not can_draw) or not 2 <= a.rtt <= 1000

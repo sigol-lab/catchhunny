@@ -2,7 +2,19 @@
 
 > 시골에서 둘이 심부름센터를 열었습니다. 첫 의뢰는 소파 하나. 작은 현관에 걸린 이걸 어떻게 돌려서 빼낼까요?
 
-## 4.0 · 다시 쓰는 마을
+## 5.0 · 우리 둘의 별빛 완행열차
+
+**Windows x64**　[싱글 연습](https://github.com/sigol-lab/catchhunny/releases/download/v5.0.0/Catch-hunny-5.0-Solo.exe) · [2인 연습](https://github.com/sigol-lab/catchhunny/releases/download/v5.0.0/Catch-hunny-5.0-DuoTest.exe) · [계정으로 온라인 2인](https://github.com/sigol-lab/catchhunny/releases/download/v5.0.0/Catch-hunny-5.0.exe) · [ZIP](https://github.com/sigol-lab/catchhunny/releases/download/v5.0.0/Catch-hunny-5.0-Windows.zip) · [릴리스와 체크섬](https://github.com/sigol-lab/catchhunny/releases/tag/v5.0.0)
+
+마을에서 **N → 새로 온 소식 › → 별빛 마을 ›**을 여세요. 역 시계 한 점을 옮기거나, 접이식 끌차를 만들고, 간식 영업과 강변 인양으로 단골을 만나 보세요. 바람골 철도의 세 곳을 고치면 사진 속 두 사람처럼 기차 창가에 앉을 수 있습니다. 첫 출발에는 기념품이나 다른 의뢰 실적이 필요 없습니다.
+
+[처음부터 기차 타기와 4.1~5.0 전체 조작](docs/road50.md) · [버전별 개발 및 검증 기록](docs/qa-5.0.md) · [게임 사용법](PLAY.md)
+
+지금 새 콘텐츠를 보려면 혼자서는 **Solo**, 두 PC에서는 둘 다 **DuoTest**를 실행하세요. 연습 마을은 방을 닫으면 초기화되고 온라인 저장에 영향을 주지 않습니다. **F2**로 캐릭터를 바꾸고, **F3**로 동료를 부르고, **F4**로 함께 듭니다. **F8**은 FPS, **F12**는 직접 촬영입니다.
+
+계정으로 접속할 때는 두 사람 모두 같은 버전의 일반 실행판을 사용하세요. **온라인 마을의 새 콘텐츠는 저장 서버가 5.0을 지원할 때 열립니다.** 서버가 4.0이면 기존 마을과 의뢰를 계속 이용할 수 있습니다. 이번 GitHub 배포에서 운영 DB는 변경하지 않았습니다.
+
+## 이전 공개 버전 4.0 · 다시 쓰는 마을
 
 **Windows x64**　[온라인 2인](https://github.com/sigol-lab/catchhunny/releases/download/v4.0.0/Catch-hunny-4.0.exe) · [싱글 연습](https://github.com/sigol-lab/catchhunny/releases/download/v4.0.0/Catch-hunny-4.0-Solo.exe) · [2인 연습](https://github.com/sigol-lab/catchhunny/releases/download/v4.0.0/Catch-hunny-4.0-DuoTest.exe) · [릴리즈와 체크섬](https://github.com/sigol-lab/catchhunny/releases/tag/v4.0.0)
 

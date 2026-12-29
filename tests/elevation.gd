@@ -35,7 +35,10 @@ func start():
 		g.configure_work(id,false)
 		await advance(32)
 		for i in 20:
-			var standing: Vector3 = g.loads[i].position-g.route.start_map[i]
+			if not g.move_required(i):
+				check(g.bay[i]==g.OMITTED and g.loads[i].freeze and not g.loads[i].collision_layer,"inactive floor slot")
+				continue
+			var standing: Vector3 = g.loads[i].position-g.route.start_map[g.origin_slot(i)]
 			check(absf(standing.y-g.Catalog.DATA[i][2].y*0.5)<0.08,"floor on new contract %d, %d"%[id,i])
 	for gate in g.route.gates:
 		for x in [3.21,4.43,5.68,7.1]:

@@ -96,6 +96,7 @@ func vacant_lot(a: Array) -> bool:
 		var r := T.protected_area(place0,end)
 		for shape in [r,T.entrance(place0,end)]:
 			if game.life.commons.reserved(shape.get_center(),shape.size*.5,0.): return false
+			if game.life.star_reserved(shape.get_center(),shape.size*.5,0.): return false
 		for p in 2:
 			if r.grow(.64).has_point(here(p)): return false
 		for car in s.rigs:

@@ -45,6 +45,10 @@ class Invitations(unittest.TestCase):
 
     def test_ticket_envelopes(self):
         for host in (True, False):
+            self.assertTrue(valid_reliable(b"V"+bytes(8)+bytes([7])+bytes(21600), host))
+            self.assertFalse(valid_reliable(b"V"+bytes(8)+bytes([8])+bytes(21600), host))
+            self.assertFalse(valid_reliable(b"V"+bytes(21608), host))
+            self.assertFalse(valid_reliable(b"A"+bytes(128), host))
             self.assertTrue(valid_reliable(b"UC"+b"1"*64,host))
             self.assertTrue(valid_reliable(b"UOK",host))
             for bad in (b"X",b"U",b"U"+b"5"*100):

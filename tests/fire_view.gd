@@ -126,7 +126,8 @@ func start():
 	caption.hide()
 	var s = g.site
 	var flame = s.ashes[6]
-	check(s.ashes.size()==63 and s.steam_jets.size()==63 and flame is Firelight,"site count")
+	var cells := 35 if g.light_order else 63
+	check(s.ashes.size()==cells and s.steam_jets.size()==cells and flame is Firelight,"site count")
 	await run_frames(3)
 	daylight(530.)
 	g.cam.fov = 48.

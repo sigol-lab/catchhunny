@@ -15,8 +15,9 @@ func start():
 				var origin := Vector3(0,0,-18)
 				g.players[p].position = origin
 				g.players[1-p].position = origin+Vector3.RIGHT*4
-				g.loads[9].position = origin+Vector3(.6,.6,.7)
-				g.loads[14].position = origin+Vector3(-.65,.6,.9)
+				var pair := [9,14] if g.move_required(9) and g.move_required(14) else [3,8]
+				g.loads[pair[0]].position = origin+Vector3(.6,.6,.7)
+				g.loads[pair[1]].position = origin+Vector3(-.65,.6,.9)
 				await physics_frame
 				var first := "offhand" if reverse else "grab"
 				var second := "grab" if reverse else "offhand"
@@ -24,7 +25,7 @@ func start():
 				g.decide(p,second)
 				var a: int = g.grabbing[p]
 				var b: int = g.spare_grip[p]
-				check(a>=0 and b>=0 and a!=b,"two items "+str([id,p,reverse,a,b]))
+				check(a in pair and b in pair and a!=b,"two items "+str([id,p,reverse,a,b]))
 				if a<0 or b<0:
 					choose(6)
 					continue

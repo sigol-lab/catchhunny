@@ -70,7 +70,7 @@ static func target(g,key: int,index: int):
 		if not s.can_carry(0,index) and not s.can_carry(1,index): return null
 		return s.goods[index]
 	if not key:
-		if index>=LOAD and index<SOFA: return g.life.haul.unsecured(index-LOAD)
+		if index>=LOAD and index<BOX: return g.life.haul.unsecured(index-LOAD)
 		return null
 	if index==TRUCK: return u.truck if u.truck.visible and u.truck.collision_layer else null
 	if index==SOFA: return u.sofa if u.job==u.Job.MOVE and not u.belted and not u.finished else null
@@ -79,7 +79,7 @@ static func target(g,key: int,index: int):
 		return u.items[j] if u.job==u.Job.CLEAN and j<u.items.size() and not u.disposed[j] else null
 	if not u.moving_job(): return null
 	if index>=DOOR: return u.route.screens.leaves[index-DOOR] if u.route.ivy and index-DOOR<u.route.screens.leaves.size() else null
-	if index>=PANE: return u.route.panels[index-PANE] if index-PANE<u.route.panels.size() and not (u.route.shattered&(1<<(index-PANE))) else null
+	if index>=PANE: return u.route.panels[index-PANE] if u.route.panel_active(index-PANE) and not (u.route.shattered&(1<<(index-PANE))) else null
 	var j := index-LOAD
 	if j<0 or j>=u.loads.size() or u.bay[j]!=u.FREE: return null
 	return u.loads[j]
@@ -109,7 +109,8 @@ static func ids(g,key: int,joinery:=false) -> Array:
 		for j in u.loads.size():
 			if not joinery or j in u.joinery.FLAT: result.append(LOAD+j)
 		if joinery:
-			for j in u.route.panels.size(): result.append(PANE+j)
+			for j in u.route.panels.size():
+				if u.route.panel_active(j): result.append(PANE+j)
 			if u.route.ivy:
 				for j in u.route.screens.leaves.size(): result.append(DOOR+j)
 	if joinery: return result
@@ -129,7 +130,7 @@ static func ids(g,key: int,joinery:=false) -> Array:
 	return result
 
 static func material_of(g,key: int,index: int) -> int:
-	if not key and index>=LOAD and index<SOFA:
+	if not key and index>=LOAD and index<BOX:
 		var b = g.life.haul.unsecured(index-LOAD)
 		return int(b.get_meta("fabric",METAL)) if b else METAL
 	if index in [TRUCK] or (index>=RIG and index<LOAD): return METAL
@@ -156,9 +157,9 @@ static func name_of(g,key: int,index: int) -> String:
 	if index>=PANE: return "유리창"
 	if index>=PEOPLE: return g.CREW[index-PEOPLE]
 	if index>=BOX: return "상자"
+	if not key and index>=LOAD: return b.get_meta("label","발견물")
 	if index==TRUCK: return "이삿짐 트럭"
 	if index==SOFA: return "소파"
-	if not key and index>=LOAD and index<SOFA: return b.get_meta("label","발견물")
 	if index>=LOAD: return g.Catalog.DATA[index-LOAD][0]
 	if index>=RIG: return Rig.NAMES[b.kind]
 	if key==51 and index<10: return "어항 %02d"%(index+1)
@@ -166,11 +167,12 @@ static func name_of(g,key: int,index: int) -> String:
 	return "짐 %02d"%(index+1)
 
 static func aim(b: Node3D,index: int) -> Vector3:
+	if b.has_meta("tow_eye"): return b.to_global(b.get_meta("tow_eye"))
 	if index>=STAND: return b.to_global(Vector3(0,b.get_meta("anchor_height",.5),0))
 	if index>=PANE: return b.to_global(Vector3.UP*1.07)
 	if index>=PEOPLE: return b.global_position+Vector3.UP*1.
 	if b is Rig: return b.to_global(Vector3(0,.72,0))
-	if index==TRUCK: return b.to_global(Vector3.UP*.85)
+	if index==TRUCK and not b.has_meta("fabric"): return b.to_global(Vector3.UP*.85)
 	return b.global_position
 
 static func gap(b: Node3D,index: int,hand: Vector3) -> float:
@@ -181,7 +183,7 @@ static func gap(b: Node3D,index: int,hand: Vector3) -> float:
 	if index>=PANE:
 		var d := b.to_local(hand)
 		return Vector3(d.x,d.y-1.1,maxf(0.,absf(d.z)-.96)).length()
-	if b is Rig or index==TRUCK:
+	if b is Rig or (index==TRUCK and not b.has_meta("fabric")):
 		var d := b.to_local(hand)
 		var half := Vector3(b.spec[0]*.5,.77,b.spec[1]*.5) if b is Rig else Vector3(1.38,.83,2.55)
 		d.y -= .78
@@ -216,7 +218,7 @@ static func impulse(g,key: int,index: int,b: Node3D,value: Vector3,dt: float):
 	elif b is RigidBody3D and not b.freeze:
 		b.sleeping = false
 		b.apply_central_force(value.limit_length(45.)*b.mass)
-	elif index==TRUCK:
+	elif index==TRUCK and not b.has_meta("fabric"):
 		var step := Vector3(value.x,0,value.z).limit_length(9.)*dt*.19
 		b.move_and_collide(step)
 	elif index in [PEOPLE,PEOPLE+1]:

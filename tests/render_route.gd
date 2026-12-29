@@ -12,6 +12,7 @@ var open_frame := 0
 var load_ms := 0
 var peak := 0
 var watch := false
+var probe
 
 func post():
 	if not watch: return
@@ -29,6 +30,9 @@ func post():
 	prev_job = g.job
 
 func record(tag: String):
+	if not probe and "--profile-gaps" in OS.get_cmdline_user_args():
+		probe = load("res://tests/render_pacing.gd").new()
+		root.add_child(probe)
 	section = tag
 	times[tag] = []
 	draws[tag] = []
@@ -49,6 +53,7 @@ func tap(code: Key):
 	await ticks(7)
 
 func stats():
+	if probe: probe.report()
 	for tag in times:
 		var serie: Array = times[tag]
 		serie.sort()

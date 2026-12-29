@@ -21,6 +21,9 @@ func prepare_bridge():
 		g.players[p].velocity = Vector3.ZERO
 		g.players[p].force_update_transform()
 	for j in 15:
+		if j in yard.onsite:
+			check(yard.state[j]==yard.FIXED and yard.occupant[j]==j,"resident panel installed")
+			continue
 		yard.pin(j,yard.LOOSE,Transform3D(Basis.IDENTITY,yard.center(j)+Vector3.UP*.44))
 		yard.goods[j].linear_velocity = Vector3(.26,.126,.34)
 	for t in 95:
@@ -30,7 +33,7 @@ func prepare_bridge():
 	peer.on_packet("F",g.live_frame())
 	peer.view.render(peer,DT)
 	await physics_frame
-	check(peer.site.ready_for_test() and peer.site.checked==0,"working replica with ten new panels")
+	check(peer.site.ready_for_test() and peer.site.checked==0 and peer.site.placements==15 and peer.site.occupant==yard.occupant and peer.site.carried()==yard.needed(),"working replica with ten panels, three ropes and two weights")
 
 func grade_preview():
 	var min_preview := INF

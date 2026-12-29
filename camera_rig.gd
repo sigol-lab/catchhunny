@@ -144,7 +144,11 @@ func follow(game, dt: float) -> void:
 	var rider: bool = game.seat[me]
 	var body: Node3D = game.players[me]
 	var shake: float = soften(game,body,dt)
-	var anchor := body.get_global_transform_interpolated() if me==0 and dt<0.2 else body.global_transform
+	if game.get("life") and not rider:
+		var town_service = game.hub.life if game.hub else game.life
+		if town_service.bound and town_service.starlight and town_service.carriage.window_pose(me,self):
+			return
+	var anchor := body.get_global_transform_interpolated() if dt<0.2 and body.is_physics_interpolated_and_enabled() else body.global_transform
 	var aim := anchor.origin + Vector3.UP*1.13
 	var arm := distance
 	if seated and not rider:
@@ -161,7 +165,7 @@ func follow(game, dt: float) -> void:
 		aim.y += 0.28
 	elif rider:
 		var mount: Node3D = game.mounted_body(me)
-		var pose := mount.get_global_transform_interpolated() if me==0 and dt<0.2 else mount.global_transform
+		var pose := mount.get_global_transform_interpolated() if dt<0.2 and mount.is_physics_interpolated_and_enabled() else mount.global_transform
 		aim = pose.origin + Vector3.UP*1.23 - pose.basis.z*1.35
 		if not seated:
 			relative_yaw = 0.0

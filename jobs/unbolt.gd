@@ -84,7 +84,7 @@ func panel(g,i: int,door: bool) -> bool:
 	if not g.moving_job() or i<0 or i>9: return false
 	var site = g.route
 	var targets = site.screens.leaves if door and site.ivy else ([] if door else site.panels)
-	if i>=targets.size() or not door and (site.shattered&(1<<i)): return false
+	if i>=targets.size() or not door and (not site.panel_active(i) or (site.shattered&(1<<i))): return false
 	var body = targets[i]
 	var exists: bool = (leaves if door else panes)&(1<<i)!=0
 	var dim: Vector3 = body.get_child(0).shape.size

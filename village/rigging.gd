@@ -413,7 +413,10 @@ func publish():
 func pack() -> Dictionary:
 	return {"d":devices,"j":joints,"p":picked}.duplicate(true)
 
-static func cargo_id(i: int) -> bool:
+static func cargo_id(i: int,scope0:=1) -> bool:
+	# Street freight 200..257 has its own namespace. In a job 250/251
+	# still mean the practice sofa and truck. Never translate between them.
+	if scope0==0: return i>=0 and i<=G.LOAD+57
 	return (i>=0 and i<=G.TRUCK) or (i>=G.BOX and i<G.PEOPLE)
 
 func read(d: Dictionary):
@@ -435,11 +438,11 @@ func read(d: Dictionary):
 	for v in d.j:
 		if not ints(v,11,-32000,G.MAX_ANCHOR): return
 		var row := to_ints(v)
-		if ids.has(row[0]) or row[0]<=G.STAND or row[1]<0 or row[1]>99 or not cargo_id(row[2]): return
+		if ids.has(row[0]) or row[0]<=G.STAND or row[1]<0 or row[1]>99 or not cargo_id(row[2],row[1]): return
 		if row[4] not in [Art.CORD,Art.CHAIN,Art.TAPE,Art.BALLOON,Art.MAGNET] or row[2]==row[3] or row[10] not in [0,1]: return
 		if row[4]==Art.BALLOON:
 			if row[3]!=-1: return
-		elif not cargo_id(row[3]) and row[3]!=G.PEOPLE+row[10]: return
+		elif not cargo_id(row[3],row[1]) and row[3]!=G.PEOPLE+row[10]: return
 		if row[5]!=-1 and (row[4]!=Art.CORD or posts.get(row[5])!=row[1]): return
 		if row[6]<54 or row[6]>2901 or not ints(row.slice(7,10),3,-30000,30000): return
 		ids[row[0]] = row
@@ -449,7 +452,7 @@ func read(d: Dictionary):
 		if v.is_empty():
 			hands.append([])
 			continue
-		if not ints(v,3,-1,G.MAX_ANCHOR) or v[0]>99 or v[0]<0 or not cargo_id(int(v[1])): return
+		if not ints(v,3,-1,G.MAX_ANCHOR) or v[0]>99 or v[0]<0 or not cargo_id(int(v[1]),int(v[0])): return
 		if v[2]!=-1 and posts.get(int(v[2]))!=v[0]: return
 		hands.append(to_ints(v))
 	for row in devices:

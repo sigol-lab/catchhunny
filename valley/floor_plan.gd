@@ -212,7 +212,11 @@ func paint():
 			var v: Vector2 = perp*dims*.5
 			canvas.draw_line(a-v,a+v,Color("ceb994" if k%5==0 else "eadfc8"),1.)
 	canvas.draw_rect(panel,Color("9f7854"),false,3.)
-	canvas.draw_string(ui.heading.get_theme_font("font"),panel.position+Vector2(0,-6),"앞쪽",HORIZONTAL_ALIGNMENT_CENTER,dims.x,15,Color(INK))
+	var cabin: bool = depot.has_method("plan_overlay")
+	canvas.draw_string(ui.heading.get_theme_font("font"),panel.position+Vector2(0,-6),"뒤쪽" if cabin else "앞쪽",HORIZONTAL_ALIGNMENT_CENTER,dims.x,15,Color(INK))
+	if cabin:
+		depot.plan_overlay(self)
+		canvas.draw_string(ui.heading.get_theme_font("font"),panel.end+Vector2(-dims.x,18.),"기관실",HORIZONTAL_ALIGNMENT_CENTER,dims.x,15,Color(INK))
 	for i in rows.size(): paint_item(rows[i],i==target,false)
 	if shown>=0 and selection>=0:
 		paint_item(preview(),true,true)

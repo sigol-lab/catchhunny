@@ -54,8 +54,8 @@ func detail_swap(id: int,key: String,total: int,cancel: bool):
 	var work = g.visit.preview.site
 	var target := total/3+1
 	if id in [20,21]:
-		# Stop partway through the second facade.
-		target += 32
+		# Stop partway through the second facade in both manifests.
+		target = 141
 	for i in 500:
 		if not work.assembling or work.get(key).size()>=target: break
 		work.slice_until = 1
@@ -117,10 +117,11 @@ func run():
 			check(g.site==work and g.site.rigs.size()==12 and not work.assembling,"join before model ready")
 			g.configure_work(41,false)
 		await physics_frame
+	var full := "--full-orders" in OS.get_cmdline_user_args()
 	for cancel in [true,false]:
-		for id in [20,21]: await detail_swap(id,"products",324,cancel)
-		await detail_swap(45,"lanterns",96,cancel)
-		for id in [46,47]: await detail_swap(id,"tiles",144,cancel)
+		for id in [20,21]: await detail_swap(id,"products",324 if full else 216,cancel)
+		await detail_swap(45,"lanterns",96 if full else 48,cancel)
+		for id in [46,47]: await detail_swap(id,"tiles",144 if full else 90,cancel)
 	g.started = false
 	g.free()
 	await process_frame

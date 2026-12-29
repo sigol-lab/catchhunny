@@ -230,16 +230,16 @@ def gallery(stage, server, name, password):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", choices=["api", "rejoin", "basic", "parallel", "delivery",
-                                            "dealer", "living", "props", "album", "wardrobe", "island", "valley"])
+                                            "dealer", "living", "props", "album", "wardrobe", "island", "valley", "starlight"])
     parser.add_argument("--package", type=Path)
     parser.add_argument("--internet", action="store_true", help="Use Iroh for the room. SQL stays local.")
     parser.add_argument("--lost-receipt", action="store_true")
     args = parser.parse_args()
     if not __debug__:
         parser.error("Run with assertions enabled")
-    if args.lost_receipt and args.scenario not in ("basic", "rejoin", "valley"):
-        parser.error("Use --lost-receipt with basic, rejoin or valley")
-    if args.scenario=="valley" and args.internet:
+    if args.lost_receipt and args.scenario not in ("basic", "rejoin", "valley", "starlight"):
+        parser.error("Use --lost-receipt with basic, rejoin, valley or starlight")
+    if args.scenario in ("valley", "starlight") and args.internet:
         parser.error("The town test is local only")
     if args.scenario != "api" and (not args.package or not (args.package / "Godot.exe").is_file()):
         parser.error("Supply the unpacked Windows build with --package")
@@ -277,13 +277,14 @@ def main():
                     assert result.startswith("PASS outfit validation")
                     print(result, flush=True)
                     opts.append("--rejoin")
-                if args.scenario == "valley":
+                if args.scenario in ("valley", "starlight"):
                     (stage / "tests").mkdir(exist_ok=True)
-                    shutil.copy2(BASE / "tests" / "valley_cloud.gd",stage / "tests" / "valley_cloud.gd")
+                    driver = args.scenario + "_cloud.gd"
+                    shutil.copy2(BASE / "tests" / driver,stage / "tests" / driver)
                 if args.internet:
                     opts.append("--internet")
                 env = dict(os.environ, CH_TEST_CREW=",".join(names[:2]), CH_TEST_PASSWORD=password,
-                           CH_TEST_WALL="loopback" if args.scenario in {"wardrobe", "island", "valley"} else "",
+                           CH_TEST_WALL="loopback" if args.scenario in {"wardrobe", "island", "valley", "starlight"} else "",
                            CH_TEST_PROJECT=str(stage), NO_PROXY="127.0.0.1,localhost")
                 cmd = [sys.executable, "-B", "-X", "utf8", str(BASE / "tests" / "cloud_pair.py"),
                        str(stage / "Godot.exe"), "--create", *opts]
@@ -295,6 +296,15 @@ def main():
                 report.check_returncode()
                 if report.stdout.count("PASS cloud client clean shutdown") < 4:
                     raise RuntimeError("Missing guest or host result after switching accounts")
+                if args.scenario == "starlight":
+                    assert report.stdout.count("PASS starlight stored ") == 6
+                    assert report.stdout.count("PASS cloud client clean shutdown") == 6
+                    assert sql(db,"select count(*),sum(coins),sum(entries) from hunny.wallets;") == "1|235|1"
+                    assert sql(db,"select state#>>'{life,journey,ticket}',state#>>'{life,journey,trips,0}',"
+                               "state#>>'{life,journey,trips,3}',state#>>'{life,carriage,at}',"
+                               "state#>>'{life,journey,live}' from hunny.towns;") == "둘만의 은하수|1|1|0|0"
+                    assert sql(db,"select count(*) from hunny.sessions;") == "0"
+                    print("PASS train arrival, interrupted post, host swap and durable ticket after cold restart",flush=True)
                 if args.scenario == "valley":
                     assert report.stdout.count("PASS district saved by") == 6
                     assert report.stdout.count("PASS cloud client clean shutdown") == 6

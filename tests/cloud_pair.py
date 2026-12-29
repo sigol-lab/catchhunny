@@ -91,6 +91,8 @@ if __name__=="__main__":
         pair(sys.argv[1],crew,password,False,False,"--internet" in sys.argv,["--wardrobe","--check-outfits"])
     if "--valley" in sys.argv:
         pair(sys.argv[1],crew,password,False,False,False,["--valley","--read-town"])
+    if "--starlight" in sys.argv:
+        pair(sys.argv[1],crew,password,False,False,False,["--starlight","--read-town"])
     if "--island" in sys.argv:
         pair(sys.argv[1],crew,password,False,False,"--internet" in sys.argv,["--island","--check-house"])
     if "--dealer" in sys.argv:

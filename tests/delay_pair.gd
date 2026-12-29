@@ -66,6 +66,17 @@ class Observer:
 	var jitter_ms := 0
 	var loss_percent := 0
 	var discarded_reports := 0
+	# Test-only. Count decoded application payloads before artificial loss.
+	# This is the receive side after the link has coalesced transient bursts,
+	# not an estimate of TCP/TLS/IP overhead. Never retain any packet content.
+	var first_rx := -1
+	var last_rx := -1
+	var rx_bytes := 0
+	var rx_count := 0
+	var rx_peak := 0
+	var rx_bucket := -1
+	var rx_bucket_bytes := 0
+	var rx_max_packet := 0
 	var handled_reports := 0
 	var delayed_frames := 0
 	var wait_sum := 0
@@ -99,8 +110,20 @@ class Observer:
 			super.on_packet(kind,body)
 			return
 		if kind in ["+","-"]: queues.clear()
+		if not body.is_empty():
+			last_rx = Time.get_ticks_msec()
+			if first_rx<0: first_rx = last_rx
+			var second := int((last_rx-first_rx)*.001)
+			if rx_bucket!=second:
+				rx_bucket = second
+				rx_bucket_bytes = 0
+			rx_bytes += body.size()
+			rx_count += 1
+			rx_bucket_bytes += body.size()
+			rx_peak = maxi(rx_peak,rx_bucket_bytes)
+			rx_max_packet = maxi(rx_max_packet,body.size())
 		var report := kind in REPORTS
-		if not report and kind not in ["A","L","W"] and not (kind=="U" and online):
+		if not report and kind not in ["A","L","W","V"] and not (kind=="U" and online):
 			super.on_packet(kind,body)
 			return
 		if report:
@@ -144,6 +167,7 @@ class Observer:
 			print("Walk clock ",",".join(milestones)," stop ",snappedf(test_age,.01)," exit m ",snappedf(exit_dist,.01)," longest ms ",max_frame_ms," at ",stall_at)
 		if delayed_frames<2 or handled_reports<2 or wait_sum<delayed_frames*(lag_ms-jitter_ms):
 			print("FAIL failed to exercise delayed delivery")
+		print("Received application bodies role=",my," duration_ms=",last_rx-first_rx," messages=",rx_count," bytes=",rx_bytes," peak_1s_bytes=",rx_peak," largest_body=",rx_max_packet)
 		print("Delayed pair role=",my," target_ms=",lag_ms," actual_mean_ms=",snappedf(float(wait_sum)/maxi(1,delayed_frames),.1)," peak_ms=",wait_peak," frames=",delayed_frames," reports=",handled_reports," dropped=",discarded_reports)
 		super._exit_tree()
 

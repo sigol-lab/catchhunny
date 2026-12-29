@@ -706,5 +706,9 @@ func update_street():
 	if ticket>=0:
 		intake.text = arrival_caption()
 	if goal.is_finite() and distance(here(pn)+datum,goal)<(7.54 if goal==depot_point()+datum or game.seat[pn] else 2.14):
-		goal = Vector3.INF
+		var home_game = game.hub if game.hub else game
+		# The assisting pin follows its own completion rules. Clearing it
+		# here would also discard the destination saved before the detour.
+		if not is_instance_valid(home_game.life.radio) or not home_game.life.radio.owns_route(self):
+			goal = Vector3.INF
 	path.update(self,pn)

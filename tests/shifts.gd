@@ -56,10 +56,13 @@ func start():
 	g.elapsed = 148.4
 	g.act(0,"ride")
 	choose(5)
+	var held := 52 if g.light_order else 53
+	var spill := 4 if g.light_order else 3
+	check(g.need_scrap(held) and g.need_spill(spill),"active cleanup slots")
 	g.gone[41] = true
-	g.held[1] = 53
+	g.held[1] = held
 	g.erased[6] = 1.0
-	g.erased[3] = 0.343
+	g.erased[spill] = 0.343
 	g.work_done = 2
 	g.elapsed = 39.3
 	g.route.set_glass(2,false)
@@ -80,10 +83,11 @@ func start():
 	check(g.fleet_index==2 and g.nozzle==[1,0] and is_equal_approx(g.spots[4].value,2.4) and g.work_done==49,"fleet, modes, progress")
 	check(is_equal_approx(g.water_level[1],0.23) and g.seat[0] and g.players[0].collision_layer==0 and g.driver==0,"tank and seat")
 	choose(105)
-	check(g.work_done==2 and g.held[1]==53 and g.swept==1 and g.binned==1 and g.route.shattered==2,"recycle stats")
-	check(absf(g.erased[3]-0.343)<0.005 and g.litter[41].collision_layer==0 and g.litter[53].freeze,"spills and collision restoration")
+	check(g.work_done==2 and g.held[1]==held and g.swept==1 and g.binned==1 and g.route.shattered==2,"recycle stats")
+	check(absf(g.erased[spill]-0.343)<0.005 and g.litter[41].collision_layer==0 and g.litter[held].freeze,"spills and collision restoration")
+	if g.light_order: check(g.erased[3]==1. and g.gone[53] and not g.litter[53].collision_layer,"omitted remain inert")
 	g.act(1,"ride")
-	check(g.held[1]==-1 and not g.litter[53].freeze,"can throw after loading")
+	check(g.held[1]==-1 and not g.litter[held].freeze,"can throw after loading")
 	choose(6)
 	g.decide(1,"vote3")
 	g.decide(0,"vote103")

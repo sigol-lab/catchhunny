@@ -36,7 +36,7 @@ func start():
 		var bad := good.duplicate()
 		bad.encode_float(4+(63+8*j+4)*4,2.)
 		reject(bad,"invalid furniture "+str(j))
-	for field in [[0,NAN],[19,INF],[30,-1.],[32,4.],[46,3.25],[47,1.5],[47,.0],[50,2.],[54,-100.]]:
+	for field in [[0,NAN],[0,1000001.],[19,INF],[30,-1.],[32,4.],[44,-1.],[44,4194304.],[44,1048576.5],[46,3.25],[47,1.5],[47,.0],[50,2.],[54,-100.]]:
 		var bad := good.duplicate()
 		bad.encode_float(4+int(field[0])*4,field[1])
 		reject(bad,"invalid field "+str(field[0]))

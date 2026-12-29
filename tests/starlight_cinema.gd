@@ -1,0 +1,103 @@
+extends "res://tests/contract_play.gd"
+const Mail = preload("res://valley/slide_mail.gd")
+var c
+
+func start():
+	await town()
+	g.solo.assist = false
+	c = g.life.cinema
+	check(not c.art,"idle theater has no meshes")
+	check(not c.submit(Image.create(10,10,false,Image.FORMAT_RGB8)),"no remote submission")
+	place(0,c.entry()+Vector2(1.36,0))
+	place(1,c.at(c.SetArt.HANDLE)+Vector2(-1.04,0))
+	await frames(32)
+	check(c.art and c.art.frames.size()==2,"outdoor and indoor sets")
+	if not c.art: return await end("")
+	for i in 2:
+		for p in 2:
+			switch(p)
+			var token: String = c.local_action(p,"grab")
+			click()
+			await frames(2)
+			if token: c.request(token)
+	check(c.restored() and c.rev()==4,"independent cloth / lens, duplicate key "+str(c.sheet()))
+	if not c.restored(): return await end("")
+	c.request("show/1")
+	await frames(4)
+	check(c.mode==1 and c.art.displayed==2 and c.art.glow.visible,"default film")
+	var v: int = c.generation
+	place(1,c.at(c.SetArt.CHAIRS[2])+Vector2(.0,-.73))
+	await frames(3)
+	check(g.life.intercept("ride"),"chair context")
+	await frames(3)
+	check(c.sitting(1),"seated in rain shelter")
+	g.life.intercept("ride")
+	await frames(4)
+	check(not c.sitting(1),"leaving the chair")
+	c.request("clear/%d"%v)
+	switch(0)
+	var photo := Image.create(450,255,false,Image.FORMAT_RGBA8)
+	photo.fill(Color("24bf64"))
+	var data := Mail.prepare(photo)
+	var a = Mail.new()
+	var b = Mail.new()
+	a.start(data)
+	var id: int = c.generation
+	var output
+	check(b.accept(a.packet(id,4),id)==null and b.accept(a.packet(id,0),v)==null,"invalid media")
+	for j in Mail.COUNT:
+		var part: PackedByteArray = a.packet(id,j)
+		output = b.accept(part,id)
+		check(part.size()==Mail.SIZE,"fixed strip")
+		if j<7: check(output==null,"no partial output")
+	check(output and output.get_size()==Vector2i(320,180) and output.get_pixel(150,90).g>.71,"pixel copy")
+	# Build a private, temporary album in the isolated test account.
+	var album = g.album
+	var old: String = album.folder
+	album.folder = "user://test_screen_%d"%Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(album.folder+"/first")
+	var stem: String = album.folder+"/first/one"
+	photo.save_png(stem+"_original.png")
+	photo.fill(Color("eecd51"))
+	photo.save_png(stem+"_frame.png")
+	var file := FileAccess.open(stem+".json",FileAccess.WRITE)
+	file.store_string(JSON.stringify({"memo":"do-not-project","date":"2026-01-01 03:01:04","job":"개인","camera":1,"frame":album.THEMES[0]}))
+	file.close()
+	album.toggle()
+	for i in 120:
+		await frames(1)
+		if not album.loading_local: break
+	c.album_button()
+	check(c.arm.visible and not c.arm.disabled,"opt-in only in auditorium")
+	c.offer()
+	check(not c.selected and c.intent!="","first click only confirms")
+	c.offer()
+	check(c.selected==1 and "do-not-project" not in JSON.stringify(c.pack()),"no private frame or memo")
+	album.toggle()
+	album.folder = old
+	c.request("caption/%d/"%id+c.encoding("첫눈"))
+	switch(1)
+	check(c.submit(photo),"partner submit")
+	c.request("first/%d/0"%id)
+	c.request("show/"+str(id))
+	await frames(4)
+	check(c.art.displayed==1 and c.mode==1,"partner first "+str([c.art.displayed,c.pack()]))
+	await frames(365)
+	check(c.art.displayed==0 and c.art.captions[1].text=="첫눈","one shared caption")
+	await frames(365)
+	check(c.mode==2 and c.tickets==0 and c.proof_id<0,"no auto album")
+	c.request("ticket/"+str(id))
+	check(c.vote==2 and c.tickets==0,"one vote cannot save")
+	switch(0)
+	c.request("ticket/"+str(id))
+	check(c.tickets==3 and c.proof_id==id,"two opt-ins")
+	c.peer_left(1)
+	check(c.images==[null,null] and c.captions==["",""] and not c.mode and not c.selected,"clean withdrawal")
+	c.request("show/"+str(id))
+	check(not c.mode,"stale invitation")
+	c.request("show/"+str(c.generation))
+	await frames(4)
+	place(1,Vector2(6,-82))
+	await frames(52)
+	check(not c.mode and c.approved==0 and not c.art.glow.visible,"leave closes the screen")
+	await end("4.5 drive-in focus, shelter, local album confirmation, eight strips, two votes, leave cleanup")

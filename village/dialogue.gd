@@ -18,6 +18,7 @@ var primary: Button
 var next: Button
 var fresh: Button
 var alternate: Button
+var different: Button
 var back: Button
 var friend := -1
 var job := -1
@@ -50,6 +51,12 @@ func setup(game):
 	alternate = g.btn(panel,"변주로 맡기",359,175,132,variation)
 	alternate.tooltip_text = "기존 의뢰에 새로운 출발지와 운송 목표를 더해요. 순서는 자유예요."
 	instant = g.btn(panel,"바로 맡기",666,175,182,take)
+	different = g.btn(panel,"현장 변주",359,175,119,field_variant)
+
+func field_variant():
+	if not panel.visible or not different.visible or not g.life.heirloom.variants.offered(g,job): return
+	g.life.ask("heirloom/change/%d/%d"%[job,g.life.heirloom.rev()])
+	reset()
 
 func reset():
 	panel.hide()
@@ -194,6 +201,24 @@ func paint():
 	fresh.text = "이어서 하기" if replay_confirm else "처음부터"
 	instant.visible = Roads.LOTS.has(job) and not from_partner and not waiting and not pending
 	alternate.visible = instant.visible and not fresh.visible and g.life.routes.open_slot(job)>=0
+	different.visible = alternate.visible and g.life.heirloom.variants.offered(g,job)
+	alternate.text = "추가 배송" if different.visible else "변주로 맡기"
+	if different.visible:
+		line.text = "현장 변주   ·   "+g.life.heirloom.variants.WORDS[job]
+		different.tooltip_text = line.text
+		alternate.position.x = 368
+		alternate.size.x = 123
+		different.position.x = 243
+		back.size.x = 89
+		next.position.x = 119
+		next.size.x = 121
+		next.text = "다른 이야기"
+	else:
+		alternate.position.x = 359
+		alternate.size.x = 132
+		back.size.x = 132
+		next.position.x = 170
+		next.size.x = 177
 	instant.disabled = not active and active_count>=2
 	instant.text = "길 표시" if active else ("이어서 맡기" if has_save and not replay_confirm else "바로 맡기")
 	primary.position.x = 503 if instant.visible else 635

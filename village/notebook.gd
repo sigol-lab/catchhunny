@@ -10,6 +10,7 @@ var section := 0
 var offset := 0
 var tabs := []
 const FIRST_LEAF := 14
+const STAR_LEAF := 27
 var leaf: Button
 var second_leaf := false
 var rows := []
@@ -91,8 +92,8 @@ func setup(g):
 	leaf = button("새로 온 소식    ›",137,178,202,38,flip_leaf,17)
 	tint(leaf,"f4c574","493b34")
 	for j in game.life.modules.size():
-		var start_at := 0 if j<FIRST_LEAF else FIRST_LEAF
-		var count: int = FIRST_LEAF if not start_at else game.life.modules.size()-start_at
+		var start_at := 0 if j<FIRST_LEAF else FIRST_LEAF if j<STAR_LEAF else STAR_LEAF
+		var count: int = FIRST_LEAF if not start_at else STAR_LEAF-FIRST_LEAF if j<STAR_LEAF else game.life.modules.size()-STAR_LEAF
 		var step_y := mini(45,414/maxi(1,count))
 		var b := button(game.life.modules[j].title,137,228+(j-start_at)*step_y,202,step_y-4,select.bind(j),16 if step_y>32 else 14)
 		b.visible = j<FIRST_LEAF
@@ -271,12 +272,12 @@ func close():
 	launched = -1
 
 func flip_leaf():
-	select(0 if second_leaf else FIRST_LEAF)
+	select(FIRST_LEAF if not second_leaf else STAR_LEAF if section<STAR_LEAF and tabs.size()>STAR_LEAF else 0)
 
 func show_leaf(i: int):
 	second_leaf = i>=FIRST_LEAF
-	leaf.text = "‹    마을 수첩" if second_leaf else "새로 온 소식    ›"
-	for k in tabs.size(): tabs[k].visible = (k>=FIRST_LEAF)==second_leaf
+	leaf.text = "새로 온 소식    ›" if not second_leaf else "별빛 마을    ›" if i<STAR_LEAF and tabs.size()>STAR_LEAF else "‹    마을 수첩"
+	for k in tabs.size(): tabs[k].visible = (k>=FIRST_LEAF)==second_leaf and (k>=STAR_LEAF)==(i>=STAR_LEAF)
 
 func select(i: int):
 	close_drawing()

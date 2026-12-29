@@ -55,6 +55,9 @@ var left_only := [false,false]
 var spare_lag := [0.,0.]
 var grabbing := [-1,-1]
 var grip_side := [0,0]
+var handle_shift := [0,0]
+var rests := {}
+var rest_cursor := 0
 var raised := [false,false]
 const SHOULDER_HEIGHT := 0.68
 var stalled := [0.0,0.0]
@@ -127,6 +130,8 @@ func configure_work(next: int, view_only: bool) -> void:
 	elapsed = 0
 	grabbing = [FREE,FREE]
 	grip_side = [0,0]
+	handle_shift = [0,0]
+	rests.clear()
 	raised = [false,false]
 	grip_cooldown = [0.0,0.0]
 	cab_claim = 0.
@@ -321,6 +326,7 @@ func unhold(p: int) -> void:
 	release_collision(p)
 	grabbing[p] = FREE
 	grip_side[p] = 0
+	handle_shift[p] = 0
 	raised[p] = false
 	stalled[p] = 0
 
@@ -458,6 +464,63 @@ func stumble(p: int) -> void:
 		unhold(p)
 	super.stumble(p)
 
+func move_handle(p: int,i: int,offset: int) -> bool:
+	if not moving_job() or i<0 or i>=loads.size() or grabbing[p]!=i or seat[p] or abs(offset)>1 or not Catalog.heavy(i): return false
+	var next: Vector3 = grip_world(i,grip_side[p])+loads[i].basis.z*offset*handle_room(i)
+	var wrist: Vector3 = players[p].position+Vector3.UP*1.05
+	if wrist.distance_to(next)>2.1 or not get_world_3d().direct_space_state.intersect_ray(Space.ray(self,wrist,next,1)).is_empty(): return false
+	handle_shift[p] = offset
+	return true
+
+func handle_room(i: int) -> float:
+	return clampf(joinery.dimensions(i).z*.29,.10,.42)
+
+func pass_load(p: int,i: int) -> bool:
+	var q := 1-p
+	if not moving_job() or i<0 or i>=loads.size() or grabbing[p]!=i or Catalog.heavy(i) or spare_grip[p]>=0: return false
+	if grabbing[q]>=0 or spare_grip[q]>=0 or seat.has(true) or hit[q]>.2 or pulling.has(true) or bay[i]!=FREE or on_road(q): return false
+	var wrist: Vector3 = players[q].position+Vector3.UP*1.02
+	var b := loads[i]
+	if wrist.distance_to(b.position)>1.8 or not get_world_3d().direct_space_state.intersect_ray(Space.ray(self,wrist,b.position,1)).is_empty(): return false
+	unhold(p)
+	grabbing[q] = i
+	grip_side[q] = SIDES[q]
+	players[q].add_collision_exception_with(b)
+	held_exceptions[q] = i
+	var d := b.position-players[q].position
+	players[q].rotation.y = atan2(d.x,d.z)
+	grip_cooldown[p] = .35
+	return true
+
+# Check only one box per tick. Keep a nearby resting pose, never a route skip.
+func remember_rest(i: int):
+	if bay[i]!=FREE or grabbing.has(i) or spare_grip.has(i): return
+	var b := loads[i]
+	if b.basis.y.y<.98 or b.linear_velocity.length_squared()>.017 or b.angular_velocity.length_squared()>.025: return
+	if rests.has(i) and rests[i].origin.distance_squared_to(b.position)<.04: return
+	if not bounds.has_point(Vector2(b.position.x,b.position.z)): return
+	var y: float = floor_at(b.position)+joinery.dimensions(i).y*.5
+	if absf(b.position.y-y)>.11: return
+	var pose := Transform3D(Basis(Vector3.UP,b.rotation.y),Vector3(b.position.x,y+.07,b.position.z))
+	if clear_pose(b,pose): rests[i] = pose
+
+func safe_reset(i: int,b: RigidBody3D) -> bool:
+	if not rests.has(i): return false
+	var pose: Transform3D = rests[i]
+	var d := pose.origin-b.position
+	if d.length_squared()>.0 and d.length_squared()<12.25 and absf(d.y)<1.4:
+		var goal: Vector3 = route.target_map[i]
+		if absf(pose.origin.x-goal.x)<1.2 and absf(pose.origin.z-goal.z)<1.2: return false
+		var space := get_world_3d().direct_space_state
+		for x in [0,-1,1]:
+			var end: Vector3 = pose.basis.x*joinery.dimensions(i).x*.45*x
+			if not space.intersect_ray(Space.ray(self,b.position+end,pose.origin+end,1|4|8)).is_empty(): return false
+		if clear_pose(b,pose):
+			b.transform = pose
+			b.reset_physics_interpolation()
+			return true
+	return false
+
 func recover(p: int) -> void:
 	if warped>0:
 		return
@@ -476,8 +539,18 @@ func recover(p: int) -> void:
 				return
 		return
 	var i: int = grabbing[p] if grabbing[p]>=0 else nearest(p,2.15)
-	if i>=0 and i!=grabbing[1-p] and bay[i]==FREE:
+	if i>=0 and i!=grabbing[1-p] and not spare_grip.has(i) and spare_grip[p]<0 and bay[i]==FREE:
 		var b := loads[i]
+		var room = get("hub") if get("hub") else self
+		if room.get("life") and room.life.rigging.tied(job+1,200+i): return
+		if b.linear_velocity.length_squared()>.36 or b.angular_velocity.length_squared()>.49: return
+		if safe_reset(i,b):
+			unhold(p)
+			b.linear_velocity = Vector3.ZERO
+			b.angular_velocity = Vector3.ZERO
+			b.sleeping = false
+			warped = .8
+			return
 		var pos := b.position
 		var half: Vector3 = joinery.dimensions(i)*0.5
 		for angle in [b.rotation.y,0.0,PI/2]:
@@ -521,7 +594,11 @@ func grip_balance(p: int) -> Vector2:
 	if spare_grip[p]>=0:
 		var second_mass: float = Catalog.DATA[spare_grip[p]][1]
 		return Vector2(-.003*(load_mass+second_mass),.011*(load_mass-second_mass))
-	return Vector2(-.002*load_mass,0)
+	var lean: float = 0.
+	if Catalog.heavy(grabbing[p]):
+		var d: RigidBody3D = loads[grabbing[p]]
+		lean = clampf(d.linear_velocity.dot(players[p].basis.x)*.026+handle_shift[p]*.075,-.19,.19)
+	return Vector2(-.002*load_mass,lean)
 
 func carrying_heavy(p: int) -> bool:
 	return grabbing[p]>=0 if moving_job() else super.carrying_heavy(p)
@@ -542,7 +619,8 @@ func hand_task(p: int,k: int) -> Vector3:
 		var held := load_pose(i)
 		if Catalog.heavy(i):
 			var half: Vector3 = joinery.dimensions(i)*0.5
-			return held*Vector3(grip_side[p]*half.x*.98,-maxf(0,half.y-.66),float(SIDES[k]*grip_side[p])*minf(.33,half.z*.75))
+			var offset: float = handle_shift[p]*handle_room(i)
+			return held*Vector3(grip_side[p]*half.x*.98,-maxf(0,half.y-.66),offset+float(SIDES[k]*grip_side[p])*minf(.33,(half.z-absf(offset))*.85))
 		if spare_grip[p]>=0:
 			return (load_pose(spare_grip[p]).origin if k==0 else held.origin)-players[p].basis.x*SIDES[k]*.19
 		return held.origin+players[p].basis.x*SIDES[k]*0.29
@@ -606,6 +684,7 @@ func lift_piece(i: int, dt: float) -> void:
 			continue
 		var body := players[p]
 		var grip := grip_world(i,grip_side[p]) if heavy else b.position
+		if heavy and handle_shift[p]: grip += b.basis.z*handle_shift[p]*handle_room(i)
 		var arm := grip-b.position
 		var goal := body.position
 		if heavy:
@@ -709,6 +788,8 @@ func load_motion(i: int, local_accel: Vector2, dt: float, impact := 0.0) -> void
 		truck_risk = 0.22
 
 func move_tick(dt: float) -> void:
+	rest_cursor = (rest_cursor+1)%loads.size()
+	remember_rest(rest_cursor)
 	if route.ivy:
 		route.screens.tick()
 	var v0 := -truck.basis.z*speed

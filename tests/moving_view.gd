@@ -41,16 +41,17 @@ func grip():
 	check(peak>.05 and peak<.1902 and stalled<3,"held limit")
 	draw(95)
 	check(pose(0).origin.distance_to(g.loads[0].position)<.001,"final rest")
+	var second := 9 if g.move_required(9) else 3
 	g.grabbing = [-1,8]
-	g.spare_grip = [-1,9]
+	g.spare_grip = [-1,second]
 	submit()
 	for j in 30:
 		g.loads[8].position.z -= .11
-		g.loads[9].position.z -= .104
+		g.loads[second].position.z -= .104
 		submit()
 		draw(2)
 		for side in 2:
-			var piece := 9 if not side else 8
+			var piece := second if not side else 8
 			var where: Vector3 = peer.hand_task(1,side)+peer.players[1].basis.x*peer.SIDES[side]*.19
 			check(where.distance_to(pose(piece).origin)<.0001,"two independent parcels")
 		draw(2)
@@ -61,11 +62,11 @@ func grip():
 	draw()
 	check(not peer.cargo_draw.moving.has(8) and pose(8).origin.distance_to(g.loads[8].position)<.001,"delivery snaps immediately")
 	peer.start_play()
-	check(peer.cargo_draw.moving.is_empty() and peer.cargo_draw.roots[9].transform==Transform3D.IDENTITY,"rejoin clears traces")
-	g.loads[9].position.x += .34
+	check(peer.cargo_draw.moving.is_empty() and peer.cargo_draw.roots[second].transform==Transform3D.IDENTITY,"rejoin clears traces")
+	g.loads[second].position.x += .34
 	submit()
 	draw()
-	check(pose(9).origin.distance_to(g.loads[9].position)<.0001,"no interpolation from old connection")
+	check(pose(second).origin.distance_to(g.loads[second].position)<.0001,"no interpolation from old connection")
 
 func bed():
 	var truck: Transform3D = g.truck.transform

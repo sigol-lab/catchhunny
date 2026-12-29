@@ -23,6 +23,8 @@ func wait_until(condition: Callable,why: String,ms:=35000):
 			fail("unexpected disconnect "+why)
 			return
 		if Time.get_ticks_msec()>until:
+			if "--starlight" in args:
+				print("FAIL starlight timeout ",g.my," queued ",g.cloud.queue.size()," seat ",g.life.carriage.seats," stop ",g.life.rail.dock," running ",g.life.rail.running," version ",g.life.journey.rev()," cash ",g.book.data.cash)
 			if "--valley" in args:
 				var chapter = g.life.commons
 				print("FAIL valley timeout ",g.my," cloud ",g.cloud.confirmed," queued ",g.cloud.queue.size()," parties ",chapter.book().party," work ",chapter.book().work," shop ",chapter.row(0)," votes ",g.life.gather.pending," slots ",g.life.haul.units.keys()," active ",g.life.routes.index_of(4))
@@ -88,13 +90,15 @@ func start():
 		fail("incorrect guest save error")
 		return
 	print("PASS cloud pair ",g.my)
-	if "--before-upgrade" in args or "--after-upgrade" in args or "--read-upgrade" in args:
+	if "--before-star" in args or "--after-star" in args or "--read-star" in args:
+		await star_migration()
+	elif "--before-upgrade" in args or "--after-upgrade" in args or "--read-upgrade" in args:
 		await migration()
-	elif "--valley" in args:
+	elif "--starlight" in args or "--valley" in args:
 		if OS.get_environment("CH_TEST_WALL")!="loopback" or not g.cloud.Service.URL.begins_with("http://127.0.0.1:"):
 			fail("the district test requires the isolated database")
 			return
-		await load("res://tests/valley_cloud.gd").new().play(self)
+		await load("res://tests/starlight_cloud.gd" if "--starlight" in args else "res://tests/valley_cloud.gd").new().play(self)
 	elif "--wardrobe" in args:
 		await wardrobe(relogin)
 		relogin = ""
@@ -988,6 +992,35 @@ func island():
 		return
 	if host: await wait_until(func():return g.cloud.queue.is_empty(),"save and inspect")
 	print("PASS cottage validation ",v.revision()," ",v.flags()," ",v.house.bodies.size())
+
+func star_migration():
+	if OS.get_environment("CH_TEST_WALL")!="loopback" or not g.cloud.Service.URL.begins_with("http://127.0.0.1:"):
+		return fail("upgrade must be isolated")
+	var enabled := not "--before-star" in args
+	await wait_until(func():return g.book.data.cash==2535 and g.calendar.seconds>=1899 and (host or g.life.accepted>=0),"4.0 wallet")
+	if g.life.starlight!=enabled or not g.life.extended or 1 not in g.book.data.owned or g.book.data.rows.size()!=2:
+		return fail("4.0 permissions, vehicle or balance")
+	var ui = g.life.journal
+	var r = g.life.rail
+	if not enabled:
+		ui.open()
+		for k in range(ui.STAR_LEAF,ui.tabs.size()):
+			ui.select(k)
+			if not "저장 서버" in ui.blurb.text or ui.records.size()!=1: return fail("4.0 server exposes page "+str(k))
+		ui.close()
+		if host: r.request("touch/1/0")
+		if g.life.state().has("rail"): return fail("4.0 unexpected rail")
+	else:
+		if host and "--after-star" in args:
+			var pos: Vector2 = r.contact(1,0)+Vector2(0,.62)
+			var p = g.players[0]
+			p.position = r.world(pos,.205)-g.road_origin()
+			p.velocity = Vector3.ZERO
+			p.force_update_transform()
+			r.request("touch/1/0")
+		await wait_until(func():return r.rev()==1 and r.sheet().bar==1,"new visit after migration")
+		if host: await wait_until(func():return g.cloud.queue.is_empty(),"crossing saved")
+	print("PASS upgrade check 4 to 5 ",g.my," storage ",enabled," ledger ",g.book.data.rows.size())
 
 # Only invoked on the isolated copy. See tests/valley_upgrade.py.
 func migration():

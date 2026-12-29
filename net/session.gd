@@ -277,6 +277,7 @@ func pay_work(i: int) -> void:
 			root.shifts.save_current(root)
 
 func walk(i: int,dt: float) -> void:
+	if (hub.life if hub else life).star_seat(i): return
 	if not roster.controls(self,i) or (job==Job.HOME and life.studio.busy(i)) or (hub.life if hub else life).outings.active(i) or (hub.life if hub else life).roam.active(i):
 		return
 	if parked_town:
@@ -310,11 +311,14 @@ func animate(dt: float) -> void:
 		d.rig.animate(self,d,dt)
 	if not hub:
 		roster.animate(self,dt)
-		if my==1 and life.bound and life.extended:
+		# In Solo F2 changes the controlled slot, never simulation authority.
+		# Writing a remote draw pose onto an interpolated local body would
+		# feed it back into the next fixed tick and apply interpolation twice.
+		if my==1 and not solo and life.bound and life.extended:
 			life.motor.after_render()
 			life.roam.after_render()
 			life.studio.after_render()
-			life.haul.follow_decks()
+			life.haul.follow_decks(true)
 		if street():
 			street().pets.cuddle(street())
 		calendar.light(self)
@@ -583,9 +587,11 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 					roster.second.input_delay = input_delay
 					roster.second.view.confirm(body.decode_u32(0))
 				roster.flush(self)
+				reconcile_passengers()
 		"B","S":
 			if my==1 and online:
 				roster.receive(self,kind,body)
+				reconcile_passengers()
 		"Y":
 			if my==1 and online and street():
 				street().traffic.receive(body)
@@ -601,6 +607,8 @@ func on_packet(kind: String, body: PackedByteArray) -> void:
 		"W":
 			if my == 1 and online:
 				receive_world(body)
+		"V":
+			if online and life.bound and life.starlight and not solo: life.cinema.slide_received(body)
 
 func sync_book(recent_only:=0) -> void:
 	if hub:
@@ -643,6 +651,14 @@ func next_history(now: int,first:=false):
 	unsent -= entries.size()
 	send_history(offset,entries)
 	next_page_ms = (Time.get_ticks_msec() if first else now)+45
+
+func reconcile_passengers():
+	# World snapshots and deck-relative W frames arrive independently.
+	# Restore the local contact before the next input, including the
+	# physics ticks that run before rendering a frame after reconnect.
+	if hub or not life.bound or not life.starlight: return
+	if life.barge.feed.relative or life.barge.pilot>=0: life.barge.after_render()
+	if life.carriage.feed.relative or life.carriage.seats!=[-1,-1]: life.carriage.after_render()
 
 func receive_book(payload: PackedByteArray) -> void:
 	var d = JSON.parse_string(payload.get_string_from_utf8())
@@ -1144,7 +1160,8 @@ func encode_state() -> PackedByteArray:
 			var q := items[j].quaternion
 			fields.append_array([int(disposed[j]),p.x,p.y,p.z,q.x,q.y,q.z,q.w])
 	elif moving_job():
-		fields.append_array([grabbing[0],grabbing[1],grip_side[0],grip_side[1],int(straps_on) | (int(raised[0])<<1) | (int(raised[1])<<2) | ((spare_grip[0]+1)<<3) | ((spare_grip[1]+1)<<8) | (int(left_only[0])<<13) | (int(left_only[1])<<14),truck_risk,truck_rock,route.shattered])
+		var offsets: int = (handle_shift[0]&3)<<15 | (handle_shift[1]&3)<<17
+		fields.append_array([grabbing[0],grabbing[1],grip_side[0],grip_side[1],int(straps_on) | (int(raised[0])<<1) | (int(raised[1])<<2) | ((spare_grip[0]+1)<<3) | ((spare_grip[1]+1)<<8) | (int(left_only[0])<<13) | (int(left_only[1])<<14) | offsets,truck_risk,truck_rock,route.shattered])
 		for i in loads.size():
 			var p := loads[i].position
 			var q := loads[i].quaternion
@@ -1170,10 +1187,18 @@ func receive_state(payload: PackedByteArray) -> bool:
 		return false
 	var sweep := payload.size()==240+SWEEP_SIZE and payload.decode_float(46*4)==Job.BIG_CLEAN
 	var f := payload.slice(0,240).to_float32_array() if sweep else payload.to_float32_array()
-	for value in f:
-		if not is_finite(value) or absf(value)>1000000:
+	# Word 44 is an exact integer. Bits 20 and 21 select a repeat
+	# move's layout. Applying the world-coordinate cap to this word
+	# dropped every frame of three out of four packing patterns.
+	for i in f.size():
+		var value := f[i]
+		if not is_finite(value): return false
+		if i==44:
+			if value<0. or value!=floorf(value) or value>4194303.: return false
+		elif absf(value)>1000000:
 			return false
 	var new_job := int(f[46])
+	if f[44]>=1048576. and new_job not in MOVES: return false
 	var expected := [55,59+spots.size(),57+8*items.size(),63+8*Catalog.DATA.size(),62+spots.size(),60 if sweep else -1,59,55+Garage.WIRE_SIZE,55+Garage.WIRE_SIZE,55+Inn.WIRE_SIZE,63+8*Catalog.DATA.size()+Route.Screens.COUNT,63+8*Catalog.DATA.size()]
 	if new_job<0 or new_job>=Wallet.JOBS.size():
 		return false
@@ -1211,7 +1236,9 @@ func receive_state(payload: PackedByteArray) -> bool:
 	var continued_at := Vector3.INF
 	var incoming_street := bool(int(f[44])&Visit.STREET_BIT)
 	var next_light := bool(int(f[44])&LIGHT_ORDER)
-	if new_job!=job or int(f[47])!=round_id or light_order!=next_light or (my==1 and incoming_street!=street_plot):
+	var next_pattern := (int(f[44])>>20)&3
+	var repacked := new_job in MOVES and packing_pattern!=next_pattern
+	if new_job!=job or int(f[47])!=round_id or light_order!=next_light or repacked or (my==1 and incoming_street!=street_plot):
 		var entry: bool = job==Job.VILLAGE and incoming_street
 		var exit: bool = street_plot and new_job==Job.VILLAGE
 		# Only carry the local view through a continuous, walking handoff.
@@ -1234,7 +1261,7 @@ func receive_state(payload: PackedByteArray) -> bool:
 		round_id = int(f[47])
 		legacy_batch = not bool(int(f[44])&SHORT_BATCH)
 		light_order = next_light
-		if new_job in MOVES: packing_pattern = (int(f[44])>>20)&3
+		if new_job in MOVES: packing_pattern = next_pattern
 		second_fleet = bool(int(f[44])&(1<<18))
 		visit.incoming = incoming_street
 		configure_work(new_job,true)
@@ -1281,6 +1308,8 @@ func receive_state(payload: PackedByteArray) -> bool:
 			var id := ((int(f[59])>>(3+p*5))&31)-1
 			spare_grip[p] = id if id>=0 and id<loads.size() and move_required(id) and grabbing[p]>=0 and not grabbing.has(id) and not Catalog.heavy(id) and (p==0 or spare_grip[0]!=id) else -1
 			left_only[p] = grabbing[p]>=0 and spare_grip[p]<0 and bool(int(f[59])&(1<<(13+p)))
+			var shift := (int(f[59])>>(15+p*2))&3
+			handle_shift[p] = (shift if shift<=1 else -1) if grabbing[p]>=0 else 0
 		truck_risk = f[60]
 		truck_rock = f[61]
 		var replay: bool = guest_view and not target.is_empty()

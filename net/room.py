@@ -142,6 +142,9 @@ def valid_game(data, from_host):
 
 
 def valid_reliable(data, from_host):
+    if data[:1] == b"V":
+        # One of eight RGB strips. No paths, account identifiers or notes.
+        return len(data) == 21610 and data[9] < 8
     if data[:1] == b"U":
         return 1 < len(data) <= 100
     if from_host:
@@ -197,12 +200,15 @@ class Room:
     async def recv_reliable(self, recv):
         start = time.monotonic()
         count = 0
+        strips = 0
         while True:
-            msg = await read_frame(recv.read_exact, 128 if self.host else MAX_FRAME)
+            msg = await read_frame(recv.read_exact, 21610 if self.host else MAX_FRAME)
             if time.monotonic() - start > 1:
-                start, count = time.monotonic(), 0
+                start, count, strips = time.monotonic(), 0, 0
+            if msg[:1] == b"V":
+                strips += 1
             count += 1
-            if count > 80 or not valid_reliable(msg, not self.host):
+            if count > 80 or strips > 16 or not valid_reliable(msg, not self.host):
                 raise RoomError("packet")
             await self.tell(msg)
 

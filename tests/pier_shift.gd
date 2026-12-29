@@ -105,6 +105,14 @@ func start():
 			return await end("gate")
 	elif not await arrive(64,1): return await end("gate")
 	print("Starting both at ",g.players[0].position," / ",g.players[1].position)
+	# Count the actual pieces requested, not supplies already on site.
+	# Every heavy lift uses both hands and every lens click changes the
+	# angle one notch. Fail on an extra retry as well as a skipped input.
+	var expected := [s.needed(),0]
+	for j in s.goals.size():
+		if j not in s.onsite and s.heavy(j): expected[1] += 1
+	for i in 3:
+		for j in posmod(s.TURNS[i]-s.aims[i],8): expected[(i+j)%2] += 1
 	for i in 3:
 		if not await load_house(i): break
 		if i<2:
@@ -112,7 +120,7 @@ func start():
 			if not await walk(Vector2(x-2.46,-12.14),Vector2(x+2.46,-12.14)): break
 	if not errors:
 		await verify_reward()
-		check(crossings==s.needed() and s.found==7 and metres.min()>1420.*s.needed()/15. and biggest<.42 and clicks.min()>=12,"continuous movement audit")
+		check(crossings==s.needed() and s.found==7 and metres.min()>1420.*s.needed()/15. and biggest<.42 and clicks==expected,"continuous movement audit "+str([clicks,expected]))
 	print("Distance ",metres," peak step ",biggest," clicks ",clicks," legs ",crossings," elapsed ",clock_ticks/60.)
 	await paid_return()
 	await end("two characters from gate to all requested loads and three lights without resets or any equipment")

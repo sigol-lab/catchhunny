@@ -38,7 +38,8 @@ func prepare():
 	for i in range(0,g.spots.size(),2): g.spots[i].value = 1.
 	g.acting = [true,true]
 	await physics_frame
-	check(peer.site.ashes.size()==63 and peer.site.steam_jets.size()==63,"63 fires and 63 vents")
+	var cells := 35 if peer.light_order else 63
+	check(peer.site.ashes.size()==cells and peer.site.steam_jets.size()==cells and peer.site.spray_time.size()==2*cells,"all fires and vents")
 	check(g.job==g.Job.WASH and g.foam_mode==[true,false],"both tools")
 
 func inspect(tick: int):
@@ -63,16 +64,17 @@ func inspect(tick: int):
 
 func fire_tick(tick: int):
 	var site = peer.site
-	var stage := (tick/150)%63
+	var cells: int = site.ashes.size()
+	var stage := (tick/150)%cells
 	var progress := mini(tick%150,120)/120.
-	var previous := posmod(stage-1,63)
+	var previous := posmod(stage-1,cells)
 	peer.elapsed = tick*DT
 	site.spray_time[previous] = 0.
-	site.spray_time[previous+63] = 0.
+	site.spray_time[previous+cells] = 0.
 	site.spray_time[stage] = progress
-	site.spray_time[stage+63] = progress
+	site.spray_time[stage+cells] = progress
 	site.hit_by[0] = stage if progress<1 else -1
-	site.hit_by[1] = stage+63 if progress<1 else -1
+	site.hit_by[1] = stage+cells if progress<1 else -1
 	site.refresh()
 	if tick%30==0:
 		check(absf(site.ashes[stage].fuel-(1.-progress))<.001 and site.ashes[previous].fuel>.999,"flame reset")
@@ -106,5 +108,5 @@ func run():
 		var n := samples.size()
 		print("ticks us ",samples[n/2],"/",samples[n*95/100],"/",samples[n*99/100]," memory ",warm," peak ",max_mem," clock wraps ",wraps," changes ",changes)
 	for node in [g,peer]: node.online = false
-	if not errors: print("PASS ",steps," ticks, two simultaneous streams, 63 fires and vents with synthetic cooling, trigger release")
+	if not errors: print("PASS ",steps," ticks, two simultaneous streams, ",peer.site.ashes.size()," fires and vents with synthetic cooling, trigger release")
 	quit(int(errors>0))

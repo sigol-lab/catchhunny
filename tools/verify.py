@@ -37,6 +37,44 @@ SUITE = {
     "peer_cost": (),
     "active_cost": (),
     "team_radio": ("--tour",),
+    "starlight_grips": ("--tour",),
+    "starlight_calls": ("--tour",),
+    "starlight_clock": ("--tour",),
+    "starlight_safety": ("--tour",),
+    "starlight_journey": ("--tour",),
+    "starlight_rejoin": ("--tour",),
+    "starlight_market": ("--tour",),
+    "starlight_mail": ("--tour",),
+    "starlight_walkmail": ("--tour",),
+    "starlight_split": ("--tour",),
+    "starlight_service": ("--tour",),
+    "starlight_carriage": ("--tour",),
+    "starlight_ride": ("--tour",),
+    "starlight_rail": ("--tour",),
+    "starlight_detour": ("--tour",),
+    "starlight_crossing": ("--tour",),
+    "starlight_platform": ("--tour",),
+    "starlight_barge": ("--tour",),
+    "starlight_tide": ("--tour",),
+    "starlight_snacks": ("--tour",),
+    "starlight_orders": ("--tour",),
+    "starlight_cinema": ("--tour",),
+    "starlight_film": ("--tour",),
+    "starlight_works": ("--tour",),
+    "starlight_deck": ("--tour",),
+    "starlight_rolling": ("--tour",),
+    "starlight_blend": ("--tour",),
+    "starlight_entry": ("--tour",),
+    "starlight_changes": ("--tour",),
+    "starlight_winch": ("--tour",),
+    "starlight_wash": ("--tour","--onsite=1"),
+    "starlight_tow": ("--tour","--onsite=12"),
+    "starlight_window": ("--tour",),
+    "starlight_window_b": ("--tour","--spanner"),
+    "starlight_slope": ("--tour",),
+    "starlight_slope_b": ("--tour","--full-orders"),
+    "starlight_valet": ("--tour",),
+    "starlight_valet_b": ("--tour","--brace"),
     "haul_panel": ("--tour",),
     "postcards": ("--tour",),
     "crew_finish": ("--tour",),
@@ -47,16 +85,19 @@ SUITE = {
     "rig_panel": ("--tour",),
     "quest_marks": (),
     "roadmap": (),
+    "roadmap_b": ("--full-orders",),
     "walk_routes": (),
     "lag_walk": (),
     "cliff_stride": (),
     "bridge_stride": (),
+    "bridge_stride_b": ("--full-orders",),
     "pair_stride": (),
     "lag_walk_b": ("--at-gate",),
     "rebuild": ("--tour",),
     "dual_resume": (),
     "seat_order": (),
     "alternate_move": (),
+    "alternate_move_b": ("--full-orders",),
     "walking_relay": (),
     "walking_relay_b": ("--alt",),
     "result_landing": (),
@@ -69,14 +110,18 @@ SUITE = {
        for case, flags in ((task, ()), (task+"_b", ("--alt",)))},
     "balance": (),
     "elevation": (),
-    "drop": (),
+    "elevation_b": ("--full-orders",),
+    # The desk/roller and fridge/table/washer combinations are only
+    # present together on a twenty-piece booking resumed from 3.x.
+    "drop": ("--full-orders",),
     "fridge": (),
-    "washer": (),
+    "washer": ("--full-orders",),
     "vehicle": (),
     "freight": (),
     "bed_freight": (),
     "freight_view": (),
     "moving_view": (),
+    "moving_view_b": ("--full-orders",),
     "bed_resume": (),
     "bed_limits": (),
     "solo_bed": (),
@@ -97,8 +142,9 @@ SUITE = {
     "receipt_order": (),
     "history_order": (),
     "frame_order": (),
-    "rounds": (),
+    "rounds": ("--full-orders",),
     "shifts": (),
+    "shifts_b": ("--full-orders",),
     "home": (),
     "home_sync": (),
     "home_limit": (),
@@ -106,7 +152,9 @@ SUITE = {
     "props": (),
     "tabletop": (),
     "fire_view": (),
+    "fire_view_b": ("--full-orders",),
     "effects_soak": (),
+    "effects_soak_b": ("--full-orders",),
     "jet_order": (),
     "traffic": (),
     "neighbours": ("--tour",),
@@ -139,7 +187,9 @@ SUITE = {
     "wake": (),
     "town_carry": (),
     "house_preview": (),
+    "house_preview_b": ("--full-orders",),
     "stream_swap": (),
+    "stream_swap_b": ("--full-orders",),
     "field_preview": (),
     "field_preview_b": ("--stream",),
     "loaded_gate": (),
@@ -160,6 +210,7 @@ SUITE = {
     "split_shift": (),
     "open_contracts": (),
     "hand_work": (),
+    "hand_work_b": ("--full-orders",),
     "case_unload": (),
     "unusual_routes": (),
     "free_trip": (),
@@ -276,6 +327,7 @@ SUITE = {
     "port_pins": (),
     "port_drive": (),
     "sailing": ("--tour",),
+    "sailing_b": ("--tour","--lip"),
     "ferry_move": ("--tour",),
     "pier_shift": ("--tour",),
     "cottage": ("--tour",),
@@ -374,6 +426,30 @@ SUITE = {
     "errands": (),
 }
 
+# Keep the longer walk-throughs opt-in so the standard regression budget
+# remains stable. Each repeats a full route in its own disposable village.
+TRIPS = {
+    "forecourt": ("starlight_forecourt",),
+    "carry_clock": ("starlight_on_foot",),
+    "carry_pinwheel": ("starlight_on_foot", "--pinwheel"),
+    "carry_tank": ("starlight_on_foot", "--tank"),
+    "bench_first": ("starlight_bench",),
+    "bench_second": ("starlight_bench", "--guest-builder"),
+    "movie_outdoor": ("starlight_movie_night",),
+    "movie_indoor": ("starlight_movie_night", "--sheltered"),
+    "bakery_day": ("starlight_counter",),
+    "tea_day": ("starlight_counter", "--tea"),
+    "tea_previous": ("starlight_counter", "--tea", "--old-counter"),
+    "river_sign": ("starlight_river_trip", "--sign"),
+    "river_sign_east": ("starlight_river_trip", "--sign", "--east"),
+    "river_stall": ("starlight_river_trip",),
+    "river_stall_east": ("starlight_river_trip", "--east"),
+    "river_buoy": ("starlight_river_trip", "--buoy"),
+    "river_buoy_east": ("starlight_river_trip", "--buoy", "--east"),
+    "first_trip": ("starlight_first_trip",),
+    "first_trip_together": ("starlight_first_trip", "--together"),
+}
+
 
 def run(godot: Path, names, workers=1, *, inspect_art=False):
     # Every job owns a headless process, a log and an isolated save file.
@@ -387,14 +463,19 @@ def run(godot: Path, names, workers=1, *, inspect_art=False):
     (BASE / ".tests").mkdir(exist_ok=True)
     failed = []
     for name in names or SUITE:
-        program = {"valley_salvage_assist": "valley_salvage", "turn_queue": "convoy", "unbolt": "rigging", "polish": "restore", "polish_b": "restore",
+        program = {"starlight_tow": "starlight_changes", "starlight_wash": "starlight_changes", "valley_salvage_assist": "valley_salvage", "turn_queue": "convoy", "unbolt": "rigging", "polish": "restore", "polish_b": "restore",
                    "restore": "garage", "ivy": "removal", "hill": "removal",
                    "parallel_foot": "parallel_all", "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name.removeprefix("creative_").removesuffix("_b"))
         log = BASE / ".tests" / ("verify_" + name + ".log")
         start = time.monotonic()
         full_day = name in ("street_day", "pair_day")
         timeout = 1500 if name=="pair_day" else 600 if full_day or name in ("solo_harbour","solo_trades","valley_through") else 230
-        args = SUITE[name]
+        if name in TRIPS:
+            program, *options = TRIPS[name]
+            args = ("--tour", *options)
+            timeout = 720
+        else:
+            args = SUITE[name]
         # Retain the exhaustive original manifests for scripted placements.
         # walk_shifts --full-route covers the shortened bookings.
         if program in {"cargo_couple", "events", "rescues", "motors", "outdoors", "skyline", "voyage", "solo_harbour", "trade_assist"}:
@@ -402,7 +483,7 @@ def run(godot: Path, names, workers=1, *, inspect_art=False):
         if inspect_art and "--inspect-art" not in args:
             args = (*args, "--inspect-art")
         command = [str(godot), "--headless", "--path", str(BASE),
-                   "--log-file", str(log), "--fixed-fps", "144" if name=="host_motion" else "60",
+                   "--log-file", str(log), "--fixed-fps", "144" if name in ("host_motion","starlight_blend") else "60",
                    "--quit-after", "155000" if full_day else "120000", "--script", f"res://tests/{program}.gd",
                    "--", *args]
         try:
@@ -427,8 +508,12 @@ if __name__ == "__main__":
     parser.add_argument("--workers", type=int, choices=range(1,9), default=1, help="Independent headless game processes")
     parser.add_argument("--inspect-art", action="store_true",
                         help="Load the real meshes in every headless scenario")
+    parser.add_argument("--trips", action="store_true",
+                        help="Run the longer 5.0 street, river and first-train routes")
     parser.add_argument("tests", nargs="*", metavar="TEST")
     opt = parser.parse_intermixed_args()
-    if not opt.godot.is_file() or any(name not in SUITE for name in opt.tests):
-        parser.error("Supply a Godot executable and optional test names from " + ", ".join(SUITE))
+    if opt.trips:
+        opt.tests = list(dict.fromkeys([*opt.tests, *TRIPS]))
+    if not opt.godot.is_file() or any(name not in SUITE and name not in TRIPS for name in opt.tests):
+        parser.error("Supply a Godot executable and optional test names from " + ", ".join([*SUITE, *TRIPS]))
     sys.exit(run(opt.godot.resolve(), opt.tests, opt.workers, inspect_art=opt.inspect_art))

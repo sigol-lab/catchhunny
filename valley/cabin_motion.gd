@@ -79,13 +79,13 @@ func snapshot(source: Array) -> Array:
 		d[k][2] = roundi(at.y*100.)
 	return d if allowed(d) else source
 
-func sweep(j: int,axis: int,seconds: float):
+func sweep(j: int,axis: int,seconds: float,extent:=Vector2(1.35,1.92)):
 	var b: Dictionary = bodies[j]
 	var velocity: float = b.v[axis]
 	if absf(velocity)<.00001: return
 	var direction := signf(velocity)
 	var size: float = b.radius[axis]
-	var edge := (1.35 if axis==0 else 1.92)-size
+	var edge := extent[axis]-size
 	var reach = edge-direction*b.at[axis]
 	var nearest := -1
 	for k in bodies.size():

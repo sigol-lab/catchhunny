@@ -15,7 +15,7 @@ def build(godot: Path, out: Path, cache: Path):
     out.mkdir(parents=True, exist_ok=True)
     files = ["assets/vehicles/fittings.glb", "assets/vehicles/day.webp", "assets/vehicles/night.webp",
              "assets/vehicles/pickup.glb", "yard.gd", "controls.gd", "yard.tscn", "play.gd", "wallet.gd", "art.gd",
-             "town.gd", "project.godot", "FIRST_DAY.html", "PLAY.md", "ROADBOOK.md", "docs/road20.md", "docs/road30.md", "docs/road40.md", "docs/duck-cove-20.jpg", "docs/crossing-20.jpg",
+             "town.gd", "project.godot", "FIRST_DAY.html", "PLAY.md", "ROADBOOK.md", "docs/road20.md", "docs/road30.md", "docs/road40.md", "docs/road50.md", "docs/duck-cove-20.jpg", "docs/crossing-20.jpg",
              "docs/qa-2.0.md", "net/room.py", "net/vault.py",
              "camera_rig.gd", "work.gd", "shifts.gd", "album.gd", "audio.gd",
              "moving.gd", "route.gd", "furniture.gd", "map.gd", "depot.gd", "festival.gd", "tests/pilot.gd", "tests/live_jobs.gd", "tests/live_home.gd", "tests/live_garage.gd", "tests/live_inn.gd", "tests/live_village.gd", "tests/live_drive.gd", "tests/live_walk.gd", "tests/live_gate.gd", "tests/live_return.gd", "tests/live_delivery.gd", "tests/live_split.gd", "tests/live_parallel.gd", "tests/drive_steps.gd", "tests/live_machines.gd", "tests/live_lift.gd", "tests/live_winch.gd", "tests/live_deck.gd", "tests/live_pool.gd", "tests/live_contacts.gd", "tests/live_unload.gd", "tests/live_rural.gd", "tests/live_crest.gd", "tests/live_bed.gd", "tests/live_roll.gd", "tests/live_sprayer.gd", "tests/live_platform.gd", "tests/live_roof.gd"]

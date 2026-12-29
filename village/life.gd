@@ -38,6 +38,17 @@ var commons := preload("res://valley/commons.gd").new()
 var history := preload("res://valley/chronicle.gd").new()
 var gather := preload("res://valley/gather.gd").new()
 var haul := preload("res://valley/haul.gd").new()
+const Star = preload("res://valley/star.gd")
+var heirloom := preload("res://valley/heirloom.gd").new()
+var works := preload("res://valley/works.gd").new()
+var film := preload("res://valley/film.gd").new()
+var cinema := preload("res://valley/cinema.gd").new()
+var snacks := preload("res://valley/snacks.gd").new()
+var barge := preload("res://valley/barge.gd").new()
+var rail := preload("res://valley/rail.gd").new()
+var carriage := preload("res://valley/carriage.gd").new()
+var journey := preload("res://valley/journey.gd").new()
+var starlight := true
 var extended := true
 var modules := []
 var registry := {}
@@ -97,6 +108,15 @@ func setup(game):
 	register(history,"history","우리 마을 연대기")
 	register(gather,"gather","축제와 기념일")
 	register(haul,"haul","짐과 인양")
+	register(heirloom,"heirloom","한 점만 부탁해")
+	register(works,"works","둘이 만든 발명소")
+	register(film,"film","사진 속 그 자리")
+	register(cinema,"cinema","오늘 밤은 극장")
+	register(snacks,"snacks","둘이서 여는 간식차")
+	register(barge,"barge","강 위의 작업장")
+	register(rail,"rail","바람골 철도 복구반")
+	register(carriage,"carriage","우리 이름이 적힌 객차")
+	register(journey,"journey","별빛 완행열차")
 	notice_line = banner(65,"263a3bf5","fff6cc")
 	action_cue = banner(540,"173635dc","fff9e0")
 	journal = Notebook.new()
@@ -108,6 +128,12 @@ func register(feature,id: String,name: String):
 	feature.setup(g,id,name)
 	modules.append(feature)
 	registry[id] = feature
+
+func star_reserved(at: Vector2,half: Vector2,yaw: float) -> bool:
+	if not bound or not starlight: return false
+	for chapter in modules:
+		if chapter is Star and chapter.reserved(at,half,yaw): return true
+	return false
 
 func banner(y: int,fill: String,ink: String) -> Label:
 	var n: Label = g.label_at(g.ui,"",0,y,16,ink)
@@ -149,6 +175,7 @@ func start():
 	if not bound:
 		bound = true
 		extended = not g.book.cloud or g.book.cloud.get('valley')==40
+		starlight = extended and (not g.book.cloud or g.book.cloud.get('starlight')==50)
 		accepted = -1
 		cache_rows = -1
 		for item in modules: item.begin()
@@ -249,6 +276,7 @@ func mount():
 	# live events must be rebuilt from the current ledger on each return.
 	var resume: bool = resting_id==stage_id and resting_index==g.village.index.get_instance_id()
 	for item in modules:
+		if item is Star and not starlight: continue
 		var node = resting_areas.get(item.code) if resume else null
 		if is_instance_valid(node) and not node.is_queued_for_deletion() and node.get_parent()==s.scenery:
 			resting_areas.erase(item.code)
@@ -277,6 +305,7 @@ func tick(dt: float):
 		stories.refresh()
 	for item in modules:
 		if not extended and item is Valley: continue
+		if not starlight and item is Star: continue
 		item.advance(dt)
 	for p in 2:
 		if is_instance_valid(flags[p]):
@@ -288,6 +317,9 @@ func tick(dt: float):
 
 func hud(dt: float):
 	if not g: return
+	if bound and starlight:
+		cinema.album_button()
+		journey.prints.album_button(g)
 	if g.online and g.hud.visible and not g.album.busy:
 		preferences.sample_frame(dt)
 	radio.tick(dt)
@@ -301,10 +333,13 @@ func hud(dt: float):
 	update_ui -= dt
 	if update_ui<=0.:
 		update_ui = .11
-		cached_hint = haul.cue(g.my) if extended and haul.busy(g.my) else rigging.cue(g.my)
+		cached_hint = journey.cue(g.my) if bound and starlight else ""
+		if cached_hint.is_empty(): cached_hint = haul.cue(g.my) if extended and haul.busy(g.my) else rigging.cue(g.my)
+		if cached_hint.is_empty() and at_kitchen(): cached_hint = snacks.cue(g.my)
 		for item in modules:
 			if not cached_hint.is_empty(): break
 			if not extended and item is Valley: continue
+			if not starlight and item is Star: continue
 			if item!=rigging: cached_hint = item.cue(g.my)
 	if cached_hint.is_empty():
 		action_cue.hide()
@@ -318,7 +353,7 @@ func state() -> Dictionary:
 	return g.book.data.get("life",{})
 
 func snapshot() -> Dictionary:
-	return {"edition":edition,"valley":extended,"life":state(),"pings":ping_rows()}
+	return {"edition":edition,"valley":extended,"starlight":starlight,"life":state(),"pings":ping_rows()}
 
 func commit(p: int,data: Dictionary,event: Dictionary={},title: String="",coins:=0,register_car:=-1) -> bool:
 	if (not g.solo and g.my!=0) or not g.online or not g.book.writable: return false
@@ -419,17 +454,22 @@ func receive(d: Dictionary):
 				return
 			edition = int(a.edition)
 			extended = a.get('valley',false)==true
+			starlight = extended and a.get('starlight',false)==true
 			if not a.has("keep"): restore_numbers(a.life)
 			g.book.data.life = a.life
+			if starlight and changed(a.life,prior,"works"): works.refresh_hardware()
 			wire.base = int(d.n) if extended else -1
 			read_pings(a.get("pings"))
 		"pin": read_pings(a.get("pings"))
 		"call":
 			if is_instance_valid(radio): radio.receive(a.get("rows"))
+		"call_ack":
+			if is_instance_valid(radio): radio.acknowledged(a)
 		"note":
 			if a.get("text") is String and a.text.length()<=100: notice(1,a.text)
 		_:
 			if not registry.has(d.k): return
+			if registry[d.k] is Star and not starlight: return
 			registry[d.k].read(a)
 	accepted = int(d.n)
 
@@ -466,6 +506,15 @@ static func valid(v: Variant,known: Dictionary={}) -> bool:
 	if v.has("studio") and not preload("res://valley/build_kit.gd").valid(v.studio,known.get("studio",{})): return false
 	if changed(v,known,"routes") and not preload("res://valley/routes.gd").valid(v.routes): return false
 	if changed(v,known,"commons") and not preload("res://valley/commons.gd").valid(v.commons): return false
+	if changed(v,known,"heirloom") and not preload("res://valley/heirloom.gd").valid(v.heirloom): return false
+	if changed(v,known,"journey") and not preload("res://valley/journey.gd").valid(v.journey): return false
+	if changed(v,known,"carriage") and not preload("res://valley/carriage.gd").valid(v.carriage): return false
+	if changed(v,known,"rail") and not preload("res://valley/rail.gd").valid(v.rail): return false
+	if changed(v,known,"barge") and not preload("res://valley/barge.gd").valid(v.barge): return false
+	if changed(v,known,"snacks") and not preload("res://valley/snacks.gd").valid(v.snacks): return false
+	if changed(v,known,"cinema") and not preload("res://valley/cinema.gd").valid(v.cinema): return false
+	if changed(v,known,"film") and not preload("res://valley/film.gd").valid(v.film): return false
+	if changed(v,known,"works") and not preload("res://valley/works.gd").valid(v.works): return false
 	if changed(v,known,"diary") and not preload("res://village/diary.gd").valid(v.diary): return false
 	if not preload("res://village/datebook.gd").clean(v): return false
 	if changed(v,known,"house") and not preload("res://home/blueprint.gd").clean(v.house): return false
@@ -506,14 +555,34 @@ func command(p: int,key: String):
 			ping(p,Vector2(int(a[4]),int(a[5]))*.25)
 		return
 	if studio.busy(p) and a[2]!="studio": return
+	var chair = star_seat(p)
+	if chair and a[2]!=chair.code and not (chair==carriage and a[2]=="journey"): return
 	if roam.active(p) and a[2]!="trails": return
 	if outings.active(p) and a[2] not in ["dates","together"]: return
 	if registry.has(a[2]):
 		if registry[a[2]] is Valley and not extended: return
+		if registry[a[2]] is Star and not starlight: return
 		registry[a[2]].act(p,a.slice(3))
+
+func star_seat(p: int):
+	if not bound or not starlight: return null
+	if cinema.sitting(p): return cinema
+	if barge.sitting(p): return barge
+	if carriage.sitting(p): return carriage
+	return null
+
+# Keep the prompt, mouse and keyboard on the same portable counter,
+# including older saves with the stove inside a resident's talk radius.
+func at_kitchen() -> bool:
+	return bound and starlight and snacks.opened() and snacks.here_cart(g.my) and snacks.vacant(g.my) and not rigging.armed(g.my) and not star_seat(g.my)
 
 func intercept(key: String) -> bool:
 	if not bound: return false
+	var chair = star_seat(g.my)
+	if chair:
+		var tap: String = chair.local_action(g.my,key)
+		if tap: ask(chair.code+"/"+tap)
+		return true
 	if extended and g.job==g.Job.HOME:
 		var action: String = studio.local_action(g.my,key)
 		if action:
@@ -525,11 +594,38 @@ func intercept(key: String) -> bool:
 		if ride: ask("trails/"+ride)
 		return true
 	if extended and haul.busy(g.my) and key in ["grab","offhand","strap","ride","punch","recover"]:
+		if starlight and haul.grip[g.my] in [56,57]:
+			var offer: String = journey.hand(g.my,key)
+			if offer:
+				ask("journey/"+offer)
+				return true
+		if starlight and haul.grip[g.my]==53:
+			var serve: String = snacks.hand(g.my,key)
+			if serve:
+				ask("snacks/"+serve)
+				return true
 		var use: String = haul.local_action(g.my,key)
 		if use: ask("haul/"+use)
 		return true
+	if starlight and journey.interactive(g.my) and not rigging.armed(g.my):
+		var trip: String = journey.local_action(g.my,key)
+		if trip:
+			ask("journey/"+trip)
+			return true
+	if key in ["grab","strap","ride"] and at_kitchen():
+		var cook: String = snacks.local_action(g.my,key)
+		if cook:
+			ask("snacks/"+cook)
+			return true
+		if key=="grab":
+			# A packed dish still uses normal reach and obstruction checks.
+			# Missing it must not start a different job behind the counter.
+			var pickup: String = haul.local_action(g.my,key)
+			if pickup: ask("haul/"+pickup)
+			return true
 	for item in ([rigging] if rigging.armed(g.my) else modules):
 		if not extended and item is Valley: continue
+		if not starlight and item is Star: continue
 		var token: String = item.local_action(g.my,key)
 		if not token.is_empty():
 			ask(item.code+"/"+token)

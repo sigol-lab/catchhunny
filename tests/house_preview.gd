@@ -22,8 +22,9 @@ func entrance(roadside: bool):
 	check(yard().roadside==roadside,"matching layout")
 	if at==g.Job.BIG_CLEAN:
 		check(g.clean_yard.get_parent()==g and g.litter.size()==60 and g.mess.size()==24,"one cleanup inventory")
-		for obj in g.litter:
-			check(is_instance_valid(obj) and obj.collision_layer==16,"live waste")
+		for j in g.litter.size():
+			var obj = g.litter[j]
+			check(is_instance_valid(obj) and obj.collision_layer==(16 if g.need_scrap(j) else 0),"live waste "+str(j))
 	if at in HOUSES:
 		check(g.route.g==g and g.route.start_map.size()==20 and g.route.target_map.size()==20,"rooms and destinations")
 		if g.route.ivy: check(g.route.screens.game==g,"divider owner")
@@ -32,7 +33,7 @@ func entrance(roadside: bool):
 			check(g.route.hill.pools.get_child_count()==26 and not g.route.cutaways.is_empty(),"animations and wall visibility")
 		if at!=5:
 			check(g.loads.size()==20,"all furniture")
-			for j in g.loads.size(): check(g.loads[j].visible,"item "+str(j))
+			for j in g.loads.size(): check(g.loads[j].visible==g.move_required(j),"item "+str(j))
 	else:
 		check(g.site.game==g,"workshop owner")
 		if at!=9:
@@ -88,7 +89,10 @@ func exercise(town,replica: bool):
 		check(g.cargo_draw.roots.size()==20 and g.bay_markers.size()==4,"displays and latches")
 		for i in 20:
 			check(g.loads[i].get_parent()==g and g.cargo_draw.roots[i].get_parent()==g.loads[i],"owned display")
-			check(g.loads[i].freeze==replica and g.loads[i].collision_layer==g.CARGO_LAYER,"authority over furniture")
+			if g.move_required(i):
+				check(g.loads[i].freeze==replica and g.loads[i].collision_layer==g.CARGO_LAYER,"authority over furniture")
+			else:
+				check(g.loads[i].freeze and g.loads[i].collision_layer==0 and g.bay[i]==g.OMITTED,"inert slot")
 		for marker in g.bay_markers: check(marker.get_parent()==g.truck,"new truck")
 	entrance(true)
 	if not replica: g.tick(1./60)

@@ -119,7 +119,7 @@ func run():
 	for lamp in s.lanterns:
 		hold_at(lamp.position,46)
 	await advance(2)
-	check(g.finished and s.completed==96,"all lights")
+	check(g.finished and s.completed==(48 if g.light_order else 96),"all lights")
 	sync()
 	for id in [46,47]:
 		await start_lot(id)
@@ -129,7 +129,7 @@ func run():
 			for row in s.LENGTH:
 				hold_at(at(s.lane_x(lane),s.section_z(row)),24)
 		await advance(2)
-		check(g.finished and s.completed==352,"road and foundations")
+		check(g.finished and s.completed==(220 if g.light_order else 352),"road and foundations")
 		sync()
 	for id in [48,49]:
 		await start_lot(id)

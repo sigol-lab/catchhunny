@@ -272,7 +272,7 @@ begin
   insert into hunny.wallets(town) values(t.id) on conflict(town) do nothing;
   select * into w from hunny.wallets where town=t.id;
   if p_existing<>'' then return jsonb_build_object('town',t.id,'resumed',true); end if;
-  return jsonb_build_object('town',t.id,'edition',20,'valley',40,'revision',t.revision,'state',t.state,
+  return jsonb_build_object('town',t.id,'edition',20,'valley',40,'starlight',50,'revision',t.revision,'state',t.state,
     'cash',w.coins,'count',w.entries,'rows',hunny.history(t.id,a,w.entries+1));
 end $$;
 
@@ -1182,19 +1182,259 @@ begin
 exception when data_exception then return null;
 end $$;
 
+-- A specific paid commission must have been opened in a prior revision.
+-- Cash is a server-side quote. A save, abort or replay cannot award coins.
+create or replace function hunny.v_heirloom(prev jsonb,doc jsonb,cmd text,k int,day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare
+  id int:=(doc->>'task')::int; prior int:=coalesce((prev->>'task')::int,-1);
+  wins int:=coalesce((prev->>'won')::int,0); n int:=coalesce((prev->>'runs')::int,0);
+begin
+  if jsonb_typeof(doc) is distinct from 'object'
+    or doc-array['v','task','won','runs','pose','age','fault','water','variant','flap','actor']::text[]<>'{}'
+    or not hunny.vint(doc->'task',-1,2) or not hunny.vint(doc->'won',0,7)
+    or not hunny.vint(doc->'runs',0,9999999) or not hunny.vint(doc->'actor',0,1)
+    or not hunny.vint(doc->'age',0,9999999) or not hunny.vint(doc->'water',0,100)
+    or not hunny.vint(doc->'fault',0,1) or not hunny.vint(doc->'flap',0,1)
+    or not hunny.vint(doc->'variant',0,4106) or ((doc->>'variant')::int & ~4106)<>0 then return null; end if;
+  if id=-1 then
+    if doc->'pose' is distinct from '[]' or doc->>'water'<>'100' or doc->>'fault'<>'0' then return null; end if;
+  elsif not hunny.vrow(doc->'pose',array[[-228000,228000],[-600,39600],[-150000,150000],[-3142,3142],[-3142,3142],[-3142,3142]])
+    or (prior<>-1 and (prior<>id or (doc->>'age')::int<(prev->>'age')::int)) then return null; end if;
+  if cmd='' then
+    if (doc->>'won')::int<>wins or (doc->>'runs')::int<>n then return null; end if;
+    return '[0,""]';
+  end if;
+  if cmd not in ('heirloom.swift','heirloom.deliver') or k is null or k not between 0 and 2 or id<>-1
+     or prior<>k or (doc->>'runs')::int<>n+1 or (doc->>'won')::int<>(wins|(1<<k))
+     or (cmd='heirloom.swift' and (prev->>'age')::int>480)
+     or doc->'variant'<>prev->'variant' or doc->'flap'<>prev->'flap' then return null; end if;
+  return jsonb_build_array((array[530,690,590])[k+1]+case when cmd='heirloom.swift' then 80 else 0 end,
+    (array['돌아온 역 시계','유리공방의 바람개비','찻집의 출렁이는 물탱크'])[k+1]);
+end $$;
+
+create or replace function hunny.v_label(s jsonb,m int)
+returns boolean language sql immutable set search_path='' as $$
+  select coalesce(jsonb_typeof(s)='string' and length(s#>>'{}') between 1 and m
+    and (s#>>'{}')=btrim(s#>>'{}') and (s#>>'{}') !~ '[[:cntrl:]\[\]]',false)
+$$;
+
+create or replace function hunny.v_works(prev jsonb,doc jsonb,cmd text,k int,day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare a jsonb; slot int:=(doc->>'live')::int; mask int:=0;
+begin
+  if cmd<>'' or jsonb_typeof(doc) is distinct from 'object'
+    or doc-array['v','live','plans','lock','wing','rail']::text[]<>'{}'
+    or not hunny.vint(doc->'live',-1,2) or not hunny.vint(doc->'lock',0,1)
+    or not hunny.vint(doc->'wing',0,1) or not hunny.vint(doc->'rail',0,1)
+    or jsonb_typeof(doc->'plans') is distinct from 'array' or jsonb_array_length(doc->'plans')<>3 then return null; end if;
+  for a in select value from jsonb_array_elements(doc->'plans') loop
+    if a<>'[]' and (jsonb_typeof(a)<>'array' or jsonb_array_length(a)<>2 or not hunny.v_label(a->0,12) or not hunny.vint(a->1,0,63)) then return null; end if;
+  end loop;
+  if slot>=0 then
+    mask:=(doc->'plans'->slot->>1)::int;
+    if mask is null or (coalesce((prev->>'live')::int,-1)>=0 and
+      ((prev->>'live')::int<>slot or prev->'plans'->slot<>doc->'plans'->slot)) then return null; end if;
+  end if;
+  if (doc->>'wing'='1' and (mask&4)=0) or (doc->>'lock'='1' and (mask&8)=0) then return null; end if;
+  return '[0,""]';
+end $$;
+
+create or replace function hunny.v_film(prev jsonb,doc jsonb,cmd text,k int,day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare old int:=coalesce((prev->>'bits')::int,0); flag0 int:=1<<(doc->>'last')::int;
+begin
+  if cmd<>'' or jsonb_typeof(doc) is distinct from 'object' or doc-array['v','bits','last']::text[]<>'{}'
+    or not hunny.vint(doc->'last',0,14) or not hunny.vint(doc->'bits',1,32767)
+    or (old&flag0)<>0 or (doc->>'bits')::int<>(old|flag0) then return null; end if;
+  return '[0,""]';
+end $$;
+
+create or replace function hunny.v_cinema(prev jsonb,doc jsonb,cmd text,k int,day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare a int:=coalesce((prev->>'cloth')::int,0); b int:=coalesce((prev->>'focus')::int,0);
+begin
+  if cmd<>'' or jsonb_typeof(doc) is distinct from 'object' or doc-array['v','cloth','focus']::text[]<>'{}'
+    or not hunny.vint(doc->'cloth',0,2) or not hunny.vint(doc->'focus',0,3) or (a=2 and b=2)
+    or not (((doc->>'cloth')::int=(a+1)%3 and (doc->>'focus')::int=b)
+      or ((doc->>'cloth')::int=a and (doc->>'focus')::int=(b+1)%4)) then return null; end if;
+  return '[0,""]';
+end $$;
+
+create or replace function hunny.v_snacks(prev jsonb,doc jsonb,cmd text,k int,day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare
+  old jsonb:=coalesce(prev,'{"v":0,"partner":-1,"left":0,"where":-1,"made":0,"served":0,"runs":0,"fans":0,"pose":[]}'::jsonb);
+  craft int:=(doc->>'partner')::int; stock int:=(doc->>'left')::int; queue int:=(doc->>'where')::int;
+  place int:=(old->>'where')::int; count0 int:=(old->>'served')::int; n int:=(old->>'left')::int;
+  order0 int:=((old->>'partner')::int + count0 + place)%3;
+begin
+  if jsonb_typeof(doc) is distinct from 'object' or doc-array['v','partner','left','where','made','served','runs','fans','pose']::text[]<>'{}'
+    or not hunny.vint(doc->'partner',-1,1) or not hunny.vint(doc->'left',0,3)
+    or not hunny.vint(doc->'where',-1,3) or not hunny.vint(doc->'made',0,1)
+    or not hunny.vint(doc->'served',0,3000000) or not hunny.vint(doc->'runs',0,1000000) or not hunny.vint(doc->'fans',0,4095)
+    or (doc->>'served')::int+stock<>(doc->>'runs')::int*3 then return null; end if;
+  if craft<0 then
+    if stock<>0 or queue>=0 or doc->>'made'<>'0' or doc->'pose' is distinct from '[]' then return null; end if;
+  elsif stock<=0 or not hunny.vrow(doc->'pose',array[[-228000,228000],[-600,39600],[-150000,150000],[-3142,3142],[-3142,3142],[-3142,3142]])
+    or (queue<0 and doc->>'made'<>'0') then return null; end if;
+  if cmd='' then
+    if old-array['v','pose','where','made']::text[]<>doc-array['v','pose','where','made']::text[]
+      or (place>=0 and queue>=0 and place<>queue)
+      or (old->>'made'='1' and doc->>'made'<>'1')
+      or (place<0 and doc->>'made'='1') then return null; end if;
+    return '[0,""]';
+  elsif cmd='snacks.hire' and k is not null and k between 0 and 1 and n=0 and stock=3 and craft=k and queue=-1
+    and (doc->>'served')::int=count0 and doc->'fans'=old->'fans' then
+    return jsonb_build_array(-30,'간식차 · 재료 세 묶음');
+  elsif cmd='snacks.sell' and k=order0 and place>=0 and old->>'made'='1' and n=stock+1
+    and doc->>'made'='0' and (doc->>'served')::int=count0+1
+    and (doc->>'fans')::int=((old->>'fans')::int|(1<<(3*place+k)))
+    and (stock=0 or (queue=place and doc->'partner'=old->'partner' and doc->'pose'=old->'pose')) then
+    return jsonb_build_array((array[45,39,56])[k+1],(array['간식차 · 노릇한 호떡','간식차 · 과일 소다','간식차 · 포켓 샌드위치'])[k+1]);
+  end if;
+  return null;
+end $$;
+
+create or replace function hunny.v_barge(prev jsonb,doc jsonb,cmd text,k int,day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare
+  old int:=coalesce((prev->>'job')::int,-1); id int:=(doc->>'job')::int;
+  wins int:=coalesce((prev->>'won')::int,0); runs0 int:=coalesce((prev->>'runs')::int,0);
+begin
+  if jsonb_typeof(doc) is distinct from 'object' or doc-array['v','job','won','runs','lit','port']::text[]<>'{}'
+    or not hunny.vint(doc->'job',-1,2) or not hunny.vint(doc->'won',0,7)
+    or not hunny.vint(doc->'runs',0,9999999) or not hunny.vint(doc->'lit',0,1) or not hunny.vint(doc->'port',0,1)
+    or (doc->>'lit'='1' and (id<>2 or old<>2)) or (old>=0 and id>=0 and old<>id) then return null; end if;
+  if cmd='' then
+    if (doc->>'won')::int<>wins or (doc->>'runs')::int<>runs0 then return null; end if;
+    return '[0,""]';
+  end if;
+  if cmd<>'barge.deliver' or k is null or old<>k or old not between 0 and 2 or id<>-1 or (old=2 and prev->>'lit'<>'1')
+    or (doc->>'runs')::int<>runs0+1 or (doc->>'won')::int<>(wins|(1<<old)) or prev->'port'<>doc->'port' then return null; end if;
+  return jsonb_build_array((array[392,457,436])[k+1],(array['매표소 간판 인양','떠내려간 가판대','야간 등부표 수리'])[k+1]);
+end $$;
+
+create or replace function hunny.v_rail(prev jsonb,doc jsonb,cmd text,k int,day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare a int:=coalesce((prev->>'switch0')::int,0); b int:=coalesce((prev->>'bar')::int,0); c int:=coalesce((prev->>'jack')::int,0);
+  x int:=(doc->>'switch0')::int; y int:=(doc->>'bar')::int; z int:=(doc->>'jack')::int;
+begin
+  if cmd<>'' or jsonb_typeof(doc) is distinct from 'object' or doc-array['v','switch0','bar','jack']::text[]<>'{}'
+    or not hunny.vint(doc->'switch0',0,2) or not hunny.vint(doc->'bar',0,3) or not hunny.vint(doc->'jack',0,3)
+    or not ((x=a+1 and y=b and z=c) or (x=a and z=c and (b&y)=b and (b#y) in (1,2))
+    or (x=a and y=b and (c&z)=c and (c#z) in (1,2))) then return null; end if;
+  return '[0,""]';
+end $$;
+
+create or replace function hunny.v_carriage(prev jsonb,doc jsonb,cmd text,k int,day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare
+  a jsonb; box0 jsonb; j int; x int; z int; w int; h int; edge int;
+  width0 int[]:=array[92,55,136,28,84,38,60,32,73,76,75,118];
+  depth0 int[]:=array[174,58,67,28,50,43,45,23,65,56,73,58];
+  occupied jsonb:='[[0,0,95,1170],[-120,0,145,224],[-122,-344,149,485],[121,-441,148,286],[0,490,380,211]]';
+begin
+  if cmd<>'' or jsonb_typeof(doc) is distinct from 'object' or doc-array['v','kind','name','rows','at','bag']::text[]<>'{}'
+    or not hunny.vint(doc->'kind',0,2) or not hunny.vint(doc->'at',0,1) or not hunny.vint(doc->'bag',-1,2)
+    or not hunny.v_label(doc->'name',10) or jsonb_typeof(doc->'rows') is distinct from 'array'
+    or jsonb_array_length(doc->'rows')>16 then return null; end if;
+  for a in select * from jsonb_array_elements(doc->'rows') loop
+    if not hunny.vrow(a,array[[0,11],[-187,187],[-585,585],[0,3],[0,1]]) then return null; end if;
+    j:=(a->>0)::int+1; x:=(a->>1)::int; z:=(a->>2)::int;
+    w:=width0[j]; h:=depth0[j];
+    if (a->>3)::int%2=1 then edge:=w; w:=h; h:=edge; end if;
+    if abs(x)*2+w>374 or abs(z)*2+h>1170 then return null; end if;
+    for box0 in select * from jsonb_array_elements(occupied) loop
+      if abs(x-(box0->>0)::int)*2<w+(box0->>2)::int and abs(z-(box0->>1)::int)*2<h+(box0->>3)::int then return null; end if;
+    end loop;
+    occupied:=occupied||jsonb_build_array(jsonb_build_array(x,z,w,h));
+  end loop;
+  return '[0,""]';
+end $$;
+
+create or replace function hunny.v_journey(prev jsonb,doc jsonb,cmd text,k int,day0 int,life0 jsonb)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare
+  default_doc jsonb:='{"name":"바람골","mode":0,"live":0,"day":0,"from":0,"trips":[0,0,0,0],"first":-1,"ticket":"","served":0,"orders":[9,10,11],"memory":0,"hurt":0}';
+  a jsonb:=coalesce(prev-'v',default_doc); b jsonb:=doc-'v';
+  m int:=(a->>'mode')::int; live0 boolean:=a->>'live'='1'; meals int:=(a->>'served')::int;
+  old_trips int:=(a->'trips'->>m)::int; i int; after_run jsonb;
+  dock int:=coalesce((life0#>>'{carriage,at}')::int,0);
+  at0 int:=(a->>'from')::int; chosen int; people int:=coalesce((life0#>>'{snacks,fans}')::int,0);
+begin
+  if not coalesce((life0->'rail') @> '{"switch0":2,"bar":3,"jack":3}'::jsonb,false)
+    or jsonb_typeof(b) is distinct from 'object' or not b ?& array['name','mode','live','day','from','trips','first','ticket','served','orders','memory','hurt']
+    or not hunny.v_label(b->'name',10) or not hunny.vint(b->'mode',0,3)
+    or not hunny.vint(b->'live',0,1) or not hunny.vint(b->'day',0,3649999)
+    or not hunny.vint(b->'from',0,1) or not hunny.vint(b->'memory',0,63)
+    or not hunny.vint(b->'first',-1,3649999) or not hunny.vint(b->'hurt',0,2) or not hunny.vint(b->'served',0,3)
+    or not hunny.vrow(b->'trips',array[[0,1],[0,9999999],[0,9999999],[0,9999999]])
+    or not hunny.vrow(b->'orders',array[[0,11],[0,11],[0,11]]) then return null; end if;
+  if not live0 then
+    if cmd<>'' then return null; end if;
+    if b->>'live'='1' then
+      if b-array['day','from','served','hurt','orders','memory','live']::text[]<>a-array['day','from','served','hurt','orders','memory','live']::text[]
+        or (b->>'day')::int<>day0 or (b->>'from')::int<>dock or b->>'served'<>'0' or b->>'hurt'<>'0' then return null; end if;
+      for i in 0..2 loop
+        chosen:=case when (people&(1<<(9+i)))<>0 then 9+i when (people&(1<<(6+i)))<>0 then 6+i
+          when (people&(1<<(3+i)))<>0 then 3+i when (people&(1<<i))<>0 then i else 9+i end;
+        if (b->'orders'->>i)::int<>chosen then return null; end if;
+      end loop;
+    elsif b-'name'=a-'name' and b->'name'<>a->'name' then null;
+    elsif (a->>'first')::int>=0 and b->>'mode'<>'0' and b->'mode'<>a->'mode'
+      and b-array['mode','served','hurt']::text[]=a-array['mode','served','hurt']::text[] and b->>'served'='0' and b->>'hurt'='0' then null;
+    else return null; end if;
+    return '[0,""]';
+  end if;
+  if cmd='journey.meal' and m=2 and at0=dock and meals<3 and k is not null and k=(old_trips+meals)%3
+    and b=jsonb_set(a,'{served}',to_jsonb(meals+1)) then
+    return jsonb_build_array((array[45,39,56])[k+1],(array['장터 열차 · 노릇한 호떡','장터 열차 · 과일 소다','장터 열차 · 포켓 샌드위치'])[k+1]);
+  end if;
+  if m=3 and at0=dock and cmd='' and b-'hurt'=a-'hurt' and b->'hurt'<>a->'hurt' then return '[0,""]'; end if;
+  if cmd='' and b=a||'{"live":0}'::jsonb then return '[0,""]'; end if;
+  if at0=dock then return null; end if;
+  after_run:=jsonb_set(a,array['trips',m::text],to_jsonb(old_trips+1))||'{"live":0}'::jsonb;
+  if m=0 then
+    if a->>'first'<>'-1' or old_trips<>0 then return null; end if;
+    after_run:=after_run||jsonb_build_object('mode',1,'ticket',a->'name','first',a->'day');
+  end if;
+  if b<>after_run then return null; end if;
+  if cmd='' then return '[0,""]'; end if;
+  if m=3 and cmd='journey.mail' and k in (0,1) and k=(a->>'hurt')::int then
+    return jsonb_build_array((array[235,135])[k+1],(array['별빛 우편 · 안전 도착','별빛 우편 · 포장 손상'])[k+1]);
+  end if;
+  return null;
+end $$;
+
 create or replace function hunny.valley_trade(before0 jsonb, after0 jsonb, ev jsonb)
 returns jsonb language plpgsql stable set search_path='' as $$
 declare op text:=coalesce(ev->>'kind','save'); cmd text:=''; k int; section0 text;
   day0 int:=floor(coalesce((after0->'village_seconds')::numeric,0)/2400);
   prev jsonb; doc jsonb; deal jsonb;
+  manifest jsonb:=before0->'life';
+  car0 jsonb:=coalesce(manifest->'carriage','{"v":0,"kind":1,"name":"바람 한 칸","rows":[],"at":0,"bag":-1}'::jsonb);
+  arriving boolean:=false;
 begin
   if op='valley' then
     if jsonb_typeof(ev->'cmd') is distinct from 'string' or not hunny.vint(ev->'id',0,2147483647)
       or (ev->>'cmd')!~ '^[a-z]{1,16}\.[a-z]{1,20}$' then return null; end if;
     cmd:=ev->>'cmd'; k:=(ev->'id')::int;
   end if;
-  foreach section0 in array array['finds','axles','campers','shops','rescue','trails','studio','routes','commons'] loop
+  foreach section0 in array array['finds','axles','campers','shops','rescue','trails','studio','routes','commons','heirloom','works','film','cinema','snacks','barge','rail','carriage','journey'] loop
     prev:=before0->'life'->section0; doc:=after0->'life'->section0;
+    -- Switching platforms with passengers and closing the same trip must
+    -- succeed or roll back together. All other writes stay single-section.
+    if section0='carriage' and prev is distinct from doc and manifest#>>'{journey,live}'='1' and car0->'at' is distinct from doc->'at' then
+      if op not in ('save','valley') or deal is not null or doc is null or not hunny.vint(doc->'v',1,2147483647)
+        or (doc->>'v')::int<>(car0->>'v')::int+1 or doc-'v'-'at'<>car0-'v'-'at'
+        or car0->'at' is distinct from manifest#>'{journey,from}' or hunny.v_carriage(prev,doc,'',0,day0) is null
+        or after0#>>'{life,journey,live}' is distinct from '0'
+        or after0#>'{life,journey,trips}' is not distinct from manifest#>'{journey,trips}' then return null; end if;
+      arriving:=true;
+      manifest:=jsonb_set(manifest,'{carriage}',doc);
+      continue;
+    end if;
     if op='job' and section0='routes' then
       k:=(ev->'id')::int;
       if prev is not distinct from doc and exists(
@@ -1207,6 +1447,17 @@ begin
       or (op='valley' and split_part(cmd,'.',1)<>section0) then return null; end if;
     case section0
       when 'finds' then deal:=hunny.v_finds(prev,doc,cmd,k,day0);
+      when 'heirloom' then deal:=hunny.v_heirloom(prev,doc,cmd,k,day0);
+      when 'works' then deal:=hunny.v_works(prev,doc,cmd,k,day0);
+      when 'film' then deal:=hunny.v_film(prev,doc,cmd,k,day0);
+      when 'cinema' then deal:=hunny.v_cinema(prev,doc,cmd,k,day0);
+      when 'snacks' then deal:=hunny.v_snacks(prev,doc,cmd,k,day0);
+      when 'barge' then deal:=hunny.v_barge(prev,doc,cmd,k,day0);
+      when 'rail' then deal:=hunny.v_rail(prev,doc,cmd,k,day0);
+      when 'carriage' then
+        if not coalesce((before0->'life'->'rail') @> '{"switch0":2,"bar":3,"jack":3}'::jsonb,false) then return null; end if;
+        deal:=hunny.v_carriage(prev,doc,cmd,k,day0);
+      when 'journey' then deal:=hunny.v_journey(prev,doc,cmd,k,day0,manifest);
       when 'commons' then deal:=hunny.v_commons(prev,doc,cmd,k,day0);
       when 'routes' then
         if op='valley' then return null; end if;
@@ -1226,7 +1477,7 @@ begin
         coalesce((after0#>'{life,shops,stores,1,0}')::int,0) then return null; end if;
     if cmd='finds.counter' and coalesce(after0#>'{life,shops,stores,1,10}','0'::jsonb)<>'1'::jsonb then return null; end if;
   end if;
-  if op='valley' and deal is null then return null; end if;
+  if (op='valley' or arriving) and deal is null then return null; end if;
   return coalesce(deal,'[0,""]'::jsonb);
 exception when data_exception then return null;
 end $$;

@@ -3,6 +3,17 @@ const I = preload("res://village/islet.gd")
 var f
 var r
 
+# Cruise up to the ferry and brake for the actual speed. Drive back from
+# its far lip under power, with two passengers, on the second run.
+func park(at_x: float) -> bool:
+	for tick in 680:
+		var gap: float = at_x-r.position.x
+		if absf(gap)<.13 and absf(r.speed)<.21: return true
+		var target := signf(gap)*minf(7.4,sqrt(12.*maxf(0,absf(gap)-.04)))
+		var stick := clampf((target-r.speed)*1.94,-1.,1.)
+		await step(Vector2.UP*stick)
+	return false
+
 func start():
 	await town()
 	g.solo.assist = false
@@ -37,9 +48,16 @@ func start():
 		check(false,"two seats "+str(g.seat))
 		await end("disembark failed")
 		return
-	for j in 529:
-		await step(Vector2.UP if r.position.x<765.34 else Vector2.DOWN if r.speed>.352 else Vector2.ZERO)
-		if r.position.x>765.3 and r.speed<=.203: break
+	if "--lip" in OS.get_cmdline_user_args():
+		var front: float = f.extent_at(r,r.spec[0],r.spec[1]).x
+		# Bumpers stop this van 12 cm before the end of the nominal deck.
+		var reached := await park(f.x+f.BOARD.x-front-.085)
+		await run_for(23)
+		check(reached and f.fit(s.flat(r.position),f.extent_at(r,r.spec[0],r.spec[1]))==-1,"stopped straddling far edge "+str([r.position,r.speed,front,r.broken]))
+		click()
+		await run_for(18)
+		check(not f.moving and g.seat==[true,true] and f.barrier()!="","do not sail with truck on ramp")
+	check(await park(f.x-.31),"park under power "+str([r.position,r.speed]))
 	await run_for(54)
 	print("Boarded at ",r.position," speed ",r.speed," choice ",f.token(0))
 	check(f.within(s.flat(r.position),-2.66) and r.broken==0,"drivable ramp")

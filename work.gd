@@ -51,6 +51,7 @@ var guest_view := false
 var acting := [false,false]
 var film := preload("res://jobs/wash_film.gd").new()
 var spots := []
+var canopy_closed := false
 var foam_mode := [true,false]
 var aiming := [-1,-1]
 var sprayers := []
@@ -180,6 +181,7 @@ func add_spot(p: Vector3, normal: Vector3) -> void:
 	spots.append({"p":p,"normal":normal,"value":0.0})
 
 func configure_work(next: int, view_only: bool) -> void:
+	canopy_closed = false
 	training_horizon.visible = not street_plot
 	training_gate.visible = not street_plot
 	training_stop.disabled = street_plot
@@ -282,6 +284,7 @@ func washer_target(i: int) -> int:
 	var index := -1
 	for k in spots.size():
 		var entry: Dictionary = spots[k]
+		if canopy_closed and k in [4,16] and (from.z<2. or absf(from.x)<1.74): continue
 		if entry.value>=2 or (not sprinting[i] and foam_mode[i]!=(entry.value<1.0)):
 			continue
 		var vector: Vector3 = from - entry.p

@@ -1,10 +1,10 @@
 extends "res://valley/chapter.gd"
-## Continuous street freight. Geared winches use slots 200..249 in scope 0.
+## Continuous street freight. Geared winches use slots 200..259 in scope 0.
 ## The host alone advances rigid bodies. Room join and grip mutations carry
 ## a complete keyframe. No rigid transforms are added to the 1076-byte tick.
 const Gear = preload("res://village/gear_target.gd")
 const LOAD := 200
-const MAX := 50
+const MAX := 60
 const CORD := Color("e89346")
 var units := {}
 var grip := [-1,-1]
@@ -80,13 +80,24 @@ func type(slot: int) -> String:
 	if slot<29: return "team"
 	if slot<39: return "routes"
 	if slot<42: return "commons"
-	return "axles"
+	if slot<50: return "axles"
+	if slot==50: return "heirloom"
+	if slot==51: return "works"
+	if slot in [52,53]: return "snacks"
+	if slot==54: return "barge"
+	if slot==55: return "carriage"
+	if slot in [56,57]: return "journey"
+	return ""
 
 func unsecured(slot: int):
+	if slot==57 and not game.life.journey.selling(): return null
+	if slot==52 and game.life.snacks.opened(): return null
+	if slot==53 and not game.life.snacks.ready(): return null
 	if slot>=12 and slot<15 and units.has(slot) and units[slot].look==0: return null
 	return body(slot)
 
 func data_for(slot: int,model: int) -> Array:
+	if slot>=50 and not game.life.starlight: return []
 	var key := type(slot)
 	if key=="" or not game.life.registry.has(key): return []
 	return game.life.registry[key].definition(slot,model)
@@ -169,7 +180,7 @@ func make(slot: int,model: int,look: int,at: Vector3,angles:=Vector3.ZERO) -> Ri
 	var ext: Vector3 = data[1]
 	Shape.shape(b,Vector3.ZERO,ext)
 	area.add_child(b)
-	units[slot] = {"b":b,"size":ext,"model":model,"look":-1,"skin":null,"rig":-1,"offset":Vector3.ZERO,"mount_id":0,"tied":null,"u":Transform3D.IDENTITY,"vel":Vector3.ZERO,"to":b.transform,"origin":at,"idle":0.}
+	units[slot] = {"b":b,"born":sequence+1,"size":ext,"model":model,"look":-1,"skin":null,"rig":-1,"offset":Vector3.ZERO,"mount_id":0,"tied":null,"u":Transform3D.IDENTITY,"vel":Vector3.ZERO,"to":b.transform,"origin":at,"idle":0.}
 	dress(slot,look)
 	changed()
 	return b
@@ -223,7 +234,11 @@ func aboard(id: int) -> bool:
 	return false
 
 func payloads(s):
-	if not is_instance_valid(area) or units.is_empty(): return
+	# Field rigs can tick before the town service attaches, and during
+	# hand-over between two remote plots. No workshop exists in that gap.
+	if not is_instance_valid(area) or not is_instance_valid(game): return
+	if game.life.starlight: game.life.works.payload(s)
+	if units.is_empty(): return
 	for k in units:
 		var row: Dictionary = units[k]
 		if row.rig>=0 and row.rig<s.rigs.size() and body(k):
@@ -246,6 +261,9 @@ func locate(p: int,reach:=2.3,allow_tied:=true,second:=false) -> int:
 		if grip[1-p]==k and (spare[1-p]>=0 or busy(p)): continue
 		var half: Vector3 = units[k].size*.5
 		var point0 := b.to_global(b.to_local(palm).clamp(-half,half))
+		if b.has_meta("tow_eye"):
+			var hook0 := b.to_global(b.get_meta("tow_eye"))
+			if hook0.distance_squared_to(palm)<point0.distance_squared_to(palm): point0 = hook0
 		var dist := point0.distance_to(palm)
 		if dist>reach: continue
 		var score := dist-.4*(point0-palm).normalized().dot(who.global_basis.z)
@@ -269,6 +287,9 @@ func hook(r,d: Dictionary) -> Transform3D:
 	elif r.pickup:
 		pos = r.site.global_transform*r.pickup.slot_at(r,0,d.size)
 		pos.origin = r.to_global(Vector3(0,r.to_local(pos.origin).y,r.plate.position.z))
+		if game.life.starlight and game.life.works.has_rail(r):
+			pos = pos.translated_local(Vector3.UP*.105)
+			if d.size.x>1.88 and d.size.z<1.5: pos.basis = pos.basis*Basis(Vector3.UP,PI*.5)
 	elif is_instance_valid(r.plate):
 		pos = r.plate.global_transform.translated_local(Vector3.UP*(.16+d.size.y*.5))
 	else:
@@ -279,16 +300,22 @@ func hook(r,d: Dictionary) -> Transform3D:
 
 func deck(k: int,range0:=1.72) -> int:
 	if not roads() or not body(k): return -1
+	if k==53 or (k==52 and game.life.snacks.opened()): return -1
 	var d: Dictionary = units[k]
 	var best := -1
 	var gap := range0
+	if game.life.starlight and game.life.barge.strap(k): return 62
+	if game.life.starlight and game.life.carriage.strap(k): return 63
+	if game.life.starlight and game.life.works.can_stack(k,range0): return 61
 	if game.life.motor.place_trailer(d,range0): return 60
 	for r in game.street().rigs:
 		if not r.visible or not r.available or not r.collision_layer or absf(r.speed)>1.9: continue
 		if r.home_space or r.kind in [Rig.SKATE,Rig.MOWER]: continue
 		if r.global_position.distance_squared_to(d.b.global_position)>169.: continue
 		var size: Vector3 = d.size
-		if size.x>1.88 and r.kind not in [Rig.FORK,Rig.CRANE,Rig.TOW,Rig.VAN,Rig.LOADER,Rig.DIGGER,Rig.TIPPER]: continue
+		if size.x>1.88 and r.kind not in [Rig.FORK,Rig.CRANE,Rig.TOW,Rig.VAN,Rig.LOADER,Rig.DIGGER,Rig.TIPPER]:
+			if not (game.life.starlight and game.life.works.has_rail(r) and size.x<=2.35 and size.z<1.5): continue
+		if k==51 and (game.life.works.opened() or (r.pickup and not game.life.works.has_rail(r))): continue
 		if size.z>2.1 and r.kind not in [Rig.FORK,Rig.CRANE,Rig.TOW,Rig.LOADER,Rig.DIGGER]: continue
 		if r.kind in [Rig.TROLLEY,Rig.CART,Rig.MINI] and d.b.mass>130.: continue
 		if r.dynamics.load_id>=0 or r.site.cargo_count(r)>0: continue
@@ -326,6 +353,8 @@ func latch(k: int,idx: int):
 			var dz := maxf(0.,float(r.spec[1])*.17-d.size.z*.5)
 			d.offset = Vector3(snappedf(clampf(offset.x,-dx,dx),.01),0.,snappedf(clampf(offset.z,-dz,dz),.01))
 	d.rig = idx
+	if idx==62 and authority(): d.offset = game.life.barge.tie_pos(k)
+	if idx==63 and authority(): d.offset = game.life.carriage.tie_pos(k)
 	d.mount_id = 0
 	if idx>=0 and idx<game.street().rigs.size():
 		d.mount_id = game.street().rigs[idx].get_instance_id()
@@ -348,17 +377,26 @@ func latch(k: int,idx: int):
 		b.sleeping = false
 	changed()
 
-func follow_decks():
+func follow_decks(display:=false):
 	# Recompute in the carrier's frame *after* integration/interpolation.
 	# A tied piece uses the same rendered transform, even with a late packet.
 	if units.is_empty() or not roads(): return
 	for k in units:
-		if units[k].rig>=0 and body(k): follow(k)
+		if units[k].rig>=0 and body(k): follow(k,display)
 
-func follow(k: int):
+func follow(k: int,display:=false):
 	var d: Dictionary = units[k]
 	var idx: int = d.rig
 	if idx<0 or not roads(): return
+	if idx==61:
+		game.life.works.follow(k)
+		return
+	if idx==62:
+		game.life.barge.follow(k,display)
+		return
+	if idx==63:
+		game.life.carriage.follow(k,display)
+		return
 	if idx==60:
 		var tractor = game.life.motor.trailer
 		if is_instance_valid(tractor): d.b.global_transform = tractor.cargo(d.size)
@@ -371,6 +409,7 @@ func follow(k: int):
 
 func take(p: int,k: int,off:=false):
 	if not body(k) or busy(p) or not vacant(p) or k in spare: return
+	if k==52 and game.life.snacks.opened(): return
 	if grip[1-p]==k and spare[1-p]>=0: return
 	if k>=12 and k<15 and units[k].look==0: return
 	var d: Dictionary = units[k]
@@ -543,6 +582,7 @@ func carry(p: int,dt: float):
 
 func local_action(p: int,key: String) -> String:
 	if not roads() or not available() or not can_walk(p): return ""
+	if game.life.starlight and not busy(p) and game.life.snacks.uses(p,key): return ""
 	if key in ["grab","offhand"] and not game.life.rigging.armed(p):
 		var off := key=="offhand"
 		var occupied := palm(p,off)
@@ -573,6 +613,30 @@ func local_action(p: int,key: String) -> String:
 		return ""
 	return "up/%d/%d"%[k,ages[p]]
 
+func set_upright(k: int,b: RigidBody3D) -> bool:
+	# Never convert a moving, tethered or jointly held load into a static
+	# delivery. Keep its bottom at the same height and check the new hull.
+	if pinned(k) or b.freeze or game.life.rigging.tied(0,LOAD+k): return false
+	if b.linear_velocity.length_squared()>.36 or b.angular_velocity.length_squared()>.4: return false
+	if b.global_basis.y.y>.995: return false
+	var ext: Vector3 = units[k].size
+	var bottom := absf(b.global_basis.x.y)*ext.x+absf(b.global_basis.y.y)*ext.y+absf(b.global_basis.z.y)*ext.z
+	var shape := BoxShape3D.new()
+	shape.size = ext
+	var pos := b.global_position+Vector3.UP*((ext.y-bottom)*.5+.049)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.transform = Transform3D(Basis(Vector3.UP,b.global_rotation.y),pos)
+	q.collision_mask = b.collision_mask|8
+	q.exclude = [b.get_rid()]
+	if not b.get_world_3d().direct_space_state.intersect_shape(q,1).is_empty(): return false
+	b.global_transform = q.transform
+	b.linear_velocity = Vector3.ZERO
+	b.angular_velocity = Vector3.ZERO
+	b.sleeping = false
+	b.reset_physics_interpolation()
+	return true
+
 func act(p: int,a: PackedStringArray):
 	if not authority() or not roads() or not can_walk(p) or a.size() not in [3,4]: return
 	if not whole(a[1],0,MAX-1) or a[2]!=str(ages[p]): return
@@ -593,11 +657,7 @@ func act(p: int,a: PackedStringArray):
 			lift_floor[p] = 0.
 			ages[p] += 1
 		"right":
-			if pinned(k) or locate(p,3.66)!=k: return
-			b.rotation = Vector3(0,b.rotation.y,0)
-			b.position.y += .25
-			b.linear_velocity = Vector3.ZERO
-			b.angular_velocity = Vector3.ZERO
+			if locate(p,3.66)!=k or not set_upright(k,b): return
 			ages[p] += 1
 		"down","throw":
 			if k not in [grip[p],spare[p]]: return
@@ -625,6 +685,8 @@ func act(p: int,a: PackedStringArray):
 
 func cue(p: int) -> String:
 	if units.is_empty() or not roads() or not can_walk(p): return ""
+	if grip[p]==53: return "G  동료에게 던지기   ·   손님 곁에서 F  건네기"
+	if game.life.starlight and game.life.snacks.opened() and game.life.snacks.here_cart(p) and not busy(p): return game.life.snacks.cue(p)
 	var k: int = grip[p] if busy(p) else locate(p,1.96)
 	if k<0 or not body(k): return ""
 	var who: String = body(k).get_meta("label")
@@ -632,6 +694,8 @@ func cue(p: int) -> String:
 		var action := "Q  고정" if deck(k)>=0 else "Q  "+("낮추기" if high[p] else "들어 올리기")
 		if spare[p]>=0: return "양손 운반  ·  좌클릭  오른손 놓기    우클릭  왼손 놓기"
 		return "%s  ·  %s     %s  놓기"%[who,action,"우클릭" if left[p] else "좌클릭"]
+	if not pinned(k) and body(k).basis.y.y<.90 and body(k).linear_velocity.length_squared()<.36:
+		return who+"   ·   R  바로 세우기   ·   좌클릭  잡기"
 	return "%s   %d kg  ·  좌클릭  %s"%[who,int(body(k).mass),"꺼내기" if units[k].rig>=0 else "함께 들기" if held(k) else "잡기"]
 
 func cards(ui):
@@ -700,11 +764,11 @@ func read(d: Dictionary):
 	if not d.get("h") is Array or d.h.size()!=2: return
 	var keys := {}
 	for v in d.u:
-		if not row_ok(v,[[0,49],[0,255],[0,999999],[ -1,63],[-230000,230000],[-5000,50000],[-230000,230000],[-3200,3200],[-3200,3200],[-3200,3200],[-5000,5000],[-5000,5000],[-5000,5000]]): return
+		if not row_ok(v,[[0,MAX-1],[0,255],[0,999999],[ -1,63],[-230000,230000],[-5000,50000],[-230000,230000],[-3200,3200],[-3200,3200],[-3200,3200],[-5000,5000],[-5000,5000],[-5000,5000]]): return
 		if keys.has(int(v[0])) or data_for(int(v[0]),int(v[1])).is_empty(): return
 		keys[int(v[0])] = int(v[3])
 	for h in d.h:
-		if not row_ok(h,[[0,2147483647],[-1,49],[0,1],[-500,500],[-500,500],[-1,49],[0,1]]): return
+		if not row_ok(h,[[0,2147483647],[-1,MAX-1],[0,1],[-500,500],[-500,500],[-1,MAX-1],[0,1]]): return
 		if int(h[1])>=0 and keys.get(int(h[1]))!=-1: return
 		if h[5]>=0 and (h[6] or h[1]<0 or h[5]==h[1] or keys.get(int(h[5]))!=-1): return
 	for p in 2:

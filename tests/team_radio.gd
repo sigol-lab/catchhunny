@@ -71,6 +71,21 @@ func start():
 	check(not peer.active(1) and not peer.active(0),"invalid messages ignored")
 	peer.receive(JSON.parse_string(JSON.stringify(packed)))
 	check(peer.active(1) and peer.calls[1].at.distance_to(b)<1.,"wire round trip")
+	var start: float = g.life.pulse
+	var deadline: float = peer.calls[1].expires
+	var t := .0
+	var overflow := 0
+	for tick in 3600:
+		t += DT
+		g.life.pulse = t
+		peer.calls[1].expires = t+link.LIFE
+		if ceili((peer.calls[1].expires-t)*10)>280: overflow += 1
+		if peer.rows()[1][4]!=280:
+			check(false,"unstable initial TTL at tick "+str(tick))
+			break
+	check(overflow>0,"includes floating-point boundary cases")
+	g.life.pulse = start
+	peer.calls[1].expires = deadline
 	var end_time: float = peer.calls[1].expires
 	g.life.pulse += 31.
 	peer.receive(packed)

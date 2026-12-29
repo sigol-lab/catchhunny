@@ -2,7 +2,7 @@ extends RefCounted
 ## State messages share the ordered, reliable W stream. Joining always
 ## starts with the complete book. A later update can reuse unchanged pages
 ## of that exact book, never of an unrelated save or previous session.
-const PAGES := ["house","isle","studio","commons","axles","campers","shops","finds","rescue","trails","routes","diary"]
+const PAGES := ["house","isle","studio","commons","axles","campers","shops","finds","rescue","trails","routes","diary","works","film","cinema","snacks","barge","rail","carriage","journey","heirloom"]
 const PLANS := "studio.plans"
 var base := -1
 var prior := {}

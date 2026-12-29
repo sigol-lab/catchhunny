@@ -27,6 +27,13 @@ var room_fronts := []
 var panels: Array[StaticBody3D] = []
 var shattered := 0
 var removed := 0
+# Street variants reuse the cached house. Leave the original wall intact
+# outside the scaffold job and reserve the *last* bit for its extra pane.
+var courtyard_wall: CollisionShape3D
+var courtyard_face: MeshInstance3D
+var courtyard_trim: StaticBody3D
+var courtyard_index := -1
+var courtyard_open := false
 var fragments := []
 var glass := StandardMaterial3D.new()
 const OPENINGS := [-0.84,-1.94,1.64,-1.55]
@@ -189,6 +196,7 @@ func build_section(n: int):
 			g.box(self,Vector3(0,0.034,dock_z+4.24*s),Vector3(6,0.015,0.14),FENCE,0)
 
 func build_receivers():
+	if courtyard_wall: build_courtyard()
 	for i in 20:
 		start_map.append(room_coordinates(i,false))
 		target_map.append(room_coordinates(i,true))
@@ -290,7 +298,10 @@ func build_room(idx: int, destination: bool) -> void:
 			partition(6.26,15.91,wall_z,s,tint)
 		var edge: float = offset+side*gate*0.5
 		var half: float = (4.95-edge*side)*0.5
-		barrier(Vector3(s*6.34,1.13,z+edge+side*half),Vector3(0.25,2.26,half*2),tint)
+		var front := barrier(Vector3(s*6.34,1.13,z+edge+side*half),Vector3(0.25,2.26,half*2),tint)
+		if roadside and style==0 and idx==0 and not destination and side>0:
+			courtyard_wall = front
+			courtyard_face = walls.get_child(-1)
 		g.box(walls,Vector3(s*6.34,1.35,z+edge+side*0.06),Vector3(0.38,2.7,0.23),FENCE)
 		# Recessed windows with a sill and a slatted sun shade.
 		var pos := Vector3(s*15.53,1.75,z+side*2.46)
@@ -342,7 +353,37 @@ func partition(a: float,b: float,z: float,s: int,color: String) -> void:
 	barrier(pos,Vector3(b-a,1.86,0.2),color)
 	g.box(walls,pos+Vector3.UP*0.94,Vector3(b-a+0.06,0.1,0.24),FENCE)
 
-func build_glass(at: Vector3, across := false) -> void:
+func build_courtyard():
+	# Keep the same extents on both sides of an actual 2.24 m opening.
+	# Frame strips belong to the variant, not the static scenery batch.
+	courtyard_index = panels.size()
+	courtyard_trim = StaticBody3D.new()
+	courtyard_trim.collision_mask = 0
+	add_child(courtyard_trim)
+	var center := courtyard_wall.position
+	var width: float = (courtyard_wall.shape.size.z-2.24)*.5
+	var size := Vector3(.25,2.26,width)
+	for sign0 in [-1.,1.]:
+		var pos: Vector3 = center+Vector3.BACK*sign0*(1.12+width*.5)
+		g.solid(courtyard_trim,pos,size)
+		g.box(courtyard_trim,pos,size,Catalog.COLORS[0],.066)
+	build_glass(Vector3(center.x,.0,center.z),false,courtyard_trim)
+	use_courtyard(false)
+
+func use_courtyard(on: bool):
+	if courtyard_index<0: return
+	courtyard_open = on
+	courtyard_wall.disabled = on
+	courtyard_face.visible = not on
+	courtyard_trim.visible = on
+	courtyard_trim.collision_layer = 1 if on and visible else 0
+	set_glass(shattered,false)
+
+func panel_active(i: int) -> bool:
+	return i>=0 and i<panels.size() and (i!=courtyard_index or courtyard_open)
+
+func build_glass(at: Vector3, across := false, trim: Node3D = null) -> void:
+	if not trim: trim = self
 	var pane := StaticBody3D.new()
 	add_child(pane)
 	pane.position = at
@@ -353,13 +394,13 @@ func build_glass(at: Vector3, across := false) -> void:
 	var face: MeshInstance3D = g.box(pane,Vector3(0,1.03,0),Vector3(0.09,2.06,2.24),FENCE)
 	face.material_override = glass
 	for k in [-1,1]:
-		g.box(self,at+pane.basis.z*k*1.16+Vector3.UP*1.08,Vector3(0.19,2.16,0.1),FENCE).rotation.y = pane.rotation.y
+		g.box(trim,at+pane.basis.z*k*1.16+Vector3.UP*1.08,Vector3(0.19,2.16,0.1),FENCE).rotation.y = pane.rotation.y
 		g.box(pane,Vector3(0,1.25,k*0.55),Vector3(0.118,0.68,0.088),"e2fffc").rotation.x = 0.62
-	g.box(self,at+Vector3(0,2.12,0),Vector3(0.26,0.13,2.44),FENCE).rotation.y = pane.rotation.y
+	g.box(trim,at+Vector3(0,2.12,0),Vector3(0.26,0.13,2.44),FENCE).rotation.y = pane.rotation.y
 
 func hit_glass(pos: Vector3, reach: float) -> bool:
 	for i in panels.size():
-		if (shattered|removed) & (1<<i):
+		if not panel_active(i) or (shattered|removed) & (1<<i):
 			continue
 		var gap := Space.local(self,panels[i],pos)
 		if absf(gap.x)<reach and absf(gap.z)<1.17 and gap.y<2.2 and gap.y> -0.82:
@@ -370,7 +411,7 @@ func hit_glass(pos: Vector3, reach: float) -> bool:
 func set_glass(bits: int, effects: bool) -> void:
 	for i in panels.size():
 		var pane := panels[i]
-		if effects and (bits & (1<<i)) and not (shattered & (1<<i)):
+		if effects and panel_active(i) and (bits & (1<<i)) and not (shattered & (1<<i)):
 			var level: int = g.life.preferences.detail if "life" in g else 1
 			var shards: int = [6,16,24][level]
 			for n in shards:
@@ -379,7 +420,7 @@ func set_glass(bits: int, effects: bool) -> void:
 				var piece := preload("res://jobs/impact_fx.gd").splinter(self,p,n,true)
 				var velocity := Vector3(sin(n*3.73)*2.7,1.35+cos(n*2.17),sin(n*1.1))
 				fragments.append([piece,velocity,0.95])
-		pane.visible = not ((bits|removed) & (1<<i))
+		pane.visible = panel_active(i) and not ((bits|removed) & (1<<i))
 		pane.collision_layer = 1 if pane.visible and visible else 0
 	shattered = bits
 
@@ -402,6 +443,7 @@ func _process(dt: float) -> void:
 
 func enable(on: bool) -> void:
 	visible = on
+	if courtyard_open: use_courtyard(false)
 	ground.collision_layer = 1 if on else 0
 	if ivy:
 		screens.reset(on,g.guest_view)

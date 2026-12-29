@@ -59,6 +59,13 @@ static func reserved(p: Vector2) -> bool:
 
 static func rail(s,a: Vector2,b: Vector2) -> bool:
 	var mid := a.lerp(b,.5)
+	if mid.x>724. and mid.x<990. and s.game.get("life") and s.game.life.starlight:
+		var lo := a.y+183.
+		var hi := b.y+183.
+		if minf(lo,hi)<3.84 and maxf(lo,hi)>-3.84:
+			if absf(lo)>3.84: B.fence(s,a,a.lerp(b,(signf(lo)*3.84-lo)/(hi-lo)))
+			if absf(hi)>3.84: B.fence(s,b,a.lerp(b,(signf(hi)*3.84-lo)/(hi-lo)))
+			return true
 	for z in [BRIDGE,SEA]:
 		if mid.x<(844. if z==BRIDGE else 700.) or mid.x>995.: continue
 		var width := 7.04 if z==BRIDGE else 7.22

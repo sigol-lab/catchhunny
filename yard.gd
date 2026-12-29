@@ -407,7 +407,7 @@ func toggle_map(village_map:=false):
 func talk_here() -> bool:
 	if life.haul.busy(my): return life.intercept("grab")
 	if life.outings.active(my): return life.intercept("grab")
-	if life.rigging.armed(my): return life.intercept("grab")
+	if life.rigging.armed(my) or life.at_kitchen(): return life.intercept("grab")
 	return (in_village(my) and (motor_desk.open() or dialogue.talk() or arcade.open())) or life.intercept("grab")
 
 func show_work() -> void:
@@ -1072,6 +1072,11 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _physics_process(dt: float) -> void:
 	if closing:
 		return
+	# Remote presentation can land between two simulation ticks. Reattach
+	# to the physical floor before reading new inputs or any room messages.
+	if my==1 and not solo and online and life.bound and life.starlight:
+		if life.barge.feed.showing_between_ticks: life.barge.after_render()
+		if life.carriage.feed.showing_between_ticks: life.carriage.after_render()
 	if not solo: link.poll()
 	if not solo and rtt>=0 and Time.get_ticks_msec()-ping_at>4500:
 		fresh_reading()
@@ -1103,7 +1108,7 @@ func _physics_process(dt: float) -> void:
 		sprinting[my] = ready and binds.held("sprint")
 		var stick := binds.stick() if ready else Vector2.ZERO
 		var unit: Room = current(my)
-		var fixed: bool = life.outings.directed(my) or unit.seat[my] or (unit.field_job() and unit.site.fixed_view(my))
+		var fixed: bool = life.outings.directed(my) or unit.seat[my] or (life.starlight and (life.barge.sitting(my) or life.carriage.driving(my))) or (unit.field_job() and unit.site.fixed_view(my))
 		motion[my] = cam.movement(stick,fixed)
 		cam.walk_mouse(ready and not fixed and not stick.is_zero_approx() and not Input.is_key_pressed(KEY_ALT) and not minimap.enlarged and get_window().has_focus())
 	if online:
@@ -1136,6 +1141,7 @@ func sample_actors(unit: Room):
 		tracked[4+pn] = unit.mounted_body(pn) if unit.seat[pn] else null
 	var ferry = life.voyage.ferry
 	if ferry.moving: ferry.include_crossing(tracked)
+	if life.bound and life.starlight: include_rolling_floors()
 	for actor in previous_positions.keys():
 		if not is_instance_valid(actor):
 			previous_positions.erase(actor)
@@ -1148,6 +1154,28 @@ func sample_actors(unit: Room):
 				actor.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 				actor.reset_physics_interpolation()
 			previous_positions[actor] = actor.global_position
+
+# A host character is interpolated by the renderer. Its floor, locomotive
+# and any independently parented freight must use the same fractional tick.
+# Never turn this on for the guest's already-smoothed frame playback.
+func include_rolling_floors():
+	var boat = life.barge
+	var coach = life.carriage
+	var art = life.rail.art
+	var ship: bool = boat.boat!=null and is_instance_valid(boat.deck)
+	var train: bool = coach.active() and (life.rail.running or is_instance_valid(coach.cabin.shell))
+	if art and art.train: tracked.append(art.train.n)
+	if not ship and not train: return
+	if ship: tracked.append(boat.deck)
+	if train: tracked.append(coach.deck)
+	for k in life.haul.units:
+		var item: RigidBody3D = life.haul.body(k)
+		if not item or not item.is_inside_tree(): continue
+		var carrier: int = life.haul.units[k].rig
+		if (carrier==62 and ship) or (carrier==63 and train):
+			tracked.append(item)
+		elif carrier<0 and ((ship and boat.deck.contains(item.global_position,.22,3.22)) or (train and coach.deck.contains(item.global_position,.22,3.22))):
+			tracked.append(item)
 
 func button_names(text: String) -> String:
 	return binds.describe(text.replace("F를","좌클릭을").replace("F로","좌클릭으로"))
@@ -1285,6 +1313,9 @@ func _process(dt: float) -> void:
 		view.render(self,dt)
 	animate(dt)
 	if my==1 and not solo and online and life.voyage.ferry.moving: life.voyage.ferry.render_remote()
+	if my==1 and not solo and online and life.bound and life.starlight:
+		life.barge.after_render(true)
+		life.carriage.after_render(true)
 	if album.finder.active and (not hud.visible or not online): album.finder.close()
 	album.react(self)
 	move_visuals(my)

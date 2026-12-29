@@ -28,6 +28,7 @@ var lease := ""
 var challenge := ""
 const EDITION := 20
 var valley := 0
+var starlight := 0
 var phase := ""
 var round_no := 0
 var deadline := 0
@@ -254,6 +255,7 @@ func open_pair(mark: int,ticket: String):
 		heartbeat = Time.get_ticks_msec()+29000
 		begun.clear()
 		valley = int(d.get("valley",0))
+		starlight = int(d.get("starlight",0))
 		game.life.edition = int(d.get("edition",12))
 		game.book.cloud = self
 		game.book.calendar = game.calendar

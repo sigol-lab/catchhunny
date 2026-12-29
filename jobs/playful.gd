@@ -40,6 +40,7 @@ func unpack(p: int,value: int):
 	gentle[p] = bool(value&(1<<17))
 
 func seated(g,p: int) -> bool:
+	if g.get("life") and (g.hub.life if g.hub else g.life).star_seat(p): return true
 	if g.get("life") and ((g.hub.life if g.hub else g.life).roam.active(p) or g.life.studio.seated[p]>0): return true
 	if on_date(g,p): return (g.hub.life if g.hub else g.life).outings.seated(p)
 	return (g.job==g.Job.HOME and g.home.seated[p]>=0) or (g.street() and g.street().seated[p]>=0)

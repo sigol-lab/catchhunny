@@ -129,14 +129,31 @@ func refresh(g):
 	var room = g.current(g.my)
 	if hint.is_empty() and room.field_job() and room.job!=room.Job.VILLAGE and not room.finished and not room.on_road(g.my) and not room.seat.has(true):
 		hint = "Shift+F3 자리 맡기기"
-	var mode: int = g.my+int(follow)*2+int(assist)*4
+	# Leave space for both response buttons. The call panel and this
+	# strip are siblings, and F2 may change who sees the call in one tick.
+	var pending: bool = is_instance_valid(g.life.radio) and is_instance_valid(g.life.radio.card) and g.life.radio.card.visible
+	var mode: int = g.my+int(follow)*2+int(assist)*4+int(pending)*8
 	if shown_mode==mode and shown_hint==hint:
 		if g.compact and hint=="" and g.life.pulse>banner_until: strip.hide()
 		return
 	banner_until = g.life.pulse+7.
 	shown_mode = mode
 	shown_hint = hint
-	banner.text = "싱글  %s  ·  F2 전환   F3 동행 %s   F4 운반 %s   F5 장소   %s"%[g.CREW[g.my],"켬" if follow else "끔","켬" if assist else "끔",hint]
+	# Size only on a text or layout change. Keep the space to the left of
+	# the day badge available for F8 even if the FPS display is off.
+	var left: float = g.life.radio.card.get_global_rect().end.x+16. if pending else 16.
+	var right: float = g.day_badge.get_global_rect().position.x-122.
+	var text: String = "%s · F2 전환  F3 동행 %s  F4 운반 %s  F5 장소"%[g.CREW[g.my],"켬" if follow else "끔","켬" if assist else "끔"]
+	if not pending: text = "싱글  "+text
+	if not hint.is_empty(): text += "   "+hint
+	var px := 15
+	while px>12 and g.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+24.>right-left:
+		px -= 1
+	banner.add_theme_font_size_override("font_size",px)
+	banner.text = text
+	banner.reset_size()
+	strip.size.x = ceilf(banner.get_minimum_size().x)+24.
+	strip.position.x = clampf(roundf(640.-strip.size.x*.5),left,maxf(left,right-strip.size.x))
 
 # In a practice worksite, the leader can stand on a real pedal and
 # ask the partner to take their place. Only motion goes into gameplay.

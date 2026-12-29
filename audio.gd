@@ -1,7 +1,7 @@
 extends Node
 
 const THEMES := ["morning","lane","fireflies"]
-const SOUNDS := ["click","grab","buckle","order","delivery","cash","splash","snap","hop","bonk","tug","motor","horn","spray","glass","slide","drag","hearth","quench"]
+const SOUNDS := ["click","grab","buckle","order","delivery","cash","splash","snap","hop","bonk","tug","motor","horn","spray","glass","slide","drag","hearth","quench","station_bell","valve"]
 var library := {}
 var music: Array[AudioStreamPlayer] = []
 var screen_position := PackedFloat32Array()

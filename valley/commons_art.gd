@@ -17,6 +17,10 @@ const LAKE := "51a29c"
 const SILVER := "9dabad"
 const BREAD := "d89d4c"
 const MASON := "a5654b"
+# Keep the forecourt open even before the shops can be restored. Residents,
+# loaned goods and stalls are on the street side (+Z), from z = 11.0 out.
+# Use the same fence line for the permanent hull and the streamed panels.
+const SITE_FENCE_Z := 8.84
 const COBBLE := "b3a892"
 const REDS := ["d66f54","db9d49","5b9697","597282","dfad80","794447"]
 const GRAYS := ["9f9484","92826f","a49379","857966"]
@@ -57,7 +61,7 @@ func hull(parent: Node3D,n: int) -> Dictionary:
 		S.shape(floor0,Vector3(17.41*side,.492,.0),Vector3(.212,.984,29.287))
 		for z in [-13.413,3.956,13.116]: S.shape(floor0,Vector3(15.839*side,1.756,z),Vector3(.473,3.512,.477))
 	S.shape(floor0,Vector3(0.,.492,-14.53),Vector3(34.91,.984,.226))
-	S.shape(rail,Vector3(.0,1.186,14.974),Vector3(35.016,2.404,.287))
+	S.shape(rail,Vector3(.0,1.186,SITE_FENCE_Z),Vector3(35.016,2.404,.287))
 	S.shape(rail,Vector3(.0,1.132,-14.53),Vector3(35.016,2.35,.237))
 	for side in [-1.,1.]: S.shape(rail,Vector3(17.41*side,1.132,.0),Vector3(.226,2.35,29.683))
 	return {"ground":floor0,"lock":rail}
@@ -85,7 +89,7 @@ func street(game,parent: Node3D,n: int,unlocked: bool) -> Node3D:
 			var pos := Vector3(side*(4.571+j*2.073),.025,5.187)
 			box(pos,Vector3(2.033,.027,10.196),"cfb28f" if j%2 else "d5b893",.009)
 		for j in 7:
-			var point0 := Vector3(side*(4.498+j*1.798),.183,12.636)
+			var point0 := Vector3(side*(4.498+j*1.798),.183,10.51)
 			if unlocked:
 				box(point0,Vector3(1.632,.269,.567),NUT)
 				plant(point0+Vector3.UP*.144,ink,j%3)
@@ -104,11 +108,11 @@ func street(game,parent: Node3D,n: int,unlocked: bool) -> Node3D:
 			box(v-Vector3.UP*.169,Vector3(.341,.429,.055),TRIM if t%2 else ink,.033,Vector3(0.,.0,.132*side))
 	if not unlocked:
 		for j in 17:
-			var v := Vector3((j-8)*2.062,1.168,14.974)
+			var v := Vector3((j-8)*2.062,1.168,SITE_FENCE_Z)
 			metal(v,Vector3(2.017,2.316,.153),SOOT,.039)
 			for z in range(-3,4): metal(v+Vector3(z*.252,.0,.092),Vector3(.077,2.321,.054),BARK)
-		for side in [-1.,1.]: box(Vector3(side*1.026,1.158,15.151),Vector3(5.13,.323,.087),VERY,.014,Vector3(0.,.0,side*.456))
-		S.plaque(field,parent,Vector3(0.,1.671,15.226),"마을 별 %d개"%[n*4],4.88,.638,BARK)
+		for side in [-1.,1.]: box(Vector3(side*1.026,1.158,SITE_FENCE_Z+.177),Vector3(5.13,.323,.087),VERY,.014,Vector3(0.,.0,side*.456))
+		S.plaque(field,parent,Vector3(0.,1.671,SITE_FENCE_Z+.252),"마을 별 %d개"%[n*4],4.88,.638,BARK)
 	g.batch_props(node)
 	g.detail_ranges(node)
 	return gate
