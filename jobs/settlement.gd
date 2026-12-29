@@ -283,7 +283,7 @@ func animate(dt: float):
 		tracks[i].position.z = (.65-elapsed_belt)*drives[i]
 
 func tally(_p: int) -> String:
-	return "살림 %d/15   ·   뱃길 신호 %d/3"%[placements,completed-placements]
+	return "살림 %d/%d   ·   뱃길 신호 %d/3"%[carried(),needed(),completed-carried()]
 
 func pack_extra(f: PackedFloat32Array):
 	super.pack_extra(f)

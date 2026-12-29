@@ -3,6 +3,13 @@ const Catalog = preload("res://furniture.gd")
 const Route = preload("res://route.gd")
 const FREE := -1
 const DONE := -2
+# Stable furniture IDs keep old saves, labels, hinges and destination
+# markers aligned. A skipped item is not delivered, selectable or solid.
+const OMITTED := -3
+const MANIFESTS := [
+	[0,1,2,3,7,8,10,11,12,15,16,19],
+	[0,1,4,5,6,9,13,14,15,16,17,18]
+]
 const CARGO_LAYER := 32
 const BAY_CENTERS := [Vector3(-0.655,0,0.31),Vector3(0.655,0,0.31),Vector3(-0.655,0,1.71),Vector3(0.655,0,1.71)]
 var packing_pattern := 0
@@ -18,6 +25,12 @@ func sample_delay(seq: int,ack: int):
 	var sample := minf(1.10,float(seq-ack)/Engine.physics_ticks_per_second)
 	input_delay = lerpf(input_delay,sample,.08)
 
+
+func moving_count() -> int:
+	return MANIFESTS[packing_pattern&1].size() if light_order else Catalog.DATA.size()
+
+func move_required(i: int) -> bool:
+	return not light_order or i in MANIFESTS[packing_pattern&1]
 
 func origin_slot(i: int) -> int:
 	if packing_pattern&1 and i in [14,18]: return 32-i
@@ -151,15 +164,19 @@ func configure_work(next: int, view_only: bool) -> void:
 			setup_cargo()
 	if route:
 		route.enable(estate)
-		for patch in route.receiver:
-			patch.visible = big
+		for j in route.receiver.size():
+			route.receiver[j].visible = big and move_required(j)
 		for b in bay_markers:
 			b.visible = big
 		for i in loads.size():
-			loads[i].visible = big
-			if big:
+			loads[i].visible = big and move_required(i)
+			if loads[i].visible:
 				place_at_start(i)
 			else:
+				bay[i] = OMITTED
+				loads[i].transform = Transform3D(Basis.IDENTITY,Vector3.DOWN*24.)
+				loads[i].linear_velocity = Vector3.ZERO
+				loads[i].angular_velocity = Vector3.ZERO
 				loads[i].freeze = true
 				loads[i].collision_layer = 0
 	if not big:
@@ -205,6 +222,7 @@ func nearest(p: int, radius := 1.6, small_only := false) -> int:
 	var best := FREE
 	var wrist := players[p].position+Vector3.UP*1.02
 	for i in loads.size():
+		if bay[i]==OMITTED: continue
 		if spare_grip.has(i) or grabbing[p]==i or (small_only and (Catalog.heavy(i) or Catalog.DATA[i][1]>17)):
 			continue
 		if (bay[i]==DONE and finished) or (bay[i]>=0 and (absf(speed)>0.25 or straps_on)):
@@ -721,6 +739,7 @@ func move_tick(dt: float) -> void:
 		if route.ivy and not seat[p]:
 			route.screens.shoulder(players[p],motion[p])
 	for i in loads.size():
+		if bay[i]==OMITTED: continue
 		var b := loads[i]
 		if bay[i]==FREE and not b.sleeping and route.shattered!=(1<<route.panels.size())-1 and b.linear_velocity.length_squared()>2.89:
 			for k in SIDES:
@@ -756,7 +775,7 @@ func move_tick(dt: float) -> void:
 			if b.position.y< -3 or not bounds.grow(0.25).has_point(Vector2(b.position.x,b.position.z)):
 				place_at_start(i)
 	belted = straps_on
-	if work_done==loads.size() and not finished:
+	if work_done==moving_count() and not finished:
 		pay_work(completed_by)
 
 func tick(dt: float) -> void:
@@ -776,6 +795,7 @@ func move_visuals(me: int) -> void:
 	for k in 4:
 		bay_markers[k].visible = not (mask&(1<<k))
 	for i in loads.size():
+		if bay[i]==OMITTED: continue
 		route.receiver[i].visible = bay[i]!=DONE
 		cargo_name[i].visible = bay[i]!=DONE and not seat[me] and not grabbing.has(i) and not spare_grip.has(i) and players[me].position.distance_to(loads[i].position)<4.1
 		cargo_bands[i].visible = bay[i]>=0 and straps_on

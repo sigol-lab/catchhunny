@@ -131,7 +131,7 @@ func _draw() -> void:
 	if not g or not g.route:
 		return
 	draw_style_box(paper,Rect2(Vector2.ZERO,size))
-	draw_string(host.font,Vector2(16,26),"이삿길    %d/20"%g.work_done,HORIZONTAL_ALIGNMENT_LEFT,-1,16,INK)
+	draw_string(host.font,Vector2(16,26),"이삿길    %d/%d"%[g.work_done,g.moving_count()],HORIZONTAL_ALIGNMENT_LEFT,-1,16,INK)
 	draw_string(host.font,Vector2(size.x-32,26),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,15,INK)
 	var top := at(Vector3(-16,0,-75))
 	draw_rect(Rect2(top,Vector2(32,95)*zoom),Color("b7ce96"))

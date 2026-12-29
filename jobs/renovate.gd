@@ -53,6 +53,14 @@ func build_step(g) -> bool:
 		undercoat.append(-1)
 	return true
 
+# Four weathered sections per room, including the window. The remaining
+# panels are intact from day one. They can be repainted but never add work.
+func needs_wall(j: int) -> bool:
+	return not game.light_order or j%7 in [0,1,2,5]
+
+func wall_count() -> int:
+	return 16 if game.light_order else PLACES
+
 func enter(_repair: bool) -> void:
 	visible = true
 	ground.collision_layer = 1
@@ -77,11 +85,12 @@ func enter(_repair: bool) -> void:
 		game.players[p].position = Vector3(game.SIDES[p]*3.12,0.041,7.24)
 		game.players[p].rotation.y = game.SIDES[p]*PI/2
 	for j in PLACES:
-		state[j] = OLD
+		var worn := needs_wall(j)
+		state[j] = OLD if worn else FINISH
 		panel_bodies[j].collision_layer = 1
 		damage[j] = false
-		color[j] = 0
-		painted[j] = 0
+		color[j] = 0 if worn else j/7
+		painted[j] = 0 if worn else 1
 		undercoat[j] = -1
 		visual_state[j] = -1
 		assign(j,ABSENT)
@@ -419,6 +428,7 @@ func stroke(p: int,dt: float):
 func update_score():
 	complete = [0,0,0,0,valves_fixed.count(true)]
 	for j in PLACES:
+		if not needs_wall(j): continue
 		complete[0] += int(state[j]>=OPEN)
 		complete[1] += int(state[j]>=FIT)
 		complete[2] += int(state[j]>=NAILED)
@@ -450,7 +460,7 @@ func tick(dt: float):
 			else:
 				assign(j,SCRAP,Vector3(0,0.54,7.0))
 	update_score()
-	if complete[3]==PLACES and complete[4]==4:
+	if complete[3]==wall_count() and complete[4]==4:
 		game.pay_work(last_actor)
 
 func update_wall(j: int):
@@ -503,7 +513,7 @@ func animate(dt: float):
 
 func info(p: int) -> String:
 	var held: int = hand[p]
-	var text: String = "별빛 여관   ·   고친 벽 %02d/28   ·   수도 %d/4"%[complete[3],complete[4]]
+	var text: String = "별빛 여관   ·   고친 벽 %02d/%d   ·   수도 %d/4"%[complete[3],wall_count(),complete[4]]
 	if roller[p]>=0:
 		var target := near_slot(game.players[p].position,[NAILED,FINISH],1.63)
 		if target>=0:

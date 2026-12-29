@@ -29,8 +29,7 @@ func destination(i: int) -> Vector3:
 	return at(lanes[lane],-38-(2-i/3)*9)
 
 func setup():
-	if game.legacy_batch:
-		COUNT = 9
+	COUNT = 9 if game.legacy_batch else (2 if game.light_order else 3)
 	await build_land(18,65,"8ab968" if not alt else "e1c08b","meadow" if not alt else "pier")
 	if discarded: return
 	controls = "F 연결·유도   Q 중립   G 잠금   E 승하차   R 복구   N 지도"

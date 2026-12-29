@@ -2,9 +2,9 @@ extends "res://jobs/field.gd"
 ## Clippings are counted per square metre under the spinning deck.
 ## Stones, toys and wind-blown leaf piles remain independent world objects.
 const W := 12
-const LENGTH := 108
-const SIDE := 14
-const CUT := 1167 # ceil(12 * 108 * .90)
+var LENGTH := 108
+var SIDE := 14
+var CUT := 1167 # ceil(12 * 108 * .90)
 const BAG := 236
 var cells := PackedByteArray()
 var blades: MultiMesh
@@ -37,7 +37,7 @@ func compost(j: int) -> Vector3:
 	return at((j%2*2-1)*16.11,45.15-j/2*15.1)
 
 func deposit_pad(j: int) -> Vector3:
-	return at(-17.4 if j%2==0 else 17.4,29 if j<7 else -29)
+	return at(-17.4 if j%2==0 else 17.4,29 if j<SIDE/2 else -29)
 
 func bin_label(j: int) -> String:
 	if alt:
@@ -48,19 +48,24 @@ func tip(j: int,k: int) -> Vector3:
 	return Space.point(self,goods[j],at((k*2-1)*0.83,0))
 
 func setup():
+	if game.light_order:
+		LENGTH = 72
+		SIDE = 8
+		CUT = ceili(.90*W*LENGTH)
 	await build_land(24,68,"cbb66e" if alt else "98c975","meadow" if alt else "town")
 	if discarded: return
 	controls = "F 잡기·송풍   Q 갈퀴·회전   G 자르기   E 탑승   R 복구   N 지도"
-	pad(Vector3.ZERO,12.32,108.58,"88b951" if alt else "80bd63")
+	pad(at(0,54.-LENGTH*.5),12.32,LENGTH+.58,"88b951" if alt else "80bd63")
 	for side in [-1,1]:
 		if slice_until and await build_pause(): return
 		box(land,at(12.67*side,0,0.009),Vector3(3.85,0.031,114),"c99466" if alt else "debc83")
 		for i in 4:
 			var x: float = 3.96*side
 			var z := (1 if i<2 else -1)*(57.52 if i%2==0 else 59.5)
+			if z<0: z += 108-LENGTH
 			box(land,at(x,z,0.031),Vector3(6.56,0.051,1.95),SEA if i%2==0 else "6eb177")
-		sign_at(land,at(0,58*side,0.59),"풀통",SEA,0.007)
-		pins.append([at(0,58*side),"풀",SEA])
+		sign_at(land,at(0,58 if side>0 else 50-LENGTH,0.59),"풀통",SEA,0.007)
+		pins.append([at(0,58 if side>0 else 50-LENGTH),"풀",SEA])
 		for z in [-29,29]:
 			var j := int(side>0)+8*int(z<0)
 			var pos := deposit_pad(j)
@@ -117,7 +122,7 @@ func setup():
 			var t := k*2.61
 			var leaf := orb(clump,at(sin(t)*0.048*k,cos(t)*0.051*k,0.36-k*0.024),Vector3(0.43,0.146,0.69),["cb5c31","eca54a","fff197","9a5929"][k%4])
 			leaf.rotation = Vector3(sin(t)*0.31,t,cos(t)*0.32)
-	for k in 14:
+	for k in SIDE:
 		if slice_until and await build_pause(): return
 		var pos := compost(k)
 		pad(pos,2.37,2.29,"528957",OAT)
@@ -193,7 +198,7 @@ func vehicle_action(r: Rig,pn: int,key: String) -> bool:
 		return true
 	if key!="grab":
 		return false
-	if absf(r.position.z)>55.3 and absf(r.position.x)<8.5 and absf(r.speed)<1.26 and clippings>0:
+	if (r.position.z>55.3 or r.position.z<52.7-LENGTH) and absf(r.position.x)<8.5 and absf(r.speed)<1.26 and clippings>0:
 		clippings = 0
 		latch(pn)
 	return true
@@ -280,7 +285,7 @@ func step(dt: float):
 		if not by_hand(pn):
 			continue
 		var p := here(pn)
-		if absf(p.z)>55.3 and absf(p.x)<8.5 and clippings>0:
+		if (p.z>55.3 or p.z<52.7-LENGTH) and absf(p.x)<8.5 and clippings>0:
 			clippings = 0
 			latch(pn)
 		var row := floori(54-p.z)

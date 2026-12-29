@@ -113,6 +113,7 @@ func record(who: int, item: int, job := 0, seconds := -1.0) -> bool:
 	if item >= 0 and (item in data.owned or data.cash + change < 0):
 		return false
 	var next := data.duplicate(true)
+	if item<0 and not preload("res://valley/ticket.gd").retire(next,job): return false
 	if item >= 0:
 		next.owned.append(item)
 	elif next.get("shifts") is Dictionary:

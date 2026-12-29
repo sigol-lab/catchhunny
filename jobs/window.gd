@@ -4,7 +4,7 @@ extends "res://jobs/field.gd"
 const WIDTH := 12
 const ROWS := 9
 const PANES := WIDTH*ROWS
-const FACADES := 3
+var FACADES := 3
 const NEED := 103
 const GAP := 1.58
 const LIMIT := GAP*(ROWS-1)
@@ -113,6 +113,8 @@ func add_facade(id: int):
 var wash_jets := []
 
 func setup():
+	if game.light_order:
+		FACADES = 2
 	for pn in 2:
 		var stream := preload("res://jobs/water_jet.gd").new()
 		add_child(stream)

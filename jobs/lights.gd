@@ -1,9 +1,9 @@
 extends "res://jobs/field.gd"
 ## The spotter in the cage selects the appropriate lens. The driver can
 ## adjust the arm throughout the repair. Each socket latches independently.
-const SPANS := 8
+var SPANS := 8
 const EACH := 6
-const COUNT := SPANS*EACH*2
+var COUNT := SPANS*EACH*2
 const AMBER := "ffc441"
 const LENSES := [AMBER,"61ddff","fe8397"]
 const TITLES := ["노랑","하늘","분홍"]
@@ -149,6 +149,9 @@ func leave():
 	super.leave()
 
 func setup():
+	if game.light_order:
+		SPANS = 4
+		COUNT = SPANS*EACH*2
 	await build_land(24,61,"a18781","town")
 	if discarded: return
 	dusk(true)

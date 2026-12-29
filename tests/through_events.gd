@@ -13,7 +13,7 @@ func start():
 		check(false,"choose event")
 		return await end("select")
 	if not await open(n): return await end("gate")
-	var order: Array = [WEDDING,SCENES,CAKES][n-52]
+	var order: Array = [WEDDING,SCENES,CAKES][n-52].filter(func(j): return j not in s.onsite)
 	var south: float = [15.8,15.22,25.][n-52]
 	var central: float = [-7.2,4.,0.][n-52]
 	var lane := [Vector2(-4.72,47.),Vector2(-4.72,17.),Vector2(central,south)] if n==52 else [Vector2(0.,south+3.),Vector2(central,south)]

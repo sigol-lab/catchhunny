@@ -405,6 +405,7 @@ func toggle_map(village_map:=false):
 		mouse_hand = false
 
 func talk_here() -> bool:
+	if life.haul.busy(my): return life.intercept("grab")
 	if life.outings.active(my): return life.intercept("grab")
 	if life.rigging.armed(my): return life.intercept("grab")
 	return (in_village(my) and (motor_desk.open() or dialogue.talk() or arcade.open())) or life.intercept("grab")
@@ -451,7 +452,7 @@ func work_ui() -> void:
 
 func move_hint() -> String:
 	var unit: Room = current(my)
-	var title := ("언덕집 이사" if unit.job==Job.HILL_MOVE else "담쟁이집 이사" if unit.job==Job.IVY_MOVE else "새집으로 이사")+"     %02d / 20"%unit.work_done
+	var title := ("언덕집 이사" if unit.job==Job.HILL_MOVE else "담쟁이집 이사" if unit.job==Job.IVY_MOVE else "새집으로 이사")+"     %02d / %d"%[unit.work_done,unit.moving_count()]
 	if unit.seat[my] or (unit.grabbing[my]<0 and unit.near_truck(my)):
 		var seat_name := "운전석" if unit.driver==my else ("조수석" if unit.seat[my] else "중고 트럭")
 		return "%s      •     %s    적재 %d/4    %s"%[title,seat_name,unit.packed_count(),"벨트 잠김" if unit.straps_on else "벨트 풀림"]
@@ -474,7 +475,7 @@ func work_hint() -> String:
 		return "%d/%d   %s     •    %s   %d/24      •    %s"%[unit.fleet_index+1,unit.van_count(),FLEET[unit.van_style()],state,unit.work_done-unit.fleet_index*unit.spots.size(),tools]
 	if unit.job==Job.BIG_CLEAN:
 		var thing: String = "  •   "+WASTE[int(unit.held[my])%3] if unit.held[my]>=0 else ""
-		return "축제 뒤 대청소     •     분리수거 %02d/%d    얼룩 %02d/%d"%[unit.binned,SCRAPS,unit.swept,STAINS]+thing
+		return "축제 뒤 대청소     •     분리수거 %02d/%d    얼룩 %02d/%d"%[unit.binned,unit.scrap_count(),unit.swept,unit.spill_count()]+thing
 	if unit.job==Job.WASH:
 		var mode := "거품" if unit.foam_mode[my] else "맑은 물"
 		var tip := "가까운 진흙에 F를 꾹 눌러요" if unit.foam_mode[my] else "하얀 거품을 F로 헹궈요"
@@ -823,20 +824,28 @@ func hand_available() -> bool:
 func _unhandled_input(e: InputEvent) -> void:
 	# Only the 3D view receives a press. Releases are handled globally, even
 	# over controls, so closing a photo or a shop cannot start spraying.
-	if not (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.pressed):
+	if not (e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and e.pressed):
 		return
 	if not hand_available() or (minimap.visible and minimap.get_global_rect().has_point(e.position)):
 		return
 	get_viewport().set_input_as_handled()
+	if e.button_index==MOUSE_BUTTON_RIGHT:
+		life.team.pointer.press(self,e.position,0)
+		return
 	if e.ctrl_pressed and current(my).moving_job() and not current(my).on_road(my):
 		request("offhand")
 		return
 	if talk_here():
 		return
+	if life.team.pointer.press(self,e.position,1): return
 	mouse_hand = true
 	request("grab")
 
 func _input(e: InputEvent) -> void:
+	if online and life.bound and life.extended:
+		if e is InputEventMouseMotion: life.team.pointer.drag(e)
+		if e is InputEventMouseButton and not e.pressed and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+			life.team.pointer.release(self,1 if e.button_index==MOUSE_BUTTON_LEFT else 0,hand_available())
 	if album and album.finder and album.finder.active:
 		album.finder.input(e)
 		get_viewport().set_input_as_handled()
@@ -846,6 +855,9 @@ func _input(e: InputEvent) -> void:
 		return
 	if life.voyage.editor.open:
 		life.voyage.editor.input(e)
+		return
+	if life.studio.editor.open:
+		life.studio.editor.input(e)
 		return
 	if life.annex.editor.open:
 		life.annex.editor.input(e)
@@ -912,6 +924,7 @@ func close_game() -> void:
 		if not closing:
 			return
 	else:
+		life.checkpoint()
 		shifts.save_current(self)
 		calendar.flush(self)
 	sound.stop_all()
@@ -923,6 +936,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
 		close_game()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and cam:
+		if online and life.bound: life.team.pointer.cancel(self)
 		mouse_hand = false
 		key_hand = false
 		sprinting[my] = false
@@ -953,6 +967,11 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		return
 	if e.echo or not hud.visible:
 		return
+	# Honour earlier F8 bindings. Ctrl+F8 always toggles the local counter.
+	if code==KEY_F8 and not e.alt_pressed and not e.meta_pressed and (cmd.is_empty() or e.ctrl_pressed):
+		day_badge.toggle_fps()
+		get_viewport().set_input_as_handled()
+		return
 	if solo and solo.key(self,code,e.shift_pressed):
 		get_viewport().set_input_as_handled()
 		return
@@ -981,6 +1000,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if album.screen.visible:
 		if code==KEY_ESCAPE or cmd=="album":
 			album.toggle()
+		return
+	if e.ctrl_pressed and code==KEY_B and job==Job.HOME and life.extended and hand_available():
+		life.studio.editor.begin(self)
 		return
 	if e.ctrl_pressed or e.alt_pressed or e.meta_pressed:
 		return
@@ -1031,6 +1053,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			match cmd:
 				"view","center": cam.control(e,cmd)
 				"recover":
+					if life.intercept("recover"): return
 					if moving_job() or site or parked_town:
 						request("recover")
 				"use":
@@ -1038,11 +1061,13 @@ func _unhandled_key_input(e: InputEvent) -> void:
 						key_hand = true
 						request("grab")
 				"ride":
+					if life.intercept("ride"): return
 					if not dashboard.begin():
 						request("ride")
 				"strap":
 					if not life.intercept("strap"): request(cmd)
-				"pet","liftpet","punch","pull","jump": request(cmd)
+				"pet","liftpet","punch","pull","jump":
+					if not life.intercept(cmd): request(cmd)
 
 func _physics_process(dt: float) -> void:
 	if closing:
@@ -1061,9 +1086,9 @@ func _physics_process(dt: float) -> void:
 	dashboard.advance(dt)
 	if test:
 		smoke(dt)
-	if not hud.visible and not planner.active and not town_editor.active and not life.annex.editor.open and not life.voyage.editor.open:
+	if not hud.visible and not planner.active and not town_editor.active and not life.studio.editor.open and not life.annex.editor.open and not life.voyage.editor.open:
 		return
-	if town_editor.active or planner.active or life.annex.editor.open or life.voyage.editor.open:
+	if town_editor.active or planner.active or life.studio.editor.open or life.annex.editor.open or life.voyage.editor.open:
 		cam.release_cursor()
 		key_hand = false
 		sprinting[my] = false
@@ -1271,13 +1296,15 @@ func _process(dt: float) -> void:
 	sound.hear(unit)
 	planner.update(dt)
 	town_editor.update(dt)
-	if (town_editor.active or planner.active or life.annex.editor.open or life.voyage.editor.open) and votes[1-my]>=0:
+	if (town_editor.active or planner.active or life.studio.editor.open or life.annex.editor.open or life.voyage.editor.open) and votes[1-my]>=0:
+		life.studio.editor.close()
 		life.annex.editor.close()
 		life.voyage.editor.close()
 		town_editor.close()
 		planner.close()
 	if job==Job.HOME:
 		home.space.sightline(players[my].position)
+		if not hud.visible: life.studio.cutaway()
 	if not hud.visible:
 		drawer.hide()
 		for tag in tags:
@@ -1295,6 +1322,7 @@ func _process(dt: float) -> void:
 	if album.finder.active: album.finder.follow(unit,dt)
 	if unit.job==Job.HOME:
 		home.space.see_inside(cam,unit.players)
+		life.studio.cutaway()
 	elif unit.parked_town and unit.on_road(my):
 		unit.parked_town.sightline(cam,dt)
 	elif unit.site:

@@ -41,6 +41,7 @@ func compact_yard():
 
 func fill(g,id: int,progressive:=false):
 	rehearsal = true
+	light_order = g.light_order
 	street_plot = true
 	meshes = g.meshes
 	mats = g.mats

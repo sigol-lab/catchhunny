@@ -2,11 +2,11 @@ extends "res://jobs/field.gd"
 ## Both jets use ballistic contact points calculated on the host. The
 ## double-ring fire needs simultaneous hits, never a remembered second shot.
 const Firelight = preload("res://jobs/firelight.gd")
-const LOTS := 9
+var LOTS := 9
 const HOT := 7
-const FIRES := LOTS*HOT
+var FIRES := LOTS*HOT
 const TANK := 5.54
-const COUNT := FIRES*2
+var COUNT := FIRES*2
 var vents := []
 var cores := []
 var rotors := []
@@ -150,6 +150,10 @@ func overpass(lot: int):
 				orb(pin,at(0.311*side,0.12,0.866),Vector3.ONE*0.371,SKY)
 
 func setup():
+	if game.light_order:
+		LOTS = 5
+		FIRES = LOTS*HOT
+		COUNT = FIRES*2
 	await build_land(24.83,68.33,"82ac6e" if alt else "ab947c","meadow" if alt else "pier")
 	if discarded: return
 	controls = "E 탑승    좌클릭 밸브·짐    Q 장치    G 급수    N 지도"
@@ -420,7 +424,7 @@ func tally(pn: int) -> String:
 			suffix = ("   회전판 " if j>=FIRES else "   불씨 ")+"%d%%"%roundi(spray_time[j]*100)
 		elif r.sway.x<0.209:
 			suffix = "   G 급수" if can_refill(r) else "   급수전 잠김"
-	return "진화·냉각 %d/%d    밸브 %d/9    보관함 %d/9"%[finished_count,COUNT,active_count,supplies]+suffix
+	return "진화·냉각 %d/%d    밸브 %d/%d    보관함 %d/%d"%[finished_count,COUNT,active_count,LOTS,supplies,LOTS]+suffix
 
 func encoded_progress(value: float) -> int:
 	# Reserve the last code for a target actually finished by the crew.

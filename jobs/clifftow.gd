@@ -38,6 +38,10 @@ func control(k: int) -> Vector3:
 func anchor(k: int) -> Vector3:
 	return at(TRACK[k],1.91,ALT+5.121)
 
+func install_resident(j: int):
+	slots_taken[j] = j
+	pin(j,FIXED,Transform3D(Basis(Vector3.UP,PI*.5 if j>=3 and j<9 else 0.),center(j)))
+
 func setup():
 	await foundation("a5b299","meadow")
 	if discarded: return
@@ -194,7 +198,7 @@ func step(dt: float):
 func tally(_p: int) -> String:
 	var cars := 0
 	for i in 3: cars += int(state[i]==FIXED)
-	return "구조한 차 %d / 3   ·   안전벽과 화물 %d / 12"%[cars,count_fixed()-cars]
+	return "구조한 차 %d / 3   ·   안전벽과 화물 %d / %d"%[cars,net_fixed_count()-cars,needed()-3]
 
 func refresh():
 	if goods.size()!=COUNT or projected.size()!=3: return

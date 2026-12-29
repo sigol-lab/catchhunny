@@ -299,7 +299,7 @@ func tally(p: int) -> String:
 		var world = game.hub if game.hub else game
 		var key: String = world.binds.label("ride") if world.get("binds") else "F"
 		return "%.1f m    열기 %d%%   ·   좌클릭 버너    %s 하강 · 내리기"%[rise[i],roundi(heat[i]*100.),key]
-	return "짐 %d/15   우편 %d/3    ·    %s"%[placements,completed-placements,"귀환 중" if returning else "운항 중" if burners else "점화 대기"]
+	return "짐 %d/%d   우편 %d/3    ·    %s"%[carried(),needed(),completed-carried(),"귀환 중" if returning else "운항 중" if burners else "점화 대기"]
 
 func refresh():
 	super.refresh()

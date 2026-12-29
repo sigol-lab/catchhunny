@@ -204,10 +204,10 @@ func step(dt: float):
 
 func tally(pn: int) -> String:
 	var j: int = hand[pn]
-	if j>=0 and j%3!=1: return "%s  ·  모양 %d%%  ·  %d / %d"%[FLAVOUR[j/3],roundi(amount[j]*100.),completed,COUNT+4]
+	if j>=0 and j%3!=1: return "%s  ·  모양 %d%%  ·  %d / %d"%[FLAVOUR[j/3],roundi(amount[j]*100.),completed,total]
 	for i in 4:
 		if distance(here(pn),booth(i))<5.26 and ready_cake(i) and (complete_bits&(1<<i))==0: return "케이크 돌리기  %d%%   ·   Q   또는   발판"%roundi(covered[i]*100)
-	return "생일 준비  %d / %d"%[completed,COUNT+4]
+	return "생일 준비  %d / %d"%[completed,total]
 
 func refresh():
 	super.refresh()

@@ -41,6 +41,10 @@ func family(j: int) -> int:
 func color(j: int) -> String:
 	return ROSA if j in [0,1,2,3,12] else PLANK if j in [4,5,6,7] else SKY if j in [10,11,13] else GREEN
 
+func install_resident(j: int):
+	allocated[j] = j
+	super.install_resident(j)
+
 func setup():
 	await foundation("a7c77b","meadow")
 	if discarded: return
@@ -195,8 +199,8 @@ func step(dt: float):
 	progress(count_fixed()+(circuit&1)+((circuit>>1)&1),COUNT+2)
 
 func tally(_pn: int) -> String:
-	if top_y<3.: return "들꽃마당  %d / %d    ·    기둥과 아치"%[count_fixed(),COUNT]
-	return "예식장  %d / %d    ·    축등 %d / 2"%[count_fixed(),COUNT,(circuit&1)+(circuit>>1)]
+	if top_y<3.: return "들꽃마당  %d / %d    ·    기둥과 아치"%[net_fixed_count(),needed()]
+	return "예식장  %d / %d    ·    축등 %d / 2"%[net_fixed_count(),needed(),(circuit&1)+(circuit>>1)]
 
 func refresh():
 	if not runner or not is_instance_valid(runner) or goods.size()!=COUNT: return

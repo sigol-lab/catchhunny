@@ -17,6 +17,7 @@ var current
 var quote := {}
 var navigate: Button
 var dismiss: Button
+var details: Button
 var visit := -1
 var inside := false
 
@@ -33,6 +34,9 @@ func setup(game):
 	navigate = g.btn(menu,"",20,364,433,find_pump)
 	navigate.add_theme_font_size_override("font_size",15)
 	navigate.hide()
+	details = g.btn(menu,"바퀴 · 엔진 · 견인봉",20,413,433,show_chassis)
+	details.add_theme_font_size_override("font_size",15)
+	details.hide()
 	for row in SLOTS.size():
 		var line: Array = SLOTS[row]
 		var w := int(440/line.size())
@@ -46,6 +50,12 @@ func setup(game):
 			disabled.set_corner_radius_all(11)
 			b.add_theme_stylebox_override("disabled",disabled)
 			buttons[name] = b
+
+func show_chassis():
+	if not current or not g.life.extended or not g.life.bound: return
+	var desk = g.life.motor
+	close()
+	desk.show_tab()
 
 func begin() -> bool:
 	current = g.current(g.my).cockpit(g.my)
@@ -156,6 +166,7 @@ func caption(key: String) -> String:
 	return ""
 
 func update():
+	if is_instance_valid(details) and menu.visible: details.visible = g.life.bound and g.life.extended and current and current.rig and current.rig.axles!=null
 	if not menu.visible:
 		return
 	var p: int = g.my

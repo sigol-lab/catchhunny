@@ -35,14 +35,14 @@ func patch(j: int):
 	await walk(store+a,store+b)
 	action(0,"grab")
 	action(1,"grab")
-	check(s.hand==[j+12,j+12],"rail")
+	check(s.hand==[j+s.FOOD,j+s.FOOD],"rail")
 	await advance(18)
 	var pt := at(dest.x,store.z)
 	await walk(pt+a,pt+b,0.23)
 	await walk(dest+a+at(0,-1.06),dest+b+at(0,-1.06),0.23)
 	await advance(32)
 	action(1,"grab")
-	check(s.state[12+j]==s.FIXED,"close side")
+	check(s.state[s.FOOD+j]==s.FIXED,"close side")
 	await walk(pt+a,pt+b)
 
 func drive(place: float,reverse: bool):
@@ -124,7 +124,7 @@ func feed(row: int):
 		if together:
 			break
 		await advance()
-	if row==2:
+	if row==s.PENS/2-1:
 		save_resume()
 		r = s.hauler
 	await walk(at(-25.16,z),at(25.16,z))
@@ -145,7 +145,7 @@ func feed(row: int):
 func run():
 	await begin(28)
 	r = s.hauler
-	for row in 3:
+	for row in int(s.PENS/2):
 		if not foot:
 			await bundle(row)
 			if row==1:
@@ -162,7 +162,7 @@ func run():
 		print("Paddock ",row," ",floori(g.elapsed))
 		if foot:
 			await walk(at(-2.6,s.center(row*2)),at(2.6,s.center(row*2)))
-		elif row<2:
+		elif row<s.PENS/2-1:
 			await drive(67.91,true)
 	await advance(44)
 	await end()

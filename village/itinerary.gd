@@ -136,6 +136,10 @@ func update(s,pn: int):
 	var front := Vector2.INF
 	var station := []
 	var lot_entry := false
+	var variant := []
+	if not manual and s.ticket>=0:
+		var world = s.game.hub if s.game.hub else s.game
+		if world.life and world.life.bound: variant = world.life.routes.navigation(s,pn)
 	if manual:
 		target = s.flat(s.goal)
 		caption = R.Coast.stop_name(target)
@@ -155,6 +159,10 @@ func update(s,pn: int):
 		if target.is_equal_approx(s.art.belt.depot_at):
 			front = Vector2(target.x,-12 if target==R.OFFICE else 168)
 			caption = "출동 창고"
+	elif not variant.is_empty():
+		target = variant[0]
+		caption = variant[1]
+		front = variant[2]
 	elif s.ticket<0 or (s.game.at_site(pn) and not pickup):
 		route.clear()
 		destination = Vector2.INF

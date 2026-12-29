@@ -7,10 +7,10 @@ func run():
 	action(0,"ride")
 	action(0,"strap")
 	check(r.pilot==0 and r.blade_down,"plow")
-	for j in 12:
+	for j in int(s.STOPS/2):
 		await straight(0,r,at(0,62.22-j*12.0),false,0.24)
 		check(s.held>0,"filled blade")
-		if j==5:
+		if j==int(s.STOPS/4)-1:
 			save_resume()
 			r = s.driver
 			check(s.held>0 and r.blade_down,"resume plow")
@@ -18,13 +18,13 @@ func run():
 		action(0,"grab")
 		check(s.held==0,"unload")
 	action(0,"strap")
-	await straight(0,r,at(0,-76.0),false)
+	await straight(0,r,at(0,68.-s.LENGTH),false)
 	await advance(15)
 	action(0,"ride")
 	check(s.cached_path<s.LENGTH and s.cached_path>0,"icy gap")
-	await one(1,at(4.68,-70.2),0.3,4500)
+	await one(1,at(4.68,73.8-s.LENGTH),0.3,4500)
 	print("Plowed ",floori(g.elapsed))
-	for j in range(11,-1,-1):
+	for j in range(int(s.STOPS/2)-1,-1,-1):
 		var z: float = s.pile(2*j).z
 		var dz := -0.5
 		await walk(at(-0.6,z+dz),at(0.6,z+dz))

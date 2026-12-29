@@ -3,6 +3,7 @@ extends RefCounted
 ## the linear velocity of the chassis. The platform can extend or rotate.
 const Carrier = preload("res://jobs/vehicle_art.gd")
 const TOOLS = preload("res://jobs/link_contacts.gd").TOOL_LAYER
+const DECK := 1 << 22 # walkable sections graded separately by vehicle suspensions
 const SUPPORT := 2|TOOLS
 var base: PhysicsBody3D
 var surface: CollisionShape3D

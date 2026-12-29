@@ -18,6 +18,7 @@ var dynamics := preload("res://jobs/chassis.gd").new()
 var contacts := preload("res://jobs/link_contacts.gd").new()
 var tool: Attachment
 var available := true
+var home_space
 var pilot := -1
 var rider := -1
 var pusher := -1
@@ -52,6 +53,8 @@ var springs := []
 var debris := preload("res://jobs/impact_fx.gd").new()
 var pitch_rate := 0.
 var brake_pitch := 0.
+const Axle = preload("res://jobs/undercarriage.gd")
+var axles: Axle
 var tuning := preload("res://jobs/tune_kit.gd").new()
 var sample_time := 0.
 var travel_pose := Transform3D.IDENTITY
@@ -69,14 +72,19 @@ func suspend(dt: float):
 	var step := minf(dt,.08)
 	var count := maxi(1,ceili(step*90))
 	var h := step/count
+	var rank := -1
 	for row in springs:
+		rank += 1
 		var axle: Node3D = row[0]
 		var rest: Vector3 = row[1]
 		if sample:
 			var foot := transform*Vector3(rest.x,0,rest.z)
 			row[2] = clampf(site.game.floor_at(foot)-foot.y,-.16,.16)
 		var aim: float = row[2] if dynamics.mode==dynamics.ROAD else 0. if dynamics.mode==dynamics.BED else -.055
-		if controls_cab.flat and axle==wheels[0][0]: aim -= .085
+		if axles and rank<axles.wheel_count:
+			aim += axles.travel[rank]+axles.service_rise*.78
+			axle.scale.y = axles.tire_height(rank)
+		elif controls_cab.flat and axle==wheels[0][0]: aim -= .085
 		if reset:
 			row[3] = aim
 			row[4] = 0.
@@ -84,7 +92,7 @@ func suspend(dt: float):
 		for i in count:
 			row[4] += ((aim-row[3])*330.*tuning.stiffness-row[4]*24.*sqrt(tuning.stiffness))*h
 			row[3] += row[4]*h
-		axle.position.y = rest.y+clampf(row[3],-.25,.18)
+		axle.position.y = rest.y+clampf(row[3],-.307,.322)
 
 var bounce := 0.0
 var busy := 0.0
@@ -189,6 +197,7 @@ func mounted(pn: int) -> bool:
 	return pn==pilot or pn==rider
 
 func seat_frame(pn: int) -> Transform3D:
+	if home_space and pn==rider: return home_space.passenger(self)
 	if pickup:
 		return pickup.chairs[0 if pn==pilot else 1].global_transform*Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)
 	if tool and tool.platform and (operating or tool.raised()) and pn==rider:
@@ -253,7 +262,7 @@ func recover() -> void:
 	if dynamics.tow_id>=0 or dynamics.tow_owner>=0:
 		Winch.release(self)
 		return
-	if dynamics.supported() or dynamics.mode in [dynamics.AIR,dynamics.FLIGHT]: return
+	if dynamics.supported() or dynamics.mode==dynamics.FLIGHT or (dynamics.mode==dynamics.AIR and not dynamics.lodged()): return
 	if absf(speed)>0.9 and not pinned:
 		return
 	# Do not teleport a passenger down or interrupt the compactor stroke.
@@ -261,7 +270,7 @@ func recover() -> void:
 		return
 	var tank := sway.x
 	speed = 0
-	if dynamics.mode==dynamics.OVERTURNED:
+	if dynamics.mode==dynamics.OVERTURNED or dynamics.lodged():
 		var prior := transform
 		transform = dynamics.ground_pose(self,position,rotation.y)
 		if not steer_clear():
@@ -477,7 +486,12 @@ func can_boost() -> bool:
 
 func steer(dt: float,stick: Vector2):
 	var previous := speed
+	if axles and (pilot>=0 or absf(speed)>.001 or axles.temp>22.05 or axles.bog>.002 or axles.water>0.):
+		axles.ground(self,stick,dt)
 	stick.y = controls_cab.throttle(stick.y)
+	if site.code=="village" and pilot>=0:
+		var world = site.game.hub if site.game.hub else site.game
+		if world.life and world.life.bound and world.life.routes.engine(self): stick.y = 0.
 	if controls_cab.locked() or not controls_cab.running():
 		stick.x = 0
 		wheel_input = 0
@@ -492,8 +506,11 @@ func steer(dt: float,stick: Vector2):
 	var factor: float = site.traction(self)
 	var surface_grip := 1.
 	if tuning.spec[1]:
-		var wet: bool = (site.game.hub.calendar if site.game.hub else site.game.calendar).grip()<.94
+		var wet: bool = (site.game.hub.calendar if site.game.hub else site.game.calendar).grip(pilot)<.94
 		surface_grip = tuning.grip(site.road_surface(position)==0 if site.code=="village" else not (site.winter_site or site.sea_site),wet)
+	if axles:
+		surface_grip *= axles.grip
+		factor *= axles.engine
 	inertia += tuning.equipment/645.
 	var reserve := controls_cab.fuel<=8.
 	var limit: float = spec[2]*factor*(tuning.top if not operating and not reserve else 1.)
@@ -532,8 +549,10 @@ func steer(dt: float,stick: Vector2):
 		acceleration *= 1.7
 	if site.code=="village" and absf(speed)>4.0 and not skid:
 		var clock = site.game.hub.calendar if site.game.hub else site.game.calendar
-		acceleration *= clock.grip()
-	if controls_cab.flat and absf(desired)<absf(speed):
+		acceleration *= clock.grip(pilot)
+	# A simulated puncture already reduces tyre grip, braking and power
+	# through its actual pressure. Only legacy cabs need the flat penalty.
+	if not axles and controls_cab.flat and absf(desired)<absf(speed):
 		acceleration *= .79
 	if absf(speed)>12 and not skid:
 		acceleration *= clampf(1.+basis.z.y*signf(speed-desired)*-.6,.74,1.2)
@@ -543,8 +562,13 @@ func steer(dt: float,stick: Vector2):
 	if kind==TROLLEY:
 		rate += sin(site.game.elapsed*17.0)*speed*0.045
 	rate *= tuning.handling
+	if axles:
+		rate = (rate+axles.yaw_drag*clampf(speed*.041,-.35,.35))*clampf(.48+.52*axles.grip,.43,1.)
 	var roll := rate*speed
 	var shift := dynamics.weight_shift(self,roll)
+	if axles:
+		axles.upset(self,shift,dt)
+		if dynamics.mode!=dynamics.ROAD: return
 	body_roll = lerpf(body_roll,clampf((roll*.022+shift*.061)*tuning.shock,-.265,.265),dt*6)
 	if absf(shift)>.84 and absf(speed)>3.1 and not operating and not pinned:
 		# Loss of front grip under a top-heavy load. Steer more gently to
@@ -571,6 +595,9 @@ func steer(dt: float,stick: Vector2):
 	var slide := -rate*speed*0.13 if skid or site.code=="snow" else 0.0
 	if not skid and absf(speed)>14.:
 		slide -= rate*speed*smoothstep(14.,29.,absf(speed))*.085
+	if axles:
+		slide -= rate*speed*(1.-axles.grip)*.133
+		if axles.bog>.1: slide = clampf(slide,-.63,.63)
 	lateral = lerpf(lateral,slide/surface_grip,dt*2.8)
 	var prior := position
 	var vector := (-basis.z*speed+basis.x*lateral+dynamics.grip_break(self,dt))*dt
@@ -632,6 +659,10 @@ func body_response(dt: float):
 	dynamics.suspension(self,dt)
 	var rise := bounce-dynamics.compression+tuning.height
 	roll += dynamics.list
+	if axles:
+		axles.springs(self,dt)
+		rise += axles.service_rise-axles.bog*.19
+		roll += axles.imbalance
 	if kind==BOAT:
 		roll += tilt+sin(site.game.elapsed*2.32)*0.046
 		rise += sin(site.game.elapsed*2.61)*0.071-height*0.187
@@ -664,7 +695,7 @@ func tick(dt: float):
 	if dynamics.mode!=dynamics.ROAD: return
 	dynamics.lockout = maxf(0.,dynamics.lockout-dt)
 	var tray := kind==TOW and attached
-	var moving := (tray and height>0.) or dynamics.standing>0 or pilot>=0 or operating or absf(speed)>.01 or blade_down or busy>0 or not dynamics.kick.is_zero_approx() or (tool and tool.raised())
+	var moving := (axles and axles.awake(self)) or (tray and height>0.) or dynamics.standing>0 or pilot>=0 or operating or absf(speed)>.01 or blade_down or busy>0 or not dynamics.kick.is_zero_approx() or (tool and tool.raised())
 	var last := transform
 	var geometry := Vector4(height,tilt,reach,yaw_arm)
 	var old_sway := sway
@@ -708,6 +739,7 @@ func tick(dt: float):
 		steer(dt,Vector2.ZERO)
 	else:
 		steer(dt,controls)
+	if dynamics.mode!=dynamics.ROAD: return
 	if pickup:
 		tail.rotation.x = move_toward(tail.rotation.x,PI*0.49 if open else 0.0,dt*3.4)
 	body_response(dt)
@@ -866,7 +898,7 @@ func road_spray():
 		add_child(spray_trail)
 	spray_trail.position = Vector3(0,.12,spec[1]*.35*signf(speed))
 	var world = site.game.hub if site.game.hub else site.game
-	var wet: bool = world.calendar.grip()<.9
+	var wet: bool = world.calendar.grip(pilot)<.9
 	spray_trail.color = Color("c1dfed") if wet else Color("dec9ac")
 	spray_trail.emitting = true
 
@@ -880,6 +912,7 @@ var last_report := PackedFloat32Array()
 var report_pose := Transform3D.IDENTITY
 
 func at_rest(dt: float) -> bool:
+	if axles and axles.awake(self): return false
 	if pilot>=0 or rider>=0 or pusher>=0 or helper>=0 or snare>=0 or operating or blade_down or pinned or kind in [BOAT,MIXER] or not is_zero_approx(speed) or absf(wheel_input)>.0001 or controls_cab.wipe or dynamics.engaged() or bounce>0. or busy>0. or not dynamics.kick.is_zero_approx() or (spray_trail and spray_trail.emitting):
 		parked_time = 0.
 		return false
@@ -895,6 +928,7 @@ func at_rest(dt: float) -> bool:
 	return parked_time>=1.5
 
 func animate(dt: float):
+	if axles: axles.visual_tick(self,dt)
 	if not tuning.spots.is_empty(): tuning.illuminate(self,dt)
 	if spray_trail or absf(speed)>6: road_spray()
 	var local_drive := has_forecast and can_forecast()
@@ -912,7 +946,7 @@ func animate(dt: float):
 	if kind==TRACTOR and attached:
 		trail.transform = site.game.road_pose(Transform3D(Basis(Vector3.UP,trailer_yaw),trailer_center()),1.02)
 	controls_cab.animate(dt,pilot>=0,light,site.game.horn if pilot>=0 else 0.0)
-	if controls_cab.jack and not wheels.is_empty():
+	if not axles and controls_cab.jack and not wheels.is_empty():
 		wheels[0][0].scale.y = 0.68 if controls_cab.flat else 1.0
 	if kind in [DIGGER,DOZER] and fleet_model and (absf(speed)>0.001 or absf(wheel_input)>0.001):
 		for i in 2:

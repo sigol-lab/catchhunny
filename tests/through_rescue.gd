@@ -8,11 +8,12 @@ func start():
 	if not await open(n): return await end("gate")
 	if n==55: await refuge()
 	else: await flood()
-	await finish(15)
+	await finish(s.needed())
 
 func refuge():
 	if not await via([Vector2(3.,42.),Vector2(3.,8.5),Vector2(0.,8.5)],.9): return
 	for j in 15:
+		if j in s.onsite: continue
 		var a: Vector2 = s.flat(s.source(j))
 		var b: Vector2 = s.flat(s.goals[j])
 		var x := a.x+(-3. if a.x>0. else 3.)
@@ -47,6 +48,7 @@ func flood():
 		if not await via([Vector2(pedal.x,-2.96)]): return
 	check(s.clear_bits==7 and s.pump==7,"flow opened")
 	for j in [3,4,5,12,13,14,6,7,8,9,10,11]:
+		if j in s.onsite: continue
 		var x: float = s.source(j).x
 		var b: Vector2 = s.flat(s.goals[j])
 		var lane := -5.6 if x<=0. else 5.53

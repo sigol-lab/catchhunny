@@ -300,8 +300,8 @@ func recount():
 	progress(placements+n,COUNT+CELLS)
 
 func tally(_p: int) -> String:
-	if ready_for_test(): return "도크 %d/15   ·   하중 검사 %d/10"%[placements,completed-placements]
-	return "상판 %d/10   ·   밧줄 %d/3   ·   무게추 %d/2"%[total_in(0),rope_count,total_in(2)]
+	if ready_for_test(): return "도크 %d/%d   ·   하중 검사 %d/10"%[carried(),needed(),completed-carried()]
+	return "상판 %d/%d   ·   밧줄 %d/3   ·   무게추 %d/2"%[total_in(0)-supplied_in(0),10-supplied_in(0),rope_count,total_in(2)]
 
 func refresh():
 	super.refresh()

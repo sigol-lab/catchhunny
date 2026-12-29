@@ -143,7 +143,7 @@ class Gateway(http.server.BaseHTTPRequestHandler):
             with server.guard:
                 server.calls[method] += 1
                 if method == "commit" and "revision" in result:
-                    if server.drop and not server.pending and (params.get("p_event") or {}).get("kind") == "item":
+                    if server.drop and not server.pending and (params.get("p_event") or {}).get("kind") in ("item", "valley"):
                         server.pending = (params["p_request"], result)
                         status, body = 503, b"{}"
                     elif server.pending and server.pending[0] == params["p_request"]:
@@ -230,15 +230,17 @@ def gallery(stage, server, name, password):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", choices=["api", "rejoin", "basic", "parallel", "delivery",
-                                            "dealer", "living", "props", "album", "wardrobe", "island"])
+                                            "dealer", "living", "props", "album", "wardrobe", "island", "valley"])
     parser.add_argument("--package", type=Path)
     parser.add_argument("--internet", action="store_true", help="Use Iroh for the room. SQL stays local.")
     parser.add_argument("--lost-receipt", action="store_true")
     args = parser.parse_args()
     if not __debug__:
         parser.error("Run with assertions enabled")
-    if args.lost_receipt and args.scenario not in ("basic", "rejoin"):
-        parser.error("Use --lost-receipt with basic or rejoin")
+    if args.lost_receipt and args.scenario not in ("basic", "rejoin", "valley"):
+        parser.error("Use --lost-receipt with basic, rejoin or valley")
+    if args.scenario=="valley" and args.internet:
+        parser.error("The town test is local only")
     if args.scenario != "api" and (not args.package or not (args.package / "Godot.exe").is_file()):
         parser.error("Supply the unpacked Windows build with --package")
     with tempfile.TemporaryDirectory(prefix="ch-isolated-") as tmp, postgres() as db:
@@ -275,10 +277,13 @@ def main():
                     assert result.startswith("PASS outfit validation")
                     print(result, flush=True)
                     opts.append("--rejoin")
+                if args.scenario == "valley":
+                    (stage / "tests").mkdir(exist_ok=True)
+                    shutil.copy2(BASE / "tests" / "valley_cloud.gd",stage / "tests" / "valley_cloud.gd")
                 if args.internet:
                     opts.append("--internet")
                 env = dict(os.environ, CH_TEST_CREW=",".join(names[:2]), CH_TEST_PASSWORD=password,
-                           CH_TEST_WALL="loopback" if args.scenario in {"wardrobe", "island"} else "",
+                           CH_TEST_WALL="loopback" if args.scenario in {"wardrobe", "island", "valley"} else "",
                            CH_TEST_PROJECT=str(stage), NO_PROXY="127.0.0.1,localhost")
                 cmd = [sys.executable, "-B", "-X", "utf8", str(BASE / "tests" / "cloud_pair.py"),
                        str(stage / "Godot.exe"), "--create", *opts]
@@ -290,6 +295,14 @@ def main():
                 report.check_returncode()
                 if report.stdout.count("PASS cloud client clean shutdown") < 4:
                     raise RuntimeError("Missing guest or host result after switching accounts")
+                if args.scenario == "valley":
+                    assert report.stdout.count("PASS district saved by") == 6
+                    assert report.stdout.count("PASS cloud client clean shutdown") == 6
+                    assert sql(db,"select count(*),sum(coins),sum(entries) from hunny.wallets;") == "1|2536|3"
+                    assert sql(db,"select state#>>'{life,commons,shops,0,5}',state#>>'{life,commons,party,3}',"
+                               "state#>>'{life,commons,date,1}',state#>>'{life,routes,runs,0,0}' from hunny.towns;") == "1|1|1|4"
+                    assert sql(db,"select count(*) from hunny.sessions;") == "0"
+                    print("PASS district restoration, active generated ticket, host reversal, one partnership and one guest sale", flush=True)
                 if args.scenario == "island":
                     assert report.stdout.count("PASS cloud client clean shutdown") == 6
                     assert report.stdout.count("PASS cottage validation") == 6

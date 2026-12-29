@@ -46,6 +46,7 @@ func rebase(next: Vector3):
 		return
 	datum = next
 	scenery.position = -datum
+	if not game.hub and game.life.bound: game.life.haul.rebase()
 	contacts.rebase()
 	# A return vote can be followed by driving in the same physics tick.
 	# Move the collision world before unmuting a vehicle at its new coordinates.
@@ -136,6 +137,7 @@ func prepare_annex():
 	compass.hide()
 
 func bind_street(shared):
+	art.surfaces.runs = shared.art.surfaces.runs
 	art.belt.closures = shared.art.belt.closures
 	art.belt.fronts = shared.art.belt.fronts
 	art.belt.posts = shared.art.belt.posts
@@ -557,10 +559,13 @@ func quote(kind: int) -> int:
 func obstruction(bay: int) -> String:
 	var index := Fleet.FIRST+bay
 	var r := rigs[index]
+	if r.home_space: return "수첩에서 캠핑카를 먼저 분리해 주세요"
 	if r.pilot>=0 or r.rider>=0 or r.pusher>=0:
 		return "차를 세우고 둘 다 내려야 해요"
 	if underfoot(0)==r or underfoot(1)==r: return "차 위에 사람이 있어요. 내려온 뒤 다시 골라 주세요"
 	if r.dynamics.tow_id>=0 or r.dynamics.tow_owner>=0: return "견인 줄을 먼저 풀어 주세요"
+	if r.axles and r.axles.trailer>=0: return "공용 트레일러를 먼저 풀어 주세요"
+	if game.get("life") and game.life.haul.aboard(index): return "고정한 짐부터 풀어 주세요"
 	if r.dynamics.engaged() or r.operating or r.snare>=0 or r.pinned or absf(r.speed)>0.1 or (r.tool and r.tool.raised()) or r.controls_cab.raised:
 		return "장치를 접고 정차해 주세요"
 	if not r.available or owner_id.has(index) or drivers.has(index):

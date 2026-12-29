@@ -131,7 +131,7 @@ func van_style() -> int:
 
 func van_count() -> int:
 	# An older save may already be on its fourth or later vehicle.
-	return maxi(VAN_COUNT,fleet_index+1)
+	return maxi(2 if light_order else VAN_COUNT,fleet_index+1)
 
 func next_van(i: int) -> void:
 	fleet_index = i

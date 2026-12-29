@@ -2,14 +2,14 @@ extends RefCounted
 const Space = preload("res://jobs/space.gd")
 ## The host advances gestures and impulses. A packed timer lets the other
 ## player join an action partway through without adding a second motion stream.
-enum Act { NONE, WAVE, BOW, HEART, CHEER, DANCE, POINT, SIT, FLOP, TUMBLE, PUSH, KICK, SQUIRT, HUG, FIVE, PAT, TOGETHER, LINK, BACK, CRADLE, SPIN, LAP, SHOULDERS, FEED, SNOW, PRESENT, STYLE, SECRET, SWAY, BLANKET, TOAST }
+enum Act { NONE, WAVE, BOW, HEART, CHEER, DANCE, POINT, SIT, FLOP, TUMBLE, PUSH, KICK, SQUIRT, HUG, FIVE, PAT, TOGETHER, LINK, BACK, CRADLE, SPIN, LAP, SHOULDERS, FEED, SNOW, PRESENT, STYLE, SECRET, SWAY, BLANKET, TOAST, PERCH }
 const LABELS := ["그만","손 흔들기","배꼽 인사","손하트","만세","춤추기","가리키기","앉기","벌러덩","앞구르기","밀치기","발차기","물총","안아주기","하이파이브","쓰담쓰담","커플 댄스","손잡고 걷기","업어주기","공주님 안기","빙그르르",
-	"무릎 베개","어깨동무","한 입 줄게","눈싸움","선물 건네기","옷매무새","깜짝 꽃다발","왈츠","같이 담요 덮기","건배"]
-const TIMES := [0.0,2.1,1.82,2.45,1.65,4.86,2.4,8.0,3.0,0.82,0.75,0.923,1.54,3.25,1.61,2.67,5.32,8.0,8.0,8.0,1.28,8.,8.,3.8,1.37,3.31,3.19,4.1,7.41,8.,3.04]
+	"무릎 베개","어깨동무","한 입 줄게","눈싸움","선물 건네기","옷매무새","깜짝 꽃다발","왈츠","같이 담요 덮기","건배","목마 태우기"]
+const TIMES := [0.0,2.1,1.82,2.45,1.65,4.86,2.4,8.0,3.0,0.82,0.75,0.923,1.54,3.25,1.61,2.67,5.32,8.0,8.0,8.0,1.28,8.,8.,3.8,1.37,3.31,3.19,4.1,7.41,8.,3.04,8.]
 const PAIR := [Act.HUG,Act.FIVE,Act.PAT,Act.TOGETHER,Act.LINK,Act.BACK,Act.CRADLE,
-	Act.LAP,Act.SHOULDERS,Act.FEED,Act.PRESENT,Act.STYLE,Act.SECRET,Act.SWAY,Act.BLANKET,Act.TOAST]
-const HELD := [Act.BACK,Act.CRADLE]
-const LOOP := [Act.BACK,Act.CRADLE,Act.LINK,Act.SIT,Act.LAP,Act.SHOULDERS,Act.BLANKET]
+	Act.LAP,Act.SHOULDERS,Act.FEED,Act.PRESENT,Act.STYLE,Act.SECRET,Act.SWAY,Act.BLANKET,Act.TOAST,Act.PERCH]
+const HELD := [Act.BACK,Act.CRADLE,Act.PERCH]
+const LOOP := [Act.PERCH,Act.BACK,Act.CRADLE,Act.LINK,Act.SIT,Act.LAP,Act.SHOULDERS,Act.BLANKET]
 const ROUGH := [Act.PUSH,Act.KICK,Act.SQUIRT,Act.SNOW]
 var kind := [0,0]
 var time := [0.0,0.0]
@@ -40,6 +40,7 @@ func unpack(p: int,value: int):
 	gentle[p] = bool(value&(1<<17))
 
 func seated(g,p: int) -> bool:
+	if g.get("life") and ((g.hub.life if g.hub else g.life).roam.active(p) or g.life.studio.seated[p]>0): return true
 	if on_date(g,p): return (g.hub.life if g.hub else g.life).outings.seated(p)
 	return (g.job==g.Job.HOME and g.home.seated[p]>=0) or (g.street() and g.street().seated[p]>=0)
 
@@ -49,6 +50,7 @@ func on_date(g,p: int) -> bool:
 
 func free_hands(g,p: int) -> bool:
 	if on_date(g,p): return false
+	if g.get("life") and (g.hub.life if g.hub else g.life).haul.busy(p): return false
 	if g.get("roster")!=null and not g.roster.controls(g,p):
 		return false
 	if g.hit[p]>0.16 or g.seat[p] or g.carried[p] or g.pulling.has(true) or g.held[p]>=0 or g.acting[p] or seated(g,p):
@@ -164,6 +166,24 @@ func interrupt(g,p: int,key: String) -> bool:
 	if kind[p] and key in ["punch","pull","grab","ride","jump","strap","recover"]:
 		var was_passenger := passenger(p)
 		var was_held: bool = kind[p] in HELD
+		if key=="jump" and was_passenger and kind[p]==Act.PERCH:
+			# The shoulders can serve as a real take-off point. Keep the
+			# passenger at that height if the capsule can separate safely.
+			var body = g.players[p]
+			var axis: Vector2 = g.motion[p]
+			var dir: Vector3 = Vector3(axis.x,0,axis.y).normalized() if axis.length_squared()>.04 else g.players[1-p].basis.z
+			var dest: Vector3 = g.players[1-p].position+Vector3.UP*1.71+dir*.17
+			if g.clear_pose(body,Transform3D(body.basis,dest)) and g.in_reach(body.position,dest):
+				kind[0] = 0
+				kind[1] = 0
+				first.fill(false)
+				time.fill(0.)
+				body.collision_layer = 8
+				body.position = dest
+				body.force_update_transform()
+				g.impulses[p] = dir*2.96+Vector3.UP*5.381
+				safe[p] = .48
+				return true
 		finish(g,p)
 		if was_passenger or was_held:
 			return true
@@ -233,7 +253,10 @@ func steer(g,p: int,velocity: Vector3) -> Vector3:
 		if n==Act.SWAY:
 			return gap.normalized()*clampf((distance-1.24)*3.2,-1.13,2.36)+gap.normalized().rotated(Vector3.UP,PI*.5)*.774
 		if n==Act.LINK:
-			return velocity*0.839+gap.normalized()*clampf((distance-1.134)*5.18,-0.44,4.35)
+			var pace: Vector2 = g.motion[1-p]
+			var shared := Vector3(pace.x,0.,pace.y)*2.056
+			var stretch := gap.normalized()*clampf((distance-1.112)*5.18,-.72,3.45)
+			return (velocity*.551+shared).limit_length(3.96)+stretch
 		var reach := 0.958 if n==Act.HUG else 1.254 if n in [Act.PAT,Act.FEED,Act.STYLE,Act.TOAST] else 1.792 if n==Act.LAP else 1.54
 		return gap.normalized()*clampf((distance-reach)*2.91,-1.77,2.177)
 	return velocity
@@ -246,15 +269,26 @@ func after(g):
 		var a: CharacterBody3D = g.players[p]
 		var b: CharacterBody3D = g.players[1-p]
 		if passenger(p):
-			var goal := Space.point(g,b,Vector3(0,0.638,-0.54) if n==Act.BACK else Vector3(0.446,0.683,0.777))
+			var seat := Vector3(0,0.638,-0.54) if n==Act.BACK else Vector3(0.446,0.683,0.777)
+			if n==Act.PERCH: seat = Vector3(0,1.034,-.432)
+			var acceleration: Vector3 = b.basis.inverse()*b.velocity
+			var bounce := clampf(acceleration.length()*.008,0.,.039)
+			seat.y += sin(g.step_phase[1-p]*2.)*bounce
+			seat.x -= clampf(acceleration.x*.028,-.077,.077)
+			seat.z -= clampf(acceleration.z*.012,-.038,.038)
+			var goal := Space.point(g,b,seat)
 			var from := b.position+Vector3.UP*1.16
-			var query := Space.ray(g,from,goal+Vector3.UP*0.53,1|2)
+			var query := Space.ray(g,from,goal+Vector3.UP*(1.65 if n==Act.PERCH else .68),1|2)
 			if not g.bounds.grow(-0.4).has_point(Vector2(goal.x,goal.z)) or g.get_world_3d().direct_space_state.intersect_ray(query):
 				finish(g,p)
 				continue
 			a.position = goal
-			a.rotation.y = b.rotation.y+(0.0 if n==Act.BACK else PI*0.5)
+			a.rotation.y = b.rotation.y+(PI*.5 if n==Act.CRADLE else .0)
 			a.velocity = Vector3.ZERO
+		elif n==Act.LINK:
+			var direction: Vector2 = g.motion[0]+g.motion[1]
+			if direction.length_squared()>.04:
+				a.rotation.y = lerp_angle(a.rotation.y,atan2(direction.x,direction.y),.256)
 		elif n in [Act.SHOULDERS,Act.BLANKET]:
 			if not first[p]:
 				a.rotation.y = b.rotation.y

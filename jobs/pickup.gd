@@ -1,5 +1,7 @@
 extends RefCounted
 ## Runtime import also works in portable builds without an editor import cache.
+const SIDE_CENTER := Vector3(1.029,1.77,1.544)
+const SIDE_SIZE := Vector3(.17,.692,1.77)
 const SOURCE := "res://assets/vehicles/pickup.glb"
 static var prefab: PackedScene
 var model: Node3D
@@ -75,7 +77,7 @@ func build(r):
 	g.solid(r,Vector3(0,1.492,-1.736),Vector3(2.16,0.28,1.38))
 	g.solid(r,Vector3(0,1.467,1.522),Vector3(1.892,0.086,1.578))
 	for side in [-1,1]:
-		g.solid(r,Vector3(1.029*side,1.77,1.544),Vector3(0.17,0.692,1.77))
+		g.solid(r,SIDE_CENTER*Vector3(side,1,1),SIDE_SIZE)
 		g.solid(r,Vector3(0,1.15,2.5*side),Vector3(1.85,0.21,0.19))
 		for axle in [-1,1]:
 			# A tyre can roll over an edge. Square wheel proxies trapped
@@ -92,6 +94,10 @@ func build(r):
 	hood_shape = g.solid(r,Vector3.ZERO,Vector3(1.72,0.087,1.06))
 	sync(r)
 	return true
+
+func rail_top(r) -> float:
+	var v := SIDE_CENTER+SIDE_SIZE*.5
+	return maxf(r.to_global(v).y,r.to_global(Vector3(-v.x,v.y,v.z)).y)
 
 func sync(r):
 	gate.transform = r.shell.transform*r.tail.transform.translated_local(Vector3.UP*0.342)

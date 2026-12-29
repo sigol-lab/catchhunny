@@ -58,6 +58,12 @@ func restore_case(reload: bool,midair: bool,owned: bool,blocked:=false,checkpoin
 			# The displaced pickup also grazes the corner of a parked cab.
 			spin = -.9
 			car.dynamics.spin = spin
+		if checkpoint==4:
+			# Old save after the final bit of momentum was already lost.
+			car.position = Vector3(-57.23154,2.433282,-15.6122)
+			car.dynamics.lean = -.5982525
+			spin = .0
+			car.dynamics.spin = spin
 		car.rotation = Vector3(0,0,car.dynamics.lean)
 		car.dynamics.loose_velocity = Vector3.ZERO
 		pose = car.transform
@@ -85,7 +91,18 @@ func restore_case(reload: bool,midair: bool,owned: bool,blocked:=false,checkpoin
 	check(g.seat==([true,true] if reload else [false,false]),"crew or empty parked car")
 	check(yard.goods[1].position.distance_to(loc)<.13,"box pose preserved")
 	replica(car,"after restore")
-	if checkpoint:
+	if checkpoint==4:
+		g.decide(1,"recover")
+		g.decide(1,"ride")
+		check(car.dynamics.mode==D.AIR and g.seat[1],"no in-flight release")
+		await advance(185)
+		print("CHECK saved wedge ",car.position," support ",car.dynamics.resting_on_tool," speed ",car.dynamics.loose_velocity," mode ",car.dynamics.mode)
+		check(car.dynamics.lodged() and car.dynamics.mode==D.AIR,"confirmed long contact")
+		var hang := car.position
+		g.decide(1,"recover")
+		await advance(6)
+		check(yard.distance(hang,car.position)<2.8 and g.seat[1],"local clearance and retained driver")
+	elif checkpoint:
 		# These captures predate the continuous wheel contacts. Require
 		# the real carried crates, not just the occupant, to come down.
 		var ticks := 0

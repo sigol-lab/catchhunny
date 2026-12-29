@@ -17,7 +17,7 @@ static func walk(h,id: int,who: int) -> bool:
 	print("Both entered ",id," from starting plaza ",g.players[0].position," / ",g.players[1].position," elapsed ",g.elapsed)
 	return g.job==id and not g.street().supplied() and not g.finished
 
-static func meet(h,id: int,who: int,buddy:=false) -> bool:
+static func meet(h,id: int,who: int,buddy:=false,choose:=Callable()) -> bool:
 	var g = h.g
 	var s = g.street()
 	h.active_id = id
@@ -116,7 +116,8 @@ static func meet(h,id: int,who: int,buddy:=false) -> bool:
 	if g.dialogue.job!=id or not g.board.visible:
 		print("FAIL could not see offer ",id)
 		return false
-	h.click(g.dialogue.instant.get_global_rect().get_center())
+	if choose.is_valid(): choose.call(id)
+	else: h.click(g.dialogue.instant.get_global_rect().get_center())
 	await h.frames(5)
 	if s.ticket!=id or g.job!=41 or s.supplied() or g.street_plot:
 		print("FAIL accepted ",id," got ",s.ticket," in ",g.job)

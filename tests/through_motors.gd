@@ -8,11 +8,12 @@ func start():
 	if not await open(n): return await end("gate")
 	if n==57: await parade()
 	else: await cliff()
-	await finish(15)
+	await finish(s.needed())
 
 func parade():
 	if not await via([Vector2(-6.,34.),Vector2(-6.,28.),Vector2(-6.,1.)]): return
 	for j in range(3,15):
+		if j in s.onsite: continue
 		var a: Vector2 = s.flat(s.source(j))
 		var b: Vector2 = s.flat(s.goals[j])
 		if not await via([Vector2(a.x,1.09)]): return
@@ -34,6 +35,7 @@ func parade():
 func cliff():
 	if not await via([Vector2(0.,41.8),Vector2(-5.22,41.8),Vector2(-5.22,-29.)],.79): return
 	for j in [0,1,2,9,10,11,12,13,14]:
+		if j in s.onsite: continue
 		var x: float = s.source(j).x
 		var lane := x if j<9 or absf(x)<=10. else signf(x)*9.21
 		if not await via([Vector2(x,-29.)]): return
@@ -44,6 +46,7 @@ func cliff():
 			if not await via([Vector2(x,27.73),Vector2(lane,27.),Vector2(lane,-29.)]): return
 	if not await via([Vector2(12.5,27.5),Vector2(5.,27.5),Vector2(5.,41.8)]): return
 	for j in [3,6,4,7,5,8]:
+		if j in s.onsite: continue
 		var x: float = s.source(j).x
 		var side := signf(x)
 		if not await via([Vector2(x,41.8)]): return

@@ -80,6 +80,7 @@ func load_house(i: int) -> bool:
 	var x: float = s.LINES[i]
 	if not await walk(Vector2(x-2.52,55.17),Vector2(x+2.52,55.17)): return false
 	for j in range(i*5,i*5+5):
+		if j in s.onsite: continue
 		if not await load_piece(j): return false
 	if not await walk(Vector2(x-1.,-54.11),Vector2(x+1.,-54.11)): return false
 	if i==2: before_last_machine()
@@ -111,7 +112,7 @@ func start():
 			if not await walk(Vector2(x-2.46,-12.14),Vector2(x+2.46,-12.14)): break
 	if not errors:
 		await verify_reward()
-		check(crossings==15 and s.found==7 and metres.min()>1420. and biggest<.42 and clicks.min()>=12,"continuous movement audit")
+		check(crossings==s.needed() and s.found==7 and metres.min()>1420.*s.needed()/15. and biggest<.42 and clicks.min()>=12,"continuous movement audit")
 	print("Distance ",metres," peak step ",biggest," clicks ",clicks," legs ",crossings," elapsed ",clock_ticks/60.)
 	await paid_return()
-	await end("two characters from gate to 15 loads and three lights without resets or any equipment")
+	await end("two characters from gate to all requested loads and three lights without resets or any equipment")

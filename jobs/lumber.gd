@@ -46,7 +46,7 @@ func setup():
 		stumps.append(stump)
 		var root := group(q+Vector3.UP*.375)
 		hinges.append(root)
-		var crown := group(Vector3.UP*7.043,root)
+		var crown := group(Vector3.UP*(4.756 if game.light_order else 7.043),root)
 		for n in 7:
 			var side := -1 if n%2 else 1
 			var twig := cord(crown,WOOD[j],.128)
@@ -108,6 +108,7 @@ func orient(i: int):
 	hinges[i].basis = b
 	for k in 3:
 		var j := i*3+k
+		if j in onsite: continue
 		var extension := 1.144+2.287*k+smoothstep(1.16,UPRIGHT,lean[i])*(1.129+1.833*k)
 		goods[j].transform = Transform3D(b*Basis(Vector3.BACK,UPRIGHT),pivot+b.y*extension)
 
@@ -150,6 +151,7 @@ func fell(i: int):
 	scatter(base_of(i)+at(direction[i]*6.,0,1.33),i)
 	for k in 3:
 		var j := i*3+k
+		if j in onsite: continue
 		loose_flags.erase(j)
 		var q := source(j)+Vector3.UP*.652
 		start_pose[j] = Transform3D(Basis.IDENTITY,q)
@@ -194,7 +196,7 @@ func refresh():
 			for label0 in name_plates[3*i+j]: label0.hide()
 
 func tally(_p: int) -> String:
-	return "제재목  %d / 9    묘목  %d / 6"%[total_in(0),total_in(1)]
+	return "제재목  %d / %d    묘목  %d / %d"%[total_in(0)-supplied_in(0),9-supplied_in(0),total_in(1)-supplied_in(1),6-supplied_in(1)]
 
 func pack_extra(f: PackedFloat32Array):
 	super.pack_extra(f)
@@ -213,6 +215,9 @@ func restore_extra(f: PackedFloat32Array,k: int):
 		impacts[i] = clampf(f[off+4],0.,.27)
 		for n in 3:
 			var j := 3*i+n
+			if j in onsite:
+				loose_flags.erase(j)
+				continue
 			if fallen&(1<<i):
 				loose_flags.erase(j)
 				start_pose[j] = Transform3D(Basis.IDENTITY,source(j)+Vector3.UP*.652)

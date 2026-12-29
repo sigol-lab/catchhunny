@@ -106,7 +106,9 @@ func pet_town():
 	return hub.street() if hub else street()
 
 func stride(p: int) -> float:
-	if job==Job.HOME and life.annex.wading[p]: return walk_speed(p)*.64
+	var freight = (hub.life if hub else life).haul
+	if freight.busy(p): return walk_speed(p)*freight.pace(p)
+	if job==Job.HOME and (life.annex.wading[p] or life.studio.wading[p]): return walk_speed(p)*.64
 	if sprinting[p] and (acting[p] or with_pet(p) or playtime.passenger(p)):
 		return walk_speed(p)
 	return super.stride(p)
@@ -117,7 +119,7 @@ func with_pet(p: int) -> bool:
 
 func in_village(p: int) -> bool:
 	var active = current(p)
-	return active.on_road(p) and not active.seat[p] and not active.holding_work(p) and active.street() and active.street().hand[p]<0
+	return not life.roam.active(p) and active.on_road(p) and not active.seat[p] and not active.holding_work(p) and active.street() and active.street().hand[p]<0
 
 func doll(body: Node3D,idx: int) -> Dictionary:
 	var d := super.doll(body,idx)
@@ -126,8 +128,19 @@ func doll(body: Node3D,idx: int) -> Dictionary:
 	outfits.Outfit.fit(self,d,idx,outfits.worn[idx])
 	return d
 
+func overhead_grip(p: int) -> bool:
+	var loads = (hub.life if hub else life).haul
+	return loads.high[p] and loads.busy(p) and loads.body(loads.grip[p]).mass>loads.SMALL
+
 func hand_task(p: int,k: int) -> Vector3:
 	var normal := super.hand_task(p,k)
+	var team = (hub.life if hub else life).team
+	if not seat[p] and team.enabled:
+		var target0: Vector3 = team.wrist(self,p,k)
+		if target0.is_finite(): return target0
+	if not seat[p]:
+		var active_arm: Vector3 = (hub.life if hub else life).haul.hand_target(p,k)
+		if active_arm.is_finite(): return to_local(active_arm)
 	if k!=1 or normal.is_finite() or seat[p]: return normal
 	var grip: Vector3 = (hub.life if hub else life).rigging.palms[p]
 	return to_local(grip) if grip.is_finite() else normal
@@ -135,13 +148,22 @@ func hand_task(p: int,k: int) -> Vector3:
 func road_pose(next: Transform3D,wheelbase:=1.6) -> Transform3D:
 	var tools = hub.life.rigging if hub else life.rigging
 	var result := super.road_pose(next,wheelbase)
+	if not hub and life.roam.mire.alive: result = life.roam.grade(self,result,wheelbase)
+	if not hub and life.rescue.bridge: result = life.rescue.grade(self,result,wheelbase)
 	if site is Field and not site.grade_profile.is_empty(): result = site.over_grade(result,wheelbase)
 	if tools.devices.is_empty(): return result
 	return tools.grade(self,result,wheelbase)
 
+func near_truck(i: int) -> bool:
+	if job==Job.HOME and (absf(truck.position.y-players[i].position.y)>2.03 or life.studio.gear.lock>=0): return false
+	return super.near_truck(i)
+
 func floor_at(at: Vector3) -> float:
+	if job==Job.HOME and life.studio.lower.on and at.x> -14. and at.y< -.198: return -4.25
 	var tools = hub.life.rigging if hub else life.rigging
 	var h := super.floor_at(at)
+	if not hub and life.roam.mire.alive: h = life.roam.floor_level(self,at,h)
+	if not hub and life.rescue.bridge: h = life.rescue.floor_level(self,at,h)
 	if site is Field and not site.grade_profile.is_empty(): h = maxf(h,site.deck_height(at))
 	if tools.devices.is_empty(): return h
 	return tools.floor_level(self,at,h)
@@ -150,11 +172,13 @@ func configure_work(next: int, view_only: bool) -> void:
 	if not hub and next==Job.HOME and roster.second:
 		roster.clear(self)
 	calendar.needs_render = true
+	if not view_only:
+		legacy_batch = false
+		light_order = "--full-orders" not in OS.get_cmdline_user_args()
 	visit.before(self,next)
 	if not view_only:
 		if book.cloud and my==0:
 			book.begin(next)
-		legacy_batch = false
 		# Rotate through all six designs across two three-car orders.
 		second_fleet = next in [Job.BIG_WASH,Job.RESTORE,Job.SCRAP] and ((round_id/2)%2==1)
 		if next in MOVES:
@@ -185,6 +209,10 @@ func tick(dt: float) -> void:
 	if not braking_exit.is_empty(): finish_stop(dt)
 	if not pending_pet.is_empty(): finish_pet(dt)
 	if porch.key: porch.advance(self,dt)
+	if life.bound and not hub and life.extended:
+		life.motor.after_drive(dt)
+		life.coach.after_drive(dt)
+		life.haul.follow_decks()
 
 var strain := [0.0,0.0]
 
@@ -206,6 +234,7 @@ func step_world(dt: float) -> void:
 			impulses[p] = gap.normalized()*3.6+Vector3.UP*1.27
 			strain[p] = 0.0
 	playtime.before(self,dt)
+	(hub.life if hub else life).team.before(self,dt)
 	if parked_town:
 		parked_town.tick_roads(dt)
 		var held_buttons := acting.duplicate()
@@ -229,8 +258,13 @@ func counting_time() -> bool:
 func pay_work(i: int) -> void:
 	if finished or save_error:
 		return
+	var main = hub if hub else self
+	var variant: bool = main.life.bound and main.life.extended and main.life.routes.index_of(job)>=0
+	if variant and not main.life.routes.ready(self,i): return
 	visit.waiting_for = -1
 	super.pay_work(i)
+	if variant and finished:
+		main.life.send("state",main.life.snapshot())
 	if finished and street_plot:
 		var root = hub if hub else self
 		var reward := Atlas.bonus(job,elapsed)
@@ -243,7 +277,7 @@ func pay_work(i: int) -> void:
 			root.shifts.save_current(root)
 
 func walk(i: int,dt: float) -> void:
-	if not roster.controls(self,i) or (hub.life if hub else life).outings.active(i):
+	if not roster.controls(self,i) or (job==Job.HOME and life.studio.busy(i)) or (hub.life if hub else life).outings.active(i) or (hub.life if hub else life).roam.active(i):
 		return
 	if parked_town:
 		if parked_town.vehicle(i):
@@ -256,7 +290,9 @@ func walk(i: int,dt: float) -> void:
 		super.walk(i,dt)
 
 func adjust_step(i: int,step: Vector3) -> Vector3:
-	return playtime.steer(self,i,super.adjust_step(i,step)) if playtime.kind[i] else super.adjust_step(i,step)
+	var motion0: Vector3 = super.adjust_step(i,step)
+	if playtime.kind[i]: return playtime.steer(self,i,motion0)
+	return (hub.life if hub else life).team.steer(self,i,motion0,1./60.)
 
 func animate(dt: float) -> void:
 	visit.update(self,dt)
@@ -274,6 +310,11 @@ func animate(dt: float) -> void:
 		d.rig.animate(self,d,dt)
 	if not hub:
 		roster.animate(self,dt)
+		if my==1 and life.bound and life.extended:
+			life.motor.after_render()
+			life.roam.after_render()
+			life.studio.after_render()
+			life.haul.follow_decks()
 		if street():
 			street().pets.cuddle(street())
 		calendar.light(self)
@@ -360,6 +401,7 @@ func open_room(is_host: bool, text: String) -> void:
 	link.start(is_host,text,duo_practice)
 
 func leave_room(reason := "") -> void:
+	life.checkpoint()
 	life.end()
 	porch.clear()
 	pending_pet.clear()
@@ -668,7 +710,13 @@ func receive_book(payload: PackedByteArray) -> void:
 
 func receive_world(body: PackedByteArray) -> void:
 	if body.size()<=110000:
+		var compressed := body.size()>=8 and body.decode_u32(0)==life.HEADER
+		if compressed:
+			if my!=1 or solo or not online: return
+			body = life.expand_state(body)
+			if body.is_empty(): return
 		var d = JSON.parse_string(body.get_string_from_utf8())
+		if compressed and (not d is Dictionary or d.get("type")!="life" or d.get("k")!="state"): return
 		if d is Dictionary and d.get("type")=="life":
 			life.receive(d)
 			return
@@ -862,7 +910,7 @@ func drive_speed(previous: float, control: Vector2, dt: float, inertia: float, f
 	var factor := 1.
 	if parked_town and absf(previous)>4.:
 		var clock = hub.calendar if hub else calendar
-		factor = clock.grip()
+		factor = clock.grip(driver)
 	return super.drive_speed(previous,control,dt*factor,inertia,fast)
 
 # Ordered guest commands can arrive together before the guest has seen
@@ -964,8 +1012,10 @@ func decide(i: int,key: String) -> void:
 	if key.begins_with("life/"):
 		life.command(i,key)
 		return
-	if life.outings.active(i): return
-	if life.outings.active(1-i) and (key in ["punch","pull"] or key.get_slice("/",1) in ["pull","punch"]):
+	if life.haul.busy(i) and (key in ["ride","liftpet","grab","offhand","pull","punch","strap"] or key.get_slice("/",1) in ["ride","grab","pull","offhand","strap","punch"]): return
+	if job==Job.HOME and (life.studio.busy(i) or (seat[i] and life.studio.gear.lock>=0)): return
+	if life.roam.active(i) or life.outings.active(i): return
+	if (life.outings.active(1-i) or life.roam.active(1-i) or life.studio.busy(1-i)) and (key in ["punch","pull"] or key.get_slice("/",1) in ["pull","punch"]):
 		if current(i)==current(1-i) and current(i).players[i].position.distance_to(current(i).players[1-i].position)<3.: return
 	if i==1 and not braking_exit.is_empty():
 		if key==braking_exit.tag: return
@@ -1031,6 +1081,8 @@ func apply_action(i: int,key: String) -> void:
 		playtime.gentle[i] = not playtime.gentle[i]
 		if playtime.gentle[i]:
 			pulling = [false,false]
+			var hands = (hub.life if hub else life).team
+			if hands.enabled: hands.escape(self,i)
 	elif key.begins_with("play/"):
 		fair.command(self,i,key)
 	elif key.begins_with("garage/"):
@@ -1076,7 +1128,7 @@ func encode_state() -> PackedByteArray:
 		fields.append_array([v.x,v.y,v.z,q.x,q.y,q.z,q.w])
 	fields.append_array([carried[0],carried[1],int(seat[0]),int(seat[1]),driver,
 		int(belted),int(finished),speed,motion[0].x,motion[0].y,hit[0],hit[1],
-		punch[0],punch[1],worker_state(0),worker_state(1),int(save_error)|(0 if legacy_batch else SHORT_BATCH)|(int(second_fleet)<<18)|(Visit.STREET_BIT if street_plot else 0)|(controls_cab.reserve()<<1)|((controls_cab.bits()>>14)<<11),
+		punch[0],punch[1],worker_state(0),worker_state(1),int(save_error)|(0 if legacy_batch else SHORT_BATCH)|(int(second_fleet)<<18)|(LIGHT_ORDER if light_order else 0)|((packing_pattern&3)<<20 if moving_job() else 0)|(Visit.STREET_BIT if street_plot else 0)|(controls_cab.reserve()<<1)|((controls_cab.bits()>>14)<<11),
 		float(int(parked)|(cab_damage<<1)|((controls_cab.bits()&16383)<<5))+controls_cab.dent*.125])
 	fields.append_array([job,round_id,votes[0],votes[1],int(acting[0]),int(acting[1]),work_done,horn,elapsed])
 	if site:
@@ -1158,7 +1210,8 @@ func receive_state(payload: PackedByteArray) -> bool:
 			if not is_equal_approx(Quaternion(f[i],f[i+1],f[i+2],f[i+3]).length_squared(),1.): return false
 	var continued_at := Vector3.INF
 	var incoming_street := bool(int(f[44])&Visit.STREET_BIT)
-	if new_job!=job or int(f[47])!=round_id or (my==1 and incoming_street!=street_plot):
+	var next_light := bool(int(f[44])&LIGHT_ORDER)
+	if new_job!=job or int(f[47])!=round_id or light_order!=next_light or (my==1 and incoming_street!=street_plot):
 		var entry: bool = job==Job.VILLAGE and incoming_street
 		var exit: bool = street_plot and new_job==Job.VILLAGE
 		# Only carry the local view through a continuous, walking handoff.
@@ -1180,6 +1233,8 @@ func receive_state(payload: PackedByteArray) -> bool:
 			if site: site.traffic.prepare_return(site)
 		round_id = int(f[47])
 		legacy_batch = not bool(int(f[44])&SHORT_BATCH)
+		light_order = next_light
+		if new_job in MOVES: packing_pattern = (int(f[44])>>20)&3
 		second_fleet = bool(int(f[44])&(1<<18))
 		visit.incoming = incoming_street
 		configure_work(new_job,true)
@@ -1222,8 +1277,9 @@ func receive_state(payload: PackedByteArray) -> bool:
 		straps_on = bool(int(f[59])&1)
 		raised = [bool(int(f[59])&2),bool(int(f[59])&4)]
 		for p in 2:
+			if grabbing[p]>=0 and not move_required(grabbing[p]): grabbing[p] = -1
 			var id := ((int(f[59])>>(3+p*5))&31)-1
-			spare_grip[p] = id if id>=0 and id<loads.size() and grabbing[p]>=0 and not grabbing.has(id) and not Catalog.heavy(id) and (p==0 or spare_grip[0]!=id) else -1
+			spare_grip[p] = id if id>=0 and id<loads.size() and move_required(id) and grabbing[p]>=0 and not grabbing.has(id) and not Catalog.heavy(id) and (p==0 or spare_grip[0]!=id) else -1
 			left_only[p] = grabbing[p]>=0 and spare_grip[p]<0 and bool(int(f[59])&(1<<(13+p)))
 		truck_risk = f[60]
 		truck_rock = f[61]
@@ -1237,6 +1293,9 @@ func receive_state(payload: PackedByteArray) -> bool:
 		for i in loads.size():
 			var t := 63+i*8
 			var old_slot := int(bay[i])
+			if not move_required(i):
+				bay[i] = OMITTED
+				continue
 			bay[i] = clampi(int(f[t]),-2,3)
 			var location := Vector3(f[t+1],f[t+2],f[t+3])
 			var rotation_q := Quaternion(f[t+4],f[t+5],f[t+6],f[t+7])

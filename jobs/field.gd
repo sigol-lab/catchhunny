@@ -63,6 +63,7 @@ func enter(g,id: int,preparing:=false,progressive:=false):
 	if progressive: slice_until = Time.get_ticks_usec()+SLICE_US
 	await setup()
 	if discarded or (slice_until and await build_pause()): return
+	prepare_order()
 	game.batch_props(land)
 	if slice_until and await build_pause(): return
 	if game.street_plot or id==Atlas.VILLAGE:
@@ -118,6 +119,9 @@ func activate(g):
 		goods[j].force_update_transform()
 		if not g.guest_view: physical(j)
 	if not g.guest_view: refresh()
+
+func prepare_order():
+	pass
 
 func setup():
 	await build_land(20,23,"d7be8b")
@@ -505,6 +509,11 @@ func payloads():
 		if floor_rig:
 			var pos: Vector3 = game.footing[pn].display_position if game.guest_view else actor(pn).position
 			floor_rig.dynamics.add_standing(floor_rig,pos,game.guest_view)
+	if game.get("life") and self==game.street() and not game.hub:
+		game.life.haul.payloads(self)
+		if game.life.extended:
+			game.life.motor.payloads(self)
+			game.life.coach.payloads(self)
 	if state.has(CARGO) or state.has(HOOK):
 		for j in goods.size():
 			var k := owner_id[j]
@@ -532,7 +541,7 @@ func tick_rigs(dt: float):
 			active = true
 			continue
 		r.tick(dt)
-		active = active or r.dynamics.load_id>=0 or r.dynamics.mode==r.dynamics.FLIGHT
+		active = active or r.dynamics.load_id>=0 or r.dynamics.mode!=r.dynamics.ROAD
 		pulling = pulling or r.dynamics.tow_id>=0
 	# Resolve after both vehicles have steered. A cable can pull between
 	# road bodies, never through a building or around an invisible corner.

@@ -122,6 +122,7 @@ func setup(game):
 			buttons[name] = b
 	g.label_at(panel,"우클릭  둘러보기     휠  확대     휠 클릭  복귀",32,478,15,"79604f")
 	g.label_at(panel,"좌클릭  집기 · 분사 · 작업      꾹  연속 사용",375,478,15,"79604f")
+	g.label_at(panel,"F8  FPS 표시 · 숨기기     F8을 다른 동작에 쓰고 있다면 Ctrl + F8",32,501,14,"256259")
 	var rule := ColorRect.new()
 	rule.color = Color("e5d6c1")
 	rule.position = Vector2(32,524)

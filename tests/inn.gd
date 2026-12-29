@@ -245,20 +245,22 @@ func start():
 		row = r
 		await repair_pipe()
 		for k in 7:
+			if not q.needs_wall(k): continue
 			slot = k
 			await tear()
 		if overnight and r==1:
 			await save_and_return()
 		for k in [2,3,4,5,6,0,1]:
+			if not q.needs_wall(k): continue
 			slot = k
 			await build_wall()
 		if once:
 			break
-	if not once and (not g.finished or g.work_done!=144 or g.book.data.cash!=3125 or g.book.data.rows.size()!=1 or g.book.data.get("shifts",{}).has("9")):
+	if not once and (not g.finished or g.work_done!=q.wall_count()*5+4 or g.book.data.cash!=3125 or g.book.data.rows.size()!=1 or g.book.data.get("shifts",{}).has("9")):
 		fail("payout")
 		return
 	if not once:
-		print("PASS inn 28 sections, 4 leaks, 4 paints, progress, shared payment at ",int(g.elapsed)," s, ",g.live_frame().size()," bytes")
+		print("PASS inn %d sections, 4 leaks, 4 paints, progress, shared payment at "%q.wall_count(),int(g.elapsed)," s, ",g.live_frame().size()," bytes")
 		if "--round-trip" in OS.get_cmdline_user_args():
 			physics_frame.disconnect(simulate)
 			if not await preload("res://tests/homeward.gd").check_trip(g):

@@ -61,8 +61,18 @@ func replay():
 	if foot:
 		if not from_town: g.visit.prepare_fleet(g)
 		for i in [0,1,5,6,10,15,11,16,13]:
-			if i==10: await shift_stool()
-			if i==11:
+			if not g.move_required(i): continue
+			if i==10 and g.move_required(14): await shift_stool()
+			if i==11 and g.move_required(12):
+				if hill and g.light_order:
+					# Walk back down the centre of the ramp, one at a time.
+					var landing: Vector2 = pt(g.route.gates[7])
+					for walker in 2:
+						var target := [body(0),body(1)]
+						target[walker] = Vector2(1.58,landing.y)
+						await approach(target,[walker])
+						target[walker] = Vector2(-1.64 if walker==0 else 1.64,-47.)
+						await approach(target,[walker])
 				for other in [12,19]:
 					current = other
 					await clear_pane(pt(g.route.gates[other/5+4]))
@@ -78,6 +88,7 @@ func replay():
 					failed("foot shift")
 					return
 		for pair in [[3,8],[2,7],[4,9],[14,17],[-1,18]]:
+			if g.light_order and pair[0] in [4,14,-1]: continue
 			for i in pair:
 				if i>=0:
 					current = i
@@ -87,10 +98,10 @@ func replay():
 			await solo_deliver(pair)
 			if pair[0]==14: await put_back()
 		await rest(50)
-		if g.work_done!=20 or not g.finished or g.book.data.rows.size()!=1 or g.book.data.cash!=g.Atlas.payment(g.job,g.elapsed) or g.truck.visible:
+		if g.work_done!=g.moving_count() or not g.finished or g.book.data.rows.size()!=1 or g.book.data.cash!=g.Atlas.payment(g.job,g.elapsed) or g.truck.visible:
 			failed("foot payment")
 			return
-		print("PASS 20 on foot, one receipt, ",g.elapsed," s")
+		print("PASS %d on foot, one receipt, "%g.moving_count(),g.elapsed," s")
 		if "--round-trip" in OS.get_cmdline_user_args():
 			physics_frame.disconnect(run)
 			if not await preload("res://tests/homeward.gd").check_trip(g,walking_grid()):
@@ -105,7 +116,7 @@ func replay():
 		await deliver_heavy(1)
 		await deliver_heavy(0)
 		await drive(false,-2.78)
-	if active_trip(1):
+	if active_trip(1) and g.move_required(5):
 		await load_heavy(5,0)
 		await load_heavy(6,2)
 		await drive(true,-59.1)
@@ -120,16 +131,16 @@ func replay():
 		await solo_deliver([2,7])
 		await drive(false,-2.78)
 	if active_trip(3):
-		await solo_load([4,9],0)
+		if g.move_required(4): await solo_load([4,9],0)
 		await solo_load([12,19],2)
 		await drive(true,-59.1 if ivy else -70.7)
 		if overnight:
 			await reload_after_shift()
 		await solo_deliver([12,19])
-		await solo_deliver([4,9])
+		if g.move_required(4): await solo_deliver([4,9])
 		await drive(false,-2.78)
 	if active_trip(4):
-		await shift_stool()
+		if g.move_required(14): await shift_stool()
 		await load_heavy(11,0)
 		await load_heavy(10,2)
 		await drive(true,-70.7)
@@ -144,8 +155,8 @@ func replay():
 		await place_aside()
 		await deliver_heavy(15)
 		await put_back()
-		await drive(false,-2.78)
-	if active_trip(6):
+		if g.move_required(14): await drive(false,-2.78)
+	if active_trip(6) and g.move_required(14):
 		await solo_load([14,17],0)
 		await load_heavy(13,2)
 		await solo_load([-1,18],2)
@@ -158,11 +169,11 @@ func replay():
 	await rest(50)
 	print("Replay delivered ",g.work_done," items over ",trips," trips in ",int(g.elapsed)," s. Distance ",int(dist)," m")
 	if start_at==0 and through>=6:
-		if g.work_done!=20 or not g.finished or g.book.data.cash!=g.Atlas.payment(g.job,g.elapsed) or g.book.data.rows.size()!=1:
+		if g.work_done!=g.moving_count() or not g.finished or g.book.data.cash!=g.Atlas.payment(g.job,g.elapsed) or g.book.data.rows.size()!=1:
 			failed("payment after full delivery")
 			return
 		await paid()
-		print("PASS complete 20-item household, 7 journeys, paid once")
+		print("PASS complete %d-item household, %d journeys, paid once"%[g.moving_count(),trips])
 	quit(0)
 
 func reload_after_shift() -> void:
@@ -251,11 +262,19 @@ func engage(p: int):
 func walking_grid() -> RefCounted:
 	var nav := Grid.new()
 	nav.init(g,0.38)
+	if g.light_order and g.moving_job() and foot and current==11:
+		# With fewer furnishings A* may choose the narrow gap between
+		# rooms. Two adults cannot walk abreast there. Approach via the
+		# room doors (or the ramp centre on Mill Hill) when empty-handed.
+		if ivy:
+			for z in [9.5,-59.5]:
+				for x in [-12.6,12.6]:
+					nav.grid.fill_solid_region(Rect2i(nav.at(Vector3(x,0,z))-Vector2i(6,1),Vector2i(13,3)),true)
 	if ivy:
 		for panel in g.route.screens.leaves:
 			nav.block(panel,0.36)
 	for i in g.loads.size():
-		if g.bay[i]<0:
+		if g.bay[i] in [g.FREE,g.DONE]:
 			nav.block(g.loads[i],0.356)
 	return nav
 

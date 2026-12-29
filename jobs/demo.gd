@@ -39,8 +39,7 @@ func support(stage_no: int,side: int) -> Vector3:
 	return center(stage_no)+at(5.69*side,0.3)
 
 func setup():
-	if game.legacy_batch:
-		SECTIONS = 7
+	SECTIONS = 7 if game.legacy_batch else (2 if game.light_order else 3)
 	await build_land(20,55,"dac4a2" if alt else "cab084","town" if alt else "meadow")
 	if discarded: return
 	controls = "F 운반   G 철거선·지렛대   Q 받침   E 승하차   N 지도   R 복구"

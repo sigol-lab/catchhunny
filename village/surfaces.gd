@@ -29,6 +29,7 @@ static func weather(rain: float,frost: float,dark: float):
 static var chart: ImageTexture
 const TINT := ["78a566","efd099","449fad","666e72","c6ac86","9dc678","656c72"]
 var site
+var runs := preload("res://village/road_profile.gd").new()
 var buffers := {}
 const PROGRAM := """
 shader_type spatial;
@@ -510,6 +511,7 @@ func lane(a: Vector2,b: Vector2,width: float,edge: float):
 	var half_span := side*width*.5
 	var region := Rect2(a-half_span,b-a+half_span*2.)
 	streets.append(region)
+	runs.lane(a,b,width*.5)
 	var st := buffer(LANE)
 	var section := Color(axis.y,1. if width>10. else 0.,0.)
 	for part in uncovered(rectangle(region)):
@@ -526,6 +528,7 @@ func trail(a: Vector2,b: Vector2,width: float):
 	var length := a.distance_to(b)
 	if length<.01: return
 	var side := axis.orthogonal()*width*.5
+	runs.lane(a,b,width*.5,false)
 	var section := Color(0.,1. if on_asphalt(a,.14) else 0.,1. if on_asphalt(b,.14) else 0.)
 	var st := buffer(SHOULDER)
 	for part in uncovered(PackedVector2Array([a+side,b+side,b-side,a-side])):
@@ -575,8 +578,14 @@ func terrain(s):
 		var b := Coast.shore[i]
 		if not Coast.Islet.rail(s,a,b): Coast.Country.barrier(s,a,b)
 	Coast.Islet.ground(self,s)
+	# Match the gravel mask in tools/terrain.gd. Continuous distance also
+	# covers the long bridges where the terrain texture ends at the water.
+	for i in Coast.Country.roads.size():
+		var width := 12.4 if i<=Coast.Country.SPOKES.size() else 7.72
+		runs.route(Coast.Country.roads[i],width*.53,false)
 	for i in Coast.roads.size():
 		var route: PackedVector2Array = Coast.roads[i]
+		runs.route(route,5.6)
 		ribbon(route,6.51,-0.014,SHOULDER)
 		ribbon(route,5.6,(-0.009 if i%2 else -0.0085) if i else -0.007,LANE if i else ASPHALT)
 		for j in range(1,route.size()):

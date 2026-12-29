@@ -9,6 +9,21 @@ var zones := PackedFloat32Array()
 var placed := -1
 var placements := 0
 
+func install_resident(j: int):
+	seats[j] = j
+	occupant[j] = j
+	placements += 1
+	super.install_resident(j)
+
+func carried() -> int:
+	return placements-onsite.size()
+
+func supplied_in(kind: int) -> int:
+	var amount_here := 0
+	for j in onsite:
+		if group_id[j]==kind: amount_here += 1
+	return amount_here
+
 func station(q: Vector3,kind: int,text: String,color: String,range0:=1.58,width:=3.72,depth:=2.44):
 	seats.append(-1)
 	occupant.append(-1)

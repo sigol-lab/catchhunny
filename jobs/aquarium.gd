@@ -190,7 +190,7 @@ func step(dt: float):
 
 func tally(pn: int) -> String:
 	var j: int = hand[pn]
-	var line := "산호관   %d / %d"%[completed,COUNT]
+	var line := "산호관   %d / %d"%[completed,total]
 	if j>=0 and j<COUNT:
 		line += "   ·   수위 %d%%  "%roundi(amount[j]*100.)+("물 보충" if amount[j]<NEED else "물결 주의" if splash[j]>0. else SPECIES[j%3])
 	return line

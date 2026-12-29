@@ -1,7 +1,7 @@
 extends "res://jobs/field.gd"
 ## A dual-material weighbridge. Machinery on opposite sides of the road
 ## loads pairs into the same body. Tip and release over the active grate.
-const PAIRS := 10
+var PAIRS := 10
 const LOAD := 28.0
 const FINISH := -38.0
 const CODES := ["A","B"]
@@ -53,6 +53,8 @@ func material(n: Node3D,engine: bool,tint: String):
 			box(n,at(0,0.59*end),Vector3(1.116,0.794,0.127),tint)
 
 func setup():
+	if game.light_order:
+		PAIRS = 5
 	await build_land(38,51,"aba081")
 	if discarded: return
 	controls = "E 승하차    Q 장치    좌클릭 작업    R 근처 짐 회수    N 지도"

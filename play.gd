@@ -120,7 +120,7 @@ func create_crew(host: bool,draw_players:=true) -> void:
 		add_child(p)
 		p.collision_layer = 8
 		p.platform_floor_layers &= ~Footing.SUPPORT
-		p.collision_mask = 15 | RoadUser.SOFT | ToolContacts.TOOL_LAYER
+		p.collision_mask = 15 | RoadUser.SOFT | ToolContacts.TOOL_LAYER | Footing.DECK
 		var hitbox := CollisionShape3D.new()
 		var shape := CapsuleShape3D.new()
 		shape.height = 1.52
@@ -196,6 +196,18 @@ func reset_yard() -> void:
 		impulses[i] = Vector3.ZERO
 		hit[i] = 0
 		punch[i] = 0
+
+func free_sofa_handle(i: int) -> int:
+	if belted or finished: return 0
+	var best := 1.65
+	var side := 0
+	for s in SIDES:
+		if s==carried[1-i]: continue
+		var dist := (players[i].position+Vector3.UP*1.07).distance_to(handle_at(s))
+		if dist<best:
+			side = s
+			best = dist
+	return side
 
 func handle_at(s: int) -> Vector3:
 	return Space.point(self,sofa,Vector3(1.16*s,0,0))
@@ -291,15 +303,8 @@ func basic_action(i: int,key: String) -> void:
 		if carried[i]:
 			carried[i] = 0
 			return
-		if belted or finished:
-			return
-		var best := 1.65
-		for s in SIDES:
-			var dist := (p.position+Vector3.UP*1.07).distance_to(handle_at(s))
-			if s != carried[j] and dist < best:
-				carried[i] = s
-				best = dist
-				pulling[i] = false
+		carried[i] = free_sofa_handle(i)
+		if carried[i]!=0: pulling[i] = false
 	elif key == "punch" and punch[i] <= 0 and not carried[i]:
 		punch[i] = 0.55
 		if cab_breakable():
@@ -404,7 +409,7 @@ func walk(i: int, dt: float) -> void:
 		var glide := Vector3(p.velocity.x-impulses[i].x,0,p.velocity.z-impulses[i].z)
 		effort = glide.move_toward(effort,dt*13.0)
 	p.velocity = effort + impulses[i]
-	p.collision_mask = (11 if carried[i] else 15) | 32 | RoadUser.SOFT | ToolContacts.TOOL_LAYER
+	p.collision_mask = (11 if carried[i] else 15) | 32 | RoadUser.SOFT | ToolContacts.TOOL_LAYER | Footing.DECK
 	var approach := p.velocity
 	p.move_and_slide()
 	if p.get_slide_collision_count()==p.max_slides:
@@ -625,6 +630,9 @@ func turn_to_load(i: int) -> float:
 	var v := Space.local(self,players[i],handle_at(carried[i]))
 	return atan2(v.x,v.z)
 
+func overhead_grip(_i: int) -> bool:
+	return false
+
 func hand_task(_i: int,_k: int) -> Vector3:
 	return Vector3.INF
 
@@ -783,7 +791,7 @@ func animate(dt: float) -> void:
 				point += players[i].basis.z*1.25 + Vector3.UP*0.24
 			else:
 				point += Vector3.DOWN*0.35 + players[i].basis.z*sin(cycle)*stride*SIDES[k]*0.13
-			var curved: bool = not seat[i] and (carried[i]!=0 or (task!=Vector3.INF and carrying_heavy(i)) or pulling[i])
+			var curved: bool = not seat[i] and (carried[i]!=0 or (task!=Vector3.INF and (carrying_heavy(i) or overhead_grip(i))) or pulling[i])
 			var rig: Node3D = d.sleeves[k]
 			rig.visible = curved
 			hand.visible = not curved

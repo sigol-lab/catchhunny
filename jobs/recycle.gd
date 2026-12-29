@@ -45,10 +45,9 @@ func market_stall(p: Vector3,tone: String,row: int):
 	game.solid(ground,p+Vector3.UP*0.707,Vector3(1.779,1.414,7.741))
 
 func setup():
-	if game.legacy_batch:
-		STOPS = 6
-		BUNDLES = STOPS*4
-		BITS = STOPS*30
+	STOPS = 6 if game.legacy_batch else (2 if game.light_order else 3)
+	BUNDLES = STOPS*4
+	BITS = STOPS*30
 	await build_land(29,65,"c69c73","town")
 	if discarded: return
 	controls = "좌클릭 들기·놓기    G 던지기    E 승하차    Q 장치    N 지도"

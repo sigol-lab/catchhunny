@@ -20,6 +20,7 @@ var first_flight := false
 var loose_velocity := Vector3.ZERO
 var slide := Vector3.ZERO
 var spin := 0.
+var resting_on_tool := .0
 var lean := 0.
 var pitch := 0.
 var heading := 0.
@@ -119,6 +120,7 @@ func unlink(r):
 func fall(r,velocity: Vector3,angular:=0.):
 	unlink(r)
 	mode = AIR
+	resting_on_tool = .0
 	lockout = .42
 	spin = clampf(angular,-6.,6.)
 	heading = r.rotation.y
@@ -411,6 +413,46 @@ func support_height(r,axes: Basis,normal: Vector3,estimate: float) -> float:
 			depth = maxf(depth,child.position.dot(down)+radius+tyre.height*axial*.5)
 	return maxf(estimate,depth/maxf(.25,normal.y))
 
+# A slipping, tilted vehicle can roll over a shallow steel lip. Repeated
+# inelastic slides between the tyre and boom used to consume all forward
+# motion and leave a car suspended in AIR. Spend only the kinetic energy
+# of motion along the wheels. Sweep both legs, never snap through a guard.
+func ride_over_link(r,bump: KinematicCollision3D,dt: float) -> bool:
+	if absf(lean)<.14 or absf(lean)>1.35 or absf(spin)>.08: return false
+	var guard = bump.get_collider()
+	if not (guard is StaticBody3D and guard.get_parent() is V and guard.get_parent().contacts.guard==guard): return false
+	var axis := Vector3.BACK.rotated(Vector3.UP,heading)
+	var speed := axis.dot(loose_velocity)
+	# Require enough energy to clear a 57 cm sill. A powered
+	# moving arm supplies its own impulse in LinkContacts.resolve.
+	if speed*speed<19.62*.57 or bump.get_normal().y<.34: return false
+	var carrier = guard.get_parent()
+	if not idle_tool(carrier): return false
+	var rest := bump.get_remainder()
+	var origin: Transform3D = r.global_transform
+	var step := minf(.104,minf(dt*absf(speed)*1.5,speed*speed/19.62))
+	if r.test_move(origin.translated(Vector3.UP*step),rest): return false
+	var low := .0
+	for k in 6:
+		var mid := (step+low)*.5
+		if r.test_move(origin.translated(Vector3.UP*mid),rest): low = mid
+		else: step = mid
+	var lift := Vector3.UP*step
+	if r.test_move(origin,lift): return false
+	r.move_and_collide(lift)
+	r.move_and_collide(rest)
+	loose_velocity += axis*signf(speed)*(sqrt(maxf(0.,speed*speed-19.62*step))-absf(speed))
+	loose_velocity.y = maxf(loose_velocity.y,.0)
+	return true
+
+func idle_tool(carrier) -> bool:
+	if absf(carrier.speed)>.15 or carrier.dynamics.mode!=ROAD: return false
+	if carrier.pilot>=0 and carrier.site.game.motion[carrier.pilot].length_squared()>.004: return false
+	return true
+
+func lodged() -> bool:
+	return mode==AIR and resting_on_tool>=1.25
+
 func airborne(r,dt: float):
 	loose_velocity.y = maxf(-22.,loose_velocity.y-dt*9.81)
 	var previous := lean
@@ -445,10 +487,22 @@ func airborne(r,dt: float):
 	# underneath and stop a slow roll from returning to the tyres.
 	if touching and delta.y<0. and absf(spin)>.0001: r.basis = rot
 	var bump: KinematicCollision3D = r.move_and_collide(delta)
+	# A raised link may actually be supporting a car. The driver can
+	# request recovery only after sustained, nearly stationary contact.
+	var stable := false
+	if not touching and bump and absf(spin)<.15 and loose_velocity.length_squared()<.192:
+		var support = bump.get_collider()
+		if support is StaticBody3D and support.get_parent() is V:
+			var carrier = support.get_parent()
+			stable = carrier.contacts.guard==support and idle_tool(carrier)
+	resting_on_tool = minf(2.,resting_on_tool+dt) if stable else .0
 	if touching and bump and (absf(bump.get_normal().y)<.42 or absf(bump.get_position().y-r.site.global_position.y-ground.origin.y)<.045):
 		r.position.y = bottom
 	if bump:
 		var n := bump.get_normal()
+		if not touching and ride_over_link(r,bump,dt):
+			r.basis = rot
+			return
 		if n.y>.6 and not touching:
 			if on_bed(r,r.position): return
 			# Keep the component of gravity tangent to an angled roof or

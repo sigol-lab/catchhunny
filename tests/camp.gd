@@ -2,13 +2,13 @@ extends "res://tests/field_replay.gd"
 
 func run():
 	await begin(22)
-	for i in [2,0,1]:
+	for i in ([0,1] if s.SITES==2 else [2,0,1]):
 		var origin: Vector3 = s.depot(i*3)
 		var cmp: Vector3 = s.camp(i)
 		var side := signf(origin.x)
 		var left := at(-1.96,0)
 		var right := at(1.96,0)
-		if i==2:
+		if i==(0 if s.SITES==2 else 2):
 			await walk(at(-1.51,41.26),at(1.51,41.26))
 		await walk(at(-1.39,origin.z-1.69),at(1.39,origin.z-1.69))
 		await walk(origin+left+at(0,-1.69),origin+right+at(0,-1.69))
@@ -29,9 +29,9 @@ func run():
 			action(0,"grab")
 			action(1,"grab")
 			check(s.cord_hand==[i*4+edge,i*4+edge+1],"grab line")
-			if i==2 and not edge:
+			if i==(0 if s.SITES==2 else 2) and not edge:
 				save_resume()
-				check(s.cord_hand==[8,9],"held lines restored")
+				check(s.cord_hand==[i*4,i*4+1],"held lines restored")
 			await walk(s.punch_spot(i,edge),s.punch_spot(i,edge+1))
 			for p in 2:
 				action(p,"punch")

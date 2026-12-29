@@ -77,6 +77,8 @@ static func status(r,pn: int,bindings) -> Dictionary:
 	var reason: int = r.site.denial(pn)
 	# These warnings are already derived from the current snapshot.
 	# A late denial must not persist after the wheels land.
+	if dyn.mode==D.AIR and (reason==Field.Exit.FALL or dyn.lodged()):
+		return card("착지 후 하차","장비에 걸리면 잠시 후 "+bindings.label("recover")+" 복구",-1.,CAUTION)
 	if reason in [Field.Exit.ROLL,Field.Exit.FALL]: reason = Field.Exit.OK
 	if reason and (reason!=Field.Exit.CARRIED or dyn.supported()):
 		return exit_reason(reason,bindings)

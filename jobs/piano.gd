@@ -203,8 +203,8 @@ func refresh():
 	switch_lamp.material_override = game.lens("68d293" if is_equal_approx(lift_y,lift_goal) else "ff9e50",1.31)
 
 func tally(pn: int) -> String:
-	if near_lift(pn): return "Q  승강기   ·   104 kg    %d / %d"%[completed,COUNT]
-	return "연주대   %d / %d    ·    %s"%[completed,COUNT,"두 층" if hand[pn]<0 else GROUPS[hand[pn]%3]]
+	if near_lift(pn): return "Q  승강기   ·   104 kg    %d / %d"%[completed,total]
+	return "연주대   %d / %d    ·    %s"%[completed,total,"두 층" if hand[pn]<0 else GROUPS[hand[pn]%3]]
 
 func pack_extra(f: PackedFloat32Array):
 	f.append_array([lift_y,lift_goal,rated])

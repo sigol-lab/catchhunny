@@ -59,8 +59,7 @@ func put_barrel(i: int,t: int) -> Vector3:
 	return port(i)+at((t%2*2-1)*2.25,1.48 if t>=2 else -1.42)
 
 func setup():
-	if game.legacy_batch:
-		BOATS = 6
+	BOATS = 6 if game.legacy_batch else (2 if game.light_order else 3)
 	await build_land(58,82,"4baec1" if not alt else "50b7ac","pier")
 	if discarded: return
 	controls = "F 양수·짐   Q 패치·회전   G 부착   E 탑승   R 견인   N 지도"

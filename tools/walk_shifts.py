@@ -26,6 +26,13 @@ BASE = Path(__file__).resolve().parents[1]
 SCRIPTS = (["cargo_couple"] * 2 + ["events"] * 3 + ["rescues"] * 2
            + ["motors"] * 2 + ["outdoors"] * 3 + ["skyline"] * 2 + ["voyage"])
 COUNTS = (10, 12, 14, 12, 12) + (15,) * 10
+# Expected identity sets are independent of the actual placement loop.
+SUPPLIED = (
+    (3,4,5,9), (9,10,11), (4,6,8,9), (2,6,10), (1,4,7,10), (5,6,7,8,9),
+    (7,9,11,12,13), (4,6,8,10,12,14), (3,6,9,10,11,12), (2,5,8,9,11,13),
+    (6,7,8,12,13,14), (6,7,8,9,10,11), (0,1,2,8,9), (1,4,7,9,10,11), (1,3,6,8,11,13),
+)
+SHORT_LEGS = sum(c-len(s) for c,s in zip(COUNTS,SUPPLIED))
 ALL = list(range(50, 65))
 TREKS = (["through_move"] * 2 + ["through_events"] * 3 + ["through_rescue"] * 2
          + ["through_motors"] * 2 + ["through_outdoors"] * 3
@@ -33,6 +40,8 @@ TREKS = (["through_move"] * 2 + ["through_events"] * 3 + ["through_rescue"] * 2
 
 
 def validate(job: int, text: str, continuous=False, from_square=False, pickup=False, reload=False, mirror=False, one_stick=False, follower=False, post=False, round_trip=False, in_transit=False):
+    reduced = (continuous or from_square or mirror or reload or in_transit or round_trip) and not (one_stick and job == 64)
+    expected_ids = [i for i in range(COUNTS[job-50]) if not reduced or i not in SUPPLIED[job-50]]
     if re.search(r"^(?:FAIL|PASS rendered|WARNING:)|ERROR:", text, re.M):
         raise ValueError("unexpected message or preview")
     if not re.search(r"^PASS .+", text, re.M):
@@ -57,7 +66,7 @@ def validate(job: int, text: str, continuous=False, from_square=False, pickup=Fa
                            r"shift ([\d.]+) drift ([\d.]+) load ([\d.]+)$", text, re.M)
         ids = [int(n) for n, *_ in loads]
         times = [float(t) for _, _, _, t, _, _ in marks]
-        if (sorted(ids) != list(range(COUNTS[job-50])) or ids != [int(n) for n, *_ in marks]
+        if (sorted(ids) != expected_ids or ids != [int(n) for n, *_ in marks]
                 or not all(float(d) >= 2 and float(r) > 1 and float(v) > .012 for _, d, r, v in loads)
                 or text.count("Transit ") != len(loads) or text.count(f"Rebuilt {job} motion ") != len(marks)
                 or not all(t > prev for t, prev in zip(times, [0.0] + times))
@@ -108,14 +117,14 @@ def validate(job: int, text: str, continuous=False, from_square=False, pickup=Fa
                     raise ValueError("unexpected pilot change or wrong number of handovers")
             if follower and not re.search(r" joint \d+ follow (?:1[1-9]|[2-9]\d|\d{3,})$", text, re.M):
                 raise ValueError("one stick follow trial is missing")
-            if ((assisted < 1 or (switches < 1 and not follower)) or assisted + light != COUNTS[job-50] or min(a, b) < 210
+            if ((assisted < 1 or (switches < 1 and not follower)) or assisted + light != len(expected_ids) or min(a, b) < 210
                     or not 0 < peak <= .65 or both <= 500):
                 raise ValueError("incomplete F2/F4 trial")
     else:
         words = ("Dock" if job == 64 else "Carried") if continuous else "(?:Carried|Transport)"
     legs = [int(i) for i in re.findall(rf"^{words} (\d+)\b", text, re.M)]
-    if sorted(legs) != list(range(COUNTS[job-50])):
-        raise ValueError(f"expected {COUNTS[job-50]} distinct loads, saw {legs}")
+    if sorted(legs) != expected_ids:
+        raise ValueError(f"expected {expected_ids} distinct loads, saw {legs}")
     if continuous and not one_stick:
         if job == 64:
             start, done = "Starting both at ", "PASS two characters from gate"
@@ -161,6 +170,10 @@ def run(godot: Path, job: int, folder: Path, continuous: bool, from_square: bool
     command = [str(godot), "--headless", "--path", str(BASE), "--fixed-fps", "60",
                "--log-file", str(log), "--quit-after", "110000", "--script",
                "res://tests/" + script + ".gd", "--", "--tour", "--inspect-art", f"--job{job}"]
+    # The discontinuous fixtures and the solo harbour endurance route
+    # intentionally exercise all original IDs, including pre-4.0 slots.
+    if not continuous or (one_stick and job == 64):
+        command.append("--full-orders")
     if round_trip:
         command.append("--round-trip")
     if full_route:

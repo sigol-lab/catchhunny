@@ -69,7 +69,9 @@ static func target(g,key: int,index: int):
 		if index>=s.goods.size() or s.state[index] not in [s.LOOSE,s.RACK,s.RESTING]: return null
 		if not s.can_carry(0,index) and not s.can_carry(1,index): return null
 		return s.goods[index]
-	if not key: return null
+	if not key:
+		if index>=LOAD and index<SOFA: return g.life.haul.unsecured(index-LOAD)
+		return null
 	if index==TRUCK: return u.truck if u.truck.visible and u.truck.collision_layer else null
 	if index==SOFA: return u.sofa if u.job==u.Job.MOVE and not u.belted and not u.finished else null
 	if index>=BOX and index<PEOPLE:
@@ -111,6 +113,8 @@ static func ids(g,key: int,joinery:=false) -> Array:
 			if u.route.ivy:
 				for j in u.route.screens.leaves.size(): result.append(DOOR+j)
 	if joinery: return result
+	if not key:
+		for j in g.life.haul.units: result.append(LOAD+j)
 	if key:
 		if u.job==u.Job.MOVE: result.append(SOFA)
 		if u.job==u.Job.CLEAN:
@@ -125,6 +129,9 @@ static func ids(g,key: int,joinery:=false) -> Array:
 	return result
 
 static func material_of(g,key: int,index: int) -> int:
+	if not key and index>=LOAD and index<SOFA:
+		var b = g.life.haul.unsecured(index-LOAD)
+		return int(b.get_meta("fabric",METAL)) if b else METAL
 	if index in [TRUCK] or (index>=RIG and index<LOAD): return METAL
 	if index in [SOFA,LOAD,LOAD+16,LOAD+19]: return FABRIC
 	if index>=LOAD and index<SOFA:
@@ -151,6 +158,7 @@ static func name_of(g,key: int,index: int) -> String:
 	if index>=BOX: return "상자"
 	if index==TRUCK: return "이삿짐 트럭"
 	if index==SOFA: return "소파"
+	if not key and index>=LOAD and index<SOFA: return b.get_meta("label","발견물")
 	if index>=LOAD: return g.Catalog.DATA[index-LOAD][0]
 	if index>=RIG: return Rig.NAMES[b.kind]
 	if key==51 and index<10: return "어항 %02d"%(index+1)

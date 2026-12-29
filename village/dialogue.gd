@@ -17,6 +17,7 @@ var secondary := false
 var primary: Button
 var next: Button
 var fresh: Button
+var alternate: Button
 var back: Button
 var friend := -1
 var job := -1
@@ -46,6 +47,8 @@ func setup(game):
 	back = g.btn(panel,"다음에",26,175,132,cancel)
 	next = g.btn(panel,"다른 이야기",170,175,177,cycle)
 	fresh = g.btn(panel,"처음부터",359,175,132,restart)
+	alternate = g.btn(panel,"변주로 맡기",359,175,132,variation)
+	alternate.tooltip_text = "기존 의뢰에 새로운 출발지와 운송 목표를 더해요. 순서는 자유예요."
 	instant = g.btn(panel,"바로 맡기",666,175,182,take)
 
 func reset():
@@ -117,6 +120,11 @@ func take():
 		g.request("take/"+str(job+(Resume if g.shifts.cards.has(job) and not replay_confirm else 0)))
 	reset()
 
+func variation():
+	if not alternate.visible or not panel.visible or friend<0 or g.life.routes.open_slot(job)<0: return
+	g.life.ask("routes/order/%d/%d"%[job,g.life.routes.rev()])
+	reset()
+
 func cancel():
 	if from_partner or waiting or pending:
 		g.request("decline")
@@ -185,6 +193,7 @@ func paint():
 	fresh.visible = has_save and not (from_partner or waiting or pending>0)
 	fresh.text = "이어서 하기" if replay_confirm else "처음부터"
 	instant.visible = Roads.LOTS.has(job) and not from_partner and not waiting and not pending
+	alternate.visible = instant.visible and not fresh.visible and g.life.routes.open_slot(job)>=0
 	instant.disabled = not active and active_count>=2
 	instant.text = "길 표시" if active else ("이어서 맡기" if has_save and not replay_confirm else "바로 맡기")
 	primary.position.x = 503 if instant.visible else 635
@@ -239,6 +248,9 @@ func paint():
 		next.text = "다른 의뢰 보기"
 	elif not home and primary.disabled and not waiting and not pending:
 		foot.text = "진행 중인 의뢰를 모두 닫고 집에 들어갈 수 있어요." if job==g.Job.HOME else "두 건을 진행 중이에요. 한 건을 마치거나 닫으면 더 맡을 수 있어요."
+	if instant.visible and g.life.routes.index_of(job)>=0:
+		foot.text = "변주 의뢰  ·  수첩에서 출발지와 도착지를 확인하세요. 현장과 운송 완료 후 정산해요."
+		if not active: instant.text = "변주 이어서 맡기"
 	if pending or waiting:
 		primary.text = "답장 기다리는 중"
 		back.text = "신청 취소"

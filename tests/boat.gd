@@ -114,7 +114,7 @@ func run():
 				stop(pilot)
 				action(pilot,"jump")
 				await advance(21)
-				if i==2:
+				if i==s.BOATS-1:
 					save_resume()
 					ship = s.rigs[i]
 					check(s.trial[i]==4 and ship.pilot==pilot,"buoy save")

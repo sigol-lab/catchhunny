@@ -149,7 +149,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                 # The same ordinary street startup as the home-return check.
                 cmd += ["--scenario=return"]
                 if job:
-                    cmd += ["--crew-shift", f"--job{job}"]
+                    cmd += ["--crew-shift", "--full-orders", f"--job{job}"]
                     if watch_shift:
                         cmd.append("--draw-shift")
             if capture_crossing:
@@ -385,6 +385,19 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     compare_landings(64, 15, landings)
                     print("PASS paid co-op", 64, 15, "different loads, earned", amounts[0])
                     print("PASS interrupted first grip, 15 deliveries, all three beacons, shared receipt")
+                if scenario == "chapter31lift":
+                    if (amounts != [130] or saved["life"]["finds"]["rows"][0][:4] != [1, 0, 0, 0]
+                            or "exit while sharing 300kg" not in logs[1].read_text(encoding="utf-8")
+                            or any(f"Receipt lift side {i} safe back at pad" not in log.read_text(encoding="utf-8")
+                                   for i, log in enumerate((logs[0], logs[-1])))):
+                        raise RuntimeError("Unconfirmed safe transfer after one helper left")
+                    print("PASS disconnected during two-person lift, fresh hands, one 300 kg safe in workshop")
+                if scenario == "chapter31":
+                    if (len(amounts) != 2 or amounts != [971, 130] or saved["life"]["finds"]["rows"][1][:4] != [4, 27, 0, 5]
+                            or any(f"Receipt 31 side {i} price 971 tally 1101" not in log.read_text(encoding="utf-8")
+                                   for i, log in enumerate((logs[0], logs[-1])))):
+                        raise RuntimeError("Salvage duplicate or different accepted bid")
+                    print("PASS restored freight, four tools, one buyer, two receipts")
                 if scenario == "chapter20boat":
                     if saved["life"]["isle"]["flags"] != 1 or amounts != [130]:
                         raise RuntimeError("Crossing after a disconnection did not settle")
@@ -393,6 +406,58 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
                     if saved["life"]["isle"]["flags"] != 2113 or amounts != [130]:
                         raise RuntimeError("Island record missing or changed the wallet")
                     print("PASS voyage, concurrent shells, unchanged balance")
+                if scenario == "chapter32":
+                    if (amounts != [130] or saved["life"]["axles"]["t"][0] >= 59900
+                            or any(f"Receipt 32 side {i} truck ticks " not in log.read_text(encoding="utf-8")
+                                   for i, log in enumerate((logs[0], logs[-1])))):
+                        raise RuntimeError("Suspension operation or moving drawbar missing on rejoin")
+                    print("PASS puncture resumed, jack / swap, delayed driver, latched trailer, 300kg load")
+                if scenario == "chapter33":
+                    doc = saved["life"]["campers"]
+                    room = doc["rooms"][0]
+                    if (amounts != [130] or doc["active"] != 0 or len(room) != 3
+                            or room[0][1:3] != [-58, 110] or room[1][2] > -43 or not saved["garage"][0] & 4):
+                        raise RuntimeError("Rolled back camper " + str(doc))
+                    print("PASS parked furniture, duplicate remote edit, driver brake and loose passenger")
+                if scenario == "chapter34":
+                    stores = saved["life"]["shops"]["stores"]
+                    if (sorted(amounts) != [83,106,130] or stores[0][4] != 0 or stores[3][4:6] != [0,5]
+                            or saved["life"]["shops"]["names"][0] != "우리 오후" or stores[0][9] != 1):
+                        raise RuntimeError("Duplicate customer or lost sign " + str(stores))
+                    print("PASS two simultaneous stores, one cashier, one staff, renamed sign, exact sales")
+                if scenario == "chapter35":
+                    d = saved["life"]["rescue"]
+                    if amounts != [810,130] or d["id"] != -1 or d["won"] != 1 or d["loads"]:
+                        raise RuntimeError("Final crossing reward " + str(d))
+                    print("PASS one panel before reconnect, late spans, remote crossing, one payment")
+                if scenario == "chapter36":
+                    if (amounts != [130] or "team" in saved["life"]
+                            or any(f"Receipt 36 side {i} first and second true catches 1" not in log.read_text(encoding="utf-8")
+                                   for i, log in enumerate((logs[0],logs[-1])))):
+                        raise RuntimeError("Lost partner grip or stored an ephemeral pair gesture")
+                    print("PASS first throw received by other hand, repeated drop, carried on guest shoulders")
+                if scenario == "chapter37":
+                    if amounts != [130] or saved["life"]["trails"]["visits"] != 96:
+                        raise RuntimeError("Cable ledger or stamps changed")
+                    print("PASS both terminals, duplicate boarding and terrain from earlier connection")
+                if scenario == "chapter38":
+                    room = saved["life"]["studio"]
+                    if amounts != [130] or room["v"] != 4 or len(room["rows"]) != 11 or any(len(slot) != n for slot, n in zip(room["plans"], (11, 240, 240))):
+                        raise RuntimeError("Blueprint or inventory changed twice")
+                    print("PASS concurrent studio, delayed double edit, lift, couch, full plans and single wallet")
+                if scenario == "chapter39":
+                    q = saved["life"]["routes"]
+                    if q["runs"][0][9:12] != [3, -1, 1] or q["wins"] or amounts != [130]:
+                        raise RuntimeError("Rejoin lost progress or paid base early")
+                    print("PASS outage in transit, carrier transform, late unstrap, both deliveries, no early pay")
+                if scenario == "chapter40":
+                    c = saved["life"]["commons"]
+                    if (amounts != [96,130] or c["work"][0] != -1 or c["shops"][0][5]!=1 or c["shops"][1][0:3]!=[127,4,3]
+                            or c["party"][:7]!=[-1,1,0,1,1,0,1] or c["date"][:6]!=[1,1,1,1,2,1] or
+                            any(f"Receipt 40 side {i} held true guest 3" not in log.read_text(encoding="utf-8")
+                                for i,log in enumerate((logs[0],logs[-1])))):
+                        raise RuntimeError("Duplicate festival or lost district pallet " + str(c))
+                    print("PASS partially repaired shop, no inherited votes, two-host launch, one guest sale and two wishes")
                 print("PASS shared balance, signed receipts", len(amounts))
             if scenario == "return":
                 [save_file] = Path(temp).glob("test_*.json")
@@ -452,7 +517,7 @@ def run(godot, project, internet=False, scenario="move", render=False, rejoin=Fa
             for path in logs:
                 if path.exists():
                     data = path.read_text(encoding="utf-8", errors="replace").splitlines()
-                    lines = [s for s in data if s.startswith(("Wardrobe both looks received","Crossing ","Rural ","Verified remote relief ","walker yielded on ","Pet out of reach, ","pet contact and lift on ","pet released on ","car brake and player reaction on ","Rendered pair","Rendered transition","Delayed pair","Walk clock","Doto progress","Split clock","Retry bridge approach","WARNING:","SCRIPT ERROR:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
+                    lines = [s for s in data if s.startswith(("Receipt 3","Receipt 40","Field QA ","freight ","Wardrobe both looks received","Crossing ","Rural ","Verified remote relief ","walker yielded on ","Pet out of reach, ","pet contact and lift on ","pet released on ","car brake and player reaction on ","Rendered pair","Rendered transition","Delayed pair","Walk clock","Doto progress","Split clock","Retry bridge approach","WARNING:","SCRIPT ERROR:","ERROR:","Leaked instance:", "FAIL", "PASS 2PC"))]
                     if scenario in ("drive", "split") and any(child.returncode for child in procs):
                         phases = [s for s in data if s.startswith(("split  side ", "delivery "))]
                         if phases:

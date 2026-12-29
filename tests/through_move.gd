@@ -8,13 +8,14 @@ func start():
 	if not await open(n): return await end("gate")
 	if n==50: await aquarium()
 	if n==51: await hall()
-	await finish(10 if n==50 else 12)
+	await finish(s.needed())
 
 func aquarium():
 	# Navigate the staggered median, then come back through the same
 	# gap. The helper waits near the south water pump during solo lifts.
 	if not await via([Vector2(3.,36.),Vector2(3.,19.95),Vector2(0.,19.95)]): return
 	for j in [2,0,1,3,4,7,5,6,8,9]:
+		if j in s.onsite: continue
 		var a: Vector2 = s.flat(s.source(j))
 		var b: Vector2 = s.flat(s.destination(j))
 		var bulk: bool = s.heavy(j)
@@ -30,6 +31,7 @@ func hall():
 	var south := Vector2(2.81,15.67)
 	if not await via([Vector2(5.,39.),Vector2(5.,15.67),south]): return
 	for j in [7,10,1,4,6,9,8,11,2,0,3,5]:
+		if j in s.onsite: continue
 		var a: Vector2 = s.flat(s.bottom(j))
 		var b: Vector2 = s.flat(s.top(j))
 		var legs := 3 if s.heavy(j) else 1

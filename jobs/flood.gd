@@ -58,6 +58,10 @@ func displace(j: int,surface: float,dt: float):
 	if j<3: stream *= .416
 	b.apply_central_force(stream*water*b.mass)
 
+func install_resident(j: int):
+	allocated[j] = j
+	super.install_resident(j)
+
 func setup():
 	await foundation("8ab192","meadow")
 	if discarded: return
@@ -245,7 +249,7 @@ func step(dt: float):
 	recount()
 
 func tally(_pn: int) -> String:
-	return "수심 %d cm   ·   배수 %d / 3   ·   펌프 %d / 3   ·   대피·보강 %d / 12"%[roundi(water*100.),str_count(clear_bits),str_count(pump),count_fixed()]
+	return "수심 %d cm   ·   배수 %d / 3   ·   펌프 %d / 3   ·   대피·보강 %d / %d"%[roundi(water*100.),str_count(clear_bits),str_count(pump),net_fixed_count(),needed()-3]
 
 func str_count(bits: int) -> int:
 	return (bits&1)+((bits>>1)&1)+((bits>>2)&1)

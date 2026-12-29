@@ -84,6 +84,7 @@ SUITE = {
     "rollover": (),
     "roll_resume": (),
     "roll_guard": (),
+    "roll_wedge": (),
     "roll_codec": (),
     "solo_roll": (),
     "lag_roll": (),
@@ -204,6 +205,63 @@ SUITE = {
     "offers": ("--tour",),
     "find_job": ("--tour",),
     "handoff": ("--tour",),
+    "valley_finds": ("--tour",),
+    "valley_walk": ("--tour",),
+    "valley_market": ("--tour",),
+    "valley_rig": ("--tour",),
+    "valley_axles": ("--tour",),
+    "valley_hitch": ("--tour",),
+    "valley_ground": ("--tour",),
+    "valley_load": ("--tour",),
+    "valley_budget": ("--tour",),
+    "valley_camper": ("--tour",),
+    "valley_cabin": ("--tour",),
+    "valley_retail": ("--tour",),
+    "valley_delivery": ("--tour",),
+    "valley_counter": ("--tour",),
+    "valley_landing": ("--tour",),
+    "valley_rail": ("--tour",),
+    "valley_rescue": ("--tour",),
+    "valley_pass": ("--tour",),
+    "valley_works": ("--tour",),
+    "valley_arms": ("--tour",),
+    "valley_leap": ("--tour",),
+    "valley_toss": ("--tour",),
+    "valley_tug": ("--tour",),
+    "valley_joint": ("--tour",),
+    "valley_brace": ("--tour",),
+    "valley_trails": ("--tour",),
+    "valley_cable": ("--tour",),
+    "valley_ford": ("--tour",),
+    "valley_hike": ("--tour",),
+    "valley_parts": ("--tour",),
+    "valley_studio": ("--tour",),
+    "valley_garage": ("--tour",),
+    "valley_stairs": ("--tour",),
+    "valley_blueprint": ("--tour",),
+    "valley_doors": ("--tour",),
+    "valley_tickets": ("--tour",),
+    "valley_routes": ("--tour",),
+    "valley_parcels": ("--tour",),
+    "valley_ramp": ("--tour",),
+    "valley_overtime": ("--tour",),
+    "valley_avenues": ("--tour",),
+    "valley_neighbours": ("--tour",),
+    "valley_gather": ("--tour",),
+    "valley_patrons": ("--tour",),
+    "valley_offers": ("--tour",),
+    "valley_town_save": (),
+    "valley_through": ("--tour", "--round-trip"),
+    "valley_chronicle": ("--tour",),
+    "valley_drive": ("--tour",),
+    "valley_shapes": ("--tour",),
+    "valley_pacing": ("--tour",),
+    "valley_salvage": ("--tour",),
+    "valley_salvage_b": ("--tour", "--late-lift"),
+    "valley_salvage_assist": ("--tour", "--auto-lift"),
+    "valley_overtime_b": ("--tour", "--ship-first"),
+    "valley_helper": ("--tour",),
+    "valley_cruise": ("--tour",),
     "book_layout": ("--tour",),
     "cargo_couple": ("--tour",),
     "events": ("--tour",),
@@ -329,14 +387,18 @@ def run(godot: Path, names, workers=1, *, inspect_art=False):
     (BASE / ".tests").mkdir(exist_ok=True)
     failed = []
     for name in names or SUITE:
-        program = {"turn_queue": "convoy", "unbolt": "rigging", "polish": "restore", "polish_b": "restore",
+        program = {"valley_salvage_assist": "valley_salvage", "turn_queue": "convoy", "unbolt": "rigging", "polish": "restore", "polish_b": "restore",
                    "restore": "garage", "ivy": "removal", "hill": "removal",
                    "parallel_foot": "parallel_all", "lag_ivy": "latency", "lag_hill": "latency"}.get(name, name.removeprefix("creative_").removesuffix("_b"))
         log = BASE / ".tests" / ("verify_" + name + ".log")
         start = time.monotonic()
         full_day = name in ("street_day", "pair_day")
-        timeout = 1500 if name=="pair_day" else 600 if full_day or name in ("solo_harbour","solo_trades") else 230
+        timeout = 1500 if name=="pair_day" else 600 if full_day or name in ("solo_harbour","solo_trades","valley_through") else 230
         args = SUITE[name]
+        # Retain the exhaustive original manifests for scripted placements.
+        # walk_shifts --full-route covers the shortened bookings.
+        if program in {"cargo_couple", "events", "rescues", "motors", "outdoors", "skyline", "voyage", "solo_harbour", "trade_assist"}:
+            args = (*args, "--full-orders")
         if inspect_art and "--inspect-art" not in args:
             args = (*args, "--inspect-art")
         command = [str(godot), "--headless", "--path", str(BASE),

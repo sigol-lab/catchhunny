@@ -165,7 +165,7 @@ func convey(j: int,path: Array,to: Vector2,expect:=true,delay:=0) -> bool:
 	print("Carried ",j," t ",clock_ticks," position ",s.goods[j].position," actors ",g.players[0].position," / ",g.players[1].position)
 	moved[j] = clock_ticks-leg_start
 	last = j
-	if reload_walk and moved.size()==8:
+	if reload_walk and moved.size()==mini(8,s.needed()-1):
 		if not await preload("res://tests/reload_trade.gd").reopen(self,"placed",j): return false
 	return true
 

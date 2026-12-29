@@ -219,6 +219,7 @@ func plant(v: Vector2,kind: int,scale: float):
 	if h<.12:
 		return
 	var big := kind<=MESA
+	if preload("res://valley/range_map.gd").clearing(v,scale if big else .61): return
 	var distance_to_road := B.gravel(v)
 	if distance_to_road>(.058 if big else .39):
 		return

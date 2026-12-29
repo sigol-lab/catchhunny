@@ -636,7 +636,18 @@ func plaza():
 		landmark(9,4.39*side,-2.3)
 		landmark(8,8.9*side,1.895)
 		landmark(12,15.028*side,-4.859)
-		landmark(13,14.243*side,4.529)
+		if side>0:
+			landmark(13,14.243,4.529)
+		else:
+			# A public pickup points west here. The former tree corner
+			# caught its mirror after 26 cm of travel. Keep the old lot
+			# footprint for existing towns and plant a low, soft border.
+			var curb := Vector2(-14.243,4.529)
+			var size := C.size(13)
+			zones.append(Rect2(curb-size*.5,size))
+			site.game.village.index.reserve(curb,size,"차고 옆 화단이에요")
+			if not collection.stamp(site.land,"garden","azalea",shift(curb.x,.026,curb.y),58.):
+				for j in 4: bud(pt(curb.x+(j-1.5)*.23,curb.y,.046),CREAM if j%2 else RED)
 		landmark(32,11.836*side,2.827,-side*PI*0.5)
 		landmark(0,7.396*side,8.745)
 		landmark(49,12*side,8.658)
@@ -698,6 +709,8 @@ func meadows():
 			if collection.enabled: continue
 			for m in 3:
 				o(pt(p.x+0.646*cos(m*2),p.y+0.812*sin(m*2),0.186),1.049,0.868,1.221,LEAF)
+	const PracticeGround = preload("res://valley/training.gd")
+	var ice_patch := Rect2(PracticeGround.FIELD+PracticeGround.ICE-Vector2(3.99,2.983),Vector2(7.98,5.966))
 	for j in 3200:
 		var p := Vector2(rng.randf_range(-181,181),rng.randf_range(-145,120))
 		if absf(p.x-62)<9 or p.length()<17 or Rect2(Roads.OFFICE-Roads.HUB*0.5,Roads.HUB).grow(0.38).has_point(p):
@@ -709,7 +722,7 @@ func meadows():
 		for z in T.BRIDGES:
 			if absf(p.y-z)<5.3:
 				centre = true
-		if centre or surfaces.on_asphalt(p,.48): continue
+		if centre or ice_patch.has_point(p) or surfaces.on_asphalt(p,.48): continue
 		for patch in paved:
 			if patch.has_point(p):
 				centre = true
@@ -726,7 +739,8 @@ func meadows():
 func verges():
 	# Low, drive-through verge planting. Town decorations replace it in
 	# the same render tile, including in a town from an older save.
-	var reserved := []
+	const Practice = preload("res://valley/training.gd")
+	var reserved := [Rect2(Practice.FIELD+Practice.ICE-Vector2(3.99,2.983),Vector2(7.98,5.966))]
 	for entry in Fuel.PUMPS:
 		reserved.append(Rect2(entry[0]-Vector2(10,15),Vector2(20,30)))
 	for id in Roads.LOTS:

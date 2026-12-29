@@ -2,7 +2,7 @@ extends "res://tests/field_replay.gd"
 
 func run():
 	await begin(20)
-	for wall in 3:
+	for wall in s.FACADES:
 		for column in 6:
 			var a: Vector3 = s.base(wall)+at(column-5.5,1.52)
 			var b := a+at(6,0)

@@ -10,6 +10,7 @@ from verify_models import EXPECTED
 from verify_village import GROUPS, MAPS, verify
 
 CASES = """
+valley_landing valley_salvage valley_salvage_b valley_salvage_assist valley_helper valley_market valley_axles valley_hitch valley_drive valley_cabin valley_delivery valley_rescue valley_arms valley_joint valley_trails valley_stairs valley_garage valley_blueprint valley_offers valley_through valley_overtime valley_overtime_b valley_pacing valley_avenues valley_neighbours valley_patrons valley_gather valley_chronicle valley_town_save
 team_radio haul_panel crew_finish ground_light outdoor_tracks physical_finish roll_guard postcards neighbours commuting porch interior display_cost frontdoor view_settings
 outfits wardrobe mainstreet road_clearance village_board roadmap walk_routes lag_walk lag_walk_b cliff_stride bridge_stride pair_stride paw_order brake_echo rig_motion ride_links twins lag_roof lag_roof_drive lag_platform rig_dynamics winch lag_winch flatbed tray_limits lag_deck solo_deck bed_freight freight_view moving_view bed_resume bed_limits solo_bed lag_bed rollover roll_resume roll_codec solo_roll lag_roll rescue_gear solo_rescue physics_tour crests crest_hits lag_crest solo_crest tool_order solo_rigs solo_winch rig_panel solo_entry solo_gate solo_gate_play solo_space solo_trades trade_assist late_grip handoff offers find_job book_layout rebuild controls click case_unload tow_exit parallel_all
 motion_playback host_motion arrival_order depot_turn split_shift seat_order latency lag_ivy lag_hill fleet machines rural_drive road_trip
@@ -26,7 +27,7 @@ def check_package(folder):
     # board.tscn is a separate prototype, not the release entry scene.
     scripts = [p for p in BASE.glob("*.gd") if p.name != "board.gd"]
     scripts.extend([BASE / "yard.tscn", BASE / "net/room.py", BASE / "net/vault.py"])
-    for name in ("home", "jobs", "net", "village"):
+    for name in ("home", "jobs", "net", "village", "valley"):
         for pattern in ("*.gd", "*.gdshader", "*.gdshaderinc"):
             scripts.extend((BASE / name).glob(pattern))
     # The built-in smoke command loads some scripts at runtime. External
@@ -44,7 +45,7 @@ def check_package(folder):
     if drivers!=shipped:
         raise SystemExit(f"Missing or unexpected game drivers: {drivers ^ shipped}")
     scripts.extend(BASE / rel for rel in sorted(drivers))
-    scripts.extend(BASE / name for name in ("docs/road20.md", "docs/road30.md", "docs/qa-2.0.md", "docs/duck-cove-20.jpg", "docs/crossing-20.jpg", "PLAY.md",
+    scripts.extend(BASE / name for name in ("docs/road20.md", "docs/road30.md", "docs/road40.md", "docs/qa-2.0.md", "docs/duck-cove-20.jpg", "docs/crossing-20.jpg", "PLAY.md",
                                              "FIRST_DAY.html", "ROADBOOK.md", "village/highlands.dat",
                                              "assets/vehicles/pickup.glb", "assets/vehicles/fittings.glb",
                                              "assets/vehicles/day.webp", "assets/vehicles/night.webp"))
@@ -68,7 +69,7 @@ def check_package(folder):
             raise SystemExit(f"Missing or stale file: {packaged}")
     # A successful guide test in the source tree cannot detect an omitted
     # illustration in the portable archive. Audit local links in this copy.
-    for guide in ("FIRST_DAY.html", "PLAY.md", "ROADBOOK.md", "docs/road30.md"):
+    for guide in ("FIRST_DAY.html", "PLAY.md", "ROADBOOK.md", "docs/road30.md", "docs/road40.md"):
         src = folder / guide
         for rel in re.findall(r'(?:src="|href="|\]\()([^#")\s]+)', src.read_text("utf8")):
             if "://" not in rel and not (src.parent / rel).is_file():

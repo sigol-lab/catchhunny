@@ -46,7 +46,9 @@ func replay() -> Transform3D:
 	var inertia: float = 1.+car.dynamics.load_kg/490.
 	var cab = car.controls_cab
 	var clock = car.site.game.hub.calendar if car.site.game.hub else car.site.game.calendar
-	var grip: float = clock.grip()
+	var grip: float = clock.grip(car.pilot)
+	var scene = car.site.game.hub if car.site.game.hub else car.site.game
+	var stalled: bool = scene.life and scene.life.bound and scene.life.routes.engine(car)
 	# At rest against a corner, the first 0.8 m of replay might rotate
 	# the nose completely clear before the first sweep. Probe the real
 	# heading once, before accumulating any turn. Discard only throttle
@@ -57,7 +59,7 @@ func replay() -> Transform3D:
 		var entry: Array = history[i]
 		var stick: Vector2 = entry[1]
 		var dt: float = entry[2]
-		var throttle: float = cab.throttle(stick.y)
+		var throttle: float = 0. if stalled else cab.throttle(stick.y)
 		var boost: bool = entry[3] and throttle<0.0 and car.can_boost()
 		var desired := clampf(-throttle,-.68,1.)*limit*(2. if boost else 1.)
 		var accel: float = car.spec[3] if absf(throttle)>=.04 else 8.9

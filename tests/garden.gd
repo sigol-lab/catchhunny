@@ -2,7 +2,7 @@ extends "res://tests/field_replay.gd"
 var r: Rig
 
 func clear_tools():
-	for j in range(0,14,2):
+	for j in range(0,s.SIDE,2):
 		var a: Vector3 = s.debris(j)
 		var b: Vector3 = s.debris(j+1)
 		await walk(at(-8.01,a.z),at(8.01,b.z))
@@ -34,7 +34,7 @@ func clear_tools():
 	print("Cleared ",floori(g.elapsed))
 
 func leaves():
-	for j in range(12,-1,-2):
+	for j in range(s.SIDE-2,-1,-2):
 		var a: Vector3 = s.waste[j]
 		var b: Vector3 = s.waste[j+1]
 		var aa: Vector3 = s.compost(j)
@@ -72,14 +72,16 @@ func run():
 		await walk(at(-6.61,58.14),at(8.1,54))
 		await clear_tools()
 		await leaves()
-		await walk(at(-8,-57),at(8,-57))
+		await walk(at(-8,51.-s.LENGTH),at(8,51.-s.LENGTH))
 		for col in 6:
 			var side := -1 if col%2==0 else 1
 			var x := 5.5-col
-			await walk(at(-x,57*side),at(x,57*side))
+			var start_z: float = 57. if side==1 else 51.-s.LENGTH
+			var end_z: float = 57. if side==-1 else 51.-s.LENGTH
+			await walk(at(-x,start_z),at(x,start_z))
 			g.sprinting = [true,true]
 			g.acting = [true,true]
-			await walk(at(-x,-57*side),at(x,-57*side),.12,3500)
+			await walk(at(-x,end_z),at(x,end_z),.12,3500)
 			g.sprinting = [false,false]
 			stop(0)
 			stop(1)
@@ -107,7 +109,7 @@ func run():
 		var forward := i%2==0
 		if not r.blade_down:
 			action(0,"strap")
-		await straight(0,r,at(-5.0+i*2.0,-60.45 if forward else 60.45),not forward,0.21,4500)
+		await straight(0,r,at(-5.0+i*2.0,47.55-s.LENGTH if forward else 60.45),not forward,0.21,4500)
 		await advance(12)
 		action(0,"grab")
 		check(not s.clippings,"dump")
@@ -115,7 +117,7 @@ func run():
 		if i in [2,4]:
 			save_resume()
 			r = s.mower
-			check(s.fallen==14,"leaf resume")
+			check(s.fallen==s.SIDE,"leaf resume")
 		if g.finished:
 			break
 	check(s.mown>=s.CUT,"area")

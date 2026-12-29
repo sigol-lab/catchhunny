@@ -169,6 +169,9 @@ func problem(a: Array,site) -> String:
 			return "다른 시설과 겹쳐요  ·  "+C.DATA[b[KIND]][C.NAME]
 	if layer<C.SOLID or site==null:
 		return ""
+	var world = site.game.hub if site.game.hub else site.game
+	if world.life and world.life.bound and world.life.commons.reserved(p,e,r): return "이웃 가게와 광장 자리는 비워 두세요"
+	if world.life and world.life.bound and world.life.routes.reserved(p,e,r): return "변주 의뢰의 통로는 비워 두세요"
 	for person in site.game.players:
 		if intersects(p,e,r,site.map_point(person.position),Vector2(0.52,0.52),0):
 			return "사람이 서 있어요"

@@ -68,7 +68,7 @@ func cell(key: Vector2i):
 		var p := (Vector2(key)+Vector2(seeds.randf(),seeds.randf()))*STEP
 		var h := Country.level(p)
 		var k := slot*COUNT+j
-		if h<.38 or h>74. or Country.gravel(p)>.55:
+		if h<.38 or h>74. or Country.gravel(p)>.55 or preload("res://valley/range_map.gd").clearing(p):
 			batch.set_instance_transform(k,Transform3D(Basis.IDENTITY,Vector3(p.x,h-1.47,p.y)))
 			batch.set_instance_custom_data(k,Color(0,0,0,0))
 			continue

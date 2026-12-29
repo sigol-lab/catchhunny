@@ -94,7 +94,7 @@ func motion_frame(g, dt: float) -> PackedByteArray:
 	if driving!=steer:
 		reset()
 	driving = steer
-	if g.target.is_empty() or g.playtime.on_date(g,1) or g.playtime.passenger(1) or (g.field_job() and g.site.fixed_view(1)) or (g.seat[1] and not steer) or g.hit[1]>0.1 or g.pulling.has(true) or (g.job==g.Job.HOME and g.home.seated[1]>=0):
+	if g.target.is_empty() or (g.hub.life if g.hub else g.life).roam.active(1) or g.playtime.on_date(g,1) or g.playtime.passenger(1) or (g.field_job() and g.site.fixed_view(1)) or (g.seat[1] and not steer) or g.hit[1]>0.1 or g.pulling.has(true) or (g.job==g.Job.HOME and (g.home.seated[1]>=0 or g.life.studio.busy(1) or g.life.studio.gear.lock>=0 and g.seat[1])):
 		reset()
 		return packet
 	var stride: float = 0. if driving else g.stride(1)

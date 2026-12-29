@@ -301,6 +301,12 @@ func pose_body(g,d: Dictionary,n: int,t: float,a: float,primary: bool):
 			if not primary:
 				shift.y = -0.14+0.035*sin(freq*4)
 				glance.z = -0.123
+		A.PERCH:
+			lean.x = .168 if primary else .076
+			shift.y = -.044 if primary else -.033
+			shift.z = .11 if primary else -.126
+			glance.y = .12 if primary else .32*sin(freq)
+			glance.x = -.148 if primary else .184
 		A.BACK:
 			lean.x = 0.24 if primary else 0.162
 			shift.z = 0.13 if primary else -0.19
@@ -414,6 +420,9 @@ func pose_hand(g,p: int,k: int,n: int,phase: float,primary: bool,idle: Vector3) 
 			var l := player.to_local(other.global_position)
 			if signf(l.x)==s or (absf(l.x)<0.008 and s==(1 if primary else -1)):
 				return root.to_local(mid+Y*(0.615+0.046*sin(t*8)))
+		A.PERCH:
+			if primary: return Vector3(s*.527,1.032,.183)
+			return root.to_local(other.to_global(Vector3(s*.319,1.44,.142)))
 		A.BACK:
 			if primary:
 				return Vector3(s*0.429,0.519,-0.51)
@@ -464,6 +473,8 @@ func feet(g,d: Dictionary,k: int,phase: float,n: int,a: float,primary: bool,sitt
 		target = Vector3(side*0.236,0.399,0.434)
 		if n==A.BACK:
 			target = Vector3(side*0.469,0.201,0.768)
+		if n==A.PERCH:
+			target = Vector3(side*.538,-.044,.585)
 		if n==A.CRADLE:
 			target = Vector3(side*0.224,-0.12,0.272)
 		turn = -0.566
@@ -496,6 +507,9 @@ func feet(g,d: Dictionary,k: int,phase: float,n: int,a: float,primary: bool,sitt
 		turn *= 0.19
 	else:
 		sole[k] = world if plant else Vector3.INF
+	if g.get("life"):
+		var team = (g.hub.life if g.hub else g.life).team
+		if team.enabled: target = team.limb(g,p,k,target)
 	boot.position = target
 	boot.rotation = Vector3(turn,side*0.087,0.0)
 	limb(12+k*11,hip,target,Vector3(side*0.18,0.02,1),0.174,boot.basis)
@@ -608,6 +622,9 @@ func animate(g,d: Dictionary,dt: float):
 	var stride: float = g.stride_gain[p]
 	react(g,dt,not seated and not g.seat[p] and n not in Play.HELD)
 	finish.body(g,d,p,dt,not seated and not g.seat[p] and not n)
+	var stance := Vector3.ZERO
+	if g.get("life") and not seated and not g.seat[p]:
+		stance = (g.hub.life if g.hub else g.life).team.posture(g,p)
 	var swing := cos(leg)*stride
 	var shift := sin(leg)*stride
 	var hips := Vector3(-0.043*shift,0.407-flex.y,-0.31*flex.y)
@@ -615,6 +632,8 @@ func animate(g,d: Dictionary,dt: float):
 	var pelvis := Basis.from_euler(Vector3(-flex.x*0.36-finish.pull*.13,swing*0.155,shift*0.103))
 	var bend := Vector3(breathe+flex.x,-0.173*swing,flex.z-0.09*shift)
 	bend += Vector3(finish.pull*.23+.011*finish.tremor,0,.013*finish.tremor)
+	hips.y -= stance.y
+	bend += Vector3(stance.x,.0,stance.z)
 	var spine := Basis.from_euler(bend*0.63)
 	var chest := Transform3D(Basis.from_euler(bend),hips+spine*Y*(0.383+breathe))
 	write(0,Transform3D(pelvis,hips))

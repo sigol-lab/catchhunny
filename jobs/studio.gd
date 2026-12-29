@@ -29,6 +29,9 @@ func source(j: int) -> Vector3:
 func switch_at(i: int,camera: bool) -> Vector3:
 	return at(origin(i)+(3.63 if camera else -3.63),-22.)
 
+func install_resident(j: int):
+	pin(j,FIXED,Transform3D(Basis(Vector3.UP,-2.024),center(j)))
+
 func setup():
 	await foundation("aba59b","town")
 	if discarded: return
@@ -179,7 +182,7 @@ func pins_done() -> int:
 func tally(pn: int) -> String:
 	for i in 3:
 		if cycle[i]>.0 and absf(here(pn).x-origin(i))<8.: return SCENES[i]+"  ·  촬영  %.1f초"%cycle[i]
-	return "소품 %d / %d    ·    촬영 %d / 3"%[count_fixed(),COUNT,pins_done()]
+	return "소품 %d / %d    ·    촬영 %d / 3"%[net_fixed_count(),needed(),pins_done()]
 
 func refresh():
 	super.refresh()

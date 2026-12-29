@@ -15,6 +15,36 @@ var loose_flags := {}
 var sensitive := {}
 var last_owner := {}
 
+# Stock already at the destination on a new, shorter booking. Keep every
+# stable ID and functional station in the snapshot. The regular placement
+# rules still see a physical piece, but neither credit nor a latch is sent.
+const SUPPLIED := {
+	50:[3,4,5,9], 51:[9,10,11], 52:[4,6,8,9], 53:[2,6,10],
+	54:[1,4,7,10], 55:[5,6,7,8,9], 56:[7,9,11,12,13],
+	57:[4,6,8,10,12,14], 58:[3,6,9,10,11,12], 59:[2,5,8,9,11,13],
+	60:[6,7,8,12,13,14], 61:[6,7,8,9,10,11], 62:[0,1,2,8,9],
+	63:[1,4,7,9,10,11], 64:[1,3,6,8,11,13]
+}
+var onsite: Array = []
+
+func prepare_order():
+	if not game.light_order or not onsite.is_empty(): return
+	onsite = SUPPLIED.get(order_id,[])
+	for j in onsite: install_resident(j)
+	progress(onsite.size(),total)
+
+func install_resident(j: int):
+	pin(j,FIXED,Transform3D(Basis.IDENTITY,center(j)))
+
+func progress(count: int,overall: int):
+	super.progress(maxi(0,count-onsite.size()),overall-onsite.size())
+
+func needed() -> int:
+	return goals.size()-onsite.size()
+
+func net_fixed_count() -> int:
+	return count_fixed()-onsite.size()
+
 func foundation(col: String,style: String):
 	var dimensions: Array = R.LOTS[order_id]
 	await build_land(dimensions[0],dimensions[2],col,style)

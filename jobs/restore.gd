@@ -50,8 +50,7 @@ func shade_part(i: int) -> String:
 	return ["b94751","287a71","b88024","356f91","856496","cc6b44","8e5740","92a653"][i]
 
 func setup():
-	if game.legacy_batch:
-		COUNT = 8
+	COUNT = 8 if game.legacy_batch else (2 if game.light_order else 3)
 	await build_land(54,49,"efc992" if not alt else "d6a97e","town")
 	if discarded: return
 	controls = "F 잡기·문지르기   Q 도구   G 가림·고정   E 높이   R 마감 벗기기   N 지도"

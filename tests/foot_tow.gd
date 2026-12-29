@@ -25,11 +25,11 @@ func rear_approach(car: RigidBody3D,start: Vector3):
 
 func run():
 	await begin(12)
-	for j in ([2,1,0] if detour else [0,1,2]):
+	for j in (range(s.COUNT-1,-1,-1) if detour else range(s.COUNT)):
 		var car = s.goods[j]
 		var start: Vector3 = car.position
 		var end_pos: Vector3 = s.destination(j)
-		if detour and from_town and j==2:
+		if detour and from_town and j==s.COUNT-1:
 			await rear_approach(car,start)
 		await walk(start+at(-2.21,-4),start+at(2.21,-4),.19,2400)
 		await walk(start+at(-2.21,1),start+at(2.21,1))
@@ -61,5 +61,5 @@ func run():
 		await advance(188)
 		check(s.state[j]==s.FIXED,"bay "+str([j,car.position,car.rotation,car.linear_velocity]))
 		print("pushed ",j)
-		if resume_walk and j==1: save_resume()
+		if resume_walk and not checkpointed: save_resume()
 	await end()

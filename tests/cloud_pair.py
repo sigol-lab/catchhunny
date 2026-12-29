@@ -40,7 +40,7 @@ def pair(godot,handles,password,swap,create=False,internet=False,extra=()):
                         time.sleep(.12)
             start=time.monotonic()
             while any(p.poll() is None for p in procs):
-                if time.monotonic()-start>(230 if "--delivery" in extra else 180 if "--props" in extra else 160 if "--rejoin" in extra else 95) or any(p.poll() not in (None,0) for p in procs):
+                if time.monotonic()-start>(230 if "--delivery" in extra or "--valley" in extra else 180 if "--props" in extra else 160 if "--rejoin" in extra else 95) or any(p.poll() not in (None,0) for p in procs):
                     raise RuntimeError("pair stopped")
                 time.sleep(.2)
             if any(p.returncode for p in procs):
@@ -89,6 +89,8 @@ if __name__=="__main__":
     if "--wardrobe" in sys.argv and "--rejoin" in sys.argv and "--legacy-closet" not in sys.argv:
         # Re-open the original seats in new processes, with no dressing action.
         pair(sys.argv[1],crew,password,False,False,"--internet" in sys.argv,["--wardrobe","--check-outfits"])
+    if "--valley" in sys.argv:
+        pair(sys.argv[1],crew,password,False,False,False,["--valley","--read-town"])
     if "--island" in sys.argv:
         pair(sys.argv[1],crew,password,False,False,"--internet" in sys.argv,["--island","--check-house"])
     if "--dealer" in sys.argv:

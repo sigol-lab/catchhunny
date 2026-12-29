@@ -1,8 +1,8 @@
 extends "res://jobs/field.gd"
-## Two departures from the same depot. The recipient lives on the back of
+## A single mixed dispatch. Old two-wave manifests retain their positions. The recipient lives on the back of
 ## the waybill. A wrong parcel stays on the spot for another delivery.
-const BOXES := 18
-const DEPARTURES := 2
+var BOXES := 18
+var DEPARTURES := 2
 const DOCK := 30.0
 const STOP := -33.0
 var van: Rig
@@ -35,6 +35,9 @@ func upper(i: int) -> bool:
 	return (i+stage*3)%4==0 if alt else (i+stage)%5==1
 
 func setup():
+	if game.light_order:
+		BOXES = 12
+		DEPARTURES = 1
 	await build_land(23,55,"e0cca6" if alt else "afcb85","town")
 	if discarded: return
 	controls = "F 집기·배달   G 송장   Q 포장·장치   E 높이·탑승   N 지도   R 복구"
@@ -71,7 +74,9 @@ func setup():
 		for x in [-2.39,2.39]:
 			box(counter,at(x,0,1.27),Vector3(0.14,0.91,1.36),PLANK)
 		var full := []
-		for i in 18:
+		# Reserve just enough shelf space for this route. Both twelve
+		# and eighteen boxes divide evenly over each set of destinations.
+		for i in BOXES*DEPARTURES/(2 if alt else 3):
 			var model := group(at((i%6-2.5)*0.76,-1.1,1.16+0.66*(i/6)),counter)
 			box(model,Vector3.ZERO,Vector3(0.69,0.52,0.65),tint)
 			box(model,Vector3.ZERO,Vector3(0.11,0.54,0.67),OAT)
@@ -193,7 +198,7 @@ func step(dt: float):
 		var addressed := fits(i) and distance(pos,doorstep(address(i)))<2.61 and (not upper(i) or pos.y>1.47)
 		if resting(i,dt,addressed):
 			deliver(i)
-	if received==BOXES and stage==0:
+	if received==BOXES and stage+1<DEPARTURES:
 		stage = 1
 		ticket = 0
 		wrapped = 0
@@ -220,18 +225,19 @@ func refresh():
 		racks[j].visible = state[j]==RACK
 	for k in shelves.size():
 		for j in shelves[k].size():
-			shelves[k][j].visible = j<sent[k]+stage*(9 if alt else 6)
+			shelves[k][j].visible = j<sent[k]+stage*(BOXES/(2 if alt else 3))
 
 func tally(pn: int) -> String:
 	var r := vehicle(pn)
 	var n := cargo_count(r if r else van)
+	if DEPARTURES==1: return "인수 %d / %d    적재 %d"%[game.work_done,BOXES,n]
 	return "%d차    인수 %d / %d    적재 %d"%[stage+1,game.work_done,BOXES*DEPARTURES,n]
 
 func pack_extra(f: PackedFloat32Array):
 	f.append_array([ticket,wrapped,received])
 
 func restore_extra(f: PackedFloat32Array,k: int):
-	stage = mini(1,stage)
+	stage = mini(DEPARTURES-1,stage)
 	ticket = int(f[k])
 	wrapped = int(f[k+1])
 	received = clampi(int(f[k+2]),0,BOXES*DEPARTURES)

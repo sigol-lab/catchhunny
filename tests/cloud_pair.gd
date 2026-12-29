@@ -23,6 +23,9 @@ func wait_until(condition: Callable,why: String,ms:=35000):
 			fail("unexpected disconnect "+why)
 			return
 		if Time.get_ticks_msec()>until:
+			if "--valley" in args:
+				var chapter = g.life.commons
+				print("FAIL valley timeout ",g.my," cloud ",g.cloud.confirmed," queued ",g.cloud.queue.size()," parties ",chapter.book().party," work ",chapter.book().work," shop ",chapter.row(0)," votes ",g.life.gather.pending," slots ",g.life.haul.units.keys()," active ",g.life.routes.index_of(4))
 			if "--island" in args:
 				var v = g.life.voyage
 				print("FAIL cottage state ",g.my," rev ",v.revision()," meshes ",v.house.bodies.size() if v.house else 0," plan ",v.info())
@@ -85,7 +88,14 @@ func start():
 		fail("incorrect guest save error")
 		return
 	print("PASS cloud pair ",g.my)
-	if "--wardrobe" in args:
+	if "--before-upgrade" in args or "--after-upgrade" in args or "--read-upgrade" in args:
+		await migration()
+	elif "--valley" in args:
+		if OS.get_environment("CH_TEST_WALL")!="loopback" or not g.cloud.Service.URL.begins_with("http://127.0.0.1:"):
+			fail("the district test requires the isolated database")
+			return
+		await load("res://tests/valley_cloud.gd").new().play(self)
+	elif "--wardrobe" in args:
 		await wardrobe(relogin)
 		relogin = ""
 	elif "--props" in args or "--preferences-only" in args:
@@ -978,3 +988,39 @@ func island():
 		return
 	if host: await wait_until(func():return g.cloud.queue.is_empty(),"save and inspect")
 	print("PASS cottage validation ",v.revision()," ",v.flags()," ",v.house.bodies.size())
+
+# Only invoked on the isolated copy. See tests/valley_upgrade.py.
+func migration():
+	if OS.get_environment("CH_TEST_WALL")!="loopback" or not g.cloud.Service.URL.begins_with("http://127.0.0.1:"):
+		fail("migration rehearsal requires local storage")
+		return
+	var enabled := not "--before-upgrade" in args
+	var district = g.life.commons
+	await wait_until(func():return g.book.data.cash==2535 and g.calendar.seconds>=1899 and (host or g.life.accepted>=0),"migrated wallet")
+	if g.life.extended!=enabled or 1 not in g.book.data.owned or g.book.data.rows.size()!=2:
+		fail("wrong server capabilities or inventory")
+		return
+	if not enabled:
+		var ui = g.life.journal
+		ui.open()
+		for k in range(ui.FIRST_LEAF,ui.tabs.size()):
+			ui.select(k)
+			if not "저장 서버" in ui.blurb.text or ui.records.size()!=1:
+				fail("old server must disable page "+str(k))
+				return
+		ui.close()
+		if not g.life.haul.units.is_empty():
+			fail("spawned freight without storage")
+			return
+		print("PASS 3.0 server keeps the original town and disables unsupported actions")
+		return
+	if host and "--after-upgrade" in args:
+		await wait_until(func():return district.picked(0),"plot selection")
+		var p = g.players[0]
+		p.position = district.door(0)*district.C.BOARD+Vector3.UP*.1-g.road_origin()
+		p.velocity = Vector3.ZERO
+		p.force_update_transform()
+		district.request(district.click_tag("start",0))
+	await wait_until(func():return district.book().work[0]==0 and g.life.haul.body(39)!=null,"restoration work after upgrade")
+	if host: await wait_until(func():return g.cloud.queue.is_empty(),"sync restoration")
+	print("PASS migrated work at same neighbourhood ",g.my," revision ",district.rev())

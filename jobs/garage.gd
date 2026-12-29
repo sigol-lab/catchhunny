@@ -2,7 +2,7 @@ extends "res://jobs/motor_yard.gd"
 # Loose parts are authoritative rigid bodies. FIXED and READY are distinct
 # to let the two players unbolt, lift, fit and tighten in different orders.
 enum { FIXED, READY, LOOSE, BANKED }
-const CARS := 3
+var CARS := 3
 const GROUP := 32
 const WIRE_SIZE := 16+8*12
 const PAINT_POS := [Vector3(-1.36,1.14,0),Vector3(1.36,1.14,0),Vector3(0,1.02,-2.56),Vector3(0,1.19,2.52)]
@@ -64,6 +64,7 @@ func build_step(g) -> bool:
 	return true
 
 func enter(repair: bool) -> void:
+	CARS = 2 if game.light_order else 3
 	for i in stack_panels.size():
 		stack_panels[i].material_override = game.paint(FLEET[car_style(i)])
 	restoring = repair

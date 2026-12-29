@@ -159,10 +159,10 @@ func run():
 		last_done = g.work_done
 		last_change = frames
 	if g.finished:
-		if g.book.data.cash!=2438 or g.work_done!=72 or g.fleet_index!=2 or g.book.data.rows.size()!=1:
+		if g.book.data.cash!=2438 or g.work_done!=g.spots.size()*g.van_count() or g.fleet_index+1!=g.van_count() or g.book.data.rows.size()!=1:
 			quit(1)
 			return
-		print("PASS all 3 vans, 72 spots, 216 passes, payout, %.1f simulated s"%g.elapsed)
+		print("PASS all %d vans, %d spots, %d passes, payout, %.1f simulated s"%[g.van_count(),g.work_done,g.work_done*3,g.elapsed])
 		if "--round-trip" in OS.get_cmdline_user_args():
 			physics_frame.disconnect(run)
 			if not await preload("res://tests/homeward.gd").check_trip(g):

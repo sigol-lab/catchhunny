@@ -16,7 +16,7 @@ func setup(game):
 	g.btn(menu,"닫기  X",790,16,101,close)
 	for i in Play.LABELS.size()-1:
 		var n := i+1
-		var btn: Button = g.btn(menu,Play.LABELS[n],25+i%5*175,81+i/5*59,164,choose.bind(n))
+		var btn: Button = g.btn(menu,Play.LABELS[n],25+i%5*175,71+i/5*53,164,choose.bind(n))
 		if n in Play.PAIR:
 			btn.get_theme_stylebox("normal").bg_color = Color("ae5266")
 		elif n in Play.ROUGH:
@@ -55,7 +55,7 @@ func update():
 	var q: Vector3 = u.players[other].position
 	var free: bool = s.free_hands(u,me)
 	var duo: bool = p.distance_to(q)<2.33 and absf(p.y-q.y)<0.64 and g.current(other)==g.current(me) and s.free_hands(g.current(me),other) and u.in_reach(p,q)
-	note.text = "분홍은 둘이 가까이서 하는 동작이에요. 업히거나 안긴 사람은 Space로 내려와요."
+	note.text = "분홍은 둘이 가까이서 하는 동작이에요. 목마에 탄 채로 Space를 누르면 뛰어올라요."
 	if not free:
 		note.text = "자리에서 일어나고 두 손을 비워 주세요."
 	elif s.gentle.has(true):

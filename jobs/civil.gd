@@ -3,11 +3,11 @@ extends "res://jobs/field.gd"
 ## operation per surface cell. A bit of loose gravel and an uncured footing
 ## survive a disconnect, along with the tools in the operators' hands.
 const LANES := 3
-const LENGTH := 48
-const TILES := LANES*LENGTH
-const ROWS := 16
-const PITS := ROWS*2
-const WORK := 2*(TILES+PITS)
+var LENGTH := 48
+var TILES := LANES*LENGTH
+var ROWS := 16
+var PITS := ROWS*2
+var WORK := 2*(TILES+PITS)
 const MARKS := ["8e654e","816753","727379"]
 const TAR := "494d58"
 const EDGE := "d8c7ad"
@@ -115,6 +115,12 @@ func safety_gate(p: Vector3):
 	game.solid(ground,p+Vector3.UP*0.698,Vector3(0.76,1.41,0.76))
 
 func setup():
+	if game.light_order:
+		LENGTH = 30
+		ROWS = 10
+		TILES = LANES*LENGTH
+		PITS = ROWS*2
+		WORK = 2*(TILES+PITS)
 	await build_land(25.55,65.76,"c9b28a" if alt else "8fa865","pier" if alt else "meadow")
 	if discarded: return
 	controls = "E 승하차    Q 장치    좌클릭 작동    G 보조    N 지도"

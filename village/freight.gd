@@ -25,7 +25,13 @@ var loan_models := []
 var loan_rev := 0
 var signs := []
 var intake: Label3D
-var goal := Vector3.INF
+# Two pins can refer to the very same position. Automatic navigation
+# may release its own pin only, including after a call or a map click.
+var goal_generation := 0
+var goal := Vector3.INF:
+	set(value):
+		goal_generation += 1
+		goal = value
 var ready_for_work := false
 var path := preload("res://village/itinerary.gd").new()
 var braking := 0.0
@@ -333,7 +339,7 @@ func required_kind(k: int) -> int:
 	return models()[mini(k,models().size()-1)]
 
 func fits(k: int,r: Rig) -> bool:
-	if r.kind!=required_kind(k):
+	if r.home_space or r.kind!=required_kind(k):
 		return false
 	if kits().size()<2 or drivers[1-k]<0:
 		return true
@@ -408,6 +414,9 @@ func other_load(id: int) -> bool:
 # occupied, on a hook, secured to a deck, or the other end of a cable. Their
 # ids belong to the town, so do not exchange just one half for a job rig.
 static func free_chassis(r: Rig) -> bool:
+	if r.home_space: return false
+	if r.axles and r.axles.trailer>=0: return false
+	if r.site and r.site.game.get("life") and r.site==r.site.game.street() and r.site.game.life.haul.aboard(r.machine_id): return false
 	if r.dynamics.engaged() or r.controls_cab.raised or r.pinned or r.operating or r.snare>=0 or r.pusher>=0 or r.helper>=0:
 		return false
 	return not (r.tool and r.tool.raised()) and not (r.kind==Rig.TOW and r.attached)
@@ -541,42 +550,25 @@ func recover(pn: int):
 	super.recover(pn)
 
 func road_surface(pos: Vector3) -> int:
-	var p := map_point(pos)
-	if Roads.Coast.Country.in_country(p):
-		return 1 if Roads.Coast.Country.gravel(p)>.32 else 2
-	if art.surfaces.on_asphalt(p,.05): return 0
-	for x in Roads.MERIDIANS+Roads.CENTRAL:
-		if absf(p.x-x)<5.31 and Roads.connects(x,roundi(p.y)): return 0
-	for z in Roads.CROSSINGS:
-		if absf(p.y-z)<5.27 and (z not in Roads.LINKS or absf(p.x)<=196): return 0
-	return 2
+	var cover := art.surfaces.runs.coverage(map_point(pos))
+	if cover>=.5: return 0
+	return 1 if cover<=-.5 else 2
 
 func traction(r: Rig) -> float:
-	# Transport gearing on wide roads. Off road or using hydraulics the
-	# vehicle keeps its lower work gear and the original steering model.
+	# One travel gear for every road. Hills, tyre pressure and weather
+	# affect acceleration in Rig.steer. Actual mud and damage still cost power.
 	if r.kind in [Rig.TROLLEY,Rig.SKATE] or r.operating or r.blade_down or r.pinned:
 		return 1.0
 	var p := map_point(r.position)
+	var base: float = r.spec[2]
+	var cruise := minf(17.6,9.9+base*.73)
+	var road := absf(art.surfaces.runs.coverage(p))
+	if road>=1.: return cruise/base
+	var field := maxf(base,5.731)
 	if Roads.Coast.Country.in_country(p):
-		var surface := Roads.Coast.Country.gravel(p)
-		var paved := smoothstep(.35,.62,surface)
-		var max_speed := minf(17.6,9.9+float(r.spec[2])*.73)
 		var grade := maxf(0.,-r.basis.z.y*signf(r.speed))
-		var speed := lerpf(maxf(r.spec[2]*.79,4.84),max_speed,paved)
-		return speed*(1.-clampf(grade*.68,0.,.38))/r.spec[2]
-	var road := false
-	for x in Roads.MERIDIANS+Roads.CENTRAL:
-		if absf(p.x-x)<5.31 and Roads.connects(x,roundi(p.y)):
-			road = true
-			break
-	for z in Roads.CROSSINGS:
-		if absf(p.y-z)<5.27 and (z not in Roads.LINKS or absf(p.x)<=196):
-			road = true
-			break
-	var cap := maxf(r.spec[2],5.731)
-	if road:
-		cap = minf(16.1,9.9+float(r.spec[2])*0.71)
-	return cap/r.spec[2]
+		field = maxf(base*.79,4.84)*(1.-clampf(grade*.68,0.,.38))
+	return lerpf(field,cruise,road)/base
 
 func pack_rigs(f: PackedFloat32Array):
 	# The eight public runabouts have no boom, winch, bucket or trailer.

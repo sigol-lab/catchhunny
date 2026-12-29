@@ -2,8 +2,8 @@ extends "res://tests/field_replay.gd"
 
 func run():
 	await begin(16)
-	for batch in 2:
-		for pair in 9:
+	for batch in s.DEPARTURES:
+		for pair in int(s.BOXES/2):
 			var j := pair*2
 			var rack: Vector3 = s.home_spot(j)
 			await walk(at(-2, rack.z-1.55),at(2,rack.z-1.55))
@@ -35,11 +35,11 @@ func run():
 			action(1,"grab")
 			action(0,"grab")
 			await advance(31)
-			check(g.work_done==batch*18+j+2,"handoff "+str([s.goods[j].position,s.goods[j+1].position]))
+			check(g.work_done==batch*s.BOXES+j+2,"handoff "+str([s.goods[j].position,s.goods[j+1].position]))
+			if resume_walk and batch==0 and pair==2: save_resume()
 			if g.finished: break
 			await walk(at(a.x,az),at(b.x,bz))
 			await one(1,at(1.35,bz))
 			await one(0,at(-1.35,az))
 			await walk(at(-1.35,35),at(1.35,35),.18,2300)
-		if resume_walk and batch==0: save_resume()
 	await end()

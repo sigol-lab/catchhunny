@@ -1,8 +1,9 @@
 extends "res://jobs/field.gd"
 ## A complete revolution with locked, balanced pairs is the acceptance test.
 ## The same rotating frame carries a vertical wheel or a horizontal carousel.
-const COUNT := 12
-const DELTA := TAU/COUNT
+var COUNT := 12
+var pairs_needed := 6
+var DELTA := TAU/COUNT
 const RADIUS := 8.41
 const DECK := Vector3(0,0,-0.57)
 const CONTROL := Vector3(-5.94,0,4.71)
@@ -36,6 +37,8 @@ func shelf(j: int) -> Vector3:
 	return at((j%4-1.5)*7.19,27.13+j/4*5.31)
 
 func pattern(j: int) -> int:
+	# Exactly one opposite match per axle, plus a matching counterweight.
+	if COUNT==8: return [0,1,2,1,2,0,1,1][j]
 	return [0,1,2,1,0,2,2,0,1,0,2,1][j]
 
 func weight(j: int) -> int:
@@ -45,10 +48,10 @@ func colour(j: int) -> String:
 	return [RED,SEA,GOLD][pattern(j)]
 
 func dial_stock(k: int) -> Vector3:
-	return at((-1 if k<3 else 1)*(4.43+3.86*(k%3)),-36.32)
+	return at((-1 if k<pairs_needed/2 else 1)*(4.43+3.86*(k%(pairs_needed/2))),-36.32)
 
 func base(k: int) -> Vector3:
-	return at((-1 if k<3 else 1)*13.34,-4.75+5.27*(k%3))
+	return at((-1 if k<pairs_needed/2 else 1)*13.34,-4.75+5.27*(k%(pairs_needed/2)))
 
 func loaded(k: int) -> bool:
 	for j in range(COUNT*2,goods.size()):
@@ -68,7 +71,7 @@ func fixed_at(k: int) -> bool:
 
 func balanced(k: int) -> bool:
 	var a := paired[k]
-	var b := paired[(k+6)%COUNT]
+	var b := paired[(k+pairs_needed)%COUNT]
 	return a>=0 and b>=0 and pattern(a)==pattern(b)
 
 func fixture(k: int) -> Vector3:
@@ -76,6 +79,10 @@ func fixture(k: int) -> Vector3:
 	return at(sin(turn)*RADIUS,cos(turn)*RADIUS) if alt else at(sin(turn)*RADIUS,0,-cos(turn)*RADIUS)
 
 func setup():
+	if game.light_order:
+		COUNT = 8
+		pairs_needed = COUNT/2
+		DELTA = TAU/COUNT
 	await build_land(26,44,"e3bc8f" if not alt else "d9a999","town")
 	if discarded: return
 	controls = "F 부품·레버   Q 축·잠금   G 핀·시험   E 높이   R 복구   N 지도"
@@ -128,7 +135,7 @@ func setup():
 		var j := item(DECK+at(0,1.05),Vector3(1.04,0.51,0.69),16.1,IRON,"헌 부품",STOWED)
 		for k in [-1,1]:
 			box(skin[j],at(k*0.37,0),Vector3(0.141,0.59,0.78),"77503c")
-	for i in 6:
+	for i in pairs_needed:
 		if slice_until and await build_pause(): return
 		pad(base(i),2.42,2.61,"86646c")
 		var stock := dial_stock(i)
@@ -145,7 +152,7 @@ func setup():
 	pad(at(0,-36.6),29.83,4.28,"b97961")
 	marker(at(0,-37.43),"축 창고" if alt else "추 창고",SEA)
 	pair_start(at(0,8.36),1.92)
-	progress(0,COUNT*3+7)
+	progress(0,COUNT*3+pairs_needed+1)
 
 func attraction():
 	var axle := DECK+(at(0,-RADIUS,1.64) if alt else Vector3.UP*(1.76+RADIUS))
@@ -246,7 +253,7 @@ func dial(pn: int):
 
 func ready_for_test() -> bool:
 	for k in COUNT:
-		if state[COUNT+k]!=FIXED or not fixed_at(k) or not balanced(k) or not loaded(k%6):
+		if state[COUNT+k]!=FIXED or not fixed_at(k) or not balanced(k) or not loaded(k%pairs_needed):
 			return false
 	return true
 
@@ -272,7 +279,7 @@ func recover(pn: int):
 
 func drop(pn: int,j: int) -> bool:
 	if j>=COUNT*2:
-		for i in 6:
+		for i in pairs_needed:
 			if distance(goods[j].position,base(i))>1.71 or not balanced(i) or loaded(i):
 				continue
 			if pattern(j-COUNT*2)!=pattern(paired[i]):
@@ -333,7 +340,7 @@ func custom(pn: int,key: String) -> bool:
 		if fixed_at(k):
 			paired[k] = -1
 			for u in range(COUNT*2,goods.size()):
-				if slot[u]==k%6:
+				if slot[u]==k%pairs_needed:
 					pin(u,RACK,goods[u].transform)
 			pin(j,RACK,Transform3D(Basis.IDENTITY,DECK+at(0,1.04,0.56)))
 			amount[j] = 0
@@ -388,9 +395,9 @@ func step(dt: float):
 	var done := 0
 	for k in COUNT:
 		done += int(fixed_at(k))+int(balanced(k))+int(state[k+COUNT]==FIXED)
-	for n in 6:
+	for n in pairs_needed:
 		done += int(loaded(n))
-	progress(done+int(lap>=TAU),COUNT*3+7)
+	progress(done+int(lap>=TAU),COUNT*3+pairs_needed+1)
 
 func arm_hint(k: int) -> String:
 	var id := paired[k]
@@ -430,13 +437,13 @@ func refresh():
 		var p := 0 if distance(here(0),support(peg))<distance(here(1),support(peg)) else 1
 		var active: bool = distance(here(p),support(peg))<1.58 and game.acting[p]
 		pupils[peg].text = ("✓" if done else "●" if active else "○") if locked else ""
-	for n in 6:
+	for n in pairs_needed:
 		var fit := balanced(n)
 		var column: Label3D = balances[n]
-		column.text = "✓" if loaded(n) else ("%02d + %02d"%[n+1,n+7] if fit else "○")
+		column.text = "✓" if loaded(n) else ("%02d + %02d"%[n+1,n+1+pairs_needed] if fit else "○")
 		column.outline_modulate = Color(colour(paired[n]) if fit else INK)
 	crank.rotation.z = angular*0.84
-	var opposite := paired[(k+6)%COUNT]
+	var opposite := paired[(k+pairs_needed)%COUNT]
 	var text := "반대편  %d kg"%weight(opposite) if opposite>=0 else ""
 	deck_tag.text = ("%02d  "%(k+1))+arm_hint(k)+"   "+text if locked else ""
 	var delta := wrapf(phase,-DELTA/2,DELTA/2)
@@ -460,9 +467,9 @@ func tally(pn: int) -> String:
 	for i in COUNT:
 		fitted += int(fixed_at(i))
 		pairs += int(balanced(i))
-	for i in 6:
+	for i in pairs_needed:
 		mounted += int(loaded(i))
-	return "고정 %d/12   균형 %d/6   회수 %d/12   %s %d/6   시험 %d%%"%[fitted,pairs/2,state.count(FIXED)-mounted,"축" if alt else "추",mounted,mini(100,int(lap*100/TAU))]
+	return "고정 %d/%d   균형 %d/%d   회수 %d/%d   %s %d/%d   시험 %d%%"%[fitted,COUNT,pairs/2,pairs_needed,state.count(FIXED)-mounted,COUNT,"축" if alt else "추",mounted,pairs_needed,mini(100,int(lap*100/TAU))]
 
 func pack_extra(f: PackedFloat32Array):
 	f.append_array([int(locked),int(trial),lap,phase,angular,driver])

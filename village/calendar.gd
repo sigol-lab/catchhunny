@@ -15,8 +15,16 @@ var failed := false
 var needs_render := true
 var rendered := -1.0
 var synced := false
+# Local sky follows the selected ticket on this screen. The date, events,
+# dawn counter and other player's forecast still use the shared clock.
+var localized := -1
+var driver_weather := [-1,-1]
+var after_hours := false
 
 func restore(raw):
+	driver_weather.fill(-1)
+	localized = -1
+	after_hours = false
 	seconds = float(raw) if (raw is int or raw is float) and is_finite(raw) and raw>=0 and raw<LIMIT else 0.0
 	next_save = seconds+30
 	next_sync = seconds
@@ -96,6 +104,7 @@ func run(g,dt: float):
 		next_save = seconds+30
 
 func darkness() -> float:
+	if after_hours: return 1.
 	var t := offset()
 	# Golden hour in the last minute; blue twilight straddles the boundary.
 	return smoothstep(DAY-25,DAY+25,t)*(1.0-smoothstep(PERIOD-40,PERIOD,t))
@@ -114,7 +123,7 @@ func light(g):
 	needs_render = false
 	rendered = key
 	last_light = seconds
-	var t := offset()
+	var t := DAY+NIGHT*.5 if after_hours else offset()
 	var dark := darkness()
 	var dusk := smoothstep(DAY-105,DAY-24,t)*(1.0-smoothstep(DAY-24,DAY+22,t))
 	morning = maxf(smoothstep(PERIOD-57,PERIOD,t),1.-smoothstep(22.,243.,t)) if outside else 0.
@@ -195,6 +204,10 @@ func season() -> int:
 	return 0 if day<59 or day>=334 else 1 if day<151 else 2 if day<243 else 3
 
 func weather(ahead:=0) -> int:
+	if localized>=0 and ahead==0: return localized
+	return forecast(ahead)
+
+func forecast(ahead:=0) -> int:
 	var slot := floori(seconds/INTERVAL)+ahead
 	var value := posmod(slot*7+slot/5*3,11)
 	if value in [2,7,9]:
@@ -203,12 +216,19 @@ func weather(ahead:=0) -> int:
 	return MIST if value==3 else WIND if value==5 else CLEAR
 
 func intensity() -> float:
+	if localized>=0: return 1.
+	return strength()
+
+func strength() -> float:
 	var t := fposmod(seconds,INTERVAL)
 	return smoothstep(0.,12.,minf(t,INTERVAL-t))
 
-func grip() -> float:
-	var loss: float = [.0,.18,.0,.31,.05][weather()]
-	return 1.-loss*intensity()
+func grip(p:=-1) -> float:
+	# Never use the rendered player's rain for the other driver's brakes
+	# or for village traffic. Prediction and authority share this lookup.
+	var active: int = driver_weather[p] if p>=0 and p<2 else -1
+	var loss: float = [.0,.18,.0,.31,.05][active if active>=0 else forecast()]
+	return 1.-loss*(1. if active>=0 else strength())
 
 func atmosphere(g,env: Environment,sun: DirectionalLight3D,sky: ProceduralSkyMaterial):
 	var outside: bool = g.online and g.current(g.my).on_road(g.my)

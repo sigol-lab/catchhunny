@@ -18,7 +18,7 @@ from dataclasses import dataclass
 import iroh
 
 # Both peers need town snapshots, stable contract IDs and the new interactions.
-ALPN = b"sigol-lab/catch-hunny/35"
+ALPN = b"sigol-lab/catch-hunny/36"
 DIRECT_PORT = 27561
 MAX_FRAME = 262144
 MAX_GAME = 1080
@@ -26,8 +26,8 @@ MAX_GAME = 1080
 REGIONS = ("aps1-1", "euc1-1", "use1-1", "usw1-1")
 RELAYS = tuple("https://" + region + ".relay.n0.iroh.link./" for region in REGIONS)
 U32 = struct.Struct("!I")
-HOST = 0xB0
-DIRECT = 0xBF
+HOST = 0xC0
+DIRECT = 0xCF
 PRACTICE = False
 
 

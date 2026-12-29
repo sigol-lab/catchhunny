@@ -9,7 +9,8 @@ func pair_route(point0: Vector3,point1: Vector3):
 
 func run():
 	await begin(16)
-	for leg in 6:
+	var legs: int = s.BOXES/6
+	for leg in legs*s.DEPARTURES:
 		var r: Rig = s.van
 		if leg==0:
 			await one(0,r.position+at(-2.16,1.14))
@@ -30,7 +31,7 @@ func run():
 		if creative and leg>0:
 			await walk(at(-2.46,35.56),at(2.46,35.56))
 		for pair in 3:
-			var j := (leg%3)*6+(2-pair if creative else pair)*2
+			var j: int = (leg%legs)*6+(2-pair if creative else pair)*2
 			var home: Vector3 = s.home_spot(j)
 			await walk(home, s.home_spot(j+1),1.06)
 			for p in 2:
@@ -52,7 +53,7 @@ func run():
 		action(0,"strap")
 		await straight(0,r,at(0,s.STOP),false,0.22)
 		await advance(16)
-		if leg==2:
+		if leg==legs-1:
 			save_resume()
 			r = s.van
 		for pn in 2:

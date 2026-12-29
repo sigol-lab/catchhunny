@@ -21,9 +21,28 @@ var roadtrip := preload("res://village/roadtrip.gd").new()
 var diary := preload("res://village/diary.gd").new()
 var stylebook := preload("res://village/stylebook.gd").new()
 var voyage := preload("res://village/voyages.gd").new()
+# New activities share the room clock and town coordinate system. A legacy
+# server must never see a balance event it cannot price.
+const Valley = preload("res://valley/chapter.gd")
+const Finds = preload("res://valley/finds.gd")
+var finds := Finds.new()
+var motor := preload("res://valley/motor.gd").new()
+var coach := preload("res://valley/camper.gd").new()
+var shops := preload("res://valley/shops.gd").new()
+var rescue := preload("res://valley/rescue.gd").new()
+var team := preload("res://valley/teamwork.gd").new()
+var roam := preload("res://valley/trails.gd").new()
+var studio := preload("res://valley/studio.gd").new()
+var routes := preload("res://valley/routes.gd").new()
+var commons := preload("res://valley/commons.gd").new()
+var history := preload("res://valley/chronicle.gd").new()
+var gather := preload("res://valley/gather.gd").new()
+var haul := preload("res://valley/haul.gd").new()
+var extended := true
 var modules := []
 var registry := {}
 var focus := -1
+var wire := preload("res://valley/town_sync.gd").new()
 var serial := 0
 var accepted := -1
 var request_id := 0
@@ -65,6 +84,19 @@ func setup(game):
 	register(diary,"diary","둘이 쓴 일기")
 	register(stylebook,"looks","코디 보관함")
 	register(voyage,"isle","달조개섬")
+	register(finds,"finds","고물상과 보물")
+	register(motor,"axles","부품과 트레일러")
+	register(coach,"campers","둘만의 캠핑카")
+	register(shops,"shops","우리 가게")
+	register(rescue,"rescue","긴급 복구반")
+	register(team,"team","우리 둘의 손")
+	register(roam,"trails","산과 바닷길")
+	register(studio,"studio","우리 집 건축")
+	register(routes,"routes","오늘의 변주")
+	register(commons,"commons","다시 열린 골목")
+	register(history,"history","우리 마을 연대기")
+	register(gather,"gather","축제와 기념일")
+	register(haul,"haul","짐과 인양")
 	notice_line = banner(65,"263a3bf5","fff6cc")
 	action_cue = banner(540,"173635dc","fff9e0")
 	journal = Notebook.new()
@@ -116,12 +148,14 @@ func start():
 	if not g: return
 	if not bound:
 		bound = true
+		extended = not g.book.cloud or g.book.cloud.get('valley')==40
 		accepted = -1
 		cache_rows = -1
 		for item in modules: item.begin()
 	# The guest process may be brand new after reconnecting with the same code.
 	last_request.fill(-1)
 	request_id = 0
+	wire.reset()
 	if g.my==0: full()
 
 func disconnect_peer():
@@ -145,8 +179,10 @@ func end():
 		action_cue.hide()
 	notice_time = 0.
 	bound = false
+	extended = true
 	edition = 20
 	serial = 0
+	wire.reset()
 	accepted = -1
 	request_id = 0
 	last_request.fill(-1)
@@ -154,6 +190,11 @@ func end():
 # Only the exact disabled street kept by rest_at_home can resume its
 # venues. The nodes stay under that street, outside the physics space.
 # Detach every live chapter reference so no outdoor simulation runs inside.
+func checkpoint():
+	if not bound or not extended or not g or not g.online or (not g.solo and g.my!=0): return
+	for item in modules:
+		if item is Valley: item.checkpoint_now()
+
 func park_venues():
 	var town = g.visit.resting_town
 	if not is_instance_valid(town) or town.get_instance_id()!=stage_id: return
@@ -163,7 +204,8 @@ func park_venues():
 	outings.bowling.clear()
 	workshop.bay.close()
 	voyage.day.stop()
-	for item in [outings,workshop,roadtrip,voyage]:
+	for item in modules:
+		if not item is Valley and item not in [outings,workshop,roadtrip,voyage]: continue
 		if not is_instance_valid(item.area): continue
 		resting_areas[item.code] = item.area
 		item.area = null
@@ -216,8 +258,8 @@ func mount():
 				outings.refresh_camp()
 			elif item==roadtrip:
 				roadtrip.streaming = 0.
-			elif item==voyage:
-				voyage.resume()
+			elif item==voyage or item is Valley:
+				item.resume()
 		elif resume and item==stories:
 			stories.reopen(s)
 		else:
@@ -233,7 +275,9 @@ func tick(dt: float):
 	if cache_rows!=g.book.data.rows.size():
 		cache_rows = g.book.data.rows.size()
 		stories.refresh()
-	for item in modules: item.advance(dt)
+	for item in modules:
+		if not extended and item is Valley: continue
+		item.advance(dt)
 	for p in 2:
 		if is_instance_valid(flags[p]):
 			if pulse-ping_at[p]>16.:
@@ -257,9 +301,10 @@ func hud(dt: float):
 	update_ui -= dt
 	if update_ui<=0.:
 		update_ui = .11
-		cached_hint = rigging.cue(g.my)
+		cached_hint = haul.cue(g.my) if extended and haul.busy(g.my) else rigging.cue(g.my)
 		for item in modules:
 			if not cached_hint.is_empty(): break
+			if not extended and item is Valley: continue
 			if item!=rigging: cached_hint = item.cue(g.my)
 	if cached_hint.is_empty():
 		action_cue.hide()
@@ -273,7 +318,7 @@ func state() -> Dictionary:
 	return g.book.data.get("life",{})
 
 func snapshot() -> Dictionary:
-	return {"edition":edition,"life":state(),"pings":ping_rows()}
+	return {"edition":edition,"valley":extended,"life":state(),"pings":ping_rows()}
 
 func commit(p: int,data: Dictionary,event: Dictionary={},title: String="",coins:=0,register_car:=-1) -> bool:
 	if (not g.solo and g.my!=0) or not g.online or not g.book.writable: return false
@@ -288,7 +333,10 @@ func commit(p: int,data: Dictionary,event: Dictionary={},title: String="",coins:
 	next.life = data
 	if register_car>=0:
 		var fleet = preload("res://village/fleet.gd")
-		if not fleet.legal(register_car) or event.get("kind")!="register": return false
+		var salvage = register_car==2 and event.get("kind")=="valley" and event.get("cmd")=="campers.buy"
+		if event.get("kind")=="valley" and event.get("cmd")=="trails.claim":
+			salvage = (event.id==0 and register_car==8) or (event.id==1 and register_car==7)
+		if not fleet.legal(register_car) or (event.get("kind")!="register" and not salvage): return false
 		var garage: Array = next.get("garage",fleet.INITIAL).duplicate()
 		if int(garage[0])&(1<<register_car): return false
 		garage[0] = int(garage[0])|(1<<register_car)
@@ -305,18 +353,49 @@ func commit(p: int,data: Dictionary,event: Dictionary={},title: String="",coins:
 	send("state",snapshot())
 	return true
 
+# Use a bounded deflate stream for a full plot. Never encode an object
+# reference. Older installations stay on the uncompressed 3.0 path.
+const HEADER := 0x5a344843
+const PLAIN := 11000
+const MAX_STATE := 196608
+
+static func pack_state(raw: PackedByteArray) -> PackedByteArray:
+	if raw.size()<=PLAIN: return raw
+	if raw.size()>MAX_STATE: return PackedByteArray()
+	var z := raw.compress(FileAccess.COMPRESSION_DEFLATE)
+	if z.is_empty() or z.size()>=raw.size()-8: return raw
+	var b := PackedByteArray()
+	b.resize(8)
+	b.encode_u32(0,HEADER)
+	b.encode_u32(4,raw.size())
+	b.append_array(z)
+	return b
+
+static func expand_state(b: PackedByteArray) -> PackedByteArray:
+	if b.size()<=8 or b.size()>110000 or b.decode_u32(0)!=HEADER: return PackedByteArray()
+	var n := b.decode_u32(4)
+	if n<=PLAIN or n>MAX_STATE: return PackedByteArray()
+	var raw := b.slice(8).decompress(n,FileAccess.COMPRESSION_DEFLATE)
+	return raw if raw.size()==n else PackedByteArray()
+
 func send(id: String,info: Dictionary):
 	if not g or g.solo or g.my!=0 or not g.online: return
 	serial += 1
-	var b := JSON.stringify({"type":"life","k":id,"n":serial,"data":info}).to_utf8_buffer()
-	if b.size()>96000:
+	var book := id=="state" and extended
+	var packet := wire.outgoing(info) if book else info
+	var b := JSON.stringify({"type":"life","k":id,"n":serial,"data":packet}).to_utf8_buffer()
+	if extended and id=="state": b = pack_state(b)
+	if b.is_empty() or b.size()>96000:
 		push_error("Oversized shared town section "+id)
 		return
+	if book: wire.sent(serial,info.life,packet)
+	elif id=="state": wire.reset()
 	packed_at += b.size()
 	g.link.send("W",b)
 
 func full():
 	if g.solo or not g.online or g.my!=0: return
+	wire.reset()
 	send("state",snapshot())
 	for item in modules:
 		var d: Dictionary = item.pack()
@@ -329,10 +408,20 @@ func receive(d: Dictionary):
 	match d.k:
 		"state":
 			if not Chapter.number(a.get("edition"),0,100) or not a.get("life") is Dictionary: return
-			if not valid(a.life): return
+			# Normalize only the pages we actually received. Retained pages
+			# have already passed the same validation on a prior message.
+			var prior := state()
+			if a.has("keep"): restore_numbers(a.life)
+			if not wire.restore(a,prior) or not valid(a.life,prior if a.has("keep") else {}):
+				if a.has("keep") and bound and g.link.authenticated and pulse-wire.requested_at>1.:
+					wire.requested_at = pulse
+					ask("refresh/state")
+				return
 			edition = int(a.edition)
-			restore_numbers(a.life)
+			extended = a.get('valley',false)==true
+			if not a.has("keep"): restore_numbers(a.life)
 			g.book.data.life = a.life
+			wire.base = int(d.n) if extended else -1
 			read_pings(a.get("pings"))
 		"pin": read_pings(a.get("pings"))
 		"call":
@@ -356,15 +445,30 @@ static func restore_numbers(doc,depth:=0):
 			if absf(a)<=9007199254740991. and a==int(a): doc[k] = int(a)
 		elif a is Dictionary or a is Array: restore_numbers(a,depth+1)
 
-static func valid(v: Variant) -> bool:
+static func changed(v: Dictionary,known: Dictionary,k: String) -> bool:
+	return v.has(k) and (not known.has(k) or not is_same(known[k],v[k]))
+
+static func valid(v: Variant,known: Dictionary={}) -> bool:
 	if not v is Dictionary: return false
 	if not Chapter.number(v.get("rev",0),0,2147483647): return false
 	if not Chapter.number(v.get("seen",0),0,7) or not Chapter.number(v.get("last",-1),-1,2147483647): return false
 	if not Chapter.number(v.get("travel",0),0,2097151): return false
-	if v.has("isle") and not preload("res://home/beach_plan.gd").valid(v.isle): return false
-	if v.has("diary") and not preload("res://village/diary.gd").valid(v.diary): return false
+	if changed(v,known,"isle") and not preload("res://home/beach_plan.gd").valid(v.isle): return false
+	if changed(v,known,"finds") and not Finds.valid(v.finds): return false
+	if changed(v,known,"axles") and not preload("res://valley/motor.gd").valid(v.axles): return false
+	if changed(v,known,"campers") and not preload("res://valley/camper.gd").valid(v.campers): return false
+	if changed(v,known,"shops") and not preload("res://valley/shops.gd").valid(v.shops): return false
+	if v.has("finds"):
+		for row in v.finds.rows:
+			if row[0]==Finds.DISPLAY and (not v.has("shops") or not v.shops.stores[1][0]): return false
+	if changed(v,known,"rescue") and not preload("res://valley/rescue.gd").valid(v.rescue): return false
+	if changed(v,known,"trails") and not preload("res://valley/trails.gd").valid(v.trails): return false
+	if v.has("studio") and not preload("res://valley/build_kit.gd").valid(v.studio,known.get("studio",{})): return false
+	if changed(v,known,"routes") and not preload("res://valley/routes.gd").valid(v.routes): return false
+	if changed(v,known,"commons") and not preload("res://valley/commons.gd").valid(v.commons): return false
+	if changed(v,known,"diary") and not preload("res://village/diary.gd").valid(v.diary): return false
 	if not preload("res://village/datebook.gd").clean(v): return false
-	if v.has("house") and not preload("res://home/blueprint.gd").clean(v.house): return false
+	if changed(v,known,"house") and not preload("res://home/blueprint.gd").clean(v.house): return false
 	if v.has("market") and not preload("res://village/motor_book.gd").clean(v.market): return false
 	if not Chapter.number(v.get("tune_v",0),0,9999999): return false
 	if v.has("trims") and not preload("res://village/motor_book.gd").valid_trim(v.trims): return false
@@ -385,6 +489,12 @@ func command(p: int,key: String):
 	var seq := int(a[1])
 	if seq<=last_request[p] or seq>2147483647: return
 	last_request[p] = seq
+	if a[2]=="refresh":
+		if p==1 and a.size()==4 and a[3]=="state" and extended and pulse-wire.repair_at>1.:
+			wire.reset()
+			send("state",snapshot())
+			wire.repair_at = pulse
+		return
 	if a[2]=="call":
 		if is_instance_valid(radio): radio.command(p,a)
 		return
@@ -395,12 +505,31 @@ func command(p: int,key: String):
 		elif a[3]=="route" and a.size()==6 and a[4].is_valid_int() and a[5].is_valid_int():
 			ping(p,Vector2(int(a[4]),int(a[5]))*.25)
 		return
+	if studio.busy(p) and a[2]!="studio": return
+	if roam.active(p) and a[2]!="trails": return
 	if outings.active(p) and a[2] not in ["dates","together"]: return
-	if registry.has(a[2]): registry[a[2]].act(p,a.slice(3))
+	if registry.has(a[2]):
+		if registry[a[2]] is Valley and not extended: return
+		registry[a[2]].act(p,a.slice(3))
 
 func intercept(key: String) -> bool:
 	if not bound: return false
+	if extended and g.job==g.Job.HOME:
+		var action: String = studio.local_action(g.my,key)
+		if action:
+			ask("studio/"+action)
+			return true
+		if studio.busy(g.my): return true
+	if extended and roam.active(g.my):
+		var ride: String = roam.local_action(g.my,key)
+		if ride: ask("trails/"+ride)
+		return true
+	if extended and haul.busy(g.my) and key in ["grab","offhand","strap","ride","punch","recover"]:
+		var use: String = haul.local_action(g.my,key)
+		if use: ask("haul/"+use)
+		return true
 	for item in ([rigging] if rigging.armed(g.my) else modules):
+		if not extended and item is Valley: continue
 		var token: String = item.local_action(g.my,key)
 		if not token.is_empty():
 			ask(item.code+"/"+token)

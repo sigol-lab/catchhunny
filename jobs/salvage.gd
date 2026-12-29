@@ -1,7 +1,7 @@
 extends "res://jobs/field.gd"
 ## Salvage stays indexed to its buoy through every missed attempt.
 ## A load must actually clear the pier and come to rest above its own bunk.
-const COUNT := 22
+var COUNT := 22
 const STEP := 8.42
 # Keep a continuous walking lane outside the deployed stabilisers.
 const EDGE := 4.05
@@ -44,6 +44,8 @@ func winch_level(j: int) -> float:
 	return berth(j).y+dims[j].y+0.26
 
 func setup():
+	if game.light_order:
+		COUNT = 12
 	await build_land(12,99,"52b6c1" if not alt else "499ab7","pier")
 	if discarded: return
 	controls = "G 부표    F 매듭    Q 유도 줄    E 탑승    R 회수    N 지도"

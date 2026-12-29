@@ -56,7 +56,7 @@ func both_valid() -> bool:
 	fan = g if fan_id==0 else b
 	light = b if fan_id==0 else g
 	if not check(fan and light and fan.job==60 and light.job==64 and g.roster.side==[false,true],"independent plots"): return false
-	if not check(fan.site.completed==15 and light.site.completed==17 and light.site.found==3,"resume both loads"): return false
+	if not check(fan.site.completed==fan.site.total-3 and light.site.completed==light.site.total-1 and light.site.found==3,"resume both loads"): return false
 	return check(g.book.data.rows.is_empty() and g.book.data.cash==0,"no advance payments")
 
 func receipts_valid() -> bool:

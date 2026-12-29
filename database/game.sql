@@ -1,4 +1,4 @@
--- Catch hunny 2.0.0, compatible base save format 20. Apply game.sql, prices.sql, album.sql in one transaction.
+-- Catch hunny 4.0.0, compatible base save format 20. Apply game.sql, prices.sql, album.sql in one transaction.
 -- The public API consists only of the RPCs granted at the end. Keep hunny
 -- outside the Data API's exposed schemas, even when RLS is enabled.
 create schema if not exists hunny;
@@ -272,7 +272,7 @@ begin
   insert into hunny.wallets(town) values(t.id) on conflict(town) do nothing;
   select * into w from hunny.wallets where town=t.id;
   if p_existing<>'' then return jsonb_build_object('town',t.id,'resumed',true); end if;
-  return jsonb_build_object('town',t.id,'edition',20,'revision',t.revision,'state',t.state,
+  return jsonb_build_object('town',t.id,'edition',20,'valley',40,'revision',t.revision,'state',t.state,
     'cash',w.coins,'count',w.entries,'rows',hunny.history(t.id,a,w.entries+1));
 end $$;
 
@@ -608,12 +608,635 @@ begin
 exception when data_exception then return false;
 end $$;
 
+-- Keyed additions to edition 20. Keep the existing capability negotiation,
+-- wallet, write lease, duplicate request receipt and automatic town backups.
+create or replace function hunny.vint(x jsonb, lo bigint, hi bigint) returns boolean
+language sql immutable set search_path='' as $$
+  select coalesce(case when jsonb_typeof(x)='number' and x::text ~ '^-?[0-9]{1,14}$'
+    then (x::text)::bigint between lo and hi else false end,false)
+$$;
+
+create or replace function hunny.vrow(x jsonb, ranges int[][]) returns boolean
+language plpgsql immutable set search_path='' as $$
+begin
+  if jsonb_typeof(x) is distinct from 'array' or jsonb_array_length(x)<>array_length(ranges,1) then return false; end if;
+  for j in 1..array_length(ranges,1) loop
+    if not hunny.vint(x->(j-1),ranges[j][1],ranges[j][2]) then return false; end if;
+  end loop;
+  return true;
+end $$;
+
+-- Returns a server-priced ledger row, or a non-null empty receipt for a
+-- free operation. Only an already repaired piece can be sold. No operation
+-- can mint a body, go straight to stock or overwrite a previous sale.
+create or replace function hunny.v_finds(prev jsonb, doc jsonb, cmd text, k int, day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare a jsonb; b jsonb; i int; x int; y int; bits int; afterbits int; coat int; gen int;
+  ask int; bid int; pads int:=0; changed int:=0; pay int:=0; label0 text:=''; task int;
+  seen int:=(doc->'seen')::int; sight int:=coalesce((prev->'seen')::int,0);
+  gone int:=coalesce((prev->'broken')::int,0);
+begin
+  if jsonb_typeof(doc) is distinct from 'object' or doc-array['seen','broken','v','rows']::text[]<>'{}'
+    or not hunny.vint(doc->'seen',0,4095) or seen&sight<>sight or not hunny.vint(doc->'broken',0,3)
+    or ((doc->'broken')::int&gone)<>gone or jsonb_typeof(doc->'rows') is distinct from 'array'
+    or jsonb_array_length(doc->'rows')<>12 then return null; end if;
+  for i in 0..11 loop
+    a:=coalesce(prev->'rows'->i,jsonb_build_array(0,0,i%8,0,0,0,0,0,0,0));
+    b:=doc->'rows'->i;
+    if not hunny.vrow(b,array[[0,5],[0,31],[0,7],[0,6],[0,999999],[-228000,228000],[-150000,150000],
+                                  [-3142,3142],[0,999999],[-500,35000]]) then return null; end if;
+    x:=(a->0)::int; y:=(b->0)::int; bits:=(a->1)::int; afterbits:=(b->1)::int; coat:=(b->2)::int;
+    ask:=(a->3)::int; bid:=(b->3)::int; gen:=(a->4)::int;
+    task:=(array[31,27,11,29,27,11,31,31,27,31,3,23])[i+1];
+    if y=1 then pads:=pads+1; end if;
+    if y<>0 and seen&(1<<i)=0 or afterbits&task<>afterbits or (y>=2)<>(afterbits=task)
+      or (y=3 and (abs((b->5)::int)>7300 or abs((b->6)::int)>6500)) then return null; end if;
+    if a=b then continue; end if;
+    if x=4 and y=0 and day0>(a->8)::int then
+      if (b->4)::int<>gen+1 or afterbits<>0 or bid<>0 or coat<>(i+gen+1)%8 or (b->8)::int<>0 then return null; end if;
+      changed:=changed+1;
+      continue;
+    end if;
+    if (b->4)::int<>gen or (y<>4 and a->8<>b->8) then return null; end if;
+    if x=0 then
+      if y not in (0,1) or afterbits<>0 or bid<>0 or coat<>(i+gen)%8 then return null; end if;
+      changed:=changed+y;
+      continue;
+    end if;
+    changed:=changed+1;
+    if (x=1 and y in (1,2)) then
+      if bid<>0 or afterbits&bits<>bits or (afterbits-bits) not in (1,2,4,8,16)
+        or (afterbits-bits<>8 and a->2<>b->2) then return null; end if;
+    elsif a->1<>b->1 or a->2<>b->2 then return null;
+    elsif x=2 and y=2 then
+      if ask>=4 or not ((ask<3 and bid=ask+1) or bid=4+(i*7+gen*5+day0)%3) then return null; end if;
+    elsif bid<>ask then return null;
+    elsif ((x=2 and cmd='finds.sale') or (x=5 and cmd='finds.counter')) and y=4 and k=i and (b->8)::int=day0 then
+      pay:=(array[2100,830,540,780,980,1230,3680,4150,1010,680,2280,885])[i+1]*
+           (array[100,108,115,94,103,117,127])[bid+1]/100;
+      if x=5 then pay:=pay*118/100; end if;
+      label0:=(case when x=5 then '가구점 · ' else '고물상 · ' end)||(array['월광 금고','나팔 축음기','마호가니 탁자','다이얼 텔레비전','추시계','청자 항아리',
+                      '녹슨 경차','멈춘 지게차','약방 서랍장','우편 자전거','황금 도토리','발틀 재봉기'])[i+1];
+    elsif not ((x=2 and y in (3,5)) or (x in (3,5) and y=2)) then return null;
+    end if;
+  end loop;
+  if pads>1 or changed>1 or (cmd<>'')<>(pay<>0) then return null; end if;
+  return jsonb_build_array(pay,label0);
+end $$;
+
+-- Saved pressures are kPa. A removed wheel cannot also be punctured.
+-- The trailer's coupler is a live reference only. A cold load parks it.
+create or replace function hunny.v_axles(doc jsonb, cmd text)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare row0 jsonb; key0 int; ids int[]:='{}'; lost int; flat0 int;
+begin
+  if cmd<>'' or jsonb_typeof(doc) is distinct from 'object' or doc-array['v','c','t']::text[]<>'{}'
+    or not hunny.vrow(doc->'t',array[[-228000,228000],[-150000,150000],[-3142,3142]])
+    or jsonb_typeof(doc->'c') is distinct from 'array' or jsonb_array_length(doc->'c')>58 then return null; end if;
+  for row0 in select value from jsonb_array_elements(doc->'c') loop
+    if not hunny.vrow(row0,array[[0,59],[0,24],[0,2000000000],[0,2047],[0,63],[220,1440],[0,1000],[0,3],
+                  [0,345],[0,345],[0,345],[0,345],[0,345],[0,345]]) then return null; end if;
+    key0:=(row0->0)::int;
+    if key0 in (8,9) or key0=any(ids) or (key0>=10 and (key0-10)%25<>(row0->1)::int) then return null; end if;
+    ids:=ids||key0;
+    lost:=(row0->3)::int;
+    flat0:=(row0->4)::int;
+    if (lost&flat0)<>0 then return null; end if;
+    for i in 0..5 loop
+      if ((lost|flat0)&(1<<i))<>0 then
+        if (row0->(i+8))::int<>0 then return null; end if;
+      elsif (row0->(i+8))::int<106 then return null; end if;
+    end loop;
+  end loop;
+  return '[0,""]';
+end $$;
+
+-- A purchased wreck confers the standard road chassis exactly once.
+-- Home furniture uses integer centimetres. Check bounds and overlap even
+-- after a host handover, before pricing a new order.
+create or replace function hunny.v_campers(prev jsonb, doc jsonb, cmd text, k int, day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare oldkeys int:=coalesce((prev->'owned')::int,0); keys0 int;
+  before_stage int; stage0 int; item jsonb; cell jsonb; suite jsonb;
+  widths int[]:=array[92,55,136,28,84,38,60,32]; depths int[]:=array[174,58,67,28,50,43,45,23];
+  x int; z int; w int; d int; id0 int; turn0 int; xs int[]; zs int[]; ws int[]; ds int[];
+begin
+  if jsonb_typeof(doc) is distinct from 'object' or doc-array['v','owned','cars','rooms','active','bay','stay']::text[]<>'{}'
+    or not hunny.vint(doc->'owned',0,7) or not hunny.vint(doc->'active',-1,2) or not hunny.vint(doc->'bay',-1,1)
+    or ((doc->'bay')::int=-1)<>((doc->'active')::int=-1)
+    or not hunny.vint(doc->'stay',-1,3649999)
+    or jsonb_typeof(doc->'cars') is distinct from 'array' or jsonb_array_length(doc->'cars')<>3
+    or jsonb_typeof(doc->'rooms') is distinct from 'array' or jsonb_array_length(doc->'rooms')<>3 then return null; end if;
+  keys0:=(doc->'owned')::int;
+  if cmd='campers.buy' then
+    if k is null or k not between 0 and 2 or (oldkeys&(1<<k))<>0 or keys0<>(oldkeys|(1<<k)) then return null; end if;
+  elsif cmd<>'' or oldkeys<>keys0 then return null; end if;
+  for i in 0..2 loop
+    item:=doc->'cars'->i; suite:=doc->'rooms'->i;
+    if not hunny.vrow(item,array[[0,3],[-229900,229900],[-151900,151900],[-3150,3150],[0,3],[0,3],[0,15]])
+       or jsonb_typeof(suite) is distinct from 'array' or jsonb_array_length(suite)>14 then return null; end if;
+    before_stage:=coalesce((prev->'cars'->i->0)::int,0);
+    stage0:=(item->0)::int;
+    if ((keys0&(1<<i))<>0)<>(stage0>0) or stage0 not between before_stage and before_stage+1 then return null; end if;
+    if stage0<3 and ((item->4)::int<>0 or (item->5)::int<>3 or (item->6)::int<>0) then return null; end if;
+    if (doc->'active')::int=i or suite<>'[]'::jsonb then
+      if stage0<>3 or (item->5)::int<>0 or (item->4)::int=0 then return null; end if;
+    end if;
+    xs:='{}'; zs:='{}'; ws:='{}'; ds:='{}';
+    for cell in select value from jsonb_array_elements(suite) loop
+      if not hunny.vrow(cell,array[[0,7],[-135,135],[-192,192],[0,3],[0,1]]) then return null; end if;
+      id0:=(cell->0)::int+1; x:=(cell->1)::int*2; z:=(cell->2)::int*2; turn0:=(cell->3)::int%2;
+      w:=case turn0 when 0 then widths[id0] else depths[id0] end;
+      d:=case turn0 when 1 then widths[id0] else depths[id0] end;
+      if abs(x)+w>270 or abs(z)+d>384 then return null; end if;
+      for j in 1..cardinality(xs) loop
+        if abs(xs[j]-x)<ws[j]+w and abs(zs[j]-z)<ds[j]+d then return null; end if;
+      end loop;
+      xs:=xs||x; zs:=zs||z; ws:=ws||w; ds:=ds||d;
+    end loop;
+  end loop;
+  if cmd='campers.buy' then
+    return jsonb_build_array((array[-1390,-1160,-1580])[k+1],
+      '캠핑카 · '||(array['달빛 폐버스','염전 화물 밴','능선 대형 트럭'])[k+1]);
+  end if;
+  return '[0,""]';
+end $$;
+
+-- No wall clock accrual. Stock comes from a paid outstanding order. Staff
+-- are paid six ordinary orders at a time. A failed write also rolls back
+-- the corresponding shared ledger row. Decorative edits have no cash value.
+create or replace function hunny.v_shops(prev jsonb, doc jsonb, cmd text, k int, day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare a jsonb; b jsonb; initial0 jsonb; title0 text; kind0 text; pay int:=0; memo text:='';
+  keys0 int; stock int; staff int; pending int; served int; hired int; pieces jsonb; row0 jsonb;
+  widths int[]:=array[95,45,51,136,141,143,160,60,55,28,180,84]; depths int[]:=array[95,45,51,67,52,63,50,59,58,28,51,50];
+  x int; z int; w int; d int; j0 int; rot int; xs int[]; zs int[]; ws int[]; ds int[];
+begin
+  if jsonb_typeof(doc) is distinct from 'object' or doc-array['v','stores','rooms','names']::text[]<>'{}'
+    or jsonb_typeof(doc->'stores') is distinct from 'array' or jsonb_array_length(doc->'stores')<>4
+    or jsonb_typeof(doc->'rooms') is distinct from 'array' or jsonb_array_length(doc->'rooms')<>4
+    or jsonb_typeof(doc->'names') is distinct from 'array' or jsonb_array_length(doc->'names')<>4 then return null; end if;
+  if cmd<>'' and (k is null or k not between 0 and (case cmd when 'shops.sale' then 7 else 3 end)) then return null; end if;
+  for i in 0..3 loop
+    initial0:=jsonb_build_array(0,i,6,18,0,0,0,0,0,0,0,0);
+    a:=coalesce(prev->'stores'->i,initial0); b:=doc->'stores'->i;
+    pieces:=doc->'rooms'->i; title0:=doc->'names'->>i;
+    if not hunny.vrow(b,array[[0,1],[0,5],[0,23],[0,23],[0,12],[0,6],[0,1],[-228000,228000],[-150000,150000],[0,9999999],[0,1],[0,999999]])
+       or jsonb_typeof(pieces) is distinct from 'array' or jsonb_array_length(pieces)>18
+       or jsonb_typeof(doc->'names'->i) is distinct from 'string' or btrim(title0)<>title0 or char_length(title0) not between 1 and 12
+       or title0 ~ '[^가-힣ㄱ-ㅣA-Za-z0-9 ·.!&-]' then return null; end if;
+    if (b->0)::int=0 and (b<>initial0 or pieces<>'[]'::jsonb or title0<>(array['볕 드는 오후','앵두의 가구점','농로 모터스','물빛 세차'])[i+1]) then return null; end if;
+    if (b->6)::int=1 and (b->4)::int>8 or (b->6)::int=0 and ((b->7)::int<>0 or (b->8)::int<>0) then return null; end if;
+    keys0:=(a->0)::int; stock:=(a->4)::int; staff:=(a->5)::int; pending:=(a->6)::int;
+    served:=(a->9)::int; hired:=(a->11)::int;
+    if cmd<>'' and k%4=i then
+      kind0:=(array['작은 카페','중고 가구점','자동차 정비소','손 세차장'])[i+1];
+      if keys0=0 and cmd<>'shops.buy' then return null; end if;
+      case cmd
+      when 'shops.buy' then
+        if keys0<>0 then return null; end if;
+        keys0:=1; stock:=1; pay:=-(array[1350,1650,2180,1780])[i+1]; memo:=kind0||' · 인수';
+      when 'shops.hire' then
+        if staff<>0 then return null; end if;
+        staff:=6; hired:=hired+1; pay:=-(array[105,153,192,147])[i+1]; memo:=kind0||' · 급여';
+      when 'shops.order' then
+        if pending<>0 then return null; end if;
+        pending:=1; pay:=-(array[110,235,268,144])[i+1]; memo:=kind0||' · 매입';
+      when 'shops.sale' then
+        if (a->10)::int=0 or (b->10)::int=0 or stock<1 then return null; end if;
+        stock:=stock-1; served:=served+1;
+        if k>=4 then staff:=staff-1; end if;
+        pay:=(array[83,151,183,106])[i+1]; memo:=kind0||' · 매출';
+      else return null;
+      end case;
+    elsif pending=1 and (b->6)::int=0 and cmd='' then pending:=0; stock:=stock+4;
+    end if;
+    if (b->0)::int<>keys0 or (b->4)::int<>stock or (b->5)::int<>staff or (b->6)::int<>pending
+      or (b->9)::int<>served or (b->11)::int<>hired then return null; end if;
+    xs:='{}'; zs:='{}'; ws:='{}'; ds:='{}';
+    if pieces is not distinct from prev->'rooms'->i then continue; end if;
+    for row0 in select value from jsonb_array_elements(pieces) loop
+      if not hunny.vrow(row0,array[[0,11],[-310,310],[-237,237],[0,3],[1,1]]) then return null; end if;
+      j0:=(row0->0)::int+1; x:=(row0->1)::int*2; z:=(row0->2)::int*2; rot:=(row0->3)::int%2;
+      w:=case rot when 0 then widths[j0] else depths[j0] end;
+      d:=case rot when 1 then widths[j0] else depths[j0] end;
+      if abs(x)+w>620 or abs(z)+d>474 then return null; end if;
+      for j in 1..cardinality(xs) loop
+        if abs(xs[j]-x)<ws[j]+w and abs(zs[j]-z)<ds[j]+d then return null; end if;
+      end loop;
+      xs:=xs||x; zs:=zs||z; ws:=ws||w; ds:=ds||d;
+    end loop;
+  end loop;
+  if (cmd<>'')<>(pay<>0) then return null; end if;
+  return jsonb_build_array(pay,memo);
+end $$;
+
+-- Only an open generation with every required physical result persisted can
+-- be settled. The server computes its price. Withdrawal always pays zero.
+create or replace function hunny.v_rescue(prev jsonb, doc jsonb, cmd text, k int, day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare old_id int:=coalesce((prev->'id')::int,-1); old_event int:=coalesce((prev->'event')::int,0);
+  old_won int:=coalesce((prev->'won')::int,0); old_bits int:=coalesce((prev->'bits')::int,0);
+  id0 int; serial0 int; won0 int; bits0 int; lot0 int; item jsonb;
+  counts int[]:=array[3,6,5,4,6,3,5,3]; full0 int[]:=array[7,63,31,15,63,7,31,15];
+begin
+  if jsonb_typeof(doc) is distinct from 'object' or doc-array['v','rate','next','event','won','id','lot','bits','loads']::text[]<>'{}'
+    or not hunny.vint(doc->'rate',0,3) or not hunny.vint(doc->'next',0,2147483647)
+    or not hunny.vint(doc->'event',0,9999999) or not hunny.vint(doc->'won',0,9999999)
+    or not hunny.vint(doc->'id',-1,7) or not hunny.vint(doc->'lot',-1,7)
+    or not hunny.vint(doc->'bits',0,63) or jsonb_typeof(doc->'loads') is distinct from 'array' then return null; end if;
+  id0:=(doc->'id')::int; serial0:=(doc->'event')::int; won0:=(doc->'won')::int; bits0:=(doc->'bits')::int; lot0:=(doc->'lot')::int;
+  if id0=-1 then
+    if doc->'loads'<>'[]'::jsonb or lot0<>-1 or bits0<>0 or serial0<>old_event then return null; end if;
+    if cmd='rescue.clear' and k=old_id and k>=0 and old_bits=full0[k+1] and won0=old_won+1 then
+      return jsonb_build_array((array[470,710,635,725,850,560,615,810])[k+1],
+        '긴급 복구 · '||(array['잠긴 도로','비탈길 산사태','고립된 눈길','태풍 지난 지붕','급커브 연쇄 추돌','작은 마을 정전','시장 돌풍','끊어진 도하교'])[k+1]);
+    end if;
+  else
+    if won0>=serial0 or lot0<0 or bits0>full0[id0+1] or jsonb_array_length(doc->'loads')<>counts[id0+1] then return null; end if;
+    if old_id<0 then
+      if serial0<>old_event+1 or bits0<>0 then return null; end if;
+    elsif old_id<>id0 or serial0<>old_event or lot0<>(prev->'lot')::int or old_bits & bits0<>old_bits then return null;
+    elsif bits0<>old_bits and (bits0-old_bits)&(bits0-old_bits-1)<>0 then return null;
+    elsif id0=7 and (bits0&8)<>0 and old_bits&7<>7 then return null;
+    end if;
+    for item in select value from jsonb_array_elements(doc->'loads') loop
+      if not hunny.vrow(item,array[[-228000,228000],[-150000,150000],[-3150,3150]]) then return null; end if;
+    end loop;
+  end if;
+  if cmd<>'' or won0<>old_won then return null; end if;
+  return '[0,""]';
+end $$;
+
+create or replace function hunny.v_trails(prev jsonb, doc jsonb, cmd text, k int, day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare knobs int; cars int; badges int; change0 int;
+  a int:=coalesce((prev->'power')::int,0); b int:=coalesce((prev->'keys')::int,0); c int:=coalesce((prev->'visits')::int,0);
+begin
+  if jsonb_typeof(doc) is distinct from 'object' or doc-array['v','visits','power','keys']::text[]<>'{}'
+     or not hunny.vint(doc->'visits',0,4095) or not hunny.vint(doc->'power',0,15)
+     or not hunny.vint(doc->'keys',0,3) then return null; end if;
+  knobs:=(doc->'power')::int; cars:=(doc->'keys')::int; badges:=(doc->'visits')::int;
+  if a&knobs<>a or b&cars<>b or c&badges<>c or (badges&512<>0 and knobs&8=0) then return null; end if;
+  if cmd='trails.claim' then
+    if k is null or k not in (0,1) or knobs<>a or badges<>c or a&(4<<k)=0 or cars-b<>(1<<k) then return null; end if;
+  else
+    change0:=((badges-c)<<4)+(knobs-a);
+    if cmd<>'' or cars<>b or change0=0 or change0&(change0-1)<>0 then return null; end if;
+  end if;
+  return '[0,""]';
+end $$;
+
+-- Same centimetre limits as build_kit.gd. Fixed objects cannot be resized
+-- by sending a custom client snapshot. Check copied sheets once, and
+-- only recheck a previously validated sheet if its rows have changed.
+create or replace function hunny.v_studio(prev jsonb,doc jsonb,cmd text,k int,day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare
+  dims constant int[][]:=array[
+    [50,960,18,18,65,440],[50,960,13,13,65,440],[50,960,22,22,65,440],[50,960,18,18,65,440],[50,960,13,13,65,440],
+    [50,960,38,38,65,440],[50,960,16,16,65,440],[50,960,11,11,65,440],[36,36,36,36,65,440],[32,32,32,32,65,440],
+    [145,960,22,22,216,440],[145,960,22,22,216,440],[310,960,24,24,294,440],[145,960,21,21,216,440],[145,960,17,17,65,440],
+    [145,960,22,22,216,440],[145,960,28,28,216,440],[145,960,24,24,216,440],[145,960,18,18,216,440],[145,960,17,17,216,440],
+    [60,1200,65,1030,17,17],[60,1200,65,1030,18,18],[60,1200,65,1030,17,17],[60,1200,65,1030,19,19],[60,1200,65,1030,20,20],
+    [60,1200,65,1030,12,12],[60,1200,65,1030,18,18],[60,1200,65,1030,17,17],[60,1200,65,1030,15,15],[60,1200,65,1030,13,13],
+    [126,390,462,795,340,340],[126,390,462,795,340,340],[60,1200,65,1030,23,23],[50,960,14,14,65,189],[50,960,12,12,65,189],
+    [60,1200,65,1030,122,122],[60,1200,65,1030,85,85],[60,1200,65,1030,266,266],[60,1200,143,143,278,278],[60,1200,65,1030,115,115],
+    [480,480,734,734,416,416],[408,408,612,612,355,355],[484,964,631,831,446,446],[60,1200,65,1030,2,2],[60,1200,65,1030,2,2],
+    [208,208,27,27,16,16],[358,358,41,41,118,118],[67,67,53,53,174,174],[60,1200,109,109,5,5],[142,142,224,224,2,2],
+    [169,1070,150,850,118,118],[169,1070,150,850,79,79],[169,1070,150,850,87,87],[169,1070,150,850,45,45],[184,184,123,123,205,205],
+    [56,56,66,66,123,123],[113,113,126,126,239,239],[194,194,194,194,158,158],[259,259,259,259,263,263],[96,96,51,51,118,118],
+    [97,97,101,101,111,111],[187,187,93,93,113,113],[67,67,69,69,99,99],[53,53,53,53,74,74],[220,220,65,65,81,81],
+    [58,58,62,62,98,98],[92,92,99,99,135,135],[91,91,175,175,87,87],[284,284,101,101,102,102],[189,189,68,68,91,91],
+    [159,159,82,82,117,117],[204,204,93,93,96,96],[222,222,192,192,231,231],[214,214,111,111,205,205],[163,163,209,209,36,36],
+    [289,289,82,82,89,89],[136,136,68,68,170,170],[163,163,111,111,126,126],[96,96,96,96,114,114],[157,157,81,81,109,109],
+    [96,96,67,67,95,95],[151,151,66,66,111,111],[162,162,73,73,218,218],[156,156,61,61,68,68],[81,81,48,48,169,169],
+    [133,133,72,72,127,127],[129,129,59,59,193,193],[117,117,74,74,68,68],[89,89,81,81,212,212],[108,108,56,56,132,132],
+    [91,91,81,81,198,198],[126,126,88,88,215,215],[139,139,79,79,102,102],[152,152,84,84,191,191],[98,98,87,87,119,119],
+    [172,172,74,74,128,128],[155,155,88,88,123,123],[169,169,114,114,107,107],[82,82,57,57,105,105],[242,242,98,98,139,139],
+    [197,197,93,93,137,137],[74,74,81,81,171,171],[186,186,85,85,132,132],[109,109,79,79,109,109],[152,152,88,88,139,139],
+    [105,105,69,69,132,132],[180,180,109,109,207,207],[228,228,124,124,84,84],[135,135,56,56,146,146],[181,181,44,44,196,196],
+    [144,144,69,69,130,130],[68,68,62,62,172,172],[184,184,114,114,136,136],[94,94,49,49,73,73],[121,121,55,55,173,173],
+    [116,116,88,88,108,108],[158,158,91,91,199,199],[94,94,87,87,186,186],[168,168,94,94,146,146],[122,122,65,65,178,178],
+    [138,138,61,61,221,221],[62,62,59,59,162,162],[66,66,61,61,218,218],[61,61,61,61,101,101],[52,52,52,52,116,116],
+    [44,44,44,44,193,193],[93,93,61,61,187,187],[127,127,84,84,222,222],[91,91,82,82,104,104],[144,144,68,68,211,211],
+    [163,163,119,119,142,142],[158,158,64,64,177,177],[86,86,88,88,137,137],[127,127,94,94,85,85],[160,160,72,72,221,221],
+    [141,141,239,239,164,164],[74,74,146,146,111,111],[123,123,103,103,108,108],[93,93,93,93,201,201],[128,128,79,79,91,91],
+    [267,267,95,95,262,262],[172,172,85,85,114,114],[137,137,76,76,139,139],[69,69,69,69,146,146],[97,97,76,76,192,192],
+    [260,260,242,242,289,289],[126,126,82,82,86,86],[98,98,62,62,81,81],[184,184,125,125,175,175],[159,159,87,87,122,122],
+    [194,194,149,149,255,255],[201,201,130,130,212,212],[221,221,63,63,219,219],[237,237,75,75,232,232],[213,213,124,124,232,232],
+    [145,145,83,83,117,117],[140,140,95,95,164,164],[94,94,86,86,147,147],[76,76,73,73,181,181],[126,126,126,126,143,143]
+  ];
+  sheet jsonb; data0 jsonb; ix int; bound0 int; which0 int; level0 int;
+  r int[]; machines int[]; used int[];
+begin
+  if cmd<>'' or jsonb_typeof(doc) is distinct from 'object'
+    or (doc-'next'-'plans'-'rows'-'v')<>'{}'::jsonb
+    or not hunny.vint(doc->'next',coalesce((prev->'next')::int,1),10000000)
+    or jsonb_typeof(doc->'plans') is distinct from 'array'
+    or jsonb_array_length(doc->'plans')<>3 then return null; end if;
+  bound0:=(doc->'next')::int;
+  for ix in -1..2 loop
+    sheet:=case when ix<0 then doc->'rows' else doc->'plans'->ix end;
+    if jsonb_typeof(sheet) is distinct from 'array' or jsonb_array_length(sheet)>240 then return null; end if;
+    if sheet=(case when ix<0 then prev->'rows' else prev->'plans'->ix end)
+      or (ix>=0 and (sheet=doc->'rows' or sheet=prev->'rows')) then continue; end if;
+    machines:='{}'; used:='{}';
+    for data0 in select value from jsonb_array_elements(sheet) loop
+      if jsonb_typeof(data0)<>'array' or jsonb_array_length(data0)<>10
+        or data0::text!~'^\[-?[0-9]{1,7}(, -?[0-9]{1,7}){9}\]$' then return null; end if;
+      r:=translate(data0::text,'[]','{}')::int[];
+      which0:=r[2]+1; level0:=r[3];
+      if r[1]<1 or r[1]>=bound0 or r[1]=any(used) or which0 not between 1 and 160 or level0 not between -1 and 2
+        or r[4] not between -1200 and 2000 or r[5] not between -1600 and 1000 or r[6] not between 0 and 71
+        or r[10] not between 0 and 10 or (r[2]=40 and (level0<>0 or r[6]%18<>0))
+        or (r[2] in (30,31) and (level0=2 or level0<0 and r[6]%18<>0))
+        or r[7] not between dims[which0][1] and dims[which0][2]
+        or r[8] not between dims[which0][3] and dims[which0][4]
+        or r[9] not between dims[which0][5] and dims[which0][6] then return null; end if;
+      if r[2] in (40,41,42) then
+        if r[2]=any(machines) then return null; end if;
+        machines:=array_append(machines,r[2]);
+      end if;
+      used:=array_append(used,r[1]);
+    end loop;
+  end loop;
+  return '[0,""]'::jsonb;
+end $$;
+
+-- A route pays the original job rate once. Both the main result and all
+-- cargo bits must already exist when that job consumes its row, and the
+-- other partner's route must compare equal byte-for-byte in that commit.
+create or replace function hunny.v_routes(prev jsonb,doc jsonb,cmd text,k int,day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare a jsonb; b jsonb; n int; i int; j int; k0 int; mask int; original int;
+  old_n int:=coalesce((prev->'n')::int,0); won int:=coalesce((prev->'wins')::int,0);
+  made int:=0; removed int:=0; paid int:=0; old_job int:=-1; old_serial int:=-1;
+  family int[]:=array[0,1,2,0,1,2,-1,2,3,4,0,0,7,7,2,2,0,3,4,4,1,1,6,6,3,0,7,7,5,5,5,5,6,6,1,3,3,0,3,4,-1,-1,-1,2,2,3,4,4,7,7,0,0,6,6,3,7,7,6,7,4,6,3,4,7,4];
+  pools jsonb:='[[0,1,2,3,4,5],[6,7,8,5],[9,10,11],[12,13,14,1],[14,15,16],[17,18],[19,20,21,3],[22,23,7]]';
+begin
+  if cmd not in ('','routes.retire') or jsonb_typeof(doc) is distinct from 'object'
+     or doc-array['v','wins','runs','n']::text[]<>'{}' or not hunny.vint(doc->'n',1,9999999)
+     or not hunny.vint(doc->'wins',0,(doc->'n')::int)
+     or jsonb_typeof(doc->'runs') is distinct from 'array' or jsonb_array_length(doc->'runs')<>2 then return null; end if;
+  for i in 0..1 loop
+    a:=coalesce(prev->'runs'->i,'[]'::jsonb);
+    b:=doc->'runs'->i;
+    if cmd='routes.retire' then
+      if a='[]' or (a->0)::int<>k then
+        if a<>b then return null; end if;
+        continue;
+      end if;
+      if b<>'[]' or (a->10)::int<0 or (a->9)::int<>((1<<jsonb_array_length(a->12))-1) then return null; end if;
+      paid:=paid+1;
+      continue;
+    end if;
+    if b='[]' then
+      if a<>'[]' then removed:=removed+1; end if;
+      continue;
+    end if;
+    if jsonb_typeof(b) is distinct from 'array' or jsonb_array_length(b)<>13
+      or not hunny.vrow(b-12,array[[0,64],[1,9999999],[0,10],[0,8],[0,4],[0,2],[0,3],[115,535],[-1,1],[0,31],[-1,1],[0,15]])
+      or (b->8)::int=0 or jsonb_typeof(b->12) is distinct from 'array'
+      or jsonb_array_length(b->12) not between 1 and 5 then return null; end if;
+    k0:=(b->0)::int;
+    if k0=old_job or (b->1)::int=old_serial or family[k0+1]<0 then return null; end if;
+    old_job:=k0; old_serial:=(b->1)::int;
+    n:=jsonb_array_length(b->12);
+    mask:=(b->9)::int;
+    if mask>=(1<<n) then return null; end if;
+    if a='[]' then
+      made:=made+1;
+      if (b->1)::int<>old_n+1 or mask<>0 or (b->10)::int<>-1 or (b->11)::int<>0 then return null; end if;
+    else
+      original:=(a->9)::int;
+      if (a-12-11-10-9)<>(b-12-11-10-9) or n<>jsonb_array_length(a->12) or (mask&original)<>original
+        or ((a->11)::int&(b->11)::int)<>(a->11)::int or ((a->10)::int>=0 and a->10<>b->10) then return null; end if;
+    end if;
+    for j in 0..n-1 loop
+      if not hunny.vrow(b->12->j,array[[0,23],[-228000,228000],[-520,37000],[-150000,150000],[-3142,3142]])
+        or not (pools->family[k0+1] @> jsonb_build_array(b->12->j->0))
+        or (a<>'[]' and a->12->j->0<>b->12->j->0) then return null; end if;
+    end loop;
+  end loop;
+  if made+removed>1 or (doc->'n')::int<>old_n+made or (doc->'wins')::int<>won+paid
+    or (cmd='routes.retire')<>(paid=1) then return null; end if;
+  return '[0,""]'::jsonb;
+exception when data_exception then return null;
+end $$;
+
+-- Construction progress, purchased concessions and sales are independent.
+-- Receipts are priced here. A replay can neither reissue a concession nor
+-- roll a shop back to a previous day to claim its income twice.
+create or replace function hunny.v_commons(prev jsonb,doc jsonb,cmd text,k int,day0 int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare
+  a jsonb; b jsonb; z jsonb; fresh jsonb;
+  p0 jsonb:=coalesce(prev->'party','[-1,0,0,0,0,-1,0,-1]'::jsonb);
+  p1 jsonb:=doc->'party';
+  d0 jsonb:=coalesce(prev->'date','[0,0,0,0,0,0,-1]'::jsonb);
+  d1 jsonb:=doc->'date';
+  old_w int:=coalesce((prev#>>'{work,0}')::int,-1);
+  serial0 int:=coalesce((prev#>>'{work,1}')::int,0);
+  new_w int; x int; y int; bits int; held boolean; old_venue int; venue int;
+  today int:=day0+1; n int; i int; j int; cards int:=0; stars int:=0; opened int:=0;
+  last_time bigint:=9223372036854775807; at_time bigint; title0 text; price int;
+  row_limit int[][]:=array[[0,127],[0,7],[0,3],[0,3650000],[0,1],[0,9999999],[0,3650000],[0,9999],[0,3650000],[0,3],[0,7],[0,1]];
+  labels text[]:=array['중고책 위탁','아침 빵 상자','바다 유리 등','맞춤 앞치마','가족사진 인화','둘이 마시는 차'];
+begin
+  if cmd not in ('','commons.license','commons.serve') or (cmd<>'' and (k is null or k not between 0 and 5))
+    or jsonb_typeof(doc) is distinct from 'object'
+    or doc-array['v','plots','shops','work','loads','party','date','log','snap']::text[]<>'{}'
+    or not hunny.vrow(doc->'plots',array[[-1,5],[-1,5],[-1,5]])
+    or not hunny.vrow(doc->'work',array[[-1,5],[0,2147483647]])
+    or not hunny.vrow(p1,array[[-1,2],[0,2],[0,7],[0,9999999],[0,3650000],[-1,2],[0,2],[-1,2399]])
+    or not hunny.vrow(d1,array[[0,365],[0,10000],[0,10000],[0,2],[0,2],[0,3650000],[-1,2399]])
+    or jsonb_typeof(doc->'snap') is distinct from 'array' or jsonb_array_length(doc->'snap')<>16
+    or jsonb_typeof(doc->'log') is distinct from 'array' or jsonb_array_length(doc->'log')>96
+    or jsonb_typeof(doc->'shops') is distinct from 'array' or jsonb_array_length(doc->'shops')<>6
+    or jsonb_typeof(doc->'loads') is distinct from 'array' or jsonb_array_length(doc->'loads')<>3
+    then return null; end if;
+  for z in select value from jsonb_array_elements(doc->'snap') loop
+    if not hunny.vint(z,0,2147483647) then return null; end if;
+  end loop;
+  for z in select value from jsonb_array_elements(doc->'log') loop
+    if not hunny.vrow(z,array[[1,3650000],[0,2399],[0,16],[-1,9999999],[-1,2],[-1,2147483647],[-1,2147483647]]) then return null; end if;
+    at_time:=(z->0)::bigint*2400+(z->1)::int;
+    if at_time>last_time or (z->0)::int>today then return null; end if;
+    last_time:=at_time;
+  end loop;
+  new_w:=(doc#>>'{work,0}')::int;
+  if (old_w>=0 and new_w>=0 and old_w<>new_w)
+    or (doc#>>'{work,1}')::int<>serial0+(old_w<>new_w)::int then return null; end if;
+  for i in 0..5 loop
+    a:=prev->'shops'->i;
+    if (a->0)::int=127 then
+      stars:=stars+2+((a->5)::int>0)::int+(a->11)::int;
+      opened:=opened|(1<<(i/2));
+    end if;
+  end loop;
+  for i in 0..2 loop
+    if not hunny.vrow(doc->'loads'->i,array[[-228000,228000],[-520,37000],[-150000,150000],[-3142,3142]]) then return null; end if;
+    x:=coalesce((prev->'plots'->i)::int,-1);
+    y:=(doc->'plots'->i)::int;
+    if x<>y and (x>=0 or new_w<0 or new_w/2<>i or stars<i*4
+      or (i>0 and (opened&(1<<(i-1)))=0)) then return null; end if;
+  end loop;
+  if new_w>=0 and ((doc->'plots'->(new_w/2))::int<0 or (doc->'shops'->new_w->0)::int=127) then return null; end if;
+  old_venue:=(p0->0)::int;
+  venue:=(p1->0)::int;
+  held:=(p0->3)::int+1=(p1->3)::int;
+  if held then
+    if old_venue<0 or venue<>-1 or (p0->2)::int<>7 or (p0->4)::int>=today or p1->1<>p0->1
+      or (p1->2)::int<>0 or (p1->4)::int<>today or p1->5<>p0->0 or p1->6<>p0->1
+      or (p1->7)::int<0 then return null; end if;
+  elsif p1<>p0 then
+    if (p1-0-0-0)<>(p0-0-0-0) then return null; end if;
+    if old_venue<0 then
+      if venue<0 or opened&(1<<venue)=0 or (p1->2)::int<>0 or (p0->4)::int>=today then return null; end if;
+    elsif venue<0 then
+      if (p1->2)::int<>0 or p1->1<>p0->1 then return null; end if;
+    else
+      if venue<>old_venue or p1->1<>p0->1 or ((p0->2)::int & (p1->2)::int)<>(p0->2)::int
+        or ((p0->2)::int # (p1->2)::int) not in (1,2,4) then return null; end if;
+    end if;
+  end if;
+  if d1<>d0 then
+    if (d1->0)::int=0 then return null; end if;
+    if d1->0<>d0->0 then
+      if (d0-0)<>(d1-0) then return null; end if;
+    elsif (d1->0)::int<>day0%365+1 or (d1->1)::int<>(d0->1)::int+1
+      or (d1->2)::int<>day0/365+1 or (d1->2)::int<=(d0->2)::int
+      or (d1->5)::int<>today or (d1->6)::int<0 then return null; end if;
+  end if;
+  if cmd<>'' and (old_w<>new_w or p1<>p0 or d1<>d0) then return null; end if;
+  for i in 0..5 loop
+    a:=coalesce(prev->'shops'->i,jsonb_build_array(0,i,0,0,0,0,0,0,0,0,0,0));
+    b:=doc->'shops'->i;
+    if not hunny.vrow(b,row_limit) then return null; end if;
+    x:=(a->0)::int; y:=(b->0)::int;
+    if (x&y)<>x or y between 64 and 126
+      or (y>0 and (doc->'plots'->(i/2))::int<0)
+      or ((a->2)::int&(b->2)::int)<>(a->2)::int
+      or (b->10)::int>=(1<<(b->9)::int)
+      or ((b->9)::int=3)<>((b->11)::int=1) then return null; end if;
+    if x<>127 then
+      if a<>b and (cmd<>'' or (i<>old_w and i<>new_w)) then return null; end if;
+      if y=127 then
+        if old_w<>i or new_w<>-1 or x<>63 or (b->2)::int=0 or b->1<>a->1 or
+          (b-0-0-0)<>jsonb_build_array(today,0,0,0,1,0,0,0,0) then return null; end if;
+      else
+        if (b-0-0-0)<>'[0,0,0,0,0,0,0,0,0]'::jsonb then return null; end if;
+        if x<>y then
+          bits:=x#y;
+          if old_w<>i or new_w<>i or (bits not in (1,2,4) and bits&7<>0) then return null; end if;
+        end if;
+      end if;
+      continue;
+    end if;
+    if y<>127 or b->2<>a->2 or b->3<>a->3 then return null; end if;
+    fresh:=a;
+    if cmd<>'' and i=k then
+      n:=(a->7)::int;
+      if cmd='commons.license' then
+        if (a->4)::int<>0 then return null; end if;
+        fresh:=jsonb_set(fresh,'{4}','1',false);
+        n:=n+1;
+        price:=-(array[185,220,245,255,298,330])[i+1];
+        title0:=labels[i+1]||' · 제휴';
+      else
+        if (a->4)::int<>1 or (a->6)::int>=today then return null; end if;
+        fresh:=jsonb_set(fresh,'{5}',to_jsonb((a->5)::int+1),false);
+        fresh:=jsonb_set(fresh,'{6}',to_jsonb(today),false);
+        n:=n+2;
+        price:=(array[96,123,144,151,189,207])[i+1];
+        title0:=labels[i+1]||' · 매출';
+      end if;
+      fresh:=jsonb_set(fresh,'{7}',to_jsonb(least(9999,n)),false);
+    elsif held then
+      fresh:=jsonb_set(a,'{7}',to_jsonb(least(9999,(a->7)::int+1)),false);
+    elsif cmd='' and a<>b then
+      cards:=cards+1;
+      if cards>1 then return null; end if;
+      if b->1<>a->1 then
+        fresh:=jsonb_set(a,'{1}',b->1,false);
+      elsif b->8<>a->8 then
+        if (a->8)::int>=today then return null; end if;
+        fresh:=jsonb_set(a,'{8}',to_jsonb(today),false);
+        fresh:=jsonb_set(fresh,'{7}',to_jsonb(least(9999,(a->7)::int+1)),false);
+      elsif b->9<>a->9 then
+        j:=(a->9)::int;
+        if j>=3 or (a->7)::int<(array[0,2,5])[j+1] or (b->9)::int<>j+1
+          or ((b->10)::int # (a->10)::int) not in (0,1<<j) then return null; end if;
+        fresh:=jsonb_set(a,'{7}',to_jsonb(least(9999,(a->7)::int+1)),false);
+        fresh:=jsonb_set(fresh,'{9}',b->9,false);
+        fresh:=jsonb_set(fresh,'{10}',b->10,false);
+        fresh:=jsonb_set(fresh,'{11}',b->11,false);
+      end if;
+    end if;
+    if b<>fresh then return null; end if;
+  end loop;
+  if cmd='' then return '[0,""]'::jsonb; end if;
+  if price is null then return null; end if;
+  return jsonb_build_array(price,title0);
+exception when data_exception then return null;
+end $$;
+
+create or replace function hunny.valley_trade(before0 jsonb, after0 jsonb, ev jsonb)
+returns jsonb language plpgsql stable set search_path='' as $$
+declare op text:=coalesce(ev->>'kind','save'); cmd text:=''; k int; section0 text;
+  day0 int:=floor(coalesce((after0->'village_seconds')::numeric,0)/2400);
+  prev jsonb; doc jsonb; deal jsonb;
+begin
+  if op='valley' then
+    if jsonb_typeof(ev->'cmd') is distinct from 'string' or not hunny.vint(ev->'id',0,2147483647)
+      or (ev->>'cmd')!~ '^[a-z]{1,16}\.[a-z]{1,20}$' then return null; end if;
+    cmd:=ev->>'cmd'; k:=(ev->'id')::int;
+  end if;
+  foreach section0 in array array['finds','axles','campers','shops','rescue','trails','studio','routes','commons'] loop
+    prev:=before0->'life'->section0; doc:=after0->'life'->section0;
+    if op='job' and section0='routes' then
+      k:=(ev->'id')::int;
+      if prev is not distinct from doc and exists(
+        select 1 from jsonb_array_elements(prev->'runs') r where r->0=to_jsonb(k)
+      ) then return null; end if;
+    end if;
+    if prev is not distinct from doc then continue; end if;
+    if (op not in ('save','valley') and not (op='job' and section0='routes')) or deal is not null or doc is null
+      or not hunny.vint(doc->'v',1,2147483647) or (doc->'v')::int<>coalesce((prev->'v')::int,0)+1
+      or (op='valley' and split_part(cmd,'.',1)<>section0) then return null; end if;
+    case section0
+      when 'finds' then deal:=hunny.v_finds(prev,doc,cmd,k,day0);
+      when 'commons' then deal:=hunny.v_commons(prev,doc,cmd,k,day0);
+      when 'routes' then
+        if op='valley' then return null; end if;
+        deal:=hunny.v_routes(prev,doc,case when op='job' then 'routes.retire' else cmd end,k,day0);
+      when 'studio' then deal:=hunny.v_studio(prev,doc,cmd,k,day0);
+      when 'trails' then deal:=hunny.v_trails(prev,doc,cmd,k,day0);
+      when 'rescue' then deal:=hunny.v_rescue(prev,doc,cmd,k,day0);
+      when 'shops' then deal:=hunny.v_shops(prev,doc,cmd,k,day0);
+      when 'campers' then deal:=hunny.v_campers(prev,doc,cmd,k,day0);
+      when 'axles' then deal:=hunny.v_axles(doc,cmd);
+      else return null;
+    end case;
+    if deal is null then return null; end if;
+  end loop;
+  if (after0#>'{life,finds}') is distinct from (before0#>'{life,finds}') then
+    if (select count(*) from jsonb_array_elements(after0#>'{life,finds,rows}') r where (r->0)::int=5) >
+        coalesce((after0#>'{life,shops,stores,1,0}')::int,0) then return null; end if;
+    if cmd='finds.counter' and coalesce(after0#>'{life,shops,stores,1,10}','0'::jsonb)<>'1'::jsonb then return null; end if;
+  end if;
+  if op='valley' and deal is null then return null; end if;
+  return coalesce(deal,'[0,""]'::jsonb);
+exception when data_exception then return null;
+end $$;
+
 create or replace function hunny.town_life(before0 jsonb, after0 jsonb, op text, k int)
 returns boolean language plpgsql set search_path='' as $$
 declare z jsonb:='[0,0,0,0,0,0,0,0,0,0]'; expected jsonb; last0 int;
 begin
   if after0 is null then return before0 is null and op<>'help'; end if;
-  if jsonb_typeof(after0)<>'object' or octet_length(after0::text)>85000
+  if jsonb_typeof(after0)<>'object' or octet_length(after0::text)>175000
     or coalesce(after0->'rev','0')::text !~ '^[0-9]{1,10}$'
     or coalesce((after0->'rev')::int,0)<coalesce((before0->'rev')::int,0)
     or coalesce(after0->'seen','0')::text !~ '^[0-7]$'
@@ -663,7 +1286,22 @@ begin
     if oldkeys & (1<<k)<>0 then return false; end if;
     oldkeys:=oldkeys|(1<<k);
   end if;
+  -- First conversion includes the road chassis. The matching purchase
+  -- and the only legal 0 -> 1 shell transition are priced in valley_trade.
+  if op='valley' and old0#>'{life,campers}' is distinct from next0#>'{life,campers}'
+     and coalesce((old0#>>'{life,campers,owned}')::int,0)=0
+     and (next0#>>'{life,campers,owned}')::int>0 then
+    oldkeys:=oldkeys|4;
+  end if;
+  -- The transition check admits one specific key at a time and
+  -- requires the matching switch to be on before this transaction.
+  if op='valley' and k in (0,1)
+     and (next0#>>'{life,trails,keys}')::int-coalesce((old0#>>'{life,trails,keys}')::int,0)=(1<<k) then
+    oldkeys:=oldkeys|(1<<(8-k));
+  end if;
   if newkeys is distinct from oldkeys or (next0#>'{garage,0}') is distinct from to_jsonb(oldkeys) then return false; end if;
+  if coalesce((next0#>'{life,campers,bay}')::int,-1)>=0 and
+      next0->'garage'->(1+(next0#>'{life,campers,bay}')::int) is distinct from '2'::jsonb then return false; end if;
   if not hunny.motor_trim(next0#>'{life,trims}',newkeys) then return false; end if;
   if coalesce(next0#>'{life,tune_v}','0')::text !~ '^[0-9]{1,7}$'
     or coalesce((next0#>'{life,tune_v}')::int,0)<coalesce((old0#>'{life,tune_v}')::int,0)
@@ -775,8 +1413,8 @@ begin
     update hunny.towns set expires=now()+interval '110 seconds' where id=t.id;
     return jsonb_build_object('revision',t.revision);
   end if;
-  if op not in ('save','begin','job','fair','item','piece','wing','town','vehicle','fuel','rescue','help','motor','register') then return '{"error":"invalid"}'; end if;
-  if op not in ('save','help','motor','register') then
+  if op not in ('save','begin','job','fair','item','piece','wing','town','vehicle','fuel','rescue','help','motor','register','valley') then return '{"error":"invalid"}'; end if;
+  if op not in ('save','help','motor','register','valley') then
     select * into rate from hunny.prices where category=(case when op='begin' then 'job' when op='rescue' then 'fuel' else op end) and code=k;
     if not found then return '{"error":"price"}'; end if;
   end if;
@@ -786,6 +1424,9 @@ begin
     if deal is null then return '{"error":"market"}'; end if;
   elsif (t.state#>'{life,market}') is distinct from (p_state#>'{life,market}') then return '{"error":"market"}';
   end if;
+  receipt:=hunny.valley_trade(t.state,p_state,p_event);
+  if receipt is null then return '{"error":"valley"}'; end if;
+  if op='valley' then deal:=receipt; end if;
   if not hunny.inventory(t.state,p_state,op,k) then return '{"error":"inventory"}'; end if;
   -- The first cottage is unlocked by an existing, authoritative salary.
   -- This is checked once, not on every subsequent save of the same town.
@@ -827,7 +1468,7 @@ begin
     memo:=(array['비바람에 쓰러진 나무','진창에 빠진 여행객','길에 쏟아진 택배','산책줄을 놓친 강아지',
       '멈춘 마을버스','떠내려가는 나룻배','살구 언덕 정전','와르르 수박 수레','장터의 거센 바람','순환로 접촉 사고'])[k+1];
     perform hunny.charge(t.id,r,who,'이웃 돕기 · '||memo,90+10*k);
-  elsif op in ('motor','register') then
+  elsif op in ('motor','register','valley') then
     if (deal->0)::int<>0 then perform hunny.charge(t.id,r,who,deal->>1,(deal->0)::int); end if;
   elsif op='fuel' then
     amount:=(p_event->'units')::int;

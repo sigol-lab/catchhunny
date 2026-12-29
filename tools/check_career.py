@@ -90,9 +90,9 @@ def sequence(folder, drive):
                       level, prior, 1 + int(time/2400), round(time, 2), round(trucks, 2) if trucks else "",
                       round(tank, 3) if drive else "", row["requests"], row["snapshots"],
                       "재시도 후 1회" if job != -1 else "변동 없음"])
-    ensure(sum(row[4] for row in steps) == 210 and steps[-1][9] == 15, "Incomplete career")
+    ensure(sum(row[4] for row in steps) == walks.SHORT_LEGS and steps[-1][9] == 15, "Incomplete career")
     print("PASS", steps[0][0], "legs / income / spent / net / level / elapsed / metres / commits / work frames",
-          210, sum(max(0,r[5]) for r in steps), -sum(min(0,r[5]) for r in steps), cash, level, round(time,2),
+          walks.SHORT_LEGS, sum(max(0,r[5]) for r in steps), -sum(min(0,r[5]) for r in steps), cash, level, round(time,2),
           round(sum(r["distance"] for r in data), 2) if drive else 0,
           sum(r["requests"] for r in data), sum(r["snapshots"] for r in data))
     return steps

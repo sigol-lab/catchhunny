@@ -304,7 +304,13 @@ func consume(p: int,key: String) -> bool:
 	return false
 
 func tick(dt: float) -> void:
-	game.steer_truck(dt)
+	var equipment = game.life.studio.gear
+	if equipment.lock<0:
+		var start: Transform3D = game.truck.transform
+		game.steer_truck(dt)
+		if not equipment.tools.is_empty(): equipment.return_drive(game,start)
+	else:
+		game.speed = 0.
 	for i in 2:
 		if seated[i]<0:
 			game.walk(i,dt)

@@ -135,8 +135,7 @@ func workshop():
 			box(n,at(j*2.1,0.28,1.42),Vector3(1.52,1.36,0.09),SKY)
 
 func setup():
-	if game.legacy_batch:
-		SETS = 8
+	SETS = 8 if game.legacy_batch else (2 if game.light_order else 3)
 	await build_land(25,27,"e2c798","town")
 	if discarded: return
 	workshop()

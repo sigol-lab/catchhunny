@@ -159,8 +159,7 @@ func tile(i: int,j: int):
 		orb(drips,at(0.31*sin(a),0.29*cos(a),0.57+k*0.121),Vector3(0.179,0.392,0.176),"afeffc")
 
 func setup():
-	if game.legacy_batch:
-		BAYS = 6
+	BAYS = 6 if game.legacy_batch else (2 if game.light_order else 3)
 	await build_land(31,80,"ccbb99" if alt else "96bbc0","town")
 	if discarded: return
 	controls = "F 받침·밸브   Q 관·압력   G 체결   E 사다리   R 복구   N 지도"

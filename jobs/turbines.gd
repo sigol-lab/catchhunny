@@ -254,7 +254,7 @@ func refresh():
 	display_switches(mask)
 
 func tally(p: int) -> String:
-	var status := "전력 %d/3   ·   조립 %d/15"%[completed-placements,placements]
+	var status := "전력 %d/3   ·   조립 %d/%d"%[completed-carried(),carried(),needed()]
 	for i in 3:
 		if absf(here(p).z-Z0[i])<11.86:
 			status += "   ·   %.1f m/s  %d rpm"%[wind(i),roundi(rpm[i]*60./TAU)]

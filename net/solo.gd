@@ -8,6 +8,7 @@ var detour := preload("res://net/follow_route.gd").new()
 var last_room := 0
 var last_job := -1
 var coupled := false
+var street_help := preload("res://net/haul_assist.gd").new()
 var seeking := -2
 var span := Vector3.ZERO
 var banner: Label
@@ -56,7 +57,7 @@ func setup(g):
 	g.label_at(chooser,"차량 연습   ·   둘이 차 옆에서 시작",427,103,17,"936044")
 	var options := [
 		[g.Job.VILLAGE,"마을 산책과 의뢰"],[g.Job.MOVE,"소파 한 개 운반"],
-		[g.Job.BIG_MOVE,"가구 20개 이사"],[g.Job.TEST_YARD,"굴삭기 · 지게차 시승장"],
+		[g.Job.BIG_MOVE,"가구 이사 · 12개"],[g.Job.TEST_YARD,"굴삭기 · 지게차 시승장"],
 		[g.Job.MACHINES,"사다리차 · 특수차 시승장"],[44,"야적장 공동 작업"]
 	]
 	for i in options.size():
@@ -122,7 +123,7 @@ func back_to_places():
 		for child in chooser.get_children(): child.visible = child!=trades
 
 func refresh(g):
-	strip.visible = g.hand_available() and not (g.minimap.enlarged or g.life.annex.editor.open or g.life.voyage.editor.open)
+	strip.visible = g.hand_available() and not (g.minimap.enlarged or g.life.studio.editor.open or g.life.annex.editor.open or g.life.voyage.editor.open)
 	if not strip.visible: return
 	var hint := state
 	var room = g.current(g.my)
@@ -218,6 +219,7 @@ func key(g,code: int,shift:=false) -> bool:
 			trail.clear()
 		KEY_F4:
 			assist = not assist
+			if not assist: street_help.release(g.life.haul,1-g.my)
 			if not assist and coupled: release(g,1-g.my)
 		KEY_F5:
 			g.cam.release_cursor()
@@ -287,6 +289,7 @@ func update(g,leader: int):
 	if last_room!=u.get_instance_id() or last_job!=u.job:
 		last_room = u.get_instance_id()
 		last_job = u.job
+		street_help.reset()
 		detour.clear()
 		trail.clear()
 		coupled = false
@@ -299,6 +302,8 @@ func update(g,leader: int):
 		return
 	var a: Vector3 = u.players[leader].position
 	var b: Vector3 = u.players[p].position
+	if assist and g.life.extended and (street_help.paired>=0 or g.life.haul.grip[leader]>=0):
+		if street_help.update(self,g,u,leader,p,a,b): return
 	if assist and not u.on_road(p) and not u.on_road(leader) and not u.finished:
 		if help_carry(g,u,leader,p,a,b): return
 	if seeking!=-2:

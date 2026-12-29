@@ -9,6 +9,9 @@ var game
 var section := 0
 var offset := 0
 var tabs := []
+const FIRST_LEAF := 14
+var leaf: Button
+var second_leaf := false
 var rows := []
 var records := []
 var page_label: Label
@@ -29,6 +32,7 @@ var prompt_tip: Label
 var finder := preload("res://village/job_finder.gd").new()
 var find_button: Button
 var close_button: Button
+var drawing: Control
 var query: LineEdit
 var previous_page := 0
 
@@ -84,10 +88,14 @@ func setup(g):
 	art.mouse_filter = MOUSE_FILTER_IGNORE
 	art.draw.connect(draw_town.bind(art))
 	add_child(art)
-	note(self,"마을 수첩",143,182,182,26,BLUE)
-	var step_y := mini(45,414/maxi(1,game.life.modules.size()))
+	leaf = button("새로 온 소식    ›",137,178,202,38,flip_leaf,17)
+	tint(leaf,"f4c574","493b34")
 	for j in game.life.modules.size():
-		var b := button(game.life.modules[j].title,137,232+j*step_y,202,step_y-5,select.bind(j),16 if step_y>32 else 14)
+		var start_at := 0 if j<FIRST_LEAF else FIRST_LEAF
+		var count: int = FIRST_LEAF if not start_at else game.life.modules.size()-start_at
+		var step_y := mini(45,414/maxi(1,count))
+		var b := button(game.life.modules[j].title,137,228+(j-start_at)*step_y,202,step_y-4,select.bind(j),16 if step_y>32 else 14)
+		b.visible = j<FIRST_LEAF
 		tabs.append(b)
 	heading = note(self,"",396,80,448,29,INK)
 	blurb = note(self,"",396,128,709,16,"70645a")
@@ -110,11 +118,11 @@ func setup(g):
 	for i in PAGE:
 		var y := 177+i*103
 		var tile := block(Rect2(392,y,733,94),"edf2e8",17)
-		var index := note(tile,"",13,16,47,16,BLUE)
+		var index := note(tile,"",9,16,52,16,BLUE)
 		index.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var subject := note(tile,"",65,13,470,20,INK)
 		var detail := note(tile,"",65,43,492,15,"475957")
-		detail.size.y = 44
+		detail.size.y = 48
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		detail.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var price := note(tile,"",565,9,149,16,SPICE)
@@ -223,6 +231,7 @@ func leave_page():
 		close()
 
 func text_key(e: InputEventKey) -> bool:
+	if is_instance_valid(drawing): return false
 	if e.pressed and not e.echo and e.ctrl_pressed and game.binds.code(e)==KEY_F:
 		find_jobs()
 		return true
@@ -245,7 +254,15 @@ func open(start:=0):
 	show()
 	select(start)
 
+func close_drawing():
+	if is_instance_valid(drawing):
+		drawing.hide()
+		if drawing.has_method("cancel_capture"): drawing.cancel_capture()
+		else: drawing.queue_free()
+		drawing = null
+
 func close():
+	close_drawing()
 	end_text()
 	close_search()
 	hide()
@@ -253,10 +270,20 @@ func close():
 	reserved.clear()
 	launched = -1
 
+func flip_leaf():
+	select(0 if second_leaf else FIRST_LEAF)
+
+func show_leaf(i: int):
+	second_leaf = i>=FIRST_LEAF
+	leaf.text = "‹    마을 수첩" if second_leaf else "새로 온 소식    ›"
+	for k in tabs.size(): tabs[k].visible = (k>=FIRST_LEAF)==second_leaf
+
 func select(i: int):
+	close_drawing()
 	if i<0 or i>=tabs.size(): return
 	close_search()
 	section = i
+	show_leaf(i)
 	offset = 0
 	for j in tabs.size():
 		tint(tabs[j],BLUE if j==i else "f2e8d4","ffffff" if j==i else "61554b")
@@ -308,6 +335,7 @@ func refresh():
 		r[5].text = "기본 %d코인"%data[5] if paid else ""
 		r[4].position.y = r[0].position.y+(39 if paid else 23)
 		r[4].size.y = 42 if paid else 46
+		r[4].visible = not data[3].is_empty()
 		r[4].disabled = not data[4].is_valid()
 
 func turn(dir: int):
@@ -329,10 +357,16 @@ func step(dt: float):
 	if not game.online or game.my!=launched or not game.hud.visible or game.board.visible:
 		close()
 		return
+	if is_instance_valid(drawing):
+		drawing.refresh()
+		return
 	again -= dt
 	if again<=0: refresh()
 
 func key(e: InputEventKey):
+	if is_instance_valid(drawing):
+		drawing.shortcut(e)
+		return
 	if not e.pressed or e.echo: return
 	match game.binds.code(e):
 		KEY_ESCAPE: leave_page()

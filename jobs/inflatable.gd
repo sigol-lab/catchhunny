@@ -192,8 +192,8 @@ func step(dt: float):
 	progress(placements+done,COUNT+3)
 
 func tally(_p: int) -> String:
-	var q := maxi(0,completed-placements)
-	return "닻  %d/6    보수  %d/6    바람  %d%%    무대  %d/3"%[total_in(1),total_in(2),roundi((pressure[0]+pressure[1]+pressure[2])*100./3.),q]
+	var q := maxi(0,completed-carried())
+	return "닻  %d/%d    보수  %d/%d    바람  %d%%    무대  %d/3"%[total_in(1)-supplied_in(1),6-supplied_in(1),total_in(2)-supplied_in(2),6-supplied_in(2),roundi((pressure[0]+pressure[1]+pressure[2])*100./3.),q]
 
 func refresh():
 	super.refresh()

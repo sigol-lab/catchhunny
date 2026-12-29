@@ -1,8 +1,8 @@
 extends "res://jobs/field.gd"
 ## Each pasture is a real walking space. A ringing bell changes the
 ## destination of the flock. It never teleports an animal into its pen.
-const PENS := 6
-const FOOD := PENS*2
+var PENS := 6
+var FOOD := PENS*2
 const FRONT := 30.0
 const BACK := 41.0
 const OPEN := 2.52
@@ -88,6 +88,9 @@ func rail(j: int,gap: bool) -> Array:
 	return [node,root]
 
 func setup():
+	if game.light_order:
+		PENS = 4
+		FOOD = PENS*2
 	await build_land(47,78,"9bcc7e" if not alt else "c5cb7a")
 	if discarded: return
 	controls = "F 고삐·짐   Q 문·회전   G 종·몰기   E 탑승   N 지도   R 복구"

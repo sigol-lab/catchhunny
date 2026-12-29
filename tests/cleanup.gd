@@ -122,7 +122,7 @@ func play(p: int):
 		0:
 			j = choose(p,false)
 			if j==-1:
-				if g.binned==g.SCRAPS:
+				if g.binned==g.scrap_count():
 					phase[p] = 4
 				else:
 					seek(p,Vector3(4.8*signf(pos.x),0,3.5))
@@ -180,7 +180,7 @@ func run():
 	for p in 2:
 		play(p)
 	g.tick(1.0/60)
-	if intermission and g.work_done>=42:
+	if intermission and g.work_done>=(g.scrap_count()+g.spill_count())/2:
 		intermission = false
 		if not preload("res://tests/shift_break.gd").resume(g):
 			print("FAIL unpaid shift ",g.job," ",g.work_done," ",g.elapsed)
@@ -192,7 +192,7 @@ func run():
 		if done%12==0:
 			print(done," done at ",int(g.elapsed))
 	if g.finished:
-		if g.binned!=60 or g.swept!=24 or g.book.data.rows.size()!=1 or g.book.data.cash!=2500 or g.book.data.cash!=g.Atlas.payment(g.job,g.elapsed):
+		if g.binned!=g.scrap_count() or g.swept!=g.spill_count() or g.book.data.rows.size()!=1 or g.book.data.cash!=2500 or g.book.data.cash!=g.Atlas.payment(g.job,g.elapsed):
 			print("FAIL cleanup ",g.binned," items + ",g.swept," spills, ",g.book.data.rows.size()," payments, ",g.book.data.cash," coins")
 			quit(1)
 			return

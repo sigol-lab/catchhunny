@@ -44,6 +44,7 @@ static func unpack(r,f: PackedFloat32Array,k: int,marker: int) -> Transform3D:
 	var spin := ((marker>>14)&3)|(extra<<2)
 	var y := float((c&524287)-262144)/HEIGHT_UNITS
 	d.mode = d.AIR
+	d.resting_on_tool = .0
 	d.owner_id = -1
 	d.pending_bind = false
 	d.kick = Vector3.ZERO

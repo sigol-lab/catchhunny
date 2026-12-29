@@ -8,6 +8,8 @@ const LEAF := "689565"
 const TRUCK_START := Vector3(8,0,-5.05)
 var game
 var base := StaticBody3D.new()
+var ground_surface: Node3D
+var floor_shape: CollisionShape3D
 var fence: StaticBody3D
 var foundation: Node3D
 var wings := -1
@@ -39,13 +41,14 @@ func setup(g) -> void:
 	game = g
 	name = "Home"
 	add_child(base)
-	g.solid(base,Vector3(6.75,-.53,0),Vector3(41.5,1.06,50))
+	ground_surface = g.group(self)
+	floor_shape = g.solid(base,Vector3(6.75,-.53,0),Vector3(41.5,1.06,50))
 	# Leave a physical 16 x 16 m opening to the west for the new cellar.
 	for part in [[29.5,0.,87.,130.],[-51.5,0.,43.,130.],[-22.,-36.5,16.,57.],[-22.,36.5,16.,57.]]:
-		g.field_art.pave(g.box(self,Vector3(part[0],-.068,part[1]),Vector3(part[2],.125,part[3]),"8abb73",0),g.field_art.MEADOW,"77a762")
-	g.field_art.pave(g.box(self,Vector3(7.97,0.015,4.18),Vector3(6.0,0.021,22),"c99f74",0),g.field_art.BRICK,"c39a72")
-	g.field_art.pave(g.box(self,Vector3(0,0.019,11.81),Vector3(112,0.029,4.4),"c29b76",0),g.field_art.DIRT,"af8b68")
-	g.box(self,Vector3(-3.51,0.038,-5.46),Vector3(16.28,0.02,6.51),"996644",0)
+		g.field_art.pave(g.box(ground_surface,Vector3(part[0],-.068,part[1]),Vector3(part[2],.125,part[3]),"8abb73",0),g.field_art.MEADOW,"77a762")
+	g.field_art.pave(g.box(ground_surface,Vector3(7.97,0.015,4.18),Vector3(6.0,0.021,22),"c99f74",0),g.field_art.BRICK,"c39a72")
+	g.field_art.pave(g.box(ground_surface,Vector3(0,0.019,11.81),Vector3(112,0.029,4.4),"c29b76",0),g.field_art.DIRT,"af8b68")
+	g.box(ground_surface,Vector3(-3.51,0.038,-5.46),Vector3(16.28,0.02,6.51),"996644",0)
 	for x in 16:
 		for j in 4:
 			var px := -11.48+(x+0.5)
@@ -53,13 +56,14 @@ func setup(g) -> void:
 			var color: String = ["d99961","e6aa75","e8b67d","e1ad74"][(x+3*j)%4]
 			if x>7:
 				color = ["ae7e52","ad7850","af8055","b98758"][(x+j)%4]
-			g.field_art.pave(g.box(self,Vector3(px,0.046,z),Vector3(0.986,0.019,1.582),color,0.007),g.field_art.BOARDS,color)
-	g.box(self,Vector3(8.07,0.034,-4.49),Vector3(6.76,0.044,8.76),"8d9796",0)
+			g.field_art.pave(g.box(ground_surface,Vector3(px,0.046,z),Vector3(0.986,0.019,1.582),color,0.007),g.field_art.BOARDS,color)
+	g.box(ground_surface,Vector3(8.07,0.034,-4.49),Vector3(6.76,0.044,8.76),"8d9796",0)
 	for i in 4:
 		for j in 5:
-			g.field_art.pave(g.box(self,Vector3(5.535+1.688*i,0.054,-7.98+1.74*j),Vector3(1.669,0.018,1.727),"adb7b2",0),g.field_art.SLAB,"98a59f")
+			g.field_art.pave(g.box(ground_surface,Vector3(5.535+1.688*i,0.054,-7.98+1.74*j),Vector3(1.669,0.018,1.727),"adb7b2",0),g.field_art.SLAB,"98a59f")
 	for i in 8:
-		g.box(self,Vector3(-7.25+0.99*i,0.055,-1.82),Vector3(0.97,0.023,0.63),WOOD)
+		g.box(ground_surface,Vector3(-7.25+0.99*i,0.055,-1.82),Vector3(0.97,0.023,0.63),WOOD)
+	g.batch_props(ground_surface)
 	if g.field_art.enabled: g.field_art.skyline(self,27.5,25.,false,false)
 	rafters = g.group(self)
 	barn_roof = g.group(self)
@@ -155,7 +159,7 @@ func build_edge(next: int) -> void:
 		foundation.queue_free()
 	fence = StaticBody3D.new()
 	add_child(fence)
-	foundation = game.group(self)
+	foundation = game.group(ground_surface)
 	var yard := L.land(wings)
 	area = yard.grow_individual(MARGINS.x,MARGINS.y,MARGINS.z,MARGINS.w)
 	var mid := area.get_center()
@@ -232,11 +236,20 @@ func obstacles() -> Array:
 	for x in [4.83,11.28]:
 		for z in [-8.75,-0.3]:
 			shapes.append(L.rectangle(Vector2(x,z),Vector3(0.21,1,0.21),0))
+	if game.get("life") and game.life.bound and game.life.extended:
+		var build = game.life.studio
+		for row in build.rows():
+			if row[build.K.FLOOR]!=0 and not build.K.shaft(row): continue
+			var k: int = row[build.K.MODEL]
+			if build.K.deck(k) or k in build.K.MARKS or k in [35,36]: continue
+			shapes.append(build.K.rectangle(row))
 	return shapes
 
 func enable(on: bool):
 	visible = on
-	if game.get("life")!=null: game.life.annex.model.enable(on)
+	if game.get("life")!=null:
+		game.life.annex.model.enable(on)
+		if game.home.space==self: game.life.studio.set_enabled(on)
 	decorating = false
 	daylight.cover.hide()
 	daylight.changed = true

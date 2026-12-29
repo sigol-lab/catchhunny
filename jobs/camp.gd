@@ -80,8 +80,7 @@ func shade_ready(i: int) -> bool:
 	return state[SITES*TOOLS+i]==STOWED
 
 func setup():
-	if game.legacy_batch:
-		SITES = 6
+	SITES = 6 if game.legacy_batch else (2 if game.light_order else 3)
 	await build_land(24,58,"91be74" if not alt else "b0c98a","pier" if alt else "meadow")
 	if discarded: return
 	controls = "F 짐·줄   G 말뚝   Q 장력   E 높이·탑승   N 지도   R 줄 풀기"

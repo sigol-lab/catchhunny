@@ -9,7 +9,7 @@ func start():
 	if n==59: await timber()
 	elif n==60: await winds()
 	else: await mail()
-	await finish(15)
+	await finish(s.needed())
 
 func timber():
 	if not await via([Vector2(4.15,55.),Vector2(4.15,12.)]): return
@@ -29,6 +29,7 @@ func timber():
 		if not await via([Vector2(3.3*side,tree.y+4.),Vector2(x,tree.y+4.)]): return
 		for k in [2,1,0]:
 			var j: int = i*3+k
+			if j in s.onsite: continue
 			var a: Vector2 = s.flat(s.goods[j].position)
 			var b: Vector2 = s.flat(s.goals[j])
 			if not await via([Vector2(a.x,tree.y+4.)]): return
@@ -37,6 +38,7 @@ func timber():
 			if not await via([Vector2(b.x,12.)]): return
 			if k>0 and not await via([Vector2(x,12.),Vector2(x,tree.y+4.)]): return
 	for j in range(9,15):
+		if j in s.onsite: continue
 		var b: Vector2 = s.flat(s.goals[j])
 		var a: Vector2 = s.flat(s.goods[j].position)
 		var x := signf(b.x)*11.6
@@ -48,6 +50,7 @@ func timber():
 func winds():
 	if not await via([Vector2(3.8,48.),Vector2(3.8,17.)]): return
 	for j in 15:
+		if j in s.onsite: continue
 		var a: Vector2 = s.flat(s.source(j))
 		var b: Vector2 = s.flat(s.goals[j])
 		var side := -1. if j<9 else 1.
@@ -73,6 +76,7 @@ func winds():
 func mail():
 	var at_row := 63.
 	for j in 15:
+		if j in s.onsite: continue
 		var a: Vector2 = s.flat(s.source(j))
 		var b: Vector2 = s.flat(s.goals[j])
 		var x: float = s.X[j%3]
@@ -87,7 +91,7 @@ func mail():
 		if not await convey(j,path,b): return
 		at_row = -8.36 if j<3 else 8.31 if j<9 else -33.36
 		if not await via([Vector2(b.x,at_row)]): return
-	check(s.completed==15,"prepare all three")
+	check(s.completed==s.needed(),"prepare all three")
 	# The two outside burners start separately. One operator then walks
 	# over to the central valve, while the other remains at the pedal.
 	if not await stride(Vector2(-32.6,-32.),Vector2(32.6,-32.)): return

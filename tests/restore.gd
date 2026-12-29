@@ -36,7 +36,7 @@ func circle(i: int):
 		var first := 1+grade*10
 		for step in range(1,11):
 			await arc(i,first+step)
-			if i==2 and grade==1 and step==5:
+			if i==(1 if s.COUNT==2 else 2) and grade==1 and step==5:
 				save_resume()
 				for p in 2:
 					g.acting[p] = true
@@ -64,7 +64,7 @@ func move_load(i: int,from: Vector3,to: Vector3):
 
 func run():
 	await begin(36)
-	for i in [0,2,1]:
+	for i in ([0,1] if s.COUNT==2 else [0,2,1]):
 		var from: Vector3 = s.stock(i)
 		var work: Vector3 = s.bench(i)
 		var to: Vector3 = s.display(i)

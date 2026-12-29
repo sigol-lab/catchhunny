@@ -27,11 +27,11 @@ def godot(engine, root, script, tag, *args):
 
 
 def generate(engine, root):
-    for n, name, marks in [(60, "through_outdoors", 15), (64, "pier_shift", 17)]:
+    for n, name, marks in [(60, "through_outdoors", 9), (64, "pier_shift", 11)]:
         text = godot(engine, root, name, f"load{n}", f"--job{n}")
         count, ticks, _ = validate(n, text, continuous=True)
-        if (text.count(f"Prepared last {n} {marks}/18") != 1
-                or not (root / f"{n}.json").is_file() or count != 15):
+        if (text.count(f"Prepared last {n} {marks}/12") != 1
+                or not (root / f"{n}.json").is_file() or count != 9):
             raise ValueError(f"Incomplete actual playthrough of {n}")
         print(f"PASS {n} unloaded {count} in {ticks} steps, saved before last control", flush=True)
 

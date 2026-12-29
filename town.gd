@@ -134,7 +134,9 @@ func batch_props(container: Node3D) -> void:
 		mm.instance_count = nodes.size()
 		batch.multimesh = mm
 		batch.material_override = nodes[0].material_override
-		container.add_child(batch)
+		# Build static instance transforms before registration. A preview may
+		# be requested between physics ticks, with no motion to interpolate.
 		for i in nodes.size():
 			mm.set_instance_transform(i,nodes[i].transform)
 			nodes[i].free()
+		container.add_child(batch)

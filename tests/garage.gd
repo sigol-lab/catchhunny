@@ -323,6 +323,7 @@ func start():
 	q = g.garage
 	physics_frame.connect(moment)
 	await stop(39)
+	count = mini(count,q.CARS)
 	for visit in count:
 		if repair:
 			await engine()
@@ -347,15 +348,15 @@ func start():
 			await pair(10,-1)
 			await engine()
 			await crush()
-		if visit<2 and q.stage!=visit+1:
+		if visit+1<q.CARS and q.stage!=visit+1:
 			fail("no next car")
 			return
 		print("Car ",visit+1," progress ",g.work_done," at ",int(g.elapsed))
-	if count==3:
-		if not g.finished or g.work_done!=39 or g.book.data.rows.size()!=1 or g.book.data.cash!=g.Atlas.payment(g.job,g.elapsed):
+	if count==q.CARS:
+		if not g.finished or g.work_done!=q.CARS*(q.SPEC.size()+1) or g.book.data.rows.size()!=1 or g.book.data.cash!=g.Atlas.payment(g.job,g.elapsed):
 			fail("settlement")
 			return
-		print("PASS full ",g.Wallet.JOBS[g.job]," 36 parts, 3 cars, paid once at ",int(g.elapsed)," s")
+		print("PASS full ",g.Wallet.JOBS[g.job]," %d parts, %d cars, paid once at "%[q.SPEC.size()*q.CARS,q.CARS],int(g.elapsed)," s")
 		if "--round-trip" in OS.get_cmdline_user_args():
 			physics_frame.disconnect(moment)
 			if not await preload("res://tests/homeward.gd").check_trip(g):

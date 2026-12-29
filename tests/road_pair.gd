@@ -62,7 +62,7 @@ class Pair:
 		if round_stage==32 and my==0 and not online:
 			ok("reconnected")
 			return
-		if not online or not hud.visible or not life.bound or not life.stage_id: return
+		if not online or not hud.visible or not life.bound or (not life.stage_id and not (job==Job.HOME and check_name=="chapter38" and round_stage>=20)): return
 		if job!=Job.VILLAGE and round_stage<20 and check_name!="chapter20shift" and not route: return
 		marker += dt
 		var h = life.help
@@ -169,5 +169,16 @@ func _initialize():
 	if g.check_name=="chapter20": g.extension = preload("res://tests/live_voyage.gd").new()
 	if g.check_name=="chapter20shift": g.extension = preload("res://tests/live_shift.gd").new()
 	if g.check_name=="chapter20boat": g.extension = preload("res://tests/live_crossing.gd").new()
+	if g.check_name=="chapter31lift": g.extension = preload("res://tests/live_lift_safe.gd").new()
+	if g.check_name=="chapter31": g.extension = preload("res://tests/live_finds.gd").new()
+	if g.check_name=="chapter32": g.extension = preload("res://tests/live_axles.gd").new()
+	if g.check_name=="chapter33": g.extension = preload("res://tests/live_camper.gd").new()
+	if g.check_name=="chapter34": g.extension = preload("res://tests/live_shops.gd").new()
+	if g.check_name=="chapter35": g.extension = preload("res://tests/live_rescue.gd").new()
+	if g.check_name=="chapter36": g.extension = preload("res://tests/live_hands.gd").new()
+	if g.check_name=="chapter37": g.extension = preload("res://tests/live_trails.gd").new()
+	if g.check_name=="chapter38": g.extension = preload("res://tests/live_studio.gd").new()
+	if g.check_name=="chapter39": g.extension = preload("res://tests/live_routes.gd").new()
+	if g.check_name=="chapter40": g.extension = preload("res://tests/live_commons.gd").new()
 	g.lag_rng.seed = 7101 if "--host" in args else 8231
 	root.add_child.call_deferred(g)

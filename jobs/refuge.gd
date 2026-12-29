@@ -24,6 +24,10 @@ func source(j: int) -> Vector3:
 func stock_material(j: int) -> int:
 	return Flotation.FABRIC if j<10 else Flotation.TIMBER
 
+func install_resident(j: int):
+	allocated[j] = j
+	super.install_resident(j)
+
 func setup():
 	await foundation("91bc81","meadow")
 	if discarded: return
@@ -165,7 +169,7 @@ func step(dt: float):
 func tally(pn: int) -> String:
 	var i := approach(pn)
 	if i>=0 and trust[i]<1.: return QUIET[i]+"    ·    "+("놀랐어요" if nerves[i]>0. else "안심 %d%%"%roundi(trust[i]*100.))
-	return "안심 %d / 5    ·    대피 %d / 5    ·    침구·먹이 %d / 10"%[trust.count(1.),state.slice(0,5).count(FIXED),state.slice(5).count(FIXED)]
+	return "안심 %d / 5    ·    대피 %d / 5    ·    침구·먹이 %d / %d"%[trust.count(1.),state.slice(0,5).count(FIXED),state.slice(5).count(FIXED)-onsite.size(),10-onsite.size()]
 
 func refresh():
 	if pets.size()!=5: return

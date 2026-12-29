@@ -2,6 +2,7 @@ extends SceneTree
 ## Offline only. Rebuild after changing the two outlines, roads or peaks.
 ## Both PCs use the same terrain bytes. There is no noise generation, image
 ## import, mesh baking or road-distance search in the driving loop.
+const Roam = preload("res://valley/range_map.gd")
 const B = preload("res://village/backroads.gd")
 const Coast = preload("res://village/coast.gd")
 const WIDTH = B.NX
@@ -43,6 +44,8 @@ func _initialize():
 		limit_slope()
 		forecourts()
 	sculpt()
+	for i in COUNT:
+		if levels[i]>.02: levels[i] = Roam.bake(pos(i),levels[i],road_gap[i])
 	shaded_map()
 	if "--check" in OS.get_cmdline_user_args():
 		B.read_data()
@@ -227,6 +230,7 @@ func shaded_map():
 		tint = tint.lerp(Color("a59986"),smoothstep(38.,68.,h))
 		tint = tint.lerp(Color("fffbeb"),smoothstep(59.,84.,h))
 		tint = Color("f5d793").lerp(tint,smoothstep(10.,28.,shore[i]))*clampf(shade,.62,1.29)
+		tint = Roam.pigment(p,h,tint)
 		map[i*4] = tint.r8
 		map[i*4+1] = tint.g8
 		map[i*4+2] = tint.b8

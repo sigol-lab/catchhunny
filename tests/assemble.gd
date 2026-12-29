@@ -31,7 +31,7 @@ func run():
 			for p in 2:
 				action(p,"grab")
 				check(s.state[j+p]==s.RESTING,"dry fit %d at %s angle %s side %s"%[j+p,s.goods[j+p].position,s.goods[j+p].rotation.y,s.quarter(j+p)])
-			if project==2 and pair==2:
+			if project==s.SETS-1 and pair==2:
 				save_resume()
 			await advance(12)
 			if project==0 and pair==0:

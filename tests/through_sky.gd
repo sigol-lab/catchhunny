@@ -8,11 +8,12 @@ func start():
 	if not await open(n): return await end("gate")
 	if n==62: await bridge()
 	else: await power()
-	await finish(15)
+	await finish(s.needed())
 
 func bridge():
 	if not await via([Vector2(0.,40.54)]): return
 	for j in 15:
+		if j in s.onsite: continue
 		var a: Vector2 = s.flat(s.source(j))
 		var b: Vector2 = s.flat(s.goals[j])
 		var path := []
@@ -44,6 +45,7 @@ func bridge():
 func power():
 	if not await via([Vector2(-4.8,82.),Vector2(-4.8,50.5)]): return
 	for j in 15:
+		if j in s.onsite: continue
 		var a: Vector2 = s.flat(s.source(j))
 		var b: Vector2 = s.flat(s.goals[j])
 		var path := []
@@ -54,7 +56,7 @@ func power():
 			var x := 12.09 if j<12 else 12.63
 			var dz := 3.26 if j<12 else -3.26
 			var z := a.y+dz
-			if j==9 and not await via([Vector2(-9.16,48.21),Vector2(x,48.21)]): return
+			if j==(12 if 9 in s.onsite else 9) and not await via([Vector2(-9.16,48.21),Vector2(x,48.21)]): return
 			if not await via([Vector2(x,z),Vector2(a.x,z)]): return
 			if not await lift(j,signf(dz)): return
 			path = [Vector2(x,z),Vector2(x,b.y)]

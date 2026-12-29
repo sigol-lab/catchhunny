@@ -74,7 +74,7 @@ func run():
 			for j in range(5,-1,-1):
 				await swing(j)
 		await advance(81)
-		if k==2:
+		if k==s.SECTIONS-1:
 			save_resume()
 			r = s.dig
 		if not foot: action(0,"ride")

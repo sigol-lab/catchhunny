@@ -81,48 +81,77 @@ func detail_ranges(root: Node3D):
 		if n.get_child_count():
 			detail_ranges(n)
 
-# Project a subdivided cube onto the rounded edges of an inner box.
+# Each LOD has the same fillet topology regardless of the box dimensions.
+# Keep the signed corner, unit normal and triangle indices once per LOD.
+# Only positions change when a new shelf, street sign or cabin appears.
+var fillets := {}
+
+func fillet_topology(steps: int) -> Array:
+	if fillets.has(steps): return fillets[steps]
+	var span := (steps+1)*2
+	var grid := PackedInt32Array()
+	for k in range(-steps-1,steps+2):
+		if k: grid.append(k)
+	var vertices := {}
+	var corners := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var triangles := PackedInt32Array()
+	var face := PackedInt32Array()
+	face.resize(span*span)
+	for axis in 3:
+		var u := (axis+1)%3
+		var v := (axis+2)%3
+		for side in [-1,1]:
+			for i in span:
+				for j in span:
+					# ±1 is the flat part of a corner, ±(steps+1) its
+					# rounded tip. Edges on two faces share one vertex.
+					var key := Vector3i.ZERO
+					key[axis] = (steps+1)*side
+					key[u] = grid[i]*side
+					key[v] = grid[j]
+					if not vertices.has(key):
+						vertices[key] = corners.size()
+						var sign0 := Vector3(key.sign())
+						corners.append(sign0)
+						normals.append((Vector3(key)-sign0).normalized())
+					face[span*i+j] = vertices[key]
+			for i in span-1:
+				for j in span-1:
+					var start := span*i+j
+					for t in [0,1,span,span,1,span+1]:
+						triangles.append(face[start+t])
+	fillets[steps] = [corners,normals,triangles]
+	return fillets[steps]
+
 func rounded(size: Vector3, r: float, steps:=2) -> Mesh:
 	var key := str(size, r, "/", steps)
 	if meshes.has(key):
 		return meshes[key]
-	if r == 0:
+	if r==0:
 		var cube := BoxMesh.new()
 		cube.size = size
 		meshes[key] = cube
 		return cube
-	var half := size * 0.5
-	r = minf(r, half[half.min_axis_index()] * 0.98)
-	var inner := half - Vector3.ONE * r
-	# Large scenery batches use a lighter fillet. Character and furniture
-	# silhouettes retain the original two subdivisions per side.
-	var span := (steps+1)*2
-	var middle := steps+0.5
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for axis in 3:
-		var u := (axis+1)%3
-		var v := (axis+2)%3
-		for signum in [-1,1]:
-			var pts: Array[Vector3] = []
-			for i in span:
-				for j in span:
-					var p := Vector3.ZERO
-					p[axis] = half[axis]*signum
-					p[u] = (inner[u]+(absf(i-middle)-0.5)*r/steps)*signf(i-middle)*signum
-					p[v] = (inner[v]+(absf(j-middle)-0.5)*r/steps)*signf(j-middle)
-					pts.append(p)
-			for i in span-1:
-				for j in span-1:
-					for offset in [0,1,span,span,1,span+1]:
-						var p := pts[span*i+j+offset]
-						var base := p.clamp(-inner, inner)
-						var normal := (p-base).normalized()
-						st.set_normal(normal)
-						st.add_vertex(base + normal*r)
-	st.index()
-	meshes[key] = st.commit()
-	return meshes[key]
+	var half := size*.5
+	r = minf(r,half[half.min_axis_index()]*.98)
+	var inner := half-Vector3.ONE*r
+	var template := fillet_topology(steps)
+	var corners: PackedVector3Array = template[0]
+	var normals: PackedVector3Array = template[1]
+	var points := PackedVector3Array()
+	points.resize(corners.size())
+	for i in points.size():
+		points[i] = inner*corners[i]+normals[i]*r
+	var parts := []
+	parts.resize(Mesh.ARRAY_MAX)
+	parts[Mesh.ARRAY_VERTEX] = points
+	parts[Mesh.ARRAY_NORMAL] = normals
+	parts[Mesh.ARRAY_INDEX] = template[2]
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,parts)
+	meshes[key] = mesh
+	return mesh
 
 func box(parent: Node, pos: Vector3, size: Vector3, color: String, r := 0.04) -> MeshInstance3D:
 	return piece(parent, rounded(size,r), pos, color)

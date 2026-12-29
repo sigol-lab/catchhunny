@@ -2,10 +2,10 @@ extends "res://jobs/field.gd"
 ## A 2x2-metre footprint must physically connect entrance and exit.
 ## 0 road, 1 snow, 2 ice, 3 fresh snow over a frozen layer.
 const W := 8
-const LENGTH := 144
-const STOPS := 24
+var LENGTH := 144
+var STOPS := 24
 const BATCH := 8
-const ROAD := W*LENGTH
+var ROAD := W*LENGTH
 const LOAD := 52
 const SHOVEL := 2
 var layer := PackedByteArray()
@@ -56,6 +56,10 @@ func porch(j: int) -> int:
 	return clear
 
 func setup():
+	if game.light_order:
+		LENGTH = 72
+		STOPS = 12
+		ROAD = W*LENGTH
 	await build_land(22,82,"c0d4df","snow")
 	if discarded: return
 	controls = "F 삽질   G 얼음   Q 비우기   E 탑승   R 온수   N 지도"
@@ -146,7 +150,7 @@ func setup():
 	progress(0,STOPS+2)
 
 func nearest_pile(pt: Vector3) -> int:
-	return clampi(roundi((66-pt.z)/12),0,11)*2+int(pt.x>=0)
+	return clampi(roundi((66-pt.z)/12),0,STOPS/2-1)*2+int(pt.x>=0)
 
 func ground_tile(pt: Vector3) -> int:
 	var x := floori(pt.x+4)

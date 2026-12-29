@@ -23,6 +23,20 @@ var swept := 0
 var binned := 0
 var mopping := [false,false]
 
+# Each of the four rooms keeps all three sorting categories. Reuse the
+# same 984-byte frame and the old room-local numbering on both peers.
+func need_scrap(i: int) -> bool:
+	return not light_order or i%15 in [0,1,3,5,7,9,11,12,14]
+
+func need_spill(i: int) -> bool:
+	return not light_order or i%2==0
+
+func scrap_count() -> int:
+	return 36 if light_order else SCRAPS
+
+func spill_count() -> int:
+	return 12 if light_order else STAINS
+
 func build_cleanup() -> void:
 	build_bins()
 	build_debris(SCRAPS)
@@ -132,8 +146,8 @@ func configure_work(next: int, view_only: bool) -> void:
 	for p in 2:
 		players[p].position = Vector3(SIDES[p]*1.17,0.03,7.48)
 	for j in STAINS:
-		erased[j] = 0.0
-		mess[j].visible = true
+		erased[j] = 0.0 if need_spill(j) else 1.0
+		mess[j].visible = need_spill(j)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 871+round_id*31
 	for i in SCRAPS:
@@ -144,9 +158,15 @@ func configure_work(next: int, view_only: bool) -> void:
 			xx = 11.04 if (i%15)/5==1 else 10.29
 		var zz := ((i%15)/5-1)*3.1
 		litter_start[i] = Vector3(signf(gate.x)*(xx+rng.randf_range(-0.25,0.22)),0.77,gate.z+zz+rng.randf_range(-0.6,0.6))
-		gone[i] = false
+		gone[i] = not need_scrap(i)
 		thrower[i] = 0
-		restore_litter(i)
+		if gone[i]:
+			litter[i].hide()
+			litter[i].freeze = true
+			litter[i].collision_layer = 0
+			litter[i].position = Vector3.DOWN*24.
+		else:
+			restore_litter(i)
 
 func restore_litter(i: int) -> void:
 	var b := litter[i]
@@ -312,7 +332,7 @@ func tick(dt: float) -> void:
 	for j in SCRAPS:
 		if not gone[j] and j not in held:
 			sort_waste(j)
-	if work_done==SCRAPS+STAINS and not finished:
+	if work_done==scrap_count()+spill_count() and not finished:
 		pay_work(completed_by)
 
 func animate(dt: float) -> void:
@@ -362,8 +382,8 @@ func unpack_sweep(s: PackedByteArray) -> void:
 			q[k] = s.decode_s8(offset+6+k)/127.0
 		if q.length_squared()>0.87 and q.length_squared()<1.14:
 			b.transform = Transform3D(Basis(Quaternion(q.x,q.y,q.z,q.w).normalized()),pos)
-		gone[j] = s[offset+10]!=0
-		binned += int(gone[j])
+		gone[j] = not need_scrap(j) or s[offset+10]!=0
+		binned += int(gone[j] and need_scrap(j))
 	for i in STAINS:
-		erased[i] = s[SCRAPS*12+i]/255.0
-		swept += int(erased[i]>=1.0)
+		erased[i] = s[SCRAPS*12+i]/255.0 if need_spill(i) else 1.0
+		swept += int(erased[i]>=1.0 and need_spill(i))

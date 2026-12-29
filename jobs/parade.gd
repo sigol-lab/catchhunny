@@ -184,7 +184,7 @@ func step(dt: float):
 	recount()
 
 func tally(_p: int) -> String:
-	return "꽃수레   ·   아치 %d / 9    ·    장식과 종점 %d / 15"%[number,count_fixed()]
+	return "꽃수레   ·   아치 %d / 9    ·    장식과 종점 %d / %d"%[number,net_fixed_count(),needed()]
 
 func refresh():
 	if goods.size()!=COUNT: return

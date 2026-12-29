@@ -80,7 +80,7 @@ func reserve() -> int:
 	return ceili(fuel*10.0-0.000001)+1
 
 func running() -> bool:
-	return not motorized or (ignition and fuel>0 and not service and not raised)
+	return not motorized or (ignition and fuel>0 and not service and not raised and not (rig and rig.axles and rig.axles.failed()))
 
 func locked() -> bool:
 	return brake or gear==PARK or raised or service or (not running() and gear!=NEUTRAL)
@@ -133,7 +133,9 @@ func impact(speed: float,hit:=Vector3.INF):
 	if absf(speed)>=5.2:
 		var book0 = diary()
 		if book0: book0.impact(rig.kind if rig else 1,speed)
-	if jack and absf(speed)>7.52:
+	if rig and rig.axles:
+		rig.axles.crash(rig,speed,hit)
+	elif jack and absf(speed)>7.52:
 		flat = true
 
 func label() -> String:
@@ -143,6 +145,7 @@ func label() -> String:
 		return "보닛 열림"
 	if fuel<=0:
 		return "연료 부족"
+	if rig and rig.axles and rig.axles.label(): return rig.axles.label()
 	if not ignition:
 		return "시동 꺼짐"
 	if brake or (rig and rig.brake):
@@ -179,7 +182,7 @@ func allow(g,i: int,op: String) -> bool:
 	var at_side := door_side(g,i)
 	match op:
 		"start":
-			return driver and still and not service and not raised and fuel>0 and (not ignition or not rig or (not rig.operating and rig.snare<0))
+			return driver and still and not service and not raised and fuel>0 and not (rig and rig.axles and rig.axles.failed()) and (not ignition or not rig or (not rig.operating and rig.snare<0))
 		"secure","loosen":
 			if not rig or not still or raised or rig.dynamics.engaged() or absf(rig.lateral)>.25 or rig.dynamics.kick.length()>.25: return false
 			var straps = rig.site.tie_down
@@ -193,7 +196,7 @@ func allow(g,i: int,op: String) -> bool:
 		"wipe":
 			return inside and not wipers.is_empty()
 		"door0","door1":
-			return still and not doors.is_empty() and (driver or at_side==int(op.right(1)))
+			return still and not doors.is_empty() and not (rig and rig.axles and rig.axles.missing&(1<<(6+int(op.right(1))))) and (driver or at_side==int(op.right(1)))
 		"glass0","glass1":
 			var k := int(op.right(1))
 			return inside and not windows.is_empty() and (driver or k==at_side) and not (damage(g)&(1<<k))
@@ -252,8 +255,16 @@ func command(g,i: int,op: String) -> bool:
 		"tail": rig.action(i,"strap")
 		"hood": service = not service
 		"refill","rescue": return pump.settle(g,self,i,op=="refill")
-		"jack": raised = not raised
-		"wheel": flat = false
+		"jack":
+			raised = not raised
+			if rig and rig.axles: rig.axles.touch(rig)
+		"wheel":
+			if rig and rig.axles:
+				var part_id: int = rig.axles.nearest(rig,g.players[i].global_position,true)
+				if part_id>=0:
+					rig.site.game.life.motor.replace(rig,part_id)
+				else: flat = false
+			else: flat = false
 		"repair":
 			dent = 0
 			if rig:

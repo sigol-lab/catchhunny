@@ -16,6 +16,7 @@ const NOTES := {
 	"stale":"다른 방에서 마을을 열었거나 연결이 만료됐어요. 마지막 저장부터 다시 시작해 주세요.",
 	"storage":"저장된 마을을 읽을 수 없어요. 원본은 그대로 보관했어요.",
 	"conflict":"거래 확인이 중단됐어요. 다시 입장하면 서버의 마지막 저장을 불러옵니다.",
+	"valley":"마을의 새 활동을 저장하지 못했어요. 마지막 저장 지점에서 다시 시작해 주세요.",
 	"edition":"온라인 서버와 실행판의 버전이 달라요. 업데이트 전에는 DuoTest에서 둘이 연습할 수 있어요.",
 	"version":"두 사람 모두 최신 버전으로 업데이트해 주세요."
 }
@@ -26,6 +27,7 @@ var town := ""
 var lease := ""
 var challenge := ""
 const EDITION := 20
+var valley := 0
 var phase := ""
 var round_no := 0
 var deadline := 0
@@ -251,6 +253,7 @@ func open_pair(mark: int,ticket: String):
 		confirmed = int(d.count)
 		heartbeat = Time.get_ticks_msec()+29000
 		begun.clear()
+		valley = int(d.get("valley",0))
 		game.life.edition = int(d.get("edition",12))
 		game.book.cloud = self
 		game.book.calendar = game.calendar
@@ -321,7 +324,7 @@ func acknowledge(d: Dictionary,event: Dictionary) -> bool:
 	var index := ledger.size()-confirmed-1
 	if index< -1: return false
 	if actual.is_empty():
-		if op not in ["save","begin","rescue","motor","register"]: return false
+		if op not in ["save","begin","rescue","motor","register","valley"]: return false
 		var settled: int = ledger[index+1][4] if confirmed else (ledger[index][4]-ledger[index][3] if index>=0 else game.book.data.cash)
 		if settled!=int(d.cash): return false
 		revision += 1

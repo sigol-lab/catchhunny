@@ -67,6 +67,10 @@ var work_done := 0
 var elapsed := 0.0
 # Old field saves include absolute indexes into their longer equipment arrays.
 const SHORT_BATCH := 1<<17
+# The layout belongs to this contract, never to the account or the guest.
+# Older checkpoints omit bit 19 and retain their exact slot numbers.
+const LIGHT_ORDER := 1<<19
+var light_order := "--full-orders" not in OS.get_cmdline_user_args()
 var legacy_batch := false
 var second_fleet := false
 var hub # The main room, only set on its additional work site.
